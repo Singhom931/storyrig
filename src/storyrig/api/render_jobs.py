@@ -16,12 +16,14 @@ from starlette.background import BackgroundTask
 
 from storyrig.api.routes import (
     _asset_root,
+    _dialogue_store,
     _director_store,
     _render_cache_root,
     _scene_composition_store,
     _validate_scene_assets,
 )
 from storyrig.core.director import StoryDraft
+from storyrig.core.dialogue import DialogueTrack
 from storyrig.core.director_store import DirectorDraftNotFound
 from storyrig.core.production import ProductionManifest, compile_production_manifest
 from storyrig.core.render_jobs import (
@@ -36,6 +38,7 @@ from storyrig.render.production import (
     build_production_render_requests,
     export_production_video,
 )
+from storyrig.render.dialogue import compile_dialogue_audio_tracks
 from storyrig.render.scene_svg import AudioTrack, ScenePreviewRequest, SceneRenderRequest
 from storyrig.render.video import export_scene_video
 
@@ -357,7 +360,19 @@ def submit_production_render_job(
         requests = build_production_render_requests(manifest, scene_requests)
         for request in requests:
             _validate_scene_assets(request.scene)
-        _validate_audio_track_files(submission.audio_tracks)
+        dialogue_record = _dialogue_store().get(submission.story_id)
+        saved_dialogue = (
+            DialogueTrack.model_validate(dialogue_record["track"])
+            if dialogue_record["track"] is not None
+            else None
+        )
+        dialogue_tracks = compile_dialogue_audio_tracks(saved_dialogue)
+        audio_tracks = [*submission.audio_tracks, *dialogue_tracks]
+        if len(audio_tracks) > 16:
+            raise ValueError(
+                "Production exports support at most 16 combined music, effect, and dialogue tracks."
+            )
+        _validate_audio_track_files(audio_tracks)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -369,7 +384,7 @@ def submit_production_render_job(
             for scene_id, scene in scene_requests.items()
         },
         "audio_tracks": [
-            track.model_dump(mode="json") for track in submission.audio_tracks
+            track.model_dump(mode="json") for track in audio_tracks
         ],
     }
     job = _store().create("mp4", payload)
