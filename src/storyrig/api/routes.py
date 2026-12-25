@@ -40,6 +40,7 @@ from storyrig.core.director_store import (
     DirectorStoreError,
     StoredDirectorDraft,
 )
+from storyrig.core.ik import IKConstraint
 from storyrig.core.models import CharacterDefinition, ScenePlan, Vec2
 from storyrig.core.rig import build_default_rig
 from storyrig.core.validation import validate_scene, validate_world
@@ -363,6 +364,10 @@ def get_studio_scene_starter() -> dict[str, object]:
         ScenePreviewCharacter(
             definition=CharacterDefinition(id="hero", name="Hero"),
             rig=build_default_rig("hero"),
+            ik_constraints=[
+                IKConstraint(id="left_hand", root_segment_id="upper_arm_l", mid_segment_id="forearm_l", target=Vec2(x=-52, y=-28), bend_direction=1),
+                IKConstraint(id="right_hand", root_segment_id="upper_arm_r", mid_segment_id="forearm_r", target=Vec2(x=52, y=-28), bend_direction=-1),
+            ],
             position=Vec2(x=420, y=560),
             z_index=10,
         ),
@@ -374,6 +379,10 @@ def get_studio_scene_starter() -> dict[str, object]:
                 outline_color="#20242B",
             ),
             rig=build_default_rig("companion"),
+            ik_constraints=[
+                IKConstraint(id="left_hand", root_segment_id="upper_arm_l", mid_segment_id="forearm_l", target=Vec2(x=-52, y=-28), bend_direction=1),
+                IKConstraint(id="right_hand", root_segment_id="upper_arm_r", mid_segment_id="forearm_r", target=Vec2(x=52, y=-28), bend_direction=-1),
+            ],
             position=Vec2(x=820, y=560),
             z_index=10,
         ),
