@@ -67,6 +67,9 @@ def _validate_scene_assets(scene: ScenePreviewRequest) -> None:
     for character in scene.characters:
         if character.definition.asset_id:
             referenced.add(character.definition.asset_id)
+        referenced.update(
+            segment.asset_id for segment in character.rig.segments if segment.asset_id
+        )
         if character.outfit and character.outfit.asset_id:
             referenced.add(character.outfit.asset_id)
         for material in character.materials.values():

@@ -317,3 +317,28 @@ def test_image_environment_shape_requires_asset_and_dimensions():
         EnvironmentShape(kind="image", width=10, height=10)
     with pytest.raises(ValidationError, match="width and height"):
         EnvironmentShape(kind="image", asset_id="scene_bg", width=0, height=10)
+
+
+def test_scene_preview_rejects_unregistered_rig_segment_sprite(tmp_path, monkeypatch):
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
+    character = make_character("hero")
+    rig = character.rig.model_copy(
+        update={
+            "segments": [
+                segment.model_copy(update={"asset_id": "missing_sprite"})
+                if segment.id == "upper_arm_l" else segment
+                for segment in character.rig.segments
+            ]
+        }
+    )
+    character = character.model_copy(update={"rig": rig})
+    response = client.post(
+        "/api/v1/scenes/preview",
+        json=ScenePreviewRequest(
+            id="missing_rig_sprite",
+            title="Missing rig sprite",
+            characters=[character],
+        ).model_dump(mode="json"),
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"]["unknown_asset_ids"] == ["missing_sprite"]

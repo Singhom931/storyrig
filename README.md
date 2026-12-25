@@ -55,3 +55,8 @@ Uploads are capped at 50 MiB, validated by Pillow rather than trusting the suppl
 Python owns planning, world state, validation, assets, and rendering jobs. The planned TypeScript studio will consume versioned JSON APIs. AI output is treated as untrusted structured data and is never executed as code.
 
 See docs/ARCHITECTURE.md and docs/ROADMAP.md.
+
+
+### Rig-aware character sprites
+
+Each rig segment can reference a registered image with `asset_id`. The SVG renderer places that image along the segment's evaluated bone axis, scaled to the segment length and thickness, so its position and rotation update with the sampled pose. The torso supports the same mapping. Segments without sprite assets retain the existing geometric renderer. Segment sprite IDs are checked against the asset registry at scene API boundaries.

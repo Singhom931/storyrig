@@ -135,3 +135,58 @@ def test_rig_svg_uses_material_assets_as_clipped_texture_fills():
     assert torso.attrib["fill"] == "url(#asset-cloth_texture)"
     textured_segment = root.find(f".//{SVG}line[@stroke='url(#asset-sleeve_texture)']")
     assert textured_segment is not None
+
+
+def test_rig_svg_renders_segment_sprite_in_evaluated_bone_transform():
+    from storyrig.core.rig import RigPose
+
+    definition = CharacterDefinition(id="hero", name="Hero")
+    rig = build_default_rig("hero")
+    rig = rig.model_copy(
+        update={
+            "segments": [
+                segment.model_copy(
+                    update={"asset_id": "arm_sprite"}
+                ) if segment.id == "upper_arm_l" else segment
+                for segment in rig.segments
+            ]
+        }
+    )
+    base = ET.fromstring(render_rig_svg(definition, rig))
+    animated = ET.fromstring(
+        render_rig_svg(
+            definition,
+            rig,
+            RigPose(angle_overrides={"upper_arm_l": 35}),
+        )
+    )
+    base_sprite = base.find(f".//{SVG}g[@data-rig-segment='upper_arm_l']")
+    animated_sprite = animated.find(f".//{SVG}g[@data-rig-segment='upper_arm_l']")
+    assert base_sprite is not None and animated_sprite is not None
+    assert base_sprite.find(f"{SVG}image").attrib["href"] == (
+        "/api/v1/assets/arm_sprite/file"
+    )
+    assert base_sprite.attrib["transform"] != animated_sprite.attrib["transform"]
+    assert animated_sprite.find(f"{SVG}image").attrib["width"] == "30.000"
+
+
+def test_rig_svg_renders_torso_sprite_instead_of_geometric_polygon():
+    rig = build_default_rig("hero")
+    rig = rig.model_copy(
+        update={
+            "segments": [
+                segment.model_copy(update={"asset_id": "torso_sprite"})
+                if segment.id == "torso" else segment
+                for segment in rig.segments
+            ]
+        }
+    )
+    root = ET.fromstring(
+        render_rig_svg(CharacterDefinition(id="hero", name="Hero"), rig)
+    )
+    torso = root.find(f".//{SVG}g[@data-rig-segment='torso']")
+    assert torso is not None
+    assert torso.find(f"{SVG}image").attrib["href"] == (
+        "/api/v1/assets/torso_sprite/file"
+    )
+    assert root.find(f".//{SVG}polygon") is None

@@ -105,12 +105,25 @@ def render_rig_svg(
     )
     if torso_asset_id:
         torso_fill = f"url(#asset-{torso_asset_id})"
-    elements = [
-        f'<polygon data-asset-id="{escape(torso_asset_id or "", quote=True)}" '
-        f'points="{polygon}" fill="{torso_fill}" '
-        f'stroke="{torso_outline}" stroke-width="{torso_stroke_width:.3f}" '
-        'stroke-linejoin="round"/>'
-    ]
+    if torso.asset_id:
+        torso_x, torso_y = point(torso.start.x, torso.start.y)
+        elements = [
+            f'<g data-rig-segment="torso" data-asset-id="{escape(torso.asset_id, quote=True)}" '
+            f'transform="translate({torso_x:.3f} {torso_y:.3f}) '
+            f'rotate({torso.angle_degrees:.3f})">'
+            f'<image x="0" y="{-torso.thickness / 2:.3f}" '
+            f'width="{torso.length:.3f}" height="{torso.thickness:.3f}" '
+            f'href="/api/v1/assets/{escape(torso.asset_id, quote=True)}/file" '
+            'preserveAspectRatio="xMidYMid meet"/>'
+            '</g>'
+        ]
+    else:
+        elements = [
+            f'<polygon data-asset-id="{escape(torso_asset_id or "", quote=True)}" '
+            f'points="{polygon}" fill="{torso_fill}" '
+            f'stroke="{torso_outline}" stroke-width="{torso_stroke_width:.3f}" '
+            'stroke-linejoin="round"/>'
+        ]
 
     for segment in segments:
         if segment.id == "torso":
@@ -122,18 +135,32 @@ def render_rig_svg(
         if material and material.asset_id:
             stroke = f"url(#asset-{material.asset_id})"
         thickness = segment.thickness * material.thickness_scale if material else segment.thickness
-        elements.append(
-            f'<line x1="{start_x:.3f}" y1="{start_y:.3f}" '
-            f'x2="{end_x:.3f}" y2="{end_y:.3f}" '
-            f'stroke="{stroke}" stroke-width="{thickness:.3f}" '
-            'stroke-linecap="round"/>'
-        )
-        elements.append(
-            f'<circle cx="{end_x:.3f}" cy="{end_y:.3f}" '
-            f'r="{segment.thickness / 2:.3f}" '
-            f'fill="{definition.skin_color}" '
-            f'stroke="{definition.outline_color}" stroke-width="1.5"/>'
-        )
+        if segment.asset_id:
+            elements.append(
+                f'<g data-rig-segment="{escape(segment.id, quote=True)}" '
+                f'data-asset-id="{escape(segment.asset_id, quote=True)}" '
+                f'transform="translate({start_x:.3f} {start_y:.3f}) '
+                f'rotate({segment.angle_degrees:.3f})">'
+                f'<image x="0" y="{-segment.thickness / 2:.3f}" '
+                f'width="{segment.end.x - segment.start.x if segment.angle_degrees == 0 else segment.length:.3f}" '
+                f'height="{segment.thickness:.3f}" '
+                f'href="/api/v1/assets/{escape(segment.asset_id, quote=True)}/file" '
+                'preserveAspectRatio="xMidYMid meet"/>'
+                '</g>'
+            )
+        else:
+            elements.append(
+                f'<line x1="{start_x:.3f}" y1="{start_y:.3f}" '
+                f'x2="{end_x:.3f}" y2="{end_y:.3f}" '
+                f'stroke="{stroke}" stroke-width="{thickness:.3f}" '
+                'stroke-linecap="round"/>'
+            )
+            elements.append(
+                f'<circle cx="{end_x:.3f}" cy="{end_y:.3f}" '
+                f'r="{segment.thickness / 2:.3f}" '
+                f'fill="{definition.skin_color}" '
+                f'stroke="{definition.outline_color}" stroke-width="1.5"/>'
+            )
 
     # Finger strokes are a compact visual proxy until hands become full rig subtrees.
     for socket_id, grip in sorted(grips.items()):

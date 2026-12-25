@@ -18,6 +18,7 @@ class RigSegment(BaseModel):
     angle_degrees: float = 0
     thickness: Annotated[float, Field(gt=0, le=200)] = 8
     color: str = "#20242B"
+    asset_id: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]+$")
 
     @field_validator("color")
     @classmethod

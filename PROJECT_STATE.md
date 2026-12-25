@@ -31,10 +31,10 @@ Last updated: 2026-12-25
 - Environment primitives, depth-sorted parallax layers, and camera movement through scene state or timeline channels.
 - Raster image importer for PNG/JPEG/WebP/GIF with 50 MiB limit, originals, 256px WebP thumbnails, SHA-256, dimensions, tags, provenance, and license metadata.
 - Asset API: POST /api/v1/assets; GET /api/v1/assets; GET /api/v1/assets/{asset_id}; GET /api/v1/assets/{asset_id}/thumbnail; GET /api/v1/assets/{asset_id}/file.
-- Registry-backed asset references on characters, outfits, materials, props, and environment image shapes. Preview, frame, and sequence APIs reject unknown asset IDs. Material assets render as SVG image patterns clipped to torso polygons and rig-segment strokes; prop assets render as images inside socket-relative transforms. Character-level assets remain metadata pending rig-aware sprite/atlas mapping.
+- Registry-backed asset references on characters, outfits, materials, props, and environment image shapes. Preview, frame, and sequence APIs reject unknown asset IDs. Material assets render as SVG image patterns clipped to torso polygons and rig-segment strokes; prop assets render as images inside socket-relative transforms. Rig segments now accept registered sprite assets rendered along evaluated bone transforms, including the torso. Character-level assets remain metadata pending a full atlas/region mapping.
 
 ## Next tasks
-1. Define rig-aware character sprite/atlas mapping and add cache-aware raster export.
+1. Add sprite-atlas region metadata, pivot controls, and cache-aware raster export.
 2. Add raster/video render export adapters after sequence output is stable.
 3. Start the autonomous director: story brief parsing, scene decomposition, and provider-agnostic structured generation.
 
