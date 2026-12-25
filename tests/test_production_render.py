@@ -166,6 +166,11 @@ def test_exports_scene_segments_and_concatenates_one_production_mp4(
     assert output.read_bytes() == b"joined-production-video"
     assert "file scene_0000.mp4" in captured["concat"]
     assert "file scene_0001.mp4" in captured["concat"]
+    assert captured["concat"].splitlines() == [
+        "ffconcat version 1.0",
+        "file scene_0000.mp4",
+        "file scene_0001.mp4",
+    ]
     assert captured["command"][captured["command"].index("-c") + 1] == "copy"
     assert progress[-1][0] == progress[-1][1]
 
