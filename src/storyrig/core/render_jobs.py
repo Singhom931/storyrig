@@ -430,7 +430,15 @@ class RenderJobStore:
             cursor = connection.execute(
                 """
                 UPDATE render_jobs
-                SET status = 'failed', error = ?, updated_at = ?
+                SET status = CASE
+                        WHEN cancel_requested = 1 THEN 'cancelled'
+                        ELSE 'failed'
+                    END,
+                    error = CASE
+                        WHEN cancel_requested = 1 THEN 'Cancellation requested before restart.'
+                        ELSE ?
+                    END,
+                    updated_at = ?
                 WHERE status = 'running'
                 """,
                 (reason[:2000], self._now()),
