@@ -5,7 +5,7 @@ from fastapi import FastAPI
 
 from storyrig import __version__
 from storyrig.api.ai import router as ai_router
-from storyrig.asset_library import asset_library_page
+from storyrig.asset_library import asset_library_page  # noqa: I001
 from storyrig.api.dialogue_jobs import recover_and_schedule_dialogue_jobs
 from storyrig.api.dialogue_jobs import router as dialogue_jobs_router
 from storyrig.api.render_jobs import (
