@@ -26,6 +26,7 @@ from storyrig.core.dialogue import DialogueTrack
 from storyrig.core.director import StoryDraft
 from storyrig.core.director_store import DirectorDraftNotFound
 from storyrig.core.production import ProductionManifest, compile_production_manifest
+from storyrig.core.production_audio import ProductionAudioMixStore
 from storyrig.core.render_jobs import (
     RenderJob,
     RenderJobConflict,
@@ -64,7 +65,7 @@ class RenderJobSubmission(BaseModel):
 class ProductionRenderJobSubmission(BaseModel):
     story_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
     scene_requests: dict[str, ScenePreviewRequest] | None = None
-    audio_tracks: list[AudioTrack] = Field(default_factory=list, max_length=16)
+    audio_tracks: list[AudioTrack] | None = Field(default=None, max_length=16)
 
 
 
@@ -360,6 +361,10 @@ def submit_production_render_job(
         requests = build_production_render_requests(manifest, scene_requests)
         for request in requests:
             _validate_scene_assets(request.scene)
+        saved_mix = ProductionAudioMixStore(os.environ.get("STORYRIG_DIRECTOR_DB", ".storyrig/director.sqlite3")).get(submission.story_id)
+        authored_tracks = submission.audio_tracks if submission.audio_tracks is not None else [
+            AudioTrack.model_validate(value) for value in saved_mix["tracks"]
+        ]
         dialogue_record = _dialogue_store().get(submission.story_id)
         saved_dialogue = (
             DialogueTrack.model_validate(dialogue_record["track"])
@@ -367,7 +372,7 @@ def submit_production_render_job(
             else None
         )
         dialogue_tracks = compile_dialogue_audio_tracks(saved_dialogue)
-        audio_tracks = [*submission.audio_tracks, *dialogue_tracks]
+        audio_tracks = [*authored_tracks, *dialogue_tracks]
         if len(audio_tracks) > 16:
             raise ValueError(
                 "Production exports support at most 16 combined music, effect, and dialogue tracks."

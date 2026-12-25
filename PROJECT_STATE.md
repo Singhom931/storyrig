@@ -205,3 +205,10 @@ Last updated: 2026-12-26
 - Production render submission now sends the authored audio track list to the existing approval-gated job API. Generated dialogue audio continues to be compiled automatically and shares the 16-track limit.
 - The editor validates safe relative paths and numeric bounds client-side; the API remains authoritative for file existence, audio-root confinement, model validation, and the combined track limit.
 - Audio track edits are session-local until a production render is submitted; waveform editing and persistent per-project audio mix manifests remain future work.
+
+
+## Persistent production audio mixes
+- Added a versioned, project-scoped production audio mix store sharing the director database and optimistic concurrency model.
+- Studio can save and reload soundtrack tracks before project approval; approved projects lock audio mix changes.
+- Production render submissions now use the saved project mix by default, while explicit API-supplied audio tracks remain supported as an override. Generated dialogue audio is still merged into the final track list and validated against the combined 16-track cap.
+- Mix revisions record actor and timestamp. Audio file existence and STORYRIG_AUDIO_ROOT confinement remain enforced at render submission.

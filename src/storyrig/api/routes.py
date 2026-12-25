@@ -57,6 +57,7 @@ from storyrig.core.ik import IKConstraint
 from storyrig.core.models import CharacterDefinition, ScenePlan, Vec2
 from storyrig.core.rig import build_default_rig
 from storyrig.core.scene_compositions import SceneCompositionStore
+from storyrig.core.production_audio import ProductionAudioMixStore
 from storyrig.core.speech_provider import create_speech_provider_from_env
 from storyrig.core.story_parser import StoryTextParseRequest, parse_story_text
 from storyrig.core.validation import validate_scene, validate_world
@@ -64,6 +65,7 @@ from storyrig.core.world import WorldDefinition
 from storyrig.render.archive import export_scene_zip
 from storyrig.render.raster import rasterize_svg
 from storyrig.render.scene_svg import (
+    AudioTrack,
     SceneFrameRequest,
     ScenePreviewCharacter,
     ScenePreviewRequest,
@@ -82,6 +84,13 @@ def _scene_composition_store() -> SceneCompositionStore:
         "STORYRIG_DIRECTOR_DB", ".storyrig/director.sqlite3"
     )
     return SceneCompositionStore(database_path)
+
+
+def _production_audio_mix_store() -> ProductionAudioMixStore:
+    database_path = os.environ.get(
+        "STORYRIG_DIRECTOR_DB", ".storyrig/director.sqlite3"
+    )
+    return ProductionAudioMixStore(database_path)
 
 
 class SceneCompositionUpdateRequest(BaseModel):
@@ -721,6 +730,46 @@ def save_director_project_scene_compositions(
 def get_director_project_scene_composition_revisions(story_id: str) -> dict[str, object]:
     try:
         return {"revisions": _scene_composition_store().revisions(story_id)}
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+
+class ProductionAudioMixUpdateRequest(BaseModel):
+    tracks: list[AudioTrack] = Field(default_factory=list, max_length=16)
+    expected_version: int = Field(ge=0)
+    updated_by: str = Field(min_length=1, max_length=120)
+
+
+@router.get("/director/projects/{story_id}/audio-mix", tags=["director", "audio"])
+def get_director_project_audio_mix(story_id: str) -> dict[str, object]:
+    try:
+        return _production_audio_mix_store().get(story_id)
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.put("/director/projects/{story_id}/audio-mix", tags=["director", "audio"])
+def save_director_project_audio_mix(
+    story_id: str, request: ProductionAudioMixUpdateRequest
+) -> dict[str, object]:
+    try:
+        return _production_audio_mix_store().save(
+            story_id, request.tracks,
+            expected_version=request.expected_version, actor=request.updated_by,
+        )
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DirectorDraftConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/director/projects/{story_id}/audio-mix/revisions", tags=["director", "audio"])
+def get_director_project_audio_mix_revisions(story_id: str) -> dict[str, object]:
+    try:
+        return {"revisions": _production_audio_mix_store().revisions(story_id)}
     except DirectorDraftNotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 

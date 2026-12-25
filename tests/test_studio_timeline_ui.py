@@ -421,3 +421,15 @@ def test_studio_submits_authored_audio_tracks_with_production_render():
     assert "function clearProductionAudioEditor()" in html
     assert "productionAudioTracks.splice(index,1)" in html
     assert "A maximum of 16 custom audio tracks" in html
+
+
+def test_studio_persists_and_reloads_project_audio_mix():
+    html = studio_page().body.decode()
+    assert 'id="productionAudioPersist"' in html
+    assert 'id="productionAudioReload"' in html
+    assert 'id="productionAudioVersion"' in html
+    assert "async function loadProductionAudioMix(notify=false)" in html
+    assert "async function saveProductionAudioMix()" in html
+    assert "/audio-mix" in html
+    assert "expected_version:productionAudioVersion" in html
+    assert "await loadProductionAudioMix(false)" in html
