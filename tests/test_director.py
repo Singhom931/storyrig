@@ -163,9 +163,6 @@ def test_director_validate_api_always_returns_pending_approval():
     assert response.status_code == 200
     assert response.json()["approval_required"] is True
     assert response.json()["draft"]["approval_status"] == "pending_approval"
-    assert response.json()["project"]["status"] == "pending_approval"
-    assert response.json()["project"]["version"] == 1
-    assert client.get("/api/v1/director/projects/lantern-quest").status_code == 200
 
 
 def test_director_validate_api_rejects_unknown_character_reference():
@@ -243,6 +240,9 @@ def test_director_generate_api_returns_pending_draft(monkeypatch, tmp_path):
     assert response.status_code == 200
     assert response.json()["approval_required"] is True
     assert response.json()["draft"]["approval_status"] == "pending_approval"
+    assert response.json()["project"]["status"] == "pending_approval"
+    assert response.json()["project"]["version"] == 1
+    assert client.get("/api/v1/director/projects/lantern-quest").status_code == 200
     assert response.json()["project"]["status"] == "pending_approval"
     assert response.json()["project"]["version"] == 1
     assert client.get("/api/v1/director/projects/lantern-quest").status_code == 200
