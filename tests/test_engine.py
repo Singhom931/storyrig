@@ -18,6 +18,12 @@ from storyrig.animation.clips import (
 from storyrig.animation.motions import jump_arc, walk_cycle
 from storyrig.api.app import app
 from storyrig.core.models import CharacterDefinition, CharacterState, ScenePlan, Vec2
+from storyrig.core.props import (
+    GripPose,
+    PropAttachment,
+    PropDefinition,
+    evaluate_prop_attachment,
+)
 from storyrig.core.rig import (
     AttachmentSocket,
     CharacterRig,
@@ -299,3 +305,51 @@ def test_animation_sample_api_returns_interpolated_channels():
     )
     assert response.status_code == 200
     assert response.json()["channels"] == {"joint.upper_arm_l": 45}
+
+
+
+def test_prop_definition_and_grip_pose_validate_metadata():
+    prop = PropDefinition(id="sword", name="Training Sword", color="#aa8844")
+    grip = GripPose(id="right_hand_grip", wrist_angle_degrees=-20, finger_curl=0.9)
+    assert prop.color == "#AA8844"
+    assert grip.finger_curl == 0.9
+    with pytest.raises(ValidationError, match="six-digit hex"):
+        PropDefinition(id="bad", name="Bad Color", color="blue")
+
+
+def test_prop_attachment_follows_hand_socket_and_applies_grip():
+    rig = build_default_rig("hero")
+    attachment = PropAttachment(
+        prop_id="sword",
+        socket_id="right_hand",
+        offset=Vec2(x=4, y=2),
+        angle_degrees=15,
+    )
+    grip = GripPose(id="sword_grip", wrist_angle_degrees=-30)
+    transform = evaluate_prop_attachment(rig, attachment, grip=grip)
+    hand = next(socket for socket in evaluate_sockets(rig) if socket.id == "right_hand")
+    assert transform.prop_id == "sword"
+    assert transform.grip_pose_id == "sword_grip"
+    assert transform.position != hand.position
+    assert transform.angle_degrees == hand.angle_degrees - 15
+
+
+def test_prop_attachment_moves_with_rig_pose():
+    rig = build_default_rig("hero")
+    attachment = PropAttachment(prop_id="shield", socket_id="back")
+    baseline = evaluate_prop_attachment(rig, attachment)
+    moved = evaluate_prop_attachment(
+        rig,
+        attachment,
+        RigPose(root_position=Vec2(x=20, y=12)),
+    )
+    assert moved.position.x == pytest.approx(baseline.position.x + 20)
+    assert moved.position.y == pytest.approx(baseline.position.y + 12)
+
+
+def test_prop_attachment_rejects_unknown_socket():
+    with pytest.raises(ValueError, match="no attachment socket"):
+        evaluate_prop_attachment(
+            build_default_rig("hero"),
+            PropAttachment(prop_id="orb", socket_id="unknown"),
+        )
