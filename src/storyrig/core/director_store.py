@@ -281,17 +281,12 @@ class DirectorDraftStore:
             clauses.append("status = ?")
             parameters.append(status)
         if normalized_query:
-            escaped = (
-                normalized_query.replace("\\\\", "\\\\\\\\")
-                .replace("%", "\\\\%")
-                .replace("_", "\\\\_")
-            )
-            pattern = f"%{escaped}%"
             clauses.append(
-                "(story_id LIKE ? ESCAPE '\\\\' OR brief_json LIKE ? ESCAPE '\\\\' "
-                "OR draft_json LIKE ? ESCAPE '\\\\')"
+                "(instr(lower(story_id), lower(?)) > 0 "
+                "OR instr(lower(brief_json), lower(?)) > 0 "
+                "OR instr(lower(draft_json), lower(?)) > 0)"
             )
-            parameters.extend([pattern, pattern, pattern])
+            parameters.extend([normalized_query, normalized_query, normalized_query])
         where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         parameters.extend([limit, offset])
         with self._connection() as connection:
