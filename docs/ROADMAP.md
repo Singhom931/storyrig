@@ -64,7 +64,8 @@
 - [x] Studio dialogue authoring and editing with voice selection, per-cue synthesis, preview, and revision restore
 - [x] Mix saved dialogue cue audio assets into approved production MP4 exports at story-relative cue offsets
 - [x] Local eSpeak NG WAV synthesis adapter and versioned per-cue generation endpoint
-- [ ] Additional TTS providers and batch voice generation
+- [ ] Additional TTS providers and persistent speaker voice presets
+- [x] Version-safe batch synthesis of up to 25 missing dialogue cues, with per-cue success/failure/skip results and partial revision persistence
 - [ ] Audio editing and ducking/side-chain controls
 - [x] Render-job submission, status, progress, cancellation, and artifact download API
 - [ ] Public automation API and push/event-based job status notifications
