@@ -1,0 +1,56 @@
+from __future__ import annotations
+
+import pytest
+
+from storyrig.core.dialogue import DialogueCue, DialogueTrack
+from storyrig.render.dialogue import compile_dialogue_audio_tracks
+
+
+def make_cue(cue_id: str, start: float, audio_file: str | None) -> DialogueCue:
+    return DialogueCue(
+        id=cue_id,
+        speaker_id="narrator",
+        text=f"Line {cue_id}",
+        start_seconds=start,
+        end_seconds=start + 1,
+        audio_file=audio_file,
+    )
+
+
+def test_compile_dialogue_audio_tracks_uses_story_offsets_and_stable_order():
+    track = DialogueTrack(
+        id="dialogue",
+        duration_seconds=10,
+        cues=[
+            make_cue("later", 4, "dialogue/later.wav"),
+            make_cue("text-only", 2, None),
+            make_cue("earlier", 1, "dialogue/earlier.wav"),
+        ],
+    )
+
+    compiled = compile_dialogue_audio_tracks(track, volume=0.8)
+
+    assert [item.file for item in compiled] == [
+        "dialogue/earlier.wav",
+        "dialogue/later.wav",
+    ]
+    assert [item.start_seconds for item in compiled] == [1, 4]
+    assert [item.volume for item in compiled] == [0.8, 0.8]
+
+
+def test_compile_dialogue_audio_tracks_accepts_no_saved_track():
+    assert compile_dialogue_audio_tracks(None) == []
+
+
+def test_compile_dialogue_audio_tracks_enforces_production_mixer_limit():
+    track = DialogueTrack(
+        id="dialogue",
+        duration_seconds=30,
+        cues=[
+            make_cue(f"line-{index}", index, f"dialogue/{index}.wav")
+            for index in range(17)
+        ],
+    )
+
+    with pytest.raises(ValueError, match="at most 16 dialogue audio cues"):
+        compile_dialogue_audio_tracks(track)
