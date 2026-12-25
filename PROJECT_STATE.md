@@ -96,10 +96,9 @@ Last updated: 2026-12-26
 - The new dialogue/TTS contract is validated by the same runs: 324 passed, 1 skipped; no provider dependency or credential was introduced.
 
 ## Next tasks
-1. Add persistence and API operations for dialogue tracks, voice assignments, and generated-asset status.
-2. Implement a local-first TTS adapter behind `SpeechSynthesisProvider`, then add optional hosted adapters without making credentials mandatory.
-3. Integrate generated dialogue assets into the protected audio root and final MP4 mix; add preview and Studio dialogue editing.
-4. Add ducking/side-chain controls, then continue with per-user authorization and a durable multi-process render queue.
+1. Add a local-first TTS adapter behind `SpeechSynthesisProvider`, with generated voice assets written beneath the protected audio root.
+2. Add voice catalog and speaker-to-voice assignments, then dialogue preview and Studio editing.
+3. Add ducking/side-chain controls, then continue with per-user authorization and a durable multi-process render queue.
 
 ## Engineering rules
 - Read the current repository before changing files.
@@ -123,3 +122,10 @@ Last updated: 2026-12-26
 - Dialogue tracks can only be edited while the project is pending approval; approved projects return a conflict. Missing projects return 404 and stale versions return 409.
 - Added store and API regression tests for persistence across store instances, revision restoration, stale writes, approval lock, missing projects, and invalid tracks.
 - Remaining: speaker/voice catalog, real TTS adapter, generated asset registration, audio preview, Studio authoring UI, and mixing dialogue into production MP4.
+
+
+## Dialogue audio production integration
+- Approved production render submissions now load the project's saved dialogue track and compile cues with generated `audio_file` references into story-relative audio tracks.
+- Text-only cues are preserved and skipped until audio generation is available; cue audio files are validated under `STORYRIG_AUDIO_ROOT` before a render job is queued.
+- Combined dialogue, music, and effects remain subject to the existing 16-track FFmpeg mixer limit. Added deterministic ordering and mixer-limit tests.
+- This integrates pre-generated dialogue audio only; local TTS generation, voice catalog, preview, and Studio editing remain outstanding.
