@@ -14,10 +14,14 @@
 - [x] Named head, hand, and back attachment sockets
 - [x] Default geometric humanoid rig generator
 - [x] SVG rig preview renderer
+- [x] Time-based motion clips with linear keyframe interpolation
+- [x] Looping, weighted clip blending, and additive/override layers
+- [x] Rig pose mapping from animation channels
+- [x] Animation sampling API
 - [ ] Outfit layers and palette/material definitions
 - [ ] Prop attachment sockets and grip poses
 - [ ] IK constraints for elbows and knees
-- [ ] Timeline clips, blending, and action events
+- [ ] Timeline events and clip transitions
 
 ## M2 — World and asset pipeline
 - [ ] World, region, location, interior, NPC, quest, and interactable schemas
