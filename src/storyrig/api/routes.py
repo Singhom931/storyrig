@@ -932,6 +932,9 @@ def synthesize_director_dialogue_batch(
     """Synthesize up to 25 unsynthesized cues, saving each as its own revision."""
     store = _dialogue_store()
     try:
+        project = _director_store().get(story_id)
+        if project.status != "pending_approval":
+            raise HTTPException(status_code=409, detail="Approved projects cannot synthesize dialogue.")
         current = store.get(story_id)
         if current["version"] != request.expected_version:
             raise HTTPException(
