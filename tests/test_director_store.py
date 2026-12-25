@@ -317,12 +317,12 @@ def test_store_lists_projects_with_status_search_and_offset(tmp_path):
     store.approve("castle-two", expected_version=1, approved_by="reviewer")
 
     assert [item.story_id for item in store.list(query="LANTERN")] == [
-        "lantern-one",
         "lantern-three",
+        "lantern-one",
     ]
     assert [item.story_id for item in store.list(status="approved")] == ["castle-two"]
     assert [item.story_id for item in store.list(query="lantern", offset=1)] == [
-        "lantern-three"
+        "lantern-one"
     ]
     assert store.count(query="lantern") == 2
     assert store.count(status="pending_approval") == 2
