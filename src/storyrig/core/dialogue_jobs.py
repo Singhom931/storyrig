@@ -118,7 +118,9 @@ class DialogueSynthesisJobStore:
         try:
             payload = json.dumps(request, ensure_ascii=False, sort_keys=True)
         except (TypeError, ValueError) as exc:
-            raise DialogueJobError("Dialogue job request must be JSON serializable.") from exc
+            raise DialogueJobError(
+                "Dialogue job request must be JSON serializable."
+            ) from exc
         identifier = job_id or uuid4().hex
         now = self._now()
         try:
@@ -132,7 +134,9 @@ class DialogueSynthesisJobStore:
                     (identifier, story_id, payload, now, now),
                 )
         except sqlite3.IntegrityError as exc:
-            raise DialogueJobConflict("Dialogue synthesis job ID already exists.") from exc
+            raise DialogueJobConflict(
+                "Dialogue synthesis job ID already exists."
+            ) from exc
         return self.get(identifier)
 
     def get(self, job_id: str) -> DialogueSynthesisJob:
@@ -141,12 +145,16 @@ class DialogueSynthesisJobStore:
                 "SELECT * FROM dialogue_synthesis_jobs WHERE id = ?", (job_id,)
             ).fetchone()
         if row is None:
-            raise DialogueJobNotFound(f"Dialogue synthesis job '{job_id}' was not found.")
+            raise DialogueJobNotFound(
+                f"Dialogue synthesis job '{job_id}' was not found."
+            )
         return self._from_row(row)
 
     def list_queued(self, *, limit: int = 100) -> list[DialogueSynthesisJob]:
         if not 1 <= limit <= 100:
-            raise DialogueJobError("Queued dialogue job limit must be between 1 and 100.")
+            raise DialogueJobError(
+                "Queued dialogue job limit must be between 1 and 100."
+            )
         with self._connection() as connection:
             rows = connection.execute(
                 "SELECT * FROM dialogue_synthesis_jobs WHERE status = 'queued' "
@@ -182,7 +190,9 @@ class DialogueSynthesisJobStore:
                     "SELECT status FROM dialogue_synthesis_jobs WHERE id = ?", (job_id,)
                 ).fetchone()
                 if row is None:
-                    raise DialogueJobNotFound(f"Dialogue synthesis job '{job_id}' was not found.")
+                    raise DialogueJobNotFound(
+                        f"Dialogue synthesis job '{job_id}' was not found."
+                    )
                 raise DialogueJobConflict(
                     f"Cannot claim dialogue synthesis job from status '{row['status']}'."
                 )
@@ -205,11 +215,17 @@ class DialogueSynthesisJobStore:
             if row is None:
                 raise DialogueJobNotFound(f"Dialogue synthesis job '{job_id}' was not found.")
             if row["status"] != "running":
-                raise DialogueJobConflict("Progress can only change while a job is running.")
+                raise DialogueJobConflict(
+                    "Progress can only change while a job is running."
+                )
             if completed_units < row["completed_units"]:
-                raise DialogueJobConflict("Dialogue job progress cannot move backwards.")
+                raise DialogueJobConflict(
+                    "Dialogue job progress cannot move backwards."
+                )
             if row["total_units"] not in (None, total_units):
-                raise DialogueJobConflict("Dialogue job total cannot change after it is set.")
+                raise DialogueJobConflict(
+                    "Dialogue job total cannot change after it is set."
+                )
             connection.execute(
                 "UPDATE dialogue_synthesis_jobs SET completed_units = ?, "
                 "total_units = ?, updated_at = ? WHERE id = ? AND status = 'running'",
