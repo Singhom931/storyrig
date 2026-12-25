@@ -125,6 +125,26 @@ def trim_timeline_clip(
     return _replace_timeline_clip(timeline, clip_id, replacement)
 
 
+def update_timeline_clip_blend(
+    timeline: AnimationTimeline,
+    clip_id: str,
+    *,
+    weight: float | None = None,
+    mode: BlendMode | None = None,
+) -> AnimationTimeline:
+    """Update a placed clip's blend weight or mode without changing its source."""
+    placement = next((item for item in timeline.clips if item.id == clip_id), None)
+    if placement is None:
+        raise ValueError(f"Unknown timeline clip: {clip_id}")
+    changes: dict[str, object] = {}
+    if weight is not None:
+        changes["weight"] = weight
+    if mode is not None:
+        changes["mode"] = mode
+    replacement = placement.model_copy(update=changes)
+    return _replace_timeline_clip(timeline, clip_id, replacement)
+
+
 class TimelineTransition(BaseModel):
     """A linear crossfade between two placed clips."""
 
