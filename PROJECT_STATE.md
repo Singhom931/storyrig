@@ -115,3 +115,11 @@ Last updated: 2026-12-26
 - Added a provider-neutral `SpeechSynthesisRequest` and `SpeechSynthesisProvider` protocol. No vendor SDK, external service, or credential is required by the domain contract.
 - Added tests for timing, track bounds, duplicate IDs, path safety, request limits, and a fake provider implementation.
 - Not yet implemented: dialogue persistence/API, voice catalog, real TTS adapters, audio generation, Studio editing/preview, and final render integration.
+
+
+## Versioned dialogue tracks
+- Added `DialogueTrackStore` in the shared director SQLite database, with per-project optimistic versions and immutable revision snapshots.
+- Added GET/PUT dialogue endpoints, revision listing, and restore-as-new-version endpoint under `/api/v1/director/projects/{story_id}/dialogue`.
+- Dialogue tracks can only be edited while the project is pending approval; approved projects return a conflict. Missing projects return 404 and stale versions return 409.
+- Added store and API regression tests for persistence across store instances, revision restoration, stale writes, approval lock, missing projects, and invalid tracks.
+- Remaining: speaker/voice catalog, real TTS adapter, generated asset registration, audio preview, Studio authoring UI, and mixing dialogue into production MP4.
