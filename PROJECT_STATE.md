@@ -88,12 +88,11 @@ Last updated: 2026-12-26
 
 ## Latest repository verification (2026-12-26)
 - PR #2 is merged. PR #3 (roadmap formatting), PR #4 (single-scene audio mixing), and PR #5 (approved production workflow) remain open; no PR was merged during this work.
-- PR #5 documentation head `c855f67d29bf045e0d92b402402d3b24cf8dc15a` passed push run #663 (`51832617267`) and PR run #664 (`51832623030`): Ruff clean; 307 passed, 1 skipped.
+- PR #5 implementation head `c82b315d3273704a25d83f8e596b637973a837bb` passed push run #694 (`51833243595`) and PR run #695 (`51833249423`): Ruff clean; 315 passed, 1 skipped.
 - PR #5 now adds validated local audio tracks to single-scene and approved multi-scene MP4 exports. Production soundtracks are mixed once after scene concatenation, with offsets relative to the whole story. Audio files are constrained to `STORYRIG_AUDIO_ROOT`, checked before job queueing, and encoded as AAC.
 - Regression coverage includes audio delay/volume mixing, path traversal and symlink escape rejection, missing-file rejection before queueing, and ZIP/audio incompatibility.
 - PR #4's standalone audio branch passed its pull-request CI run #568 (`51807049700`): Ruff clean; 276 passed, 1 skipped. Its branch is based on `main`, so the audio functionality has been ported into PR #5 rather than merging the divergent branch wholesale.
-- The new audio implementation and tests have been committed since the last verified head; check Actions on the latest commit before treating it as validated.
-- CI has emitted Pydantic serializer warnings on earlier heads; monitor them separately from test failures.
+- CI reports 75 Pydantic serializer warnings across director approval-state, sprite mapping, and timeline blend serialization tests; these do not fail the suite and remain a cleanup candidate.
 
 ## Next tasks
 1. Replace or complement the shared approval key with per-user identity and role-based authorization if StoryRig becomes a multi-user service.
