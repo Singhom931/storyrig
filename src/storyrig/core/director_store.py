@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from storyrig.animation.timeline import AnimationTimeline
 from storyrig.core.director import StoryBrief, StoryDraft
 
 
@@ -111,6 +112,16 @@ class DirectorDraftStore:
                 WHERE NOT EXISTS (
                     SELECT 1 FROM director_revisions AS r
                     WHERE r.story_id = d.story_id
+                )
+                """
+            )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS director_timelines (
+                    story_id TEXT PRIMARY KEY REFERENCES director_drafts(story_id),
+                    timeline_json TEXT NOT NULL,
+                    version INTEGER NOT NULL CHECK (version >= 1),
+                    updated_at TEXT NOT NULL
                 )
                 """
             )
@@ -879,3 +890,81 @@ class DirectorDraftStore:
                 "SELECT * FROM director_drafts WHERE story_id = ?", (target_id,)
             ).fetchone()
             return self._record(row)
+
+
+    def get_timeline(self, story_id: str) -> dict[str, Any]:
+        """Read a project's independent, versioned animation timeline."""
+        with self._connection() as connection:
+            project = connection.execute(
+                "SELECT status FROM director_drafts WHERE story_id = ?", (story_id,)
+            ).fetchone()
+            if project is None:
+                raise DirectorDraftNotFound(f"Story '{story_id}' was not found.")
+            row = connection.execute(
+                "SELECT timeline_json, version, updated_at FROM director_timelines "
+                "WHERE story_id = ?", (story_id,)
+            ).fetchone()
+            if row is None:
+                return {"timeline": None, "version": 0, "updated_at": None}
+            return {
+                "timeline": json.loads(row["timeline_json"]),
+                "version": row["version"],
+                "updated_at": row["updated_at"],
+            }
+
+    def save_timeline(
+        self,
+        story_id: str,
+        timeline: AnimationTimeline,
+        *,
+        expected_version: int,
+        actor: str,
+    ) -> dict[str, Any]:
+        """Save a timeline using its own optimistic version, separate from draft revisions."""
+        actor = actor.strip()
+        if not actor:
+            raise DirectorStoreError("actor must not be empty.")
+        if expected_version < 0:
+            raise DirectorStoreError("expected_version must not be negative.")
+        now = self._now()
+        timeline_json = timeline.model_dump_json()
+        with self._connection() as connection:
+            project = connection.execute(
+                "SELECT status FROM director_drafts WHERE story_id = ?", (story_id,)
+            ).fetchone()
+            if project is None:
+                raise DirectorDraftNotFound(f"Story '{story_id}' was not found.")
+            if project["status"] != "pending_approval":
+                raise DirectorDraftConflict(
+                    "Approved story projects cannot change their animation timeline."
+                )
+            current = connection.execute(
+                "SELECT version FROM director_timelines WHERE story_id = ?", (story_id,)
+            ).fetchone()
+            current_version = current["version"] if current else 0
+            if current_version != expected_version:
+                raise DirectorDraftConflict(
+                    f"Stale timeline version; current version is {current_version}."
+                )
+            next_version = current_version + 1
+            if current is None:
+                connection.execute(
+                    "INSERT INTO director_timelines "
+                    "(story_id, timeline_json, version, updated_at) VALUES (?, ?, ?, ?)",
+                    (story_id, timeline_json, next_version, now),
+                )
+            else:
+                result = connection.execute(
+                    "UPDATE director_timelines SET timeline_json = ?, version = ?, "
+                    "updated_at = ? WHERE story_id = ? AND version = ?",
+                    (timeline_json, next_version, now, story_id, expected_version),
+                )
+                if result.rowcount != 1:
+                    raise DirectorDraftConflict(
+                        "Timeline changed during update; reload it."
+                    )
+            return {
+                "timeline": json.loads(timeline_json),
+                "version": next_version,
+                "updated_at": now,
+            }
