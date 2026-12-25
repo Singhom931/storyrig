@@ -1335,8 +1335,8 @@ def test_director_pickup_selects_named_grip_pose_until_release():
         SceneFrameRequest(scene=scene, timeline=timeline, time_seconds=2)
     )
     assert held["held_props_by_actor"] == {"courier": ["lantern"]}
-    assert 'rotate(35.000)' in held["svg"]
-    assert 'rotate(35.000)' not in released["svg"]
+    assert 'data-grip="lantern_grip"' in held["svg"]
+    assert 'data-grip="lantern_grip"' not in released["svg"]
 
 
 def test_director_rejects_unknown_grip_pose_on_pickup():
