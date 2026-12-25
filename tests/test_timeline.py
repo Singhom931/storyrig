@@ -8,6 +8,8 @@ from storyrig.animation.timeline import (
     TimelineClip,
     TimelineEvent,
     TimelineTransition,
+    remove_timeline_transition,
+    set_timeline_transition,
     move_timeline_clip,
     retime_timeline_clip,
     sample_timeline,
@@ -296,3 +298,81 @@ def test_timeline_clip_blend_update_rejects_invalid_values_and_ids():
         update_timeline_clip_blend(timeline, "actor-a", weight=1.5)
     with pytest.raises(ValueError, match="Unknown timeline clip"):
         update_timeline_clip_blend(timeline, "missing", weight=0.5)
+
+
+
+def test_timeline_transition_can_be_created_updated_and_removed():
+    timeline = AnimationTimeline(
+        id="transition-edit",
+        duration_seconds=4,
+        clips=[
+            TimelineClip(
+                id="a",
+                clip=clip("a", "joint.arm", 0, 20),
+                start_seconds=0,
+            ),
+            TimelineClip(
+                id="b",
+                clip=clip("b", "joint.arm", 80, 100),
+                start_seconds=1,
+            ),
+        ],
+    )
+    first = set_timeline_transition(
+        timeline,
+        TimelineTransition(
+            id="fade",
+            from_clip_id="a",
+            to_clip_id="b",
+            start_seconds=1,
+            end_seconds=2,
+        ),
+    )
+    assert len(first.transitions) == 1
+    updated = set_timeline_transition(
+        first,
+        TimelineTransition(
+            id="fade",
+            from_clip_id="a",
+            to_clip_id="b",
+            start_seconds=1.25,
+            end_seconds=2.5,
+        ),
+    )
+    assert len(updated.transitions) == 1
+    assert updated.transitions[0].start_seconds == 1.25
+    assert updated.transitions[0].end_seconds == 2.5
+    removed = remove_timeline_transition(updated, "fade")
+    assert removed.transitions == []
+
+
+def test_timeline_transition_edit_rejects_invalid_overlap_and_unknown_id():
+    timeline = AnimationTimeline(
+        id="transition-edit",
+        duration_seconds=4,
+        clips=[
+            TimelineClip(
+                id="a",
+                clip=clip("a", "joint.arm", 0, 20),
+                start_seconds=0,
+            ),
+            TimelineClip(
+                id="b",
+                clip=clip("b", "joint.arm", 80, 100),
+                start_seconds=1,
+            ),
+        ],
+    )
+    with pytest.raises(ValidationError, match="overlap"):
+        set_timeline_transition(
+            timeline,
+            TimelineTransition(
+                id="bad",
+                from_clip_id="a",
+                to_clip_id="b",
+                start_seconds=2,
+                end_seconds=3,
+            ),
+        )
+    with pytest.raises(ValueError, match="Unknown timeline transition"):
+        remove_timeline_transition(timeline, "missing")
