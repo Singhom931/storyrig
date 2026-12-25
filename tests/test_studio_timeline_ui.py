@@ -387,4 +387,4 @@ def test_studio_dialogue_supports_persistent_speaker_voice_presets():
     assert "async function saveDialogueSpeakerPreset()" in html
     assert "applySpeakerPresetToEditor()" in html
     assert "cue.speaking_rate" in html
-    assert "preset?.voice_id" in html
+    assert "preset&&preset.voice_id" in html
