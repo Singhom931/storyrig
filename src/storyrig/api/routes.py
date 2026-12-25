@@ -1294,7 +1294,9 @@ def preview_director_dialogue_cue_audio(story_id: str, cue_id: str) -> FileRespo
     audio_root = Path(os.environ.get("STORYRIG_AUDIO_ROOT", ".storyrig/audio")).resolve()
     audio_path = (audio_root / Path(cue.audio_file)).resolve()
     if audio_path == audio_root or audio_root not in audio_path.parents:
-        raise HTTPException(status_code=422, detail="Dialogue audio path escapes STORYRIG_AUDIO_ROOT.")
+        raise HTTPException(
+            status_code=422, detail="Dialogue audio path escapes STORYRIG_AUDIO_ROOT."
+        )
     if not audio_path.is_file():
         raise HTTPException(status_code=404, detail="Generated dialogue audio file was not found.")
     media_types = {
