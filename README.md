@@ -65,3 +65,8 @@ Each rig segment can reference a registered image with `asset_id`. The SVG rende
 ### Sprite atlas regions and pivots
 
 Rig segments and props can define an optional `sprite` mapping alongside their registered `asset_id`. A mapping can select a pixel rectangle from a shared atlas using `region.source_width`, `region.source_height`, `region.x`, `region.y`, `region.width`, and `region.height`. The crop is validated against the source dimensions. Normalized `pivot_x` and `pivot_y` values (0–1) control the artwork anchor within its destination bounds. Without a region, the whole registered image is used. Asset file and thumbnail responses advertise immutable one-year caching and an SHA-256 ETag; asset IDs are immutable in the registry.
+
+
+### Sprite atlas regions and pivots
+
+Rig segments and props can define an optional `sprite` mapping alongside their registered `asset_id`. A mapping can select a pixel rectangle from a shared atlas using `region.source_width`, `region.source_height`, `region.x`, `region.y`, `region.width`, and `region.height`. The crop is validated against the source dimensions and the registered asset's actual dimensions. Normalized `pivot_x` and `pivot_y` values (0–1) control the artwork anchor within its destination bounds. Without a region, the whole registered image is used. Asset file and thumbnail responses advertise immutable one-year caching and an SHA-256 ETag; asset IDs are immutable in the registry.

@@ -53,6 +53,8 @@ def test_asset_upload_list_search_and_download(tmp_path, monkeypatch):
         assert original.headers["content-type"] == "image/png"
         assert original.headers["cache-control"] == "public, max-age=31536000, immutable"
         assert uploaded["sha256"] in original.headers["etag"]
+        assert original.headers["cache-control"] == "public, max-age=31536000, immutable"
+        assert uploaded["sha256"] in original.headers["etag"]
 
 
 def test_asset_api_returns_404_for_unknown_asset(tmp_path, monkeypatch):

@@ -342,3 +342,57 @@ def test_scene_preview_rejects_unregistered_rig_segment_sprite(tmp_path, monkeyp
     )
     assert response.status_code == 422
     assert response.json()["detail"]["unknown_asset_ids"] == ["missing_sprite"]
+
+
+def test_scene_rejects_atlas_region_dimensions_that_disagree_with_asset(
+    tmp_path, monkeypatch
+):
+    from PIL import Image
+
+    from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_asset
+
+    asset_root = tmp_path / "assets"
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(asset_root))
+    source = tmp_path / "atlas.png"
+    Image.new("RGB", (64, 64), "purple").save(source)
+    import_image_asset(
+        source,
+        asset_root,
+        asset_id="hero_atlas",
+        name="Hero atlas",
+        provenance=AssetProvenance(source_kind="user_upload"),
+        license=AssetLicense(license_name="CC0-1.0"),
+    )
+    character = make_character("hero")
+    rig = character.rig.model_copy(
+        update={
+            "segments": [
+                segment.model_copy(
+                    update={
+                        "asset_id": "hero_atlas",
+                        "sprite": {
+                            "region": {
+                                "source_width": 128,
+                                "source_height": 64,
+                                "x": 0,
+                                "y": 0,
+                                "width": 32,
+                                "height": 32,
+                            }
+                        },
+                    }
+                ) if segment.id == "upper_arm_l" else segment
+                for segment in character.rig.segments
+            ]
+        }
+    )
+    scene = ScenePreviewRequest(
+        id="invalid_atlas",
+        title="Invalid atlas",
+        characters=[character.model_copy(update={"rig": rig})],
+    )
+    response = client.post(
+        "/api/v1/scenes/preview", json=scene.model_dump(mode="json")
+    )
+    assert response.status_code == 422
+    assert "invalid_asset_regions" in response.json()["detail"]
