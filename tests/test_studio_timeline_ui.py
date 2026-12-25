@@ -523,7 +523,7 @@ def test_studio_waveform_shift_click_seeks_without_starting_trim_drag():
     assert "function seekProductionAudioWaveform(time)" in html
     assert "player.addEventListener('loadedmetadata',seek,{once:true})" in html
     assert "Preview a saved audio track before seeking." in html
-    assert "shift-click to seek playback" in html
+    assert "shift-click or use arrow keys to seek playback" in html
 
 
 def test_studio_waveform_supports_keyboard_seeking():
