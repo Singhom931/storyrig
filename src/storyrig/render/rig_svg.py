@@ -26,10 +26,12 @@ def _sprite_image(
     y: float,
     width: float,
     height: float,
+    default_pivot_x: float = 0,
+    default_pivot_y: float = 0.5,
 ) -> str:
     """Render a full image or atlas crop into a destination rectangle."""
-    pivot_x = sprite.pivot_x if sprite else 0
-    pivot_y = sprite.pivot_y if sprite else 0
+    pivot_x = sprite.pivot_x if sprite else default_pivot_x
+    pivot_y = sprite.pivot_y if sprite else default_pivot_y
     image_x = x - pivot_x * width
     image_y = y - pivot_y * height
     href = f"/api/v1/assets/{escape(asset_id, quote=True)}/file"
@@ -267,6 +269,8 @@ def render_rig_svg(
                     y=0,
                     width=prop.width,
                     height=prop.height,
+                    default_pivot_x=0.5,
+                    default_pivot_y=0.5,
                 )
                 if prop.asset_id
                 else (
