@@ -309,15 +309,20 @@ def render_scene_svg(
         opacity = environment_channels.get(f"{prefix}opacity", layer.opacity)
         scale = environment_channels.get(f"{prefix}scale", 1.0)
         if not 0 <= opacity <= 1:
-            raise ValueError(f"Environment layer '{layer.id}' opacity must be between 0 and 1")
+            raise ValueError(
+                f"Environment layer '{layer.id}' opacity must be between 0 and 1"
+            )
         if not 0.01 <= scale <= 100:
-            raise ValueError(f"Environment layer '{layer.id}' scale must be between 0.01 and 100")
+            raise ValueError(
+                f"Environment layer '{layer.id}' scale must be between 0.01 and 100"
+            )
+        camera_offset_x = offset_x - request.camera_x * layer.parallax_factor
         shapes = "".join(_render_environment_shape(shape) for shape in layer.shapes)
         group = (
             f'<g data-environment-layer="{escape(layer.id, quote=True)}" '
             f'opacity="{opacity:.3f}" '
-            f'transform="translate({offset_x - request.camera_x * layer.parallax_factor:.3f} '
-            f'{offset_y:.3f}) scale({scale:.3f})">'
+            f'transform="translate({camera_offset_x:.3f} {offset_y:.3f}) '
+            f'scale({scale:.3f})">'
             f'{shapes}</g>'
         )
         drawables.append((layer.z_index, 0, group))
