@@ -9,8 +9,8 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
-from starlette.background import BackgroundTask
 from pydantic import BaseModel
+from starlette.background import BackgroundTask
 
 from storyrig.api.routes import _asset_root, _render_cache_root, _validate_scene_assets
 from storyrig.core.render_jobs import (
