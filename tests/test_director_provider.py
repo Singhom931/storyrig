@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from storyrig.core.director import StoryBrief
+from storyrig.core.director import StoryBrief, StoryDraft
 from storyrig.core.director_provider import (
     OpenAICompatibleDirectorProvider,
     create_director_provider_from_env,
@@ -156,3 +156,17 @@ def test_provider_factory_rejects_non_integer_limits(monkeypatch):
     monkeypatch.setenv("STORYRIG_LLM_TIMEOUT_SECONDS", "not-a-number")
     with pytest.raises(RuntimeError, match="must be integers"):
         create_director_provider_from_env()
+
+
+def test_provider_schema_normalization_marks_all_fields_required():
+    from storyrig.core.director_provider import _strict_json_schema
+
+    schema = _strict_json_schema(StoryDraft.model_json_schema())
+    assert set(schema["required"]) == set(schema["properties"])
+    assert schema["additionalProperties"] is False
+
+    definitions = schema["$defs"]
+    for definition in definitions.values():
+        if "properties" in definition:
+            assert set(definition["required"]) == set(definition["properties"])
+            assert definition["additionalProperties"] is False
