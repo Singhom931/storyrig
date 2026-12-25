@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+import logging
 import os
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
@@ -25,6 +27,7 @@ from storyrig.render.scene_svg import SceneRenderRequest
 from storyrig.render.video import export_scene_video
 
 router = APIRouter(prefix="/api/v1/render-jobs", tags=["render-jobs"])
+_logger = logging.getLogger(__name__)
 _executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="storyrig-render")
 _capacity = BoundedSemaphore(10)
 _download_lock = Lock()
@@ -35,6 +38,35 @@ class RenderJobSubmission(BaseModel):
     kind: Literal["zip", "mp4"]
     request: SceneRenderRequest
 
+
+
+def _retention_sweep_interval_seconds() -> int:
+    try:
+        interval = int(
+            os.environ.get("STORYRIG_RENDER_CLEANUP_INTERVAL_SECONDS", "3600")
+        )
+    except ValueError as exc:
+        raise RuntimeError(
+            "STORYRIG_RENDER_CLEANUP_INTERVAL_SECONDS must be an integer."
+        ) from exc
+    if interval < 0:
+        raise RuntimeError(
+            "STORYRIG_RENDER_CLEANUP_INTERVAL_SECONDS cannot be negative."
+        )
+    return interval
+
+
+async def run_retention_sweeper() -> None:
+    """Periodically remove expired artifacts without blocking the event loop."""
+    interval = _retention_sweep_interval_seconds()
+    if interval == 0:
+        return
+    while True:
+        await asyncio.sleep(interval)
+        try:
+            await asyncio.to_thread(_cleanup_expired_artifacts)
+        except Exception:
+            _logger.exception("Periodic render artifact cleanup failed.")
 
 
 def _retention_seconds() -> int:
