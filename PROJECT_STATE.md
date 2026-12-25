@@ -64,11 +64,12 @@ Last updated: 2026-12-25
 - Added immutable SQLite snapshots for every draft revision, including transactional snapshot writes for create/update/approval and a safe migration that seeds the current revision for existing projects.
 - Added revision history, restore-as-new-version, and branch-from-current-or-historical-version operations. Restore uses optimistic version checks and is disabled for approved projects; branches receive a new story ID, independent history, and pending approval state.
 - Added portable versioned JSON project exports containing the current draft and full immutable revision history. Imports validate project/revision schemas, contiguous version numbering, matching story IDs, and semantic scene references. Imported approval state is always reset to pending; source audit events are retained as provenance metadata rather than replayed as trusted local events.
+- Project listing now supports case-insensitive substring search across story IDs and serialized brief/draft content, approval-status filtering, bounded limit/offset pagination, and total matching counts. SQL wildcard characters are treated literally. Imports validate project/revision schemas, contiguous version numbering, matching story IDs, and semantic scene references. Imported approval state is always reset to pending; source audit events are retained as provenance metadata rather than replayed as trusted local events.
 
 ## Next tasks
 1. Replace or complement the shared approval key with per-user identity and role-based authorization if StoryRig becomes a multi-user service.
 2. Add provider-specific JSON-schema capability negotiation/fallbacks and structured generation evaluation.
-3. Add an optional web-studio project browser for history, restore, branch, and portable import/export workflows.
+3. Build the optional TypeScript browser studio against the now-searchable project APIs, with history, restore, branch, and portable import/export workflows.
 4. Add a durable multi-process queue/worker option for deployments that need more than one application process, plus retention observability.
 
 ## Engineering rules
