@@ -10,8 +10,8 @@ Last updated: 2026-12-25
 ## Current status
 - M0 foundation is merged.
 - PR #1 fixed the initial Ruff lint failure and added SVG XML/input validation; CI passed.
-- PR #2 is open on `feat/character-rig-system`; its latest checked Actions run passed Ruff and pytest.
-- The character rig and first reusable animation-clip implementation are on the PR #2 branch; the newest animation changes are awaiting CI.
+- PR #2 is open on feat/character-rig-system.
+- Latest PR #2 Actions run 51718806638 passed both Ruff and pytest on commit 628008f79c02e36fc0c890a59f206d1219c42bc3.
 
 ## Completed on the current branch
 - Typed character and scene models.
