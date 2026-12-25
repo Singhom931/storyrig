@@ -371,10 +371,10 @@ def test_studio_exposes_batch_dialogue_synthesis_for_missing_cues():
     html = studio_page().body.decode()
     assert 'id="dialogueBatchSynthesize"' in html
     assert "async function synthesizeDialogueBatch()" in html
-    assert "/synthesize-batch" in html
-    assert "Synthesizing up to 25 missing dialogue cues" in html
-    assert "data.synthesized_count" in html
-    assert "data.failed_count" in html
+    assert "dialogueProjectUrl('/synthesis-jobs')" in html
+    assert "Submitting durable background synthesis job" in html
+    assert "latest.result||{}" in html
+    assert "result.synthesized_count" in html
 
 
 def test_studio_dialogue_supports_persistent_speaker_voice_presets():
