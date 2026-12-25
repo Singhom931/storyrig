@@ -104,6 +104,7 @@ def _execute_render_job(job_id: str) -> None:
                 cache_root=_render_cache_root(),
                 asset_root=_asset_root(),
                 progress_callback=report_progress,
+                cancel_check=cancel_check,
             )
         store.complete(
             job_id,
