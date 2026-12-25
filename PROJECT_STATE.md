@@ -88,7 +88,7 @@ Last updated: 2026-12-26
 
 ## Latest repository verification (2026-12-26)
 - PR #2 is merged. PR #3 (roadmap formatting), PR #4 (single-scene audio mixing), and PR #5 (approved production workflow) remain open; no PR was merged during this work.
-- PR #5 implementation head `7aa3cd7246c433dff70047b9b025b406a3195b38` passed push run #722 (`51834289276`) and PR run #723 (`51834293455`): Ruff clean; 329 passed, 1 skipped.
+- PR #5 implementation head `66845ef23c6f7d3eb24be0e76571af877416fdc7` passed push run #828 (`51838666708`) and PR run #829 (`51838672799`): Ruff clean; 356 passed, 1 skipped, 89 warnings.
 - PR #5 now adds validated local audio tracks to single-scene and approved multi-scene MP4 exports. Production soundtracks are mixed once after scene concatenation, with offsets relative to the whole story. Audio files are constrained to `STORYRIG_AUDIO_ROOT`, checked before job queueing, and encoded as AAC.
 - Regression coverage includes audio delay/volume mixing, path traversal and symlink escape rejection, missing-file rejection before queueing, and ZIP/audio incompatibility.
 - PR #4's standalone audio branch passed its pull-request CI run #568 (`51807049700`): Ruff clean; 276 passed, 1 skipped. Its branch is based on `main`, so the audio functionality has been ported into PR #5 rather than merging the divergent branch wholesale.
