@@ -1,9 +1,8 @@
 from io import BytesIO
 from types import SimpleNamespace
 
-from PIL import Image
-
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from storyrig.api.app import app
 from storyrig.core.director_provider import ChatGPTWebDirectorProvider
