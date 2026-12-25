@@ -118,7 +118,10 @@ def test_studio_timeline_protects_multi_clip_projects_from_flattening():
     assert "Multi-clip · " in html
     assert "timelinePayload(){if(studioMultiClipTimeline)" in html
     assert "Saving is disabled because this project contains multiple clips" not in html
-    assert "studioMultiClipUnsupported?('Multi-clip · '+(studioMultiClipTimeline?.clips.length||0)+' clips · editable')" in html
+    assert (
+        "studioMultiClipUnsupported?('Multi-clip · '+(studioMultiClipTimeline?.clips.length||0)"
+        "+' clips · editable')" in html
+    )
 
 
 def test_studio_timeline_supports_interpolated_clip_trimming():
