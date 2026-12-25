@@ -200,3 +200,27 @@ def test_studio_multi_clip_overview_visualizes_crossfade_spans():
     assert "transition.from_clip_id+' → '+transition.to_clip_id" in html
     assert "transition.start_seconds/duration*100" in html
     assert "setAttribute('aria-label','Timeline crossfades')" in html
+
+
+
+def test_studio_multi_clip_editor_can_edit_placement_and_blend_without_flattening():
+    html = studio_page().body.decode()
+    assert 'id="timelineMultiClipControls"' in html
+    assert 'id="timelineMultiClipSelect"' in html
+    assert 'id="timelineMultiClipStart"' in html
+    assert 'id="timelineMultiClipSpeed"' in html
+    assert 'id="timelineMultiClipWeight"' in html
+    assert 'id="timelineMultiClipMode"' in html
+    assert "function applyMultiClipChanges()" in html
+    assert "studioMultiClipTimeline=studioMultiClipUnsupported?JSON.parse(JSON.stringify(data.timeline)):null" in html
+    assert "timeline.transitions||[]" in html
+    assert "This edit would invalidate an existing crossfade." in html
+    assert "if(studioMultiClipTimeline){return {...JSON.parse(JSON.stringify(studioMultiClipTimeline))" in html
+    assert "$('timelineSave').disabled=s.p.status==='approved'" in html
+
+
+def test_studio_multi_clip_edits_are_undoable_and_redoable():
+    html = studio_page().body.decode()
+    assert "multiClipTimeline:studioMultiClipTimeline?JSON.parse(JSON.stringify(studioMultiClipTimeline)):null" in html
+    assert "studioMultiClipTimeline=snapshot.multiClipTimeline?JSON.parse(JSON.stringify(snapshot.multiClipTimeline)):null" in html
+    assert "captureTimelineEdit();clip.start_seconds=start;clip.speed=speed;clip.weight=weight;clip.mode=mode" in html
