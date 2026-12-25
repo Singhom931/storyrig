@@ -822,9 +822,15 @@ def get_director_project_audio_preview(story_id: str, file: str) -> FileResponse
         raise HTTPException(status_code=404, detail="Saved audio file was not found.")
     if audio_path.stat().st_size > 100 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="Audio file exceeds the 100 MiB preview limit.")
+    # Keep WAV responses consistent across Windows and POSIX mimetypes databases.
+    media_type = (
+        "audio/wav"
+        if audio_path.suffix.lower() == ".wav"
+        else mimetypes.guess_type(audio_path.name)[0] or "application/octet-stream"
+    )
     return FileResponse(
         audio_path,
-        media_type=mimetypes.guess_type(audio_path.name)[0] or "application/octet-stream",
+        media_type=media_type,
         headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
     )
 

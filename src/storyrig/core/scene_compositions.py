@@ -4,10 +4,11 @@ import json
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from storyrig.core.compat import UTC
 from storyrig.core.director_store import (
     DirectorDraftConflict,
     DirectorDraftNotFound,

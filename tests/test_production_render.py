@@ -12,6 +12,17 @@ from storyrig.render.production import build_production_render_requests
 from storyrig.render.scene_svg import ScenePreviewRequest
 
 
+def _create_symlink_or_skip(link, target):
+    try:
+        link.symlink_to(target)
+    except OSError as exc:
+        if getattr(exc, "winerror", None) == 1314:
+            pytest.skip(
+                "Windows symlink creation requires Developer Mode or elevated privileges."
+            )
+        raise
+
+
 def make_manifest():
     draft = StoryDraft(
         story_id="render_short",
@@ -286,7 +297,7 @@ def test_production_export_rejects_audio_path_escape_before_rendering(
     audio_root.mkdir()
     outside = tmp_path / "outside.wav"
     outside.write_bytes(b"audio")
-    (audio_root / "escape.wav").symlink_to(outside)
+    _create_symlink_or_skip(audio_root / "escape.wav", outside)
 
     with pytest.raises(ValueError, match="missing or outside STORYRIG_AUDIO_ROOT"):
         export_production_video(

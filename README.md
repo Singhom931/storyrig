@@ -55,6 +55,37 @@ Example production job body:
 
 Store audio files under the configured audio root. This milestone provides local-file mixing and per-cue local WAV speech generation. Installed eSpeak NG voices are discoverable through `GET /api/v1/dialogue/voices`; generated cue audio can be streamed for preview through `GET /api/v1/director/projects/{story_id}/dialogue/cues/{cue_id}/audio`. Studio now includes a project dialogue editor for timed cues, speaker IDs, installed voice selection, per-cue synthesis, saved-audio playback, and immutable dialogue revision restore. Asynchronous batch synthesis, per-scene audio editing, and ducking/side-chain controls remain future work.
 
+### Use your ChatGPT web account for story generation (guided setup)
+
+StoryRig includes a guided terminal wizard, so you do not need to set environment variables manually. This connects your existing ChatGPT web account; it does not use an OpenAI API key. This is an unofficial consumer-web integration, not the official OpenAI API, and its behavior may change.
+
+Install StoryRig with its development tools once:
+
+```powershell
+python -m pip install -e ".[dev]"
+```
+
+Then run:
+
+```powershell
+storyrig ai setup
+```
+
+The wizard checks Node.js 24+ and `curl`, offers to install the optional ChatGPT connector, opens the interactive ChatGPT login, verifies the saved session, and asks for the model and reasoning-effort preferences. It stores non-secret settings in `.storyrig/config.json` and the reusable session in `.storyrig/chatgpt_auth.json`; both are local and git-ignored.
+
+Useful commands:
+
+```powershell
+storyrig ai status       # Check the saved ChatGPT connection
+storyrig ai setup        # Reconnect or change model/reasoning preferences
+storyrig ai disconnect  # Confirm before removing local settings and session
+storyrig run             # Start the API and browser Studio
+```
+
+Open the Studio at http://127.0.0.1:4310/studio. The ChatGPT provider currently powers `POST /api/v1/director/drafts/generate`; StoryRig validates the returned JSON against its Pydantic contract and leaves each draft pending human approval. A timeout can leave the remote send outcome uncertain, so StoryRig never automatically retries it; inspect the ChatGPT conversation before submitting again.
+
+The adapter requires Python 3.10+, Node.js 24+, `curl`, and an authenticated ChatGPT account. Keep the auth file private; never commit, share, or attach it to bug reports. To use the existing OpenAI-compatible/local provider instead, remove the ChatGPT setup with `storyrig ai disconnect` and configure the existing `STORYRIG_LLM_*` environment variables.
+
 ### Dialogue and text-to-speech
 
 Dialogue tracks are versioned in the director database, with immutable revision history and an approval lock. Approved production MP4 jobs automatically mix cues that already reference generated audio files at their story-relative start offsets.

@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from storyrig import __version__
+from storyrig.api.ai import router as ai_router
 from storyrig.api.dialogue_jobs import recover_and_schedule_dialogue_jobs
 from storyrig.api.dialogue_jobs import router as dialogue_jobs_router
 from storyrig.api.render_jobs import (
@@ -39,6 +40,7 @@ app = FastAPI(
 app.include_router(router)
 app.include_router(render_jobs_router)
 app.include_router(dialogue_jobs_router)
+app.include_router(ai_router)
 
 
 @app.get("/health", tags=["system"])
