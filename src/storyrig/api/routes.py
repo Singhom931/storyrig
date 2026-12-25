@@ -7,7 +7,7 @@ import uuid
 import wave
 from html import escape
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Callable
 
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse
@@ -937,7 +937,10 @@ def synthesize_director_dialogue_cue(
     tags=["director", "dialogue"],
 )
 def synthesize_director_dialogue_batch(
-    story_id: str, request: DialogueBatchSynthesisRequest
+    story_id: str,
+    request: DialogueBatchSynthesisRequest,
+    *,
+    progress_callback: Callable[[int, int], None] | None = None,
 ) -> dict[str, object]:
     """Synthesize up to 25 unsynthesized cues, saving each as its own revision."""
     store = _dialogue_store()
@@ -972,6 +975,14 @@ def synthesize_director_dialogue_batch(
         audio_root = Path(os.environ.get("STORYRIG_AUDIO_ROOT", ".storyrig/audio")).resolve()
         results: list[dict[str, object]] = []
         version = request.expected_version
+        total_candidates = max(1, len(candidates))
+        completed_candidates = 0
+        if progress_callback is not None:
+            progress_callback(0, total_candidates)
+        if not candidates:
+            completed_candidates = 1
+            if progress_callback is not None:
+                progress_callback(completed_candidates, total_candidates)
         for cue in candidates:
             speaker = next(
                 (item for item in track.speakers if item.id == cue.speaker_id), None
@@ -983,6 +994,9 @@ def synthesize_director_dialogue_batch(
                 results.append(
                     {"cue_id": cue.id, "status": "skipped", "reason": "missing_voice"}
                 )
+                completed_candidates += 1
+                if progress_callback is not None:
+                    progress_callback(completed_candidates, total_candidates)
                 continue
             speaking_rate = (
                 request.speaking_rate
@@ -1061,6 +1075,9 @@ def synthesize_director_dialogue_batch(
                 raise HTTPException(status_code=409, detail=str(exc)) from exc
             except (ValueError, OSError, wave.Error, EOFError, RuntimeError) as exc:
                 results.append({"cue_id": cue.id, "status": "failed", "reason": str(exc)})
+            completed_candidates += 1
+            if progress_callback is not None:
+                progress_callback(completed_candidates, total_candidates)
         return {
             "track": track.model_dump(mode="json"),
             "version": version,
