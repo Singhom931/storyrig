@@ -301,6 +301,31 @@ class DirectorDraftStore:
             ).fetchall()
             return [self._record(row) for row in rows]
 
+    def count(self, *, status: str | None = None, query: str | None = None) -> int:
+        if status not in (None, "pending_approval", "approved"):
+            raise DirectorStoreError("Status must be pending_approval or approved.")
+        normalized_query = (query or "").strip()
+        if len(normalized_query) > 120:
+            raise DirectorStoreError("Search query must be 120 characters or fewer.")
+        clauses: list[str] = []
+        parameters: list[Any] = []
+        if status is not None:
+            clauses.append("status = ?")
+            parameters.append(status)
+        if normalized_query:
+            clauses.append(
+                "(instr(lower(story_id), lower(?)) > 0 "
+                "OR instr(lower(brief_json), lower(?)) > 0 "
+                "OR instr(lower(draft_json), lower(?)) > 0)"
+            )
+            parameters.extend([normalized_query, normalized_query, normalized_query])
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        with self._connection() as connection:
+            row = connection.execute(
+                f"SELECT COUNT(*) AS total FROM director_drafts {where}", parameters
+            ).fetchone()
+            return int(row["total"])
+
     def update(
         self,
         story_id: str,
