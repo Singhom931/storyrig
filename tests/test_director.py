@@ -621,6 +621,11 @@ def test_storyrig_studio_page_serves_project_workspace():
     assert "sceneIKX" in response.text
     assert "sceneIKY" in response.text
     assert "function setIKTarget" in response.text
+    assert "timelineDuration" in response.text
+    assert "timelineTime" in response.text
+    assert "timelineKeyframe" in response.text
+    assert "function recordTimelineKeyframe" in response.text
+    assert "/api/v1/scenes/frame" in response.text
     assert response.headers["x-content-type-options"] == "nosniff"
     assert "frame-ancestors 'none'" in response.headers["content-security-policy"]
 
