@@ -163,7 +163,7 @@ def test_ai_image_generation_requires_provider_configuration(monkeypatch):
 def test_ai_generate_accepts_markdown_fenced_json(monkeypatch):
     install_provider(
         monkeypatch,
-        FakeClient('Here is the result:\\n```json\\n{"title":"A small adventure"}\\n```'),
+        FakeClient('Here is the result:\n```json\n{"title":"A small adventure"}\n```'),
     )
     response = TestClient(app).post(
         "/api/v1/ai/generate",
