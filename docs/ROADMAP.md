@@ -22,7 +22,8 @@
 - [x] Socket-relative prop attachment transforms
 - [x] SVG prop geometry and grip-driven finger preview strokes
 - [x] Reusable outfit and material definitions with SVG rendering
-- [ ] IK constraints for elbows and knees
+- [x] Deterministic two-bone IK solver with reach clamping and bend-direction control
+- [x] Rig-pose integration for parent-child limb chains (usable for elbows and knees)
 - [ ] Timeline events and clip transitions
 
 ## M2 — World and asset pipeline
