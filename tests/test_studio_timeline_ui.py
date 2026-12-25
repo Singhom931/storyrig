@@ -365,3 +365,13 @@ def test_studio_dialogue_selection_refreshes_timeline_and_rejects_full_track_new
     assert "no generated audio yet.';renderDialogueCues()}" in html
     assert "if(start>=dialogueTrack.duration_seconds)" in html
     assert "The dialogue timeline is full. Increase its duration before adding another cue." in html
+
+
+def test_studio_exposes_batch_dialogue_synthesis_for_missing_cues():
+    html = studio_page().body.decode()
+    assert 'id="dialogueBatchSynthesize"' in html
+    assert "async function synthesizeDialogueBatch()" in html
+    assert "/synthesize-batch" in html
+    assert "Synthesizing up to 25 missing dialogue cues" in html
+    assert "data.synthesized_count" in html
+    assert "data.failed_count" in html
