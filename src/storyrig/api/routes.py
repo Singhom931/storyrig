@@ -107,6 +107,14 @@ class DialogueCueSynthesisRequest(BaseModel):
     synthesized_by: str = Field(min_length=1, max_length=120)
 
 
+class DialogueBatchSynthesisRequest(BaseModel):
+    expected_version: int = Field(ge=0)
+    cue_ids: list[str] | None = Field(default=None, max_length=25)
+    voice_id: str | None = Field(default=None, min_length=1, max_length=128)
+    speaking_rate: float = Field(default=1.0, ge=0.5, le=2.0)
+    synthesized_by: str = Field(min_length=1, max_length=120)
+
+
 def _require_director_approval_key(
     approval_key: Annotated[str | None, Header(alias="X-StoryRig-Approval-Key")] = None,
 ) -> None:
@@ -909,6 +917,130 @@ def synthesize_director_dialogue_cue(
     except DirectorStoreError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except (ValueError, OSError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@router.post(
+    "/director/projects/{story_id}/dialogue/synthesize-batch",
+    tags=["director", "dialogue"],
+)
+def synthesize_director_dialogue_batch(
+    story_id: str, request: DialogueBatchSynthesisRequest
+) -> dict[str, object]:
+    """Synthesize up to 25 unsynthesized cues, saving each as its own revision."""
+    store = _dialogue_store()
+    try:
+        current = store.get(story_id)
+        if current["version"] != request.expected_version:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Stale dialogue version; current version is {current['version']}.",
+            )
+        if current["track"] is None:
+            raise HTTPException(status_code=409, detail="Save a dialogue track before batch synthesis.")
+        track = DialogueTrack.model_validate(current["track"])
+        if request.cue_ids is not None:
+            if len(set(request.cue_ids)) != len(request.cue_ids):
+                raise HTTPException(status_code=422, detail="cue_ids must not contain duplicates.")
+            missing = sorted(set(request.cue_ids) - {cue.id for cue in track.cues})
+            if missing:
+                raise HTTPException(status_code=404, detail={"missing_cue_ids": missing})
+            candidates = [cue for cue in track.cues if cue.id in set(request.cue_ids)]
+        else:
+            candidates = [cue for cue in track.cues if not cue.audio_file][:25]
+        candidates = [cue for cue in candidates if not cue.audio_file]
+        provider = create_speech_provider_from_env()
+        audio_root = Path(os.environ.get("STORYRIG_AUDIO_ROOT", ".storyrig/audio")).resolve()
+        results: list[dict[str, object]] = []
+        version = request.expected_version
+        for cue in candidates:
+            voice_id = request.voice_id or cue.voice_id
+            if not voice_id:
+                results.append({"cue_id": cue.id, "status": "skipped", "reason": "missing_voice"})
+                continue
+            try:
+                audio_bytes = provider.synthesize(
+                    SpeechSynthesisRequest(
+                        text=cue.text, voice_id=voice_id, speaking_rate=request.speaking_rate
+                    )
+                )
+                with wave.open(io.BytesIO(audio_bytes), "rb") as audio_file:
+                    frames, sample_rate = audio_file.getnframes(), audio_file.getframerate()
+                    if frames <= 0 or sample_rate <= 0:
+                        raise ValueError("Generated WAV must contain audio frames.")
+                    duration = frames / sample_rate
+                if duration > cue.end_seconds - cue.start_seconds:
+                    raise ValueError(
+                        "Generated speech is longer than the cue window; extend end_seconds and retry."
+                    )
+                relative_path = Path("dialogue") / f"{uuid.uuid4().hex}.wav"
+                destination = audio_root / relative_path
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                if audio_root not in destination.parent.resolve().parents:
+                    raise ValueError("Dialogue audio directory resolves outside STORYRIG_AUDIO_ROOT.")
+                temporary_path = None
+                try:
+                    with tempfile.NamedTemporaryFile(
+                        mode="wb", dir=destination.parent, prefix=".speech-",
+                        suffix=".tmp", delete=False,
+                    ) as temporary:
+                        temporary.write(audio_bytes)
+                        temporary.flush()
+                        os.fsync(temporary.fileno())
+                        temporary_path = Path(temporary.name)
+                    os.replace(temporary_path, destination)
+                    updated_cues = [
+                        item.model_copy(update={
+                            "voice_id": voice_id, "audio_file": relative_path.as_posix()
+                        }) if item.id == cue.id else item
+                        for item in track.cues
+                    ]
+                    updated_track = DialogueTrack.model_validate(
+                        track.model_copy(update={"cues": updated_cues}).model_dump(mode="python")
+                    )
+                    saved = store.save(
+                        story_id, updated_track, expected_version=version,
+                        actor=request.synthesized_by,
+                    )
+                except DirectorDraftConflict:
+                    if temporary_path is not None:
+                        temporary_path.unlink(missing_ok=True)
+                    destination.unlink(missing_ok=True)
+                    raise
+                except Exception:
+                    if temporary_path is not None:
+                        temporary_path.unlink(missing_ok=True)
+                    destination.unlink(missing_ok=True)
+                    raise
+                track = DialogueTrack.model_validate(saved["track"])
+                version = saved["version"]
+                results.append({
+                    "cue_id": cue.id, "status": "synthesized",
+                    "audio_file": relative_path.as_posix(),
+                    "audio_duration_seconds": duration, "version": version,
+                })
+            except DirectorDraftConflict as exc:
+                raise HTTPException(status_code=409, detail=str(exc)) from exc
+            except (ValueError, OSError, wave.Error, EOFError, RuntimeError) as exc:
+                results.append({"cue_id": cue.id, "status": "failed", "reason": str(exc)})
+        return {
+            "track": track.model_dump(mode="json"),
+            "version": version,
+            "results": results,
+            "synthesized_count": sum(item["status"] == "synthesized" for item in results),
+            "failed_count": sum(item["status"] == "failed" for item in results),
+            "skipped_count": sum(item["status"] == "skipped" for item in results),
+            "remaining_unsynthesized": sum(not cue.audio_file for cue in track.cues),
+        }
+    except HTTPException:
+        raise
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DirectorDraftConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except DirectorStoreError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
