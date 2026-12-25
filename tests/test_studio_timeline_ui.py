@@ -152,3 +152,16 @@ def test_studio_persists_scene_compositions_and_renders_approved_production():
     assert "story_id:s.p.story_id" in html
     assert "/api/v1/render-jobs/production" in html
     assert "Download production MP4" in html
+
+
+def test_studio_supports_independent_project_scene_compositions():
+    html = studio_page().body.decode()
+    assert 'id="projectSceneSelect"' in html
+    assert 'id="projectSceneStatus"' in html
+    assert "let sceneCompositionVersion=0,savedSceneRequests={},selectedProjectSceneId=null" in html
+    assert "async function selectProjectScene(sceneId)" in html
+    assert "async function resetSelectedProjectScene()" in html
+    assert "savedSceneRequests[selectedProjectSceneId]={...readScene(),id:selectedProjectSceneId}" in html
+    assert "const composition=savedSceneRequests[item.scene_id]||await starterForProjectScene(item)" in html
+    assert "$('projectSceneSelect').onchange=e=>selectProjectScene(e.target.value)" in html
+    assert "$('sceneReset').onclick=resetSelectedProjectScene" in html
