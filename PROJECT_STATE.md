@@ -13,7 +13,7 @@ Last updated: 2026-12-25
 - PR #2 is open and intentionally unmerged: https://github.com/Singhom931/storyrig/pull/2
 - Character rig, animation, timeline, multi-character scene composition, SVG sequence rendering, world schemas, raster asset import, and weighted IK constraints with pole vectors are implemented on the feature branch.
 - The asset API supports multipart upload, list/search, metadata retrieval, thumbnail serving, and original-file download. Scene schemas accept asset references for characters, outfits, materials, props, and image environment shapes; scene APIs validate all referenced IDs against the registry.
-- Latest verified green baseline before asynchronous render API integration: 2a6bb913292fb87e23f721a26fba895af0c7a687 (Actions run 51750071267 passed). Asynchronous job API, worker, and progress callbacks are now implemented; latest CI is running on the newer commits.
+- Latest verified commit: 5241b8b3317e504f67bd5a9b0932f8c8feb9b583. GitHub Actions run #122 (51750501166) passed install, Ruff, and pytest, including asynchronous render-job API coverage.
 
 ## Completed on the current branch
 - Typed character, scene, and world models with cross-reference and quest-cycle validation.
