@@ -175,3 +175,13 @@ class ProjectTimelineUpdateRequest(BaseModel):
     timeline: AnimationTimeline
     expected_version: Annotated[int, Field(ge=0)]
     updated_by: str = Field(min_length=1, max_length=120)
+
+
+class ProjectTimelineRestoreRequest(BaseModel):
+    """Restore an immutable timeline revision as a new current version."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    source_version: Annotated[int, Field(ge=1)]
+    expected_version: Annotated[int, Field(ge=1)]
+    restored_by: str = Field(min_length=1, max_length=120)
