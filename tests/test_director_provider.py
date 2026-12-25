@@ -1,9 +1,12 @@
 import json
+import sys
+from types import SimpleNamespace
 
 import pytest
 
 from storyrig.core.director import StoryBrief, StoryDraft
 from storyrig.core.director_provider import (
+    ChatGPTWebDirectorProvider,
     OpenAICompatibleDirectorProvider,
     create_director_provider_from_env,
 )
@@ -170,3 +173,99 @@ def test_provider_schema_normalization_marks_all_fields_required():
         if "properties" in definition:
             assert set(definition["required"]) == set(definition["properties"])
             assert definition["additionalProperties"] is False
+
+
+def test_chatgpt_web_provider_uses_authenticated_client_and_parses_json(monkeypatch):
+    captured = {}
+
+    class FakeClient:
+        def __init__(self, auth_file):
+            captured["auth_file"] = str(auth_file)
+
+        def send(self, prompt, *, model, reasoning_effort):
+            captured["prompt"] = prompt
+            captured["model"] = model
+            captured["reasoning_effort"] = reasoning_effort
+            return SimpleNamespace(text='{"story_id":"demo","scenes":[]}')
+
+    monkeypatch.setitem(
+        sys.modules,
+        "chatgpt_web_adapter",
+        SimpleNamespace(BrowserlessHTTPClient=FakeClient),
+    )
+    provider = ChatGPTWebDirectorProvider(
+        auth_file=".storyrig/chatgpt_auth.json",
+        model="gpt-6",
+        reasoning_effort="high",
+    )
+    result = provider.generate(
+        make_brief(),
+        output_schema={
+            "type": "object",
+            "properties": {"story_id": {"type": "string"}},
+        },
+    )
+
+    assert result == {"story_id": "demo", "scenes": []}
+    assert captured["auth_file"] == ".storyrig/chatgpt_auth.json"
+    assert captured["model"] == "gpt-6"
+    assert captured["reasoning_effort"] == "high"
+    assert "JSON Schema:" in captured["prompt"]
+    assert "Story brief:" in captured["prompt"]
+
+
+def test_chatgpt_web_provider_does_not_retry_uncertain_sends(monkeypatch):
+    calls = []
+
+    class FakeClient:
+        def __init__(self, auth_file):
+            pass
+
+        def send(self, *_args, **_kwargs):
+            calls.append("send")
+            raise TimeoutError("uncertain remote outcome")
+
+    monkeypatch.setitem(
+        sys.modules,
+        "chatgpt_web_adapter",
+        SimpleNamespace(BrowserlessHTTPClient=FakeClient),
+    )
+    provider = ChatGPTWebDirectorProvider(auth_file="auth.json")
+
+    with pytest.raises(RuntimeError, match="inspect the ChatGPT conversation"):
+        provider.generate(make_brief(), output_schema={})
+
+    assert calls == ["send"]
+
+
+def test_chatgpt_web_provider_factory_uses_local_auth_file(monkeypatch):
+    captured = {}
+
+    class FakeClient:
+        def __init__(self, auth_file):
+            captured["auth_file"] = str(auth_file)
+
+    monkeypatch.setitem(
+        sys.modules,
+        "chatgpt_web_adapter",
+        SimpleNamespace(BrowserlessHTTPClient=FakeClient),
+    )
+    monkeypatch.setenv("STORYRIG_LLM_PROVIDER", "chatgpt-web")
+    monkeypatch.delenv("STORYRIG_LLM_MODEL", raising=False)
+    monkeypatch.delenv("STORYRIG_CHATGPT_AUTH_FILE", raising=False)
+    monkeypatch.delenv("STORYRIG_CHATGPT_REASONING_EFFORT", raising=False)
+
+    provider = create_director_provider_from_env()
+
+    assert isinstance(provider, ChatGPTWebDirectorProvider)
+    assert provider.model == "gpt-6"
+    assert provider.reasoning_effort == "high"
+    assert captured["auth_file"] == ".storyrig/chatgpt_auth.json"
+
+
+def test_chatgpt_web_provider_rejects_invalid_reasoning_effort(monkeypatch):
+    with pytest.raises(ValueError, match="reasoning effort"):
+        ChatGPTWebDirectorProvider(
+            auth_file="auth.json",
+            reasoning_effort="maximum",
+        )
