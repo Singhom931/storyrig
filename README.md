@@ -55,6 +55,36 @@ Example production job body:
 
 Store audio files under the configured audio root. This milestone provides local-file mixing and per-cue local WAV speech generation. Installed eSpeak NG voices are discoverable through `GET /api/v1/dialogue/voices`; generated cue audio can be streamed for preview through `GET /api/v1/director/projects/{story_id}/dialogue/cues/{cue_id}/audio`. Studio now includes a project dialogue editor for timed cues, speaker IDs, installed voice selection, per-cue synthesis, saved-audio playback, and immutable dialogue revision restore. Asynchronous batch synthesis, per-scene audio editing, and ducking/side-chain controls remain future work.
 
+### Use your ChatGPT web account for story generation (optional)
+
+StoryRig can use your signed-in ChatGPT account for the autonomous story-director generation endpoint, without an OpenAI API key. This is an unofficial integration with the consumer ChatGPT web product, **not** the official OpenAI API; it relies on private web behavior that can change and may be subject to account/product restrictions. It is opt-in and does not replace the existing OpenAI-compatible provider or local Ollama setup.
+
+Install the optional integration (Python 3.10+):
+
+```powershell
+python -m pip install -e ".[chatgpt-web]"
+```
+
+The adapter requires Node.js 24+, `curl`, and a signed-in ChatGPT account. Create the local session file interactively:
+
+```powershell
+chatgpt-web-adapter auth login --auth-file .storyrig/chatgpt_auth.json
+chatgpt-web-adapter auth status --auth-file .storyrig/chatgpt_auth.json
+```
+
+Then configure StoryRig before starting the API:
+
+```powershell
+$env:STORYRIG_LLM_PROVIDER = "chatgpt-web"
+$env:STORYRIG_LLM_MODEL = "gpt-6"
+$env:STORYRIG_CHATGPT_REASONING_EFFORT = "high"
+uvicorn storyrig.api.app:app --reload --port 4310
+```
+
+The auth file is stored under `.storyrig/`, which is git-ignored. Never commit or share it. The integration currently powers `POST /api/v1/director/drafts/generate`; it asks ChatGPT for a JSON draft, then StoryRig validates it against its own Pydantic contract and keeps it pending human approval. It does not give the model authority to approve or render a project. A request timeout can leave the remote send outcome uncertain, so StoryRig intentionally does not automatically retry it; inspect the ChatGPT conversation before submitting again.
+
+To return to the default OpenAI-compatible/local provider, set `STORYRIG_LLM_PROVIDER=openai-compatible` and configure the existing `STORYRIG_LLM_MODEL`, `STORYRIG_LLM_BASE_URL`, and optional `STORYRIG_LLM_API_KEY` settings.
+
 ### Dialogue and text-to-speech
 
 Dialogue tracks are versioned in the director database, with immutable revision history and an approval lock. Approved production MP4 jobs automatically mix cues that already reference generated audio files at their story-relative start offsets.
