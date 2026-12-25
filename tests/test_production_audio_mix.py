@@ -1,5 +1,5 @@
-from fastapi.testclient import TestClient
 import pytest
+from fastapi.testclient import TestClient
 
 from storyrig.api.app import app
 from storyrig.core.director import DirectorSceneDraft, StoryBrief, StoryDraft
