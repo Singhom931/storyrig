@@ -4,7 +4,6 @@
 
 from fastapi.responses import HTMLResponse
 
-
 HTML = r"""<!doctype html>
 <html lang="en">
 <head>
