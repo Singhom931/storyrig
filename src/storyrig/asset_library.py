@@ -37,7 +37,17 @@ button{background:#3978c8;border:0;font-weight:700;cursor:pointer;margin-top:14p
 <label for="license">License name</label><input id="license" required value="User-provided">
 <label for="attribution">Attribution / notes</label><input id="attribution" placeholder="Optional attribution">
 <button id="uploadButton" type="submit">Import asset</button>
-</form><p id="status" role="status" aria-live="polite"></p></section>
+</form>
+<hr style="border:0;border-top:1px solid #304158;margin:22px 0">
+<h2>Generate with AI</h2>
+<p class="muted">Create a new image and add it directly to this library. Requires image-provider configuration.</p>
+<form id="generateForm">
+<label for="imagePrompt">Describe the image</label><textarea id="imagePrompt" rows="5" maxlength="4000" required placeholder="A hand-painted fantasy forest village at blue hour, wide establishing shot…"></textarea>
+<label for="generatedName">Asset name (optional)</label><input id="generatedName" maxlength="160" placeholder="Forest village">
+<label for="generatedTags">Tags (comma separated)</label><input id="generatedTags" placeholder="background, fantasy, village">
+<button id="generateButton" type="submit">Generate image</button>
+</form>
+<p id="status" role="status" aria-live="polite"></p></section>
 <section><div class="toolbar"><input id="search" placeholder="Search assets by name or ID"><button id="refresh" class="secondary" type="button">Refresh</button></div>
 <div id="count" class="muted" style="margin:12px 0"></div><div id="assets" class="grid"></div></section>
 </div></main>
@@ -74,6 +84,19 @@ $('uploadForm').addEventListener('submit',async event=>{
   if(!response.ok)throw new Error(typeof data.detail==='string'?data.detail:JSON.stringify(data.detail||data));
   showStatus('Imported '+data.name+' ('+data.id+').');$('uploadForm').reset();$('license').value='User-provided';await loadAssets();
  }catch(error){showStatus(error.message,true)}finally{button.disabled=false;button.textContent='Import asset'}
+});
+$('generateForm').addEventListener('submit',async event=>{
+ event.preventDefault();const button=$('generateButton');button.disabled=true;button.textContent='Generating…';
+ showStatus('Sending image prompt to the configured provider. This can take a few minutes; do not resubmit while it runs.');
+ try{
+  const response=await fetch('/api/v1/ai/images/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+   prompt:$('imagePrompt').value,name:$('generatedName').value||null,
+   tags:$('generatedTags').value.split(',').map(tag=>tag.trim()).filter(Boolean)
+  })});
+  const data=await response.json();
+  if(!response.ok)throw new Error(typeof data.detail==='string'?data.detail:JSON.stringify(data.detail||data));
+  showStatus('Generated and saved '+data.name+' ('+data.id+').');$('generateForm').reset();await loadAssets();
+ }catch(error){showStatus(error.message,true)}finally{button.disabled=false;button.textContent='Generate image'}
 });
 $('refresh').addEventListener('click',loadAssets);
 let searchTimer; $('search').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(loadAssets,220)});
