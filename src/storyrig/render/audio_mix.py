@@ -5,6 +5,25 @@ from collections.abc import Sequence
 from storyrig.render.scene_svg import AudioTrack
 
 
+def _volume_filter(track: AudioTrack) -> str:
+    """Return a bounded FFmpeg volume filter, including linear automation."""
+    if not track.volume_automation:
+        return f"volume={track.volume:.4f}"
+    frames = track.volume_automation
+    expression = f"{frames[-1].value:.4f}"
+    for left, right in reversed(list(zip(frames, frames[1:]))):
+        start = left.time_seconds
+        end = right.time_seconds
+        delta = right.value - left.value
+        segment = (
+            f"{left.value:.4f}+({delta:.4f})*(t-{start:.4f})/"
+            f"{end - start:.4f}"
+        )
+        expression = f"if(lt(t\\,{end:.4f})\\,{segment}\\,{expression})"
+    expression = f"if(lt(t\\,{frames[0].time_seconds:.4f})\\,{frames[0].value:.4f}\\,{expression})"
+    return f"volume='{track.volume:.4f}*({expression})':eval=frame"
+
+
 def build_audio_filter_graph(
     tracks: Sequence[AudioTrack], *, first_input_index: int = 1
 ) -> str:
@@ -22,7 +41,7 @@ def build_audio_filter_graph(
             delay_ms = round(track.start_seconds * 1000)
             filters.append(
                 f"[{index}:a]adelay={delay_ms}:all=1,"
-                f"volume={track.volume:.4f}[{label}]"
+                f"{_volume_filter(track)}[{label}]"
             )
             labels.append(f"[{label}]")
         filters.append(
@@ -41,7 +60,7 @@ def build_audio_filter_graph(
         delay_ms = round(track.start_seconds * 1000)
         filters.append(
             f"[{input_index}:a]adelay={delay_ms}:all=1,"
-            f"volume={track.volume:.4f}[{base_label}]"
+            f"{_volume_filter(track)}[{base_label}]"
         )
         if track.role == "dialogue":
             final_label = f"dialogue{offset}"

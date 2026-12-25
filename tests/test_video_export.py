@@ -463,3 +463,73 @@ def test_audio_filter_graph_splits_dialogue_sidechain_for_multiple_music_tracks(
     assert "[sidechain]asplit=2[sidechain0][sidechain1]" in graph
     assert "[track0][sidechain0]sidechaincompress=" in graph
     assert "[track1][sidechain1]sidechaincompress=" in graph
+
+
+def test_audio_track_volume_automation_is_bounded_and_ordered():
+    from pydantic import ValidationError
+
+    from storyrig.render.scene_svg import AudioVolumeKeyframe
+
+    track = AudioTrack(
+        file="music.wav",
+        volume=0.8,
+        volume_automation=[
+            AudioVolumeKeyframe(time_seconds=0, value=0.2),
+            AudioVolumeKeyframe(time_seconds=4, value=1.0),
+            AudioVolumeKeyframe(time_seconds=8, value=0.4),
+        ],
+    )
+    assert [frame.time_seconds for frame in track.volume_automation] == [0, 4, 8]
+    with pytest.raises(ValidationError):
+        AudioVolumeKeyframe(time_seconds=-1, value=1)
+    with pytest.raises(ValidationError):
+        AudioVolumeKeyframe(time_seconds=1, value=2.1)
+    with pytest.raises(ValidationError, match="strictly increasing"):
+        AudioTrack(
+            file="music.wav",
+            volume_automation=[
+                AudioVolumeKeyframe(time_seconds=2, value=0.5),
+                AudioVolumeKeyframe(time_seconds=2, value=1.0),
+            ],
+        )
+    with pytest.raises(ValidationError):
+        AudioTrack(
+            file="music.wav",
+            volume_automation=[
+                AudioVolumeKeyframe(time_seconds=index, value=1)
+                for index in range(65)
+            ],
+        )
+
+
+def test_audio_filter_graph_applies_linear_volume_automation():
+    from storyrig.render.audio_mix import build_audio_filter_graph
+    from storyrig.render.scene_svg import AudioVolumeKeyframe
+
+    graph = build_audio_filter_graph(
+        [
+            AudioTrack(
+                file="music.wav",
+                volume=0.75,
+                volume_automation=[
+                    AudioVolumeKeyframe(time_seconds=0, value=0.25),
+                    AudioVolumeKeyframe(time_seconds=2, value=1.0),
+                    AudioVolumeKeyframe(time_seconds=5, value=0.5),
+                ],
+            )
+        ]
+    )
+    assert "volume='0.7500*(if(" in graph
+    assert "0.2500+(0.7500)*(t-0.0000)/2.0000" in graph
+    assert "if(lt(t\\,5.0000)" in graph
+    assert ":eval=frame[a0]" in graph
+
+
+def test_audio_filter_graph_keeps_static_volume_compatibility():
+    from storyrig.render.audio_mix import build_audio_filter_graph
+
+    graph = build_audio_filter_graph([AudioTrack(file="music.wav", volume=0.75)])
+    assert graph == (
+        "[1:a]adelay=0:all=1,volume=0.7500[a0];"
+        "[a0]amix=inputs=1:duration=longest:dropout_transition=0[aout]"
+    )

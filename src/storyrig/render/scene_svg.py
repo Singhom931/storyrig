@@ -184,19 +184,30 @@ class AudioDucking(BaseModel):
     release_ms: Annotated[float, Field(ge=10, le=10000)] = 250
 
 
+class AudioVolumeKeyframe(BaseModel):
+    """A linear volume multiplier at a track-relative time."""
+
+    time_seconds: Annotated[float, Field(ge=0, le=86_400)]
+    value: Annotated[float, Field(ge=0, le=2)]
+
+
 class AudioTrack(BaseModel):
     """A local audio file mixed into the final MP4 at a timeline offset."""
 
     file: str = Field(min_length=1, max_length=240)
     start_seconds: Annotated[float, Field(ge=0, le=86_400)] = 0
     volume: Annotated[float, Field(ge=0, le=2)] = 1
+    volume_automation: list[AudioVolumeKeyframe] = Field(default_factory=list, max_length=64)
     role: Literal["dialogue", "music", "effects"] = "effects"
     ducking: AudioDucking | None = None
 
     @model_validator(mode="after")
-    def validate_ducking_role(self) -> AudioTrack:
+    def validate_audio_settings(self) -> AudioTrack:
         if self.ducking is not None and self.role != "music":
             raise ValueError("Ducking settings are only valid for music tracks")
+        times = [frame.time_seconds for frame in self.volume_automation]
+        if any(right <= left for left, right in zip(times, times[1:])):
+            raise ValueError("Volume automation keyframe times must be strictly increasing")
         return self
 
     @field_validator("file")
