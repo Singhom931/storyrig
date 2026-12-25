@@ -240,7 +240,9 @@ def test_dialogue_batch_synthesis_rejects_stale_versions_and_duplicate_ids(
         assert duplicate.status_code == 422
 
 
-def test_dialogue_synthesis_uses_speaker_defaults_and_cue_overrides(tmp_path, monkeypatch):
+def test_dialogue_synthesis_uses_speaker_defaults_and_cue_overrides(
+    tmp_path, monkeypatch
+):
     class PresetProvider:
         def __init__(self):
             self.requests = []
@@ -267,11 +269,17 @@ def test_dialogue_synthesis_uses_speaker_defaults_and_cue_overrides(tmp_path, mo
                  "speaking_rate": 1.2}
             ],
             "cues": [
-                {"id": "line-1", "speaker_id": "courier", "text": "The lantern is fading.",
-                 "start_seconds": 1, "end_seconds": 4},
-                {"id": "line-2", "speaker_id": "courier", "text": "The lantern is fading.",
-                 "start_seconds": 5, "end_seconds": 8, "voice_id": "en-cue",
-                 "speaking_rate": 0.8},
+                {
+                    "id": "line-1", "speaker_id": "courier",
+                    "text": "The lantern is fading.",
+                    "start_seconds": 1, "end_seconds": 4,
+                },
+                {
+                    "id": "line-2", "speaker_id": "courier",
+                    "text": "The lantern is fading.",
+                    "start_seconds": 5, "end_seconds": 8, "voice_id": "en-cue",
+                    "speaking_rate": 0.8,
+                },
             ],
         }
         saved = client.put(
