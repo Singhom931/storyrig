@@ -14,13 +14,13 @@ Last updated: 2026-12-25
 - PR #3 (roadmap formatting), PR #4 (audio track mixing), and PR #5 (approved-story production manifests and multi-scene MP4 export) are open and intentionally unmerged.
 - The production branch includes deterministic approved-story manifests, scene-local timeline extraction, ordered render request planning, and multi-scene MP4 assembly.
 - Asynchronous render jobs accept a stored director project ID, verify approval, compile the authoritative production manifest, load persisted scene compositions, validate every scene and registered asset, then queue a multi-scene MP4 through the existing progress/cancellation/download lifecycle.
-- Studio now loads and saves versioned scene compositions with the director project, creates one composition entry per draft scene from the visual scene editor, and launches approved production MP4 jobs with progress polling and a download link.
+- Studio now loads and saves versioned scene compositions with the director project, provides a scene selector with independent per-scene layouts and reset-to-starter, and launches approved production MP4 jobs with progress polling and a download link.
 - Character rig, animation, timeline, multi-character scene composition, SVG sequence rendering, world schemas, raster asset import, and weighted IK constraints with pole vectors are implemented.
 - The asset API supports multipart upload, list/search, metadata retrieval, thumbnail serving, and original-file download. Scene schemas accept asset references for characters, outfits, materials, props, and image environment shapes; scene APIs validate all referenced IDs against the registry.
 - Cancellation, restart-recovery, artifact retention, periodic cleanup, and optional real-FFmpeg integration coverage are implemented. Earlier Actions runs passed the production planner and FFmpeg segment-assembly changes; the latest approval-gated production-job integration passed CI on commit 79bb6fb.
 
 ## Completed on the current branch
-- Studio-to-production workflow: persistent project scene compositions, optimistic versioning, project-aware load/save, approval-gated production render launch, job progress polling, and MP4 download link.
+- Studio-to-production workflow: persistent independently editable project scene compositions, scene selection and reset, optimistic versioning, approval-gated production render launch, job progress polling, and MP4 download link.
 - Typed character, scene, and world models with cross-reference and quest-cycle validation.
 - Motion catalog, deterministic motion clips, interpolation, looping, weighted blending, and override/additive animation layers.
 - Hierarchical character rigs, deterministic transforms, humanoid rig, attachment sockets, and SVG preview.
