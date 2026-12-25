@@ -48,6 +48,7 @@ Last updated: 2026-12-25
 - Expired artifacts are swept during startup and before new render submissions. Cleanup removes the artifact before deleting its completed job record, and skips paths outside the configured output root.
 - Downloads are reference-counted under a shared in-process lock. Cleanup cannot remove an artifact while one or more downloads are active; the protection supports concurrent downloads within the documented single-process worker model.
 - A lifespan-managed periodic retention sweeper runs every hour by default using `STORYRIG_RENDER_CLEANUP_INTERVAL_SECONDS`; set it to `0` to disable periodic sweeps. Cleanup runs off the event loop, logs failures, and is cancelled cleanly during application shutdown.
+- Added an optional real-FFmpeg integration test: it runs when FFmpeg with `libx264` is available and otherwise skips cleanly.
 
 ## Next tasks
 1. Add an optional integration test against a real FFmpeg binary in CI when the encoder is available.
