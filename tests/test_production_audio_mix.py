@@ -1,6 +1,17 @@
 import pytest
 from fastapi.testclient import TestClient
 
+def _create_symlink_or_skip(link, target):
+    try:
+        link.symlink_to(target)
+    except OSError as exc:
+        if getattr(exc, "winerror", None) == 1314:
+            pytest.skip(
+                "Windows symlink creation requires Developer Mode or elevated privileges."
+            )
+        raise
+
+
 from storyrig.api.app import app
 from storyrig.core.director import DirectorSceneDraft, StoryBrief, StoryDraft
 from storyrig.core.director_store import DirectorDraftConflict, DirectorDraftStore
@@ -162,17 +173,7 @@ def test_production_audio_waveform_api_rejects_paths_outside_audio_root(
     audio_root.mkdir()
     outside = tmp_path / "outside.wav"
     outside.write_bytes(b"wave")
-    try:
-        try:
-        (audio_root / "escape.wav").symlink_to(outside)
-    except OSError as exc:
-        if getattr(exc, "winerror", None) == 1314:
-            pytest.skip("Windows symlink creation requires Developer Mode or elevated privileges.")
-        raise
-    except OSError as exc:
-        if getattr(exc, "winerror", None) == 1314:
-            pytest.skip("Windows symlink creation requires Developer Mode or elevated privileges.")
-        raise
+    _create_symlink_or_skip(audio_root / "escape.wav", outside)
     monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
     monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(audio_root))
     make_project(database)
@@ -246,7 +247,7 @@ def test_production_audio_preview_rejects_symlink_escape(tmp_path, monkeypatch):
     audio_root.mkdir()
     outside = tmp_path / "outside.wav"
     outside.write_bytes(b"outside")
-    (audio_root / "escape.wav").symlink_to(outside)
+    _create_symlink_or_skip(audio_root / "escape.wav", outside)
     monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
     monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(audio_root))
     make_project(database)
