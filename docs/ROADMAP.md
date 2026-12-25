@@ -55,6 +55,9 @@
 - [x] Approved-story production manifests, scene-local timeline extraction, and deterministic multi-scene MP4 assembly
 - [x] Asynchronous production MP4 jobs with validation, progress, cancellation, and artifact downloads
 - [x] Studio project scene composition persistence and approved production render launch with progress and download
-- [x] Local audio-track mixing and final AAC muxing for single-scene and approved multi-scene MP4 exports\n- [ ] Dialogue authoring, TTS generation, Studio audio editing, and ducking/side-chain controls
+- [x] Local audio-track mixing and final AAC muxing for single-scene and approved multi-scene MP4 exports\n- [x] Provider-neutral timed dialogue cue models, safe audio references, and TTS adapter contract
+- [ ] Dialogue persistence/API and Studio authoring
+- [ ] TTS provider implementations, generated voice assets, preview, and render integration
+- [ ] Audio editing and ducking/side-chain controls
 - [x] Render-job submission, status, progress, cancellation, and artifact download API
 - [ ] Public automation API and push/event-based job status notifications
