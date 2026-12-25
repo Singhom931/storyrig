@@ -82,3 +82,38 @@ def test_speech_synthesis_request_is_bounded_and_provider_neutral():
     assert provider.synthesize(request).startswith(b"RIFF")
     with pytest.raises(ValidationError):
         SpeechSynthesisRequest(text="Hello", voice_id="voice", speaking_rate=3)
+
+
+def test_dialogue_speaker_presets_are_bounded_and_unique():
+    track = DialogueTrack(
+        id="track",
+        duration_seconds=10,
+        speakers=[
+            {"id": "courier", "name": "The Courier", "voice_id": "en-us", "speaking_rate": 1.1}
+        ],
+        cues=[cue(speaking_rate=0.9)],
+    )
+    assert track.speakers[0].voice_id == "en-us"
+    assert track.speakers[0].speaking_rate == 1.1
+    assert track.cues[0].speaking_rate == 0.9
+
+    with pytest.raises(ValidationError, match="speaker IDs must be unique"):
+        DialogueTrack(
+            id="track",
+            duration_seconds=10,
+            speakers=[{"id": "courier"}, {"id": "courier"}],
+        )
+    with pytest.raises(ValidationError):
+        DialogueTrack(
+            id="track",
+            duration_seconds=10,
+            speakers=[{"id": "courier", "speaking_rate": 3}],
+        )
+
+
+def test_legacy_dialogue_track_without_speaker_presets_remains_valid():
+    track = DialogueTrack.model_validate(
+        {"id": "legacy", "duration_seconds": 10, "cues": [cue().model_dump()]}
+    )
+    assert track.speakers == []
+    assert track.cues[0].speaking_rate is None
