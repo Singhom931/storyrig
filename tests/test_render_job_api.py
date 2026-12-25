@@ -325,6 +325,10 @@ def test_production_render_job_api_queues_multiscene_mp4_and_downloads(
     monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
 
     def fake_export(manifest, scene_requests, output_path, **kwargs):
+        from storyrig.render.production import build_production_render_requests
+
+        requests = build_production_render_requests(manifest, scene_requests)
+        total = sum(len(request.frame_times) + 1 for request in requests) + 1
         path = Path(output_path)
         path.write_bytes(b"production-mp4")
         callback = kwargs["progress_callback"]
