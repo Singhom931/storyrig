@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from storyrig.api.app import app
+from storyrig.core.models import SceneAction
 from storyrig.core.story_parser import StoryTextParseRequest, parse_story_text
 
 client = TestClient(app)
@@ -177,7 +178,7 @@ def test_story_draft_validation_rejects_actions_for_absent_actors_and_unknown_mo
     brief, draft = parse_story_text(make_request())
     first = draft.scenes[0].model_copy(update={
         "actions": [
-            {"actor_id": "not_in_scene", "motion": "teleport", "duration_seconds": 1}
+            SceneAction(actor_id="not_in_scene", motion="teleport", duration_seconds=1)
         ]
     })
     invalid = draft.model_copy(update={"scenes": [first, *draft.scenes[1:]]})
