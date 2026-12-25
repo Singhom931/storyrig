@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, feat/character-rig-system]
+    branches: [main, feat/character-rig-system, feat/production-manifest]
   pull_request:
     branches: [main]
   workflow_dispatch:
