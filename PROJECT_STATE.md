@@ -106,3 +106,11 @@ Last updated: 2026-12-26
 - Treat AI-generated scene plans as untrusted structured data; never execute model-generated code.
 - Preserve manual approval gates.
 - PR #2 was merged into `main` on 2026-12-25 (merge commit `8980df73d6bc8cd7e68a049076a36ff3802e298c`). Future feature work should use focused branches and pull requests; verify CI on the exact head before merging.
+
+
+## Dialogue and TTS foundation
+- Added bounded `DialogueCue` and `DialogueTrack` models with unique cue IDs, speaker attribution, optional voice IDs, timed line validation, and a 500-cue limit.
+- Dialogue audio references accept only safe relative POSIX paths with supported audio extensions; traversal, absolute paths, Windows paths, and unsupported extensions are rejected.
+- Added a provider-neutral `SpeechSynthesisRequest` and `SpeechSynthesisProvider` protocol. No vendor SDK, external service, or credential is required by the domain contract.
+- Added tests for timing, track bounds, duplicate IDs, path safety, request limits, and a fake provider implementation.
+- Not yet implemented: dialogue persistence/API, voice catalog, real TTS adapters, audio generation, Studio editing/preview, and final render integration.
