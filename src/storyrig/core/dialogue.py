@@ -26,6 +26,7 @@ class DialogueCue(BaseModel):
     start_seconds: float = Field(ge=0, le=86_400)
     end_seconds: float = Field(gt=0, le=86_400)
     voice_id: str | None = Field(default=None, min_length=1, max_length=128)
+    speaking_rate: float | None = Field(default=None, ge=0.5, le=2.0)
     audio_file: str | None = Field(default=None, min_length=1, max_length=240)
 
     @field_validator("text")
@@ -60,6 +61,17 @@ class DialogueCue(BaseModel):
         return self
 
 
+class DialogueSpeaker(BaseModel):
+    """Persistent default voice settings for one dialogue speaker."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    voice_id: str | None = Field(default=None, min_length=1, max_length=128)
+    speaking_rate: float = Field(default=1.0, ge=0.5, le=2.0)
+
+
 class DialogueTrack(BaseModel):
     """Bounded dialogue timeline for one story or scene."""
 
@@ -68,12 +80,16 @@ class DialogueTrack(BaseModel):
     id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
     duration_seconds: float = Field(gt=0, le=3600)
     cues: list[DialogueCue] = Field(default_factory=list, max_length=500)
+    speakers: list[DialogueSpeaker] = Field(default_factory=list, max_length=100)
 
     @model_validator(mode="after")
     def validate_cues(self) -> DialogueTrack:
         cue_ids = [cue.id for cue in self.cues]
         if len(cue_ids) != len(set(cue_ids)):
             raise ValueError("Dialogue cue IDs must be unique.")
+        speaker_ids = [speaker.id for speaker in self.speakers]
+        if len(speaker_ids) != len(set(speaker_ids)):
+            raise ValueError("Dialogue speaker IDs must be unique.")
         if any(cue.end_seconds > self.duration_seconds for cue in self.cues):
             raise ValueError("Dialogue cue exceeds dialogue track duration.")
         return self
