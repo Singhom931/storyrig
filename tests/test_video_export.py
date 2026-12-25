@@ -67,6 +67,7 @@ def test_video_export_encodes_png_sequence_with_bounded_h264_settings(
     assert command[command.index("-frames:v") + 1] == "3"
     assert command[command.index("-fs") + 1] == str(512 * 1024 * 1024)
     assert "pad=ceil(iw/2)*2:ceil(ih/2)*2" in command
+    assert "-an" in command
     assert captured["kwargs"]["text"] is True
 
 
