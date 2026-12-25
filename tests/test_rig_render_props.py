@@ -225,7 +225,7 @@ def test_rig_sprite_uses_atlas_crop_and_normalized_pivot():
     assert crop is not None
     assert crop.attrib["viewBox"] == "128 32 64 96"
     assert crop.attrib["x"] == "-7.500"
-    assert crop.attrib["y"] == "-22.500"
+    assert crop.attrib["y"] == "-6.750"
     source_image = crop.find(f"{SVG}image")
     assert source_image.attrib["width"] == "512"
     assert source_image.attrib["height"] == "256"

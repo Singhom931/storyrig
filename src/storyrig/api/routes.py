@@ -60,6 +60,7 @@ def sample_animation_timeline(request: TimelineSampleRequest) -> dict[str, objec
 def _validate_scene_assets(scene: ScenePreviewRequest) -> None:
     """Reject scene references to assets absent from the configured registry."""
     referenced: set[str] = set()
+    sprite_regions: list[tuple[str, object]] = []
     for layer in scene.environment_layers:
         for shape in layer.shapes:
             if shape.asset_id:
@@ -70,6 +71,11 @@ def _validate_scene_assets(scene: ScenePreviewRequest) -> None:
         referenced.update(
             segment.asset_id for segment in character.rig.segments if segment.asset_id
         )
+        sprite_regions.extend(
+            (segment.asset_id, segment.sprite.region)
+            for segment in character.rig.segments
+            if segment.asset_id and segment.sprite and segment.sprite.region
+        )
         if character.outfit and character.outfit.asset_id:
             referenced.add(character.outfit.asset_id)
         for material in character.materials.values():
@@ -78,12 +84,28 @@ def _validate_scene_assets(scene: ScenePreviewRequest) -> None:
         for prop in character.prop_definitions.values():
             if prop.asset_id:
                 referenced.add(prop.asset_id)
+                if prop.sprite and prop.sprite.region:
+                    sprite_regions.append((prop.asset_id, prop.sprite.region))
     missing = sorted(
         asset_id for asset_id in referenced
         if get_image_asset(_asset_root(), asset_id) is None
     )
     if missing:
         raise HTTPException(status_code=422, detail={"unknown_asset_ids": missing})
+    invalid_regions = []
+    for asset_id, region in sprite_regions:
+        record = get_image_asset(_asset_root(), asset_id)
+        if record is not None and (
+            region.source_width != record.width or region.source_height != record.height
+        ):
+            invalid_regions.append(
+                f"{asset_id}: region source is {region.source_width}x{region.source_height}; "
+                f"registered asset is {record.width}x{record.height}"
+            )
+    if invalid_regions:
+        raise HTTPException(
+            status_code=422, detail={"invalid_asset_regions": invalid_regions}
+        )
 
 
 @router.post("/scenes/preview", tags=["scenes"])

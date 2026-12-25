@@ -9,13 +9,13 @@ from storyrig.core.props import (
     PropDefinition,
     evaluate_prop_attachment,
 )
-from storyrig.core.sprites import SpriteMapping
 from storyrig.core.rig import (
     CharacterRig,
     RigPose,
     evaluate_rig,
     evaluate_sockets,
 )
+from storyrig.core.sprites import SpriteMapping
 
 
 def _sprite_image(
