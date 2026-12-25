@@ -480,6 +480,8 @@ def test_production_render_job_uses_saved_scene_compositions(tmp_path, monkeypat
     director_store = DirectorDraftStore(database)
     director_store.create(brief, draft, actor="test")
     from storyrig.core.scene_compositions import SceneCompositionStore
+    from storyrig.core.production_audio import ProductionAudioMixStore
+    from storyrig.render.scene_svg import AudioDucking, AudioTrack
 
     composition = ScenePreviewRequest(
         id="opening", title="Opening", width=320, height=180
@@ -487,6 +489,13 @@ def test_production_render_job_uses_saved_scene_compositions(tmp_path, monkeypat
     SceneCompositionStore(database).save(
         "saved-production",
         {"opening": composition.model_dump(mode="json")},
+        expected_version=0,
+        actor="studio",
+    )
+    ProductionAudioMixStore(database).save(
+        "saved-production",
+        [AudioTrack(file="theme.mp3", start_seconds=0.5, volume=0.7,
+                    role="music", ducking=AudioDucking(ratio=6))],
         expected_version=0,
         actor="studio",
     )
@@ -521,12 +530,7 @@ def test_production_render_job_uses_saved_scene_compositions(tmp_path, monkeypat
     with TestClient(app) as client:
         response = client.post(
             "/api/v1/render-jobs/production",
-            json={
-                "story_id": "saved-production",
-                "audio_tracks": [
-                    {"file": "theme.mp3", "start_seconds": 0.5, "volume": 0.7}
-                ],
-            },
+            json={"story_id": "saved-production"},
         )
         assert response.status_code == 202
         completed = wait_for_status(client, response.json()["id"], "completed")
@@ -534,6 +538,8 @@ def test_production_render_job_uses_saved_scene_compositions(tmp_path, monkeypat
         assert seen["scene_ids"] == ["opening"]
         assert seen["audio_tracks"][0].file == "theme.mp3"
         assert seen["audio_tracks"][0].start_seconds == 0.5
+        assert seen["audio_tracks"][0].role == "music"
+        assert seen["audio_tracks"][0].ducking.ratio == 6
 
 
 def test_production_render_job_rejects_missing_audio_before_queueing(
