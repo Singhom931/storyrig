@@ -191,3 +191,12 @@ def test_studio_exposes_read_only_multi_clip_timeline_overview():
     assert "All saved clips and transitions are preserved." in html
     assert "Global events" in html
     assert "renderMultiClipOverview(data.timeline)" in html
+
+def test_studio_multi_clip_overview_visualizes_crossfade_spans():
+    html = studio_page().body.decode()
+    assert "Crossfades" in html
+    assert "timeline.transitions||[]" in html
+    assert "timeline-transition" in html
+    assert "transition.from_clip_id+' → '+transition.to_clip_id" in html
+    assert "transition.start_seconds/duration*100" in html
+    assert 'aria-label','Timeline crossfades' in html
