@@ -109,3 +109,43 @@ def test_render_job_validates_kind_request_and_list_limit(tmp_path):
     with pytest.raises(RenderJobError, match="limit"):
         store.list_recent(limit=101)
     assert store.list_recent() == []
+
+
+def test_running_render_job_can_be_cancelled_cooperatively(tmp_path):
+    store = make_store(tmp_path)
+    store.create("mp4", {}, job_id="job-cancel")
+    store.claim("job-cancel")
+
+    requested = store.request_cancel("job-cancel")
+    assert requested.status == "running"
+    assert requested.cancel_requested is True
+    assert store.cancellation_requested("job-cancel") is True
+
+    cancelled = store.mark_cancelled("job-cancel")
+    assert cancelled.status == "cancelled"
+    assert cancelled.error == "Cancellation requested."
+
+
+def test_queued_render_job_is_cancelled_without_being_claimed(tmp_path):
+    store = make_store(tmp_path)
+    store.create("zip", {}, job_id="job-queued-cancel")
+
+    cancelled = store.request_cancel("job-queued-cancel")
+    assert cancelled.status == "cancelled"
+    assert store.cancellation_requested("job-queued-cancel") is False
+    with pytest.raises(RenderJobConflict, match="cancelled"):
+        store.claim("job-queued-cancel")
+
+
+def test_completed_render_job_cannot_be_cancelled(tmp_path):
+    store = make_store(tmp_path)
+    store.create("zip", {}, job_id="job-done")
+    store.claim("job-done")
+    store.complete(
+        "job-done",
+        result_path="/renders/job-done.zip",
+        result_sha256="abc",
+        result_size_bytes=1,
+    )
+    with pytest.raises(RenderJobConflict, match="completed"):
+        store.request_cancel("job-done")
