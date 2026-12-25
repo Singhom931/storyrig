@@ -1,6 +1,8 @@
 import os
+import re
 import tempfile
 import uuid
+from html import escape
 from pathlib import Path
 from typing import Annotated
 
@@ -15,6 +17,7 @@ from storyrig.core.catalog import motion_catalog
 from storyrig.core.models import ScenePlan
 from storyrig.core.validation import validate_scene, validate_world
 from storyrig.core.world import WorldDefinition
+from storyrig.render.raster import rasterize_svg
 from storyrig.render.scene_svg import (
     SceneFrameRequest,
     ScenePreviewRequest,
@@ -106,6 +109,56 @@ def _validate_scene_assets(scene: ScenePreviewRequest) -> None:
         raise HTTPException(
             status_code=422, detail={"invalid_asset_regions": invalid_regions}
         )
+
+
+
+def _render_cache_root() -> Path:
+    return Path(os.environ.get("STORYRIG_RENDER_CACHE_ROOT", ".storyrig/renders"))
+
+
+def _resolve_svg_asset_urls(svg: str) -> str:
+    """Resolve renderer-owned asset URLs to validated local originals for CairoSVG."""
+    root = _asset_root().resolve()
+
+    def resolve(match: re.Match[str]) -> str:
+        asset_id = match.group(1)
+        record = get_image_asset(root, asset_id)
+        if record is None:
+            raise HTTPException(status_code=422, detail={"unknown_asset_ids": [asset_id]})
+        path = (root / record.original_path).resolve()
+        if root not in path.parents or not path.is_file():
+            raise HTTPException(status_code=422, detail={"missing_asset_files": [asset_id]})
+        return f'href="{escape(path.as_uri(), quote=True)}"'
+
+    return re.sub(r'href="/api/v1/assets/([a-zA-Z0-9_-]+)/file"', resolve, svg)
+
+
+@router.post("/scenes/preview.png", tags=["scenes", "render"])
+def preview_scene_png(request: ScenePreviewRequest) -> FileResponse:
+    """Render a validated scene preview as a cached PNG image."""
+    _validate_scene_assets(request)
+    try:
+        svg = _resolve_svg_asset_urls(render_scene_svg(request))
+        rendered = rasterize_svg(
+            svg,
+            _render_cache_root(),
+            width=request.width,
+            height=request.height,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return FileResponse(
+        rendered.path,
+        media_type="image/png",
+        filename=f"{request.id}.png",
+        headers={
+            "ETag": f'"{rendered.sha256}"',
+            "Cache-Control": "private, max-age=0, must-revalidate",
+            "X-StoryRig-Cache": "hit" if rendered.cache_hit else "miss",
+        },
+    )
 
 
 @router.post("/scenes/preview", tags=["scenes"])
