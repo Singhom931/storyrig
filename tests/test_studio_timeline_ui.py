@@ -182,3 +182,12 @@ def test_studio_can_cancel_an_active_production_render():
     assert "'/cancel',{method:'POST'}" in html
     assert "$('productionCancel').onclick=cancelProductionRender" in html
     assert "$('productionCancel').disabled=false" in html
+
+def test_studio_exposes_read_only_multi_clip_timeline_overview():
+    html = studio_page().body.decode()
+    assert 'id="timelineMultiClipOverview"' in html
+    assert "function renderMultiClipOverview(timeline)" in html
+    assert "clips.length<2" in html
+    assert "All saved clips and transitions are preserved." in html
+    assert "Global events" in html
+    assert "renderMultiClipOverview(data.timeline)" in html
