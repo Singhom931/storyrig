@@ -185,7 +185,7 @@ class AudioTrack(BaseModel):
     @field_validator("file")
     @classmethod
     def validate_relative_audio_file(cls, value: str) -> str:
-        if "\\\\" in value:
+        if "\\" in value or "\x00" in value or ":" in value:
             raise ValueError("Audio file must use a relative POSIX path")
         path = PurePosixPath(value)
         allowed = {".aac", ".flac", ".m4a", ".mp3", ".ogg", ".opus", ".wav"}
