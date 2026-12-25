@@ -13,6 +13,7 @@ from storyrig.animation.timeline import (
     retime_timeline_clip,
     sample_timeline,
     set_timeline_transition,
+    split_timeline_clip,
     trim_timeline_clip,
     update_timeline_clip_blend,
 )
@@ -406,3 +407,67 @@ def test_timeline_transition_edit_rejects_invalid_overlap_and_unknown_id():
         )
     with pytest.raises(ValueError, match="Unknown timeline transition"):
         remove_timeline_transition(timeline, "missing")
+
+
+
+def test_timeline_clip_can_split_and_preserve_global_pose_continuity():
+    timeline = AnimationTimeline(
+        id="split",
+        duration_seconds=5,
+        clips=[
+            TimelineClip(
+                id="actor-a",
+                clip=clip("walk", "joint.arm", 0, 100),
+                start_seconds=1,
+                speed=2,
+                weight=0.7,
+                mode="additive",
+            )
+        ],
+    )
+    split = split_timeline_clip(timeline, "actor-a", 0.5, "actor-a-second")
+    first, second = split.clips
+    assert first.clip.duration_seconds == 0.5
+    assert second.clip.duration_seconds == 1.5
+    assert second.start_seconds == 1.25
+    assert second.speed == first.speed == 2
+    assert second.weight == first.weight == 0.7
+    assert second.mode == first.mode
+    assert sample_timeline(split, 1.25)["channels"] == {"joint.arm": 25}
+    assert sample_timeline(split, 1.5)["channels"] == {"joint.arm": 50}
+    assert sample_timeline(split, 2.25)["channels"] == {"joint.arm": 100}
+
+
+def test_timeline_clip_split_rejects_invalid_or_transitioned_clips():
+    timeline = AnimationTimeline(
+        id="split-safe",
+        duration_seconds=4,
+        clips=[
+            TimelineClip(
+                id="a",
+                clip=clip("walk", "joint.arm", 0, 100),
+                start_seconds=0,
+            ),
+            TimelineClip(
+                id="b",
+                clip=clip("run", "joint.arm", 0, 100),
+                start_seconds=0,
+            ),
+        ],
+        transitions=[
+            TimelineTransition(
+                id="fade",
+                from_clip_id="a",
+                to_clip_id="b",
+                start_seconds=0,
+                end_seconds=2,
+            )
+        ],
+    )
+    with pytest.raises(ValueError, match="Remove transitions"):
+        split_timeline_clip(timeline, "a", 1, "a-second")
+    without_transition = timeline.model_copy(update={"transitions": []})
+    with pytest.raises(ValueError, match="inside the source clip"):
+        split_timeline_clip(without_transition, "a", 2, "a-second")
+    with pytest.raises(ValueError, match="already exists"):
+        split_timeline_clip(without_transition, "a", 1, "b")
