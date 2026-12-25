@@ -17,6 +17,7 @@ Last updated: 2026-12-25
 - GitHub Actions run 51726176299 passed install, Ruff lint, and pytest on commit 3b48f6e71a06543329f697ca98bf861898250c1a (93 passed, 1 warning).
 - GitHub Actions run 51726962914 passed install, Ruff lint, and pytest on commit 86ca17cce93ec661a49b149e06ee73ebacb75efa (96 passed, 1 warning).
 - GitHub Actions run 51728363057 passed install, Ruff lint, and pytest on commit 10ff719fb9b5c594962bc83e07e63115b68bc716 (98 passed, 1 warning).
+- GitHub Actions run 51729284243 passed install, Ruff lint, and pytest on commit 0f44e2b5a6d51ab79a4ad202ded6918a7cca5de9 (101 passed, 1 warning).
 
 ## Completed on the current branch
 - Typed character, scene, and world models with cross-reference and quest-cycle validation.
@@ -31,7 +32,7 @@ Last updated: 2026-12-25
 - Environment primitives, depth-sorted parallax layers, and camera movement through scene state or timeline channels.
 - Raster image importer for PNG/JPEG/WebP/GIF with 50 MiB limit, originals, 256px WebP thumbnails, SHA-256, dimensions, tags, provenance, and license metadata.
 - Asset API: POST /api/v1/assets; GET /api/v1/assets; GET /api/v1/assets/{asset_id}; GET /api/v1/assets/{asset_id}/thumbnail; GET /api/v1/assets/{asset_id}/file.
-- Registry-backed asset references on characters, outfits, materials, props, and environment image shapes. Preview, frame, and sequence APIs reject unknown asset IDs. Material assets render as SVG image patterns clipped to torso polygons and rig-segment strokes; prop assets render as images inside socket-relative transforms. Rig segments now accept registered sprite assets rendered along evaluated bone transforms, including the torso. Character-level assets remain metadata pending a full atlas/region mapping.
+- Registry-backed asset references on characters, outfits, materials, props, and environment image shapes. Preview, frame, and sequence APIs reject unknown asset IDs. Material assets render as SVG image patterns clipped to torso polygons and rig-segment strokes; prop assets render as images inside socket-relative transforms. Rig segments now accept registered sprite assets rendered along evaluated bone transforms, including the torso. Segment sprite IDs are checked against the asset registry on scene API requests. Character-level assets remain metadata pending a full atlas/region mapping.
 
 ## Next tasks
 1. Add sprite-atlas region metadata, pivot controls, and cache-aware raster export.
