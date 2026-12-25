@@ -446,3 +446,19 @@ def test_audio_ducking_is_only_allowed_on_music_tracks():
         AudioDucking(threshold=0)
     with pytest.raises(ValidationError):
         AudioDucking(ratio=21)
+
+
+def test_audio_filter_graph_splits_dialogue_sidechain_for_multiple_music_tracks():
+    from storyrig.render.audio_mix import build_audio_filter_graph
+    from storyrig.render.scene_svg import AudioDucking
+
+    graph = build_audio_filter_graph(
+        [
+            AudioTrack(file="music-a.wav", role="music", ducking=AudioDucking()),
+            AudioTrack(file="music-b.wav", role="music", ducking=AudioDucking(ratio=4)),
+            AudioTrack(file="line.wav", role="dialogue"),
+        ]
+    )
+    assert "[sidechain]asplit=2[sidechain0][sidechain1]" in graph
+    assert "[track0][sidechain0]sidechaincompress=" in graph
+    assert "[track1][sidechain1]sidechaincompress=" in graph

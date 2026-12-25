@@ -58,12 +58,21 @@ def build_audio_filter_graph(
         f"{''.join(dialogue_keys)}amix=inputs={len(dialogue_keys)}:"
         "duration=longest:dropout_transition=0[sidechain]"
     )
-    for offset, base_label in music_outputs.items():
+    ducked_offsets = list(music_outputs)
+    if len(ducked_offsets) > 1:
+        sidechain_labels = [f"[sidechain{index}]" for index in range(len(ducked_offsets))]
+        filters.append(
+            f"[sidechain]asplit={len(ducked_offsets)}{''.join(sidechain_labels)}"
+        )
+    else:
+        sidechain_labels = ["[sidechain]"]
+    for sidechain_index, (offset, base_label) in enumerate(music_outputs.items()):
         settings = tracks[offset].ducking
         assert settings is not None
         output_label = f"ducked{offset}"
+        sidechain_label = sidechain_labels[sidechain_index]
         filters.append(
-            f"[{base_label}][sidechain]sidechaincompress="
+            f"[{base_label}]{sidechain_label}sidechaincompress="
             f"threshold={settings.threshold:.4f}:"
             f"ratio={settings.ratio:.2f}:"
             f"attack={settings.attack_ms:.1f}:"
