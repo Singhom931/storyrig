@@ -462,3 +462,12 @@ def test_studio_exposes_saved_production_audio_waveform_preview():
     assert 'id="productionAudioWaveform"' in html
     assert "async function loadProductionAudioWaveform()" in html
     assert "/audio-waveform?file=" in html
+
+
+def test_studio_exposes_waveform_source_trim_controls_and_drag_selection():
+    html = studio_page().body.decode()
+    assert 'id="productionAudioTrimStart"' in html
+    assert 'id="productionAudioTrimEnd"' in html
+    assert "source_start_seconds,source_end_seconds" in html
+    assert "svg.addEventListener('pointerdown'" in html
+    assert "renderProductionAudioTrimSelection()" in html

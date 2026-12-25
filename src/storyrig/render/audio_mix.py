@@ -5,6 +5,16 @@ from collections.abc import Sequence
 from storyrig.render.scene_svg import AudioTrack
 
 
+def _source_trim_filter(track: AudioTrack) -> str:
+    """Return a non-destructive source-time trim stage when bounds are authored."""
+    if track.source_start_seconds == 0 and track.source_end_seconds is None:
+        return ""
+    bounds = f"start={track.source_start_seconds:.4f}"
+    if track.source_end_seconds is not None:
+        bounds += f":end={track.source_end_seconds:.4f}"
+    return f"atrim={bounds},asetpts=PTS-STARTPTS,"
+
+
 def _volume_filter(track: AudioTrack) -> str:
     """Return a bounded FFmpeg volume filter, including linear automation."""
     if not track.volume_automation:
@@ -45,8 +55,8 @@ def build_audio_filter_graph(
             label = f"a{index - first_input_index}"
             delay_ms = round(track.start_seconds * 1000)
             filters.append(
-                f"[{index}:a]adelay={delay_ms}:all=1,"
-                f"{_volume_filter(track)}[{label}]"
+                f"[{index}:a]{_source_trim_filter(track)}"
+                f"adelay={delay_ms}:all=1,{_volume_filter(track)}[{label}]"
             )
             labels.append(f"[{label}]")
         filters.append(
@@ -64,8 +74,8 @@ def build_audio_filter_graph(
         base_label = f"track{offset}"
         delay_ms = round(track.start_seconds * 1000)
         filters.append(
-            f"[{input_index}:a]adelay={delay_ms}:all=1,"
-            f"{_volume_filter(track)}[{base_label}]"
+            f"[{input_index}:a]{_source_trim_filter(track)}"
+            f"adelay={delay_ms}:all=1,{_volume_filter(track)}[{base_label}]"
         )
         if track.role == "dialogue":
             final_label = f"dialogue{offset}"
