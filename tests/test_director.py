@@ -629,6 +629,8 @@ def test_storyrig_studio_page_serves_project_workspace():
     assert "root.x" in response.text
     assert "root.y" in response.text
     assert "function timelineChannel" in response.text
+    assert "value=\"ik.x\"" in response.text
+    assert "value=\"ik.y\"" in response.text
     assert "/api/v1/scenes/frame" in response.text
     assert response.headers["x-content-type-options"] == "nosniff"
     assert "frame-ancestors 'none'" in response.headers["content-security-policy"]
