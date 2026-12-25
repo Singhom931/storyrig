@@ -48,7 +48,7 @@ def test_scene_zip_export_contains_png_frames_and_manifest(tmp_path):
         assert manifest["frame_count"] == 3
         assert len(manifest["frames"]) == 3
         assert all(
-            bundle.read(frame["file"]).startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+            bundle.read(frame["file"]).startswith(b"\x89PNG\r\n\x1a\n")
             for frame in manifest["frames"]
         )
 
