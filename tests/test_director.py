@@ -633,7 +633,7 @@ def test_studio_scene_starter_is_a_valid_preview_payload():
 
     assert all(
         {item["id"] for item in character["ik_constraints"]}
-        == {"left_hand", "right_hand"}
+        == {"left_hand", "right_hand", "left_foot", "right_foot"}
         for character in scene["characters"]
     )
 
