@@ -17,7 +17,6 @@ from storyrig.core.director import (
     DirectorDraftApprovalRequest,
     DirectorDraftValidationRequest,
     DraftApprovalStatus,
-    StoryDraft,
     approve_story_draft,
     compile_approved_scenes,
     validate_story_draft,
