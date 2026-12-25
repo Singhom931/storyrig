@@ -5,8 +5,8 @@ from typing import Any, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from storyrig.core.models import CharacterState, SceneAction, ScenePlan
 from storyrig.core.catalog import MOTIONS
+from storyrig.core.models import CharacterState, SceneAction, ScenePlan
 
 
 class DraftApprovalStatus(StrEnum):
