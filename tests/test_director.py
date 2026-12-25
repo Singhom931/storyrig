@@ -1262,6 +1262,7 @@ def test_director_pickup_reaches_target_before_contact_and_attachment():
         "ik.director_right_hand.y"
     ] == pytest.approx(-10)
     assert halfway["held_props_by_actor"] == {}
+    assert halfway["loose_prop_positions"]["lantern"] != {"x": 10.0, "y": 20.0}
     assert contact["held_props_by_actor"] == {"courier": ["lantern"]}
     assert halfway["svg"] != contact["svg"]
 

@@ -455,6 +455,51 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
         )
         applied[character.definition.id] = merged_channels
 
+    pickup_positions: dict[str, Vec2] = {}
+    frame_character_by_id = {
+        item.definition.id: item for item in characters
+    }
+    for event in request.timeline.events:
+        if event.name != "prop.picked_up":
+            continue
+        start_time = event.payload.get("pickup_start_time")
+        duration = float(event.payload.get("pickup_duration", 0.0))
+        if start_time is None or duration <= 0:
+            continue
+        start_time = float(start_time)
+        if not start_time <= request.time_seconds < event.time_seconds:
+            continue
+        actor_id = str(event.payload.get("actor_id", ""))
+        socket_id = str(event.payload.get("socket_id", "right_hand"))
+        character = frame_character_by_id.get(actor_id)
+        if character is None:
+            continue
+        sockets = {
+            socket.id: socket
+            for socket in evaluate_sockets(
+                character.rig,
+                apply_ik_constraints(
+                    character.rig, character.pose, character.ik_constraints
+                ),
+            )
+        }
+        socket = sockets.get(socket_id)
+        if socket is None:
+            continue
+        is_left = character.facing == "left"
+        hand_position = Vec2(
+            x=character.position.x + (-socket.position.x if is_left else socket.position.x),
+            y=character.position.y + socket.position.y,
+        )
+        progress = min(1.0, max(0.0, (request.time_seconds - start_time) / duration))
+        eased = progress * progress * (3.0 - 2.0 * progress)
+        prop_id = str(event.payload.get("prop_id", ""))
+        pickup_positions[prop_id] = Vec2(
+            x=hand_position.x,
+            y=hand_position.y,
+        )
+        pickup_positions[f"{prop_id}.__progress"] = Vec2(x=eased, y=0.0)
+
     throw_offsets: dict[str, Vec2] = {}
     character_by_id = {
         item.definition.id: item for item in request.scene.characters
@@ -547,6 +592,13 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
             x=channels.get(f"prop.{prop_id}.position.x", prop.position.x) + offset.x,
             y=channels.get(f"prop.{prop_id}.position.y", prop.position.y) + offset.y,
         )
+        if prop_id in pickup_positions:
+            target = pickup_positions[prop_id]
+            progress = pickup_positions[f"{prop_id}.__progress"].x
+            prop_position = Vec2(
+                x=prop.position.x + (target.x - prop.position.x) * progress,
+                y=prop.position.y + (target.y - prop.position.y) * progress,
+            )
         if request.scene.ground_y is not None:
             landing_center_y = request.scene.ground_y - prop.definition.height / 2
             prop_position = Vec2(

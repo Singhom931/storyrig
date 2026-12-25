@@ -469,6 +469,18 @@ def compile_approved_timeline(draft: StoryDraft) -> AnimationTimeline:
                             "actor_id": action.actor_id,
                             "prop_id": action.prop_id,
                             "socket_id": action.prop_socket_id,
+                            "pickup_start_time": (
+                                action_start
+                                if action.prop_action == "pickup"
+                                and action.reach_target is not None
+                                else None
+                            ),
+                            "pickup_duration": (
+                                action.duration_seconds
+                                if action.prop_action == "pickup"
+                                and action.reach_target is not None
+                                else 0.0
+                            ),
                             "socket_origin": action.target is None,
                             "velocity_x": action.throw_velocity.x,
                             "velocity_y": action.throw_velocity.y,
