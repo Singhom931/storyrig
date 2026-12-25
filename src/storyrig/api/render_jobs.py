@@ -11,11 +11,17 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 
-from storyrig.api.routes import _asset_root, _render_cache_root, _validate_scene_assets
-from storyrig.core.production import ProductionManifest
+from storyrig.api.routes import (
+    _asset_root,
+    _director_store,
+    _render_cache_root,
+    _validate_scene_assets,
+)
+from storyrig.core.director import StoryDraft
+from storyrig.core.production import ProductionManifest, compile_production_manifest
 from storyrig.core.render_jobs import (
     RenderJob,
     RenderJobConflict,
@@ -45,7 +51,7 @@ class RenderJobSubmission(BaseModel):
 
 
 class ProductionRenderJobSubmission(BaseModel):
-    manifest: ProductionManifest
+    story_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
     scene_requests: dict[str, ScenePreviewRequest]
 
 
@@ -291,8 +297,25 @@ def submit_production_render_job(
 ) -> dict[str, object]:
     """Queue an approved-story production manifest for multi-scene MP4 export."""
     try:
+        project = _director_store().get(submission.story_id)
+    except Exception as exc:
+        from storyrig.core.director_store import DirectorDraftNotFound
+
+        if isinstance(exc, DirectorDraftNotFound):
+            raise HTTPException(status_code=404, detail="Director project not found.") from exc
+        raise
+    if project.status != "approved":
+        raise HTTPException(
+            status_code=409,
+            detail="Only an approved director project can be rendered as a production.",
+        )
+    try:
+        approved_draft = StoryDraft.model_validate(project.draft)
+        if approved_draft.approval_status.value != "approved":
+            raise ValueError("Stored director project approval state is inconsistent.")
+        manifest = compile_production_manifest(approved_draft)
         requests = build_production_render_requests(
-            submission.manifest, submission.scene_requests
+            manifest, submission.scene_requests
         )
         for request in requests:
             _validate_scene_assets(request.scene)
@@ -301,7 +324,7 @@ def submit_production_render_job(
 
     _cleanup_expired_artifacts()
     payload = {
-        "production_manifest": submission.manifest.model_dump(mode="json"),
+        "production_manifest": manifest.model_dump(mode="json"),
         "scene_requests": {
             scene_id: scene.model_dump(mode="json")
             for scene_id, scene in submission.scene_requests.items()
