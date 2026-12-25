@@ -1,0 +1,117 @@
+from __future__ import annotations
+
+import io
+import wave
+
+from fastapi.testclient import TestClient
+
+from storyrig.api.app import app
+
+
+def project_payload():
+    return {
+        "brief": {"story_id": "dialogue-synthesis-story",
+                  "title": "The Dialogue Synthesis Story",
+                  "premise": "A courier carries a fading lantern through a storm.",
+                  "genre": "fantasy", "tone": "hopeful", "desired_scene_count": 1,
+                  "cast_ids": ["courier"], "location_ids": ["village"]},
+        "draft": {"story_id": "dialogue-synthesis-story",
+                  "title": "The Dialogue Synthesis Story",
+                  "scenes": [{"scene_id": "opening", "title": "Opening",
+                              "summary": "A courier receives a lantern.",
+                              "dramatic_purpose": "Introduce the mission.",
+                              "duration_seconds": 20, "character_ids": ["courier"],
+                              "location_id": "village"}]},
+    }
+
+
+def make_wav(duration_seconds: float = 1.0) -> bytes:
+    output = io.BytesIO()
+    with wave.open(output, "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(8000)
+        wav.writeframes(b"\x00\x00" * int(8000 * duration_seconds))
+    return output.getvalue()
+
+
+class FakeSpeechProvider:
+    def synthesize(self, request):
+        assert request.voice_id == "en"
+        assert request.text == "The lantern is fading."
+        return make_wav(1.25)
+
+
+def save_track(client, *, end_seconds=4, voice_id="en"):
+    client.post("/api/v1/director/projects", json=project_payload())
+    track = {"id": "main-dialogue", "duration_seconds": 20,
+             "cues": [{"id": "line-1", "speaker_id": "courier",
+                       "text": "The lantern is fading.", "start_seconds": 1,
+                       "end_seconds": end_seconds, "voice_id": voice_id}]}
+    return client.put(
+        "/api/v1/director/projects/dialogue-synthesis-story/dialogue",
+        json={"track": track, "expected_version": 0, "updated_by": "writer"},
+    )
+
+
+def test_dialogue_synthesis_saves_generated_audio_and_advances_revision(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
+    monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(tmp_path / "audio"))
+    monkeypatch.setattr("storyrig.api.routes.create_speech_provider_from_env",
+                        lambda: FakeSpeechProvider())
+    with TestClient(app) as client:
+        assert save_track(client).status_code == 200
+        response = client.post(
+            "/api/v1/director/projects/dialogue-synthesis-story/dialogue/cues/line-1/synthesize",
+            json={"expected_version": 1, "synthesized_by": "voice-editor"},
+        )
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["version"] == 2
+        assert payload["audio_duration_seconds"] == 1.25
+        assert payload["track"]["cues"][0]["audio_file"].startswith("dialogue/")
+        path = tmp_path / "audio" / payload["audio_file"]
+        assert path.is_file() and path.read_bytes().startswith(b"RIFF")
+
+
+def test_dialogue_synthesis_rejects_stale_versions_and_missing_voice(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
+    monkeypatch.setattr("storyrig.api.routes.create_speech_provider_from_env",
+                        lambda: FakeSpeechProvider())
+    with TestClient(app) as client:
+        save_track(client, voice_id=None)
+        stale = client.post(
+            "/api/v1/director/projects/dialogue-synthesis-story/dialogue/cues/line-1/synthesize",
+            json={"expected_version": 0, "synthesized_by": "editor"},
+        )
+        assert stale.status_code == 409
+        missing_voice = client.post(
+            "/api/v1/director/projects/dialogue-synthesis-story/dialogue/cues/line-1/synthesize",
+            json={"expected_version": 1, "voice_id": "", "synthesized_by": "editor"},
+        )
+        assert missing_voice.status_code == 422
+
+
+def test_dialogue_synthesis_rejects_audio_longer_than_cue_window(
+    tmp_path, monkeypatch
+):
+    class LongSpeechProvider:
+        def synthesize(self, request):
+            return make_wav(4)
+
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
+    monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(tmp_path / "audio"))
+    monkeypatch.setattr("storyrig.api.routes.create_speech_provider_from_env",
+                        lambda: LongSpeechProvider())
+    with TestClient(app) as client:
+        save_track(client, end_seconds=2)
+        response = client.post(
+            "/api/v1/director/projects/dialogue-synthesis-story/dialogue/cues/line-1/synthesize",
+            json={"expected_version": 1, "synthesized_by": "editor"},
+        )
+        assert response.status_code == 422
+        assert not (tmp_path / "audio").exists()
