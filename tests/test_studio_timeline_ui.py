@@ -272,3 +272,15 @@ def test_studio_multi_clip_editor_supports_source_aware_trimming():
     assert "clip.clip.duration_seconds=newDuration" in html
     assert "This trim would invalidate an existing crossfade." in html
     assert "$('timelineMultiClipTrimApply').onclick=applyMultiClipTrim" in html
+
+
+def test_studio_multi_clip_editor_supports_source_time_splitting():
+    html = studio_page().body.decode()
+    assert 'id="timelineMultiClipSplitTime"' in html
+    assert 'id="timelineMultiClipSplitApply"' in html
+    assert "function splitMultiClip()" in html
+    assert "source.loop" in html
+    assert "interpolateTimelineValue(frames,splitAt)" in html
+    assert "placement.start_seconds+splitAt/placement.speed" in html
+    assert "Remove transitions referencing this clip before splitting." in html
+    assert "$('timelineMultiClipSplitApply').onclick=splitMultiClip" in html
