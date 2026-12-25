@@ -373,12 +373,24 @@ def create_director_project(request: DirectorDraftValidationRequest) -> dict[str
 
 
 @router.get("/director/projects", tags=["director"])
-def list_director_projects(limit: int = 50) -> dict[str, object]:
+def list_director_projects(
+    limit: int = 50,
+    offset: int = 0,
+    status: str | None = None,
+    q: str | None = None,
+) -> dict[str, object]:
     try:
-        records = _director_store().list(limit=limit)
+        records = _director_store().list(
+            limit=limit, offset=offset, status=status, query=q
+        )
     except DirectorStoreError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return {"projects": [_director_record_payload(record) for record in records]}
+    return {
+        "count": len(records),
+        "limit": limit,
+        "offset": offset,
+        "projects": [_director_record_payload(record) for record in records],
+    }
 
 
 @router.post("/director/projects/import", tags=["director"], status_code=201)
