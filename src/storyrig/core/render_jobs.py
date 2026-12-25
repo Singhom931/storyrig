@@ -140,7 +140,7 @@ class RenderJobStore:
             raise RenderJobError("Render job request must be JSON serializable.") from exc
         now = self._now()
         try:
-            with self._connect() as connection:
+            with self._connection() as connection:
                 connection.execute(
                     """
                     INSERT INTO render_jobs (
@@ -154,7 +154,7 @@ class RenderJobStore:
         return self.get(identifier)
 
     def get(self, job_id: str) -> RenderJob:
-        with self._connect() as connection:
+        with self._connection() as connection:
             row = connection.execute(
                 "SELECT * FROM render_jobs WHERE id = ?", (job_id,)
             ).fetchone()
@@ -165,16 +165,35 @@ class RenderJobStore:
     def list_recent(self, *, limit: int = 20) -> list[RenderJob]:
         if not 1 <= limit <= 100:
             raise RenderJobError("Render job list limit must be between 1 and 100.")
-        with self._connect() as connection:
+        with self._connection() as connection:
             rows = connection.execute(
                 "SELECT * FROM render_jobs ORDER BY created_at DESC, id LIMIT ?",
                 (limit,),
             ).fetchall()
         return [self._from_row(row) for row in rows]
 
+    def list_queued(self, *, limit: int = 100) -> list[RenderJob]:
+        if not 1 <= limit <= 100:
+            raise RenderJobError("Render job list limit must be between 1 and 100.")
+        with self._connection() as connection:
+            rows = connection.execute(
+                "SELECT * FROM render_jobs WHERE status = 'queued' "
+                "ORDER BY created_at, id LIMIT ?",
+                (limit,),
+            ).fetchall()
+        return [self._from_row(row) for row in rows]
+
+    def delete_queued(self, job_id: str) -> bool:
+        with self._connection() as connection:
+            cursor = connection.execute(
+                "DELETE FROM render_jobs WHERE id = ? AND status = 'queued'",
+                (job_id,),
+            )
+        return cursor.rowcount == 1
+
     def claim(self, job_id: str) -> RenderJob:
         now = self._now()
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             cursor = connection.execute(
                 """
@@ -196,7 +215,7 @@ class RenderJobStore:
         if total_units < 1 or completed_units < 0 or completed_units > total_units:
             raise RenderJobError("Progress must satisfy 0 <= completed_units <= total_units.")
         now = self._now()
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
                 "SELECT * FROM render_jobs WHERE id = ?", (job_id,)
@@ -264,7 +283,7 @@ class RenderJobStore:
         error: str | None,
     ) -> RenderJob:
         now = self._now()
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             cursor = connection.execute(
                 """
@@ -305,7 +324,7 @@ class RenderJobStore:
 
     def recover_interrupted(self, *, reason: str = "Worker stopped before completion.") -> int:
         """Mark jobs left running by a prior process as failed during startup."""
-        with self._connect() as connection:
+        with self._connection() as connection:
             cursor = connection.execute(
                 """
                 UPDATE render_jobs
