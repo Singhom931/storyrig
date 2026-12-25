@@ -243,9 +243,6 @@ def test_director_generate_api_returns_pending_draft(monkeypatch, tmp_path):
     assert response.json()["project"]["status"] == "pending_approval"
     assert response.json()["project"]["version"] == 1
     assert client.get("/api/v1/director/projects/lantern-quest").status_code == 200
-    assert response.json()["project"]["status"] == "pending_approval"
-    assert response.json()["project"]["version"] == 1
-    assert client.get("/api/v1/director/projects/lantern-quest").status_code == 200
 
 
 
