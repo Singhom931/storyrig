@@ -56,7 +56,7 @@ class SceneAction(BaseModel):
     target: Vec2 | None = None
     prop_id: str | None = None
     prop_action: Literal["pickup", "release", "throw"] | None = None
-    prop_socket_id: str = Field(default="hand_r", min_length=1, pattern=r"^[a-zA-Z0-9_-]+$")
+    prop_socket_id: str = Field(default="right_hand", min_length=1, pattern=r"^[a-zA-Z0-9_-]+$")
 
     @field_validator("prop_action")
     @classmethod
