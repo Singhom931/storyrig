@@ -1264,3 +1264,13 @@ def test_director_pickup_reaches_target_before_contact_and_attachment():
     assert halfway["held_props_by_actor"] == {}
     assert contact["held_props_by_actor"] == {"courier": ["lantern"]}
     assert halfway["svg"] != contact["svg"]
+
+
+def test_reach_target_is_rejected_for_non_pickup_actions():
+    with pytest.raises(ValidationError, match="only valid for pickup"):
+        SceneAction(
+            actor_id="courier",
+            motion="idle",
+            duration_seconds=1,
+            reach_target=Vec2(x=30, y=-10),
+        )

@@ -11,7 +11,7 @@ from storyrig.core.ik import IKConstraint, apply_ik_constraints
 from storyrig.core.models import CharacterDefinition, Vec2
 from storyrig.core.outfits import MaterialDefinition, OutfitDefinition
 from storyrig.core.props import GripPose, PropAttachment, PropDefinition
-from storyrig.core.rig import CharacterRig, RigPose, evaluate_sockets
+from storyrig.core.rig import CharacterRig, RigPose, evaluate_rig, evaluate_sockets
 from storyrig.render.rig_svg import render_rig_svg
 
 
@@ -404,6 +404,9 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
                 )
             )
         segments = {segment.id: segment for segment in character.rig.segments}
+        evaluated_segments = {
+            segment.id: segment for segment in evaluate_rig(character.rig, pose)
+        }
         for socket in character.rig.sockets:
             reach_id = f"director_{socket.id}"
             if (
@@ -425,8 +428,10 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
                     root_segment_id=root_segment.id,
                     mid_segment_id=mid_segment.id,
                     target=Vec2(
-                        x=actor_channels[f"ik.{reach_id}.x"],
-                        y=actor_channels[f"ik.{reach_id}.y"],
+                        x=evaluated_segments[mid_segment.id].end.x
+                        + actor_channels[f"ik.{reach_id}.x"],
+                        y=evaluated_segments[mid_segment.id].end.y
+                        + actor_channels[f"ik.{reach_id}.y"],
                     ),
                 )
             )

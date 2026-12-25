@@ -67,6 +67,13 @@ class SceneAction(BaseModel):
             raise ValueError("prop_id is required when prop_action is set")
         return value
 
+    @field_validator("reach_target")
+    @classmethod
+    def validate_reach_target_requires_pickup(cls, value, info):
+        if value is not None and info.data.get("prop_action") != "pickup":
+            raise ValueError("reach_target is only valid for pickup actions")
+        return value
+
 
 class ScenePlan(BaseModel):
     id: str = Field(min_length=1, pattern=r"^[a-zA-Z0-9_-]+$")
