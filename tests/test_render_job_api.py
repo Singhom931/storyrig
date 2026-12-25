@@ -591,7 +591,6 @@ def test_zip_render_job_rejects_audio_tracks():
         RenderJobSubmission(kind="zip", request=request)
 
 
-
 def test_render_job_event_stream_emits_terminal_snapshot(tmp_path, monkeypatch):
     database = tmp_path / "jobs.sqlite3"
     monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(database))
