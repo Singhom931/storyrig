@@ -2,6 +2,14 @@ import shutil
 import subprocess
 from pathlib import Path
 
+
+import pytest
+
+from storyrig.animation.timeline import AnimationTimeline
+from storyrig.render.scene_svg import AudioTrack, ScenePreviewRequest, SceneRenderRequest
+from storyrig.render.video import export_scene_video
+
+
 def _create_symlink_or_skip(link, target):
     try:
         link.symlink_to(target)
@@ -11,14 +19,6 @@ def _create_symlink_or_skip(link, target):
                 "Windows symlink creation requires Developer Mode or elevated privileges."
             )
         raise
-
-
-import pytest
-
-from storyrig.animation.timeline import AnimationTimeline
-from storyrig.render.scene_svg import AudioTrack, ScenePreviewRequest, SceneRenderRequest
-from storyrig.render.video import export_scene_video
-
 
 def make_request() -> SceneRenderRequest:
     return SceneRenderRequest(
