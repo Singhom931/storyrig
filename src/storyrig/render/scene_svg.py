@@ -745,7 +745,7 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
         },
         "camera_x": frame_scene.camera_x,
         "events": sampled["events"],
-        "svg": render_scene_svg(frame_scene),
+        "svg": render_scene_svg(frame_scene, environment_channels=channels),
     }
 
 
