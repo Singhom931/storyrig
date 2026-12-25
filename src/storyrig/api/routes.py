@@ -934,7 +934,9 @@ def synthesize_director_dialogue_batch(
     try:
         project = _director_store().get(story_id)
         if project.status != "pending_approval":
-            raise HTTPException(status_code=409, detail="Approved projects cannot synthesize dialogue.")
+            raise HTTPException(
+                status_code=409, detail="Approved projects cannot synthesize dialogue."
+            )
         current = store.get(story_id)
         if current["version"] != request.expected_version:
             raise HTTPException(
@@ -942,7 +944,9 @@ def synthesize_director_dialogue_batch(
                 detail=f"Stale dialogue version; current version is {current['version']}.",
             )
         if current["track"] is None:
-            raise HTTPException(status_code=409, detail="Save a dialogue track before batch synthesis.")
+            raise HTTPException(
+                status_code=409, detail="Save a dialogue track before batch synthesis."
+            )
         track = DialogueTrack.model_validate(current["track"])
         if request.cue_ids is not None:
             if len(set(request.cue_ids)) != len(request.cue_ids):
@@ -976,13 +980,16 @@ def synthesize_director_dialogue_batch(
                     duration = frames / sample_rate
                 if duration > cue.end_seconds - cue.start_seconds:
                     raise ValueError(
-                        "Generated speech is longer than the cue window; extend end_seconds and retry."
+                        "Generated speech is longer than the cue window; "
+                        "extend end_seconds and retry."
                     )
                 relative_path = Path("dialogue") / f"{uuid.uuid4().hex}.wav"
                 destination = audio_root / relative_path
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 if audio_root not in destination.parent.resolve().parents:
-                    raise ValueError("Dialogue audio directory resolves outside STORYRIG_AUDIO_ROOT.")
+                    raise ValueError(
+                        "Dialogue audio directory resolves outside STORYRIG_AUDIO_ROOT."
+                    )
                 temporary_path = None
                 try:
                     with tempfile.NamedTemporaryFile(
