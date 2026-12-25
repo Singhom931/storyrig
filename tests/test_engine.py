@@ -1,3 +1,6 @@
+import xml.etree.ElementTree as ET
+
+import pytest
 from fastapi.testclient import TestClient
 
 from storyrig.animation.motions import jump_arc, walk_cycle
@@ -34,12 +37,39 @@ def test_jump_arc_endpoints_and_peak():
 
 
 def test_scene_validation_accepts_known_actor():
-    plan = ScenePlan(id="intro", title="Introduction",
-                     characters=[CharacterState(character_id="hero")])
+    plan = ScenePlan(
+        id="intro",
+        title="Introduction",
+        characters=[CharacterState(character_id="hero")],
+    )
     assert validate_scene(plan) == []
 
 
-def test_svg_renderer_returns_vector_document():
-    svg = render_character_svg(CharacterDefinition(id="hero", name="Hero"),
-                               CharacterState(character_id="hero"))
-    assert "<svg" in svg and "Hero" in svg
+def test_svg_renderer_returns_valid_vector_document():
+    svg = render_character_svg(
+        CharacterDefinition(id="hero", name="Hero"),
+        CharacterState(character_id="hero"),
+    )
+    root = ET.fromstring(svg)
+    assert root.tag == "{http://www.w3.org/2000/svg}svg"
+    assert root.find("{http://www.w3.org/2000/svg}title").text == "Hero"
+
+
+def test_svg_renderer_escapes_character_name():
+    svg = render_character_svg(
+        CharacterDefinition(id="hero", name="Hero <&>"),
+        CharacterState(character_id="hero"),
+    )
+    root = ET.fromstring(svg)
+    assert root.find("{http://www.w3.org/2000/svg}title").text == "Hero <&>"
+
+
+@pytest.mark.parametrize("width,height", [(0, 360), (320, 0), (-1, 360)])
+def test_svg_renderer_rejects_non_positive_canvas_dimensions(width, height):
+    with pytest.raises(ValueError, match="Canvas dimensions must be positive"):
+        render_character_svg(
+            CharacterDefinition(id="hero", name="Hero"),
+            CharacterState(character_id="hero"),
+            canvas_width=width,
+            canvas_height=height,
+        )
