@@ -5,12 +5,12 @@ from typing import Annotated
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from storyrig.animation.clips import rig_pose_from_channels
 from storyrig.animation.timeline import AnimationTimeline, sample_timeline
 from storyrig.core.models import CharacterDefinition, Vec2
 from storyrig.core.outfits import MaterialDefinition, OutfitDefinition
 from storyrig.core.props import GripPose, PropAttachment, PropDefinition
 from storyrig.core.rig import CharacterRig, RigPose
-from storyrig.animation.clips import rig_pose_from_channels
 from storyrig.render.rig_svg import render_rig_svg
 
 
