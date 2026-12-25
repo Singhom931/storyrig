@@ -1,0 +1,121 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from storyrig.api.app import app
+from storyrig.core.director import DirectorSceneDraft, StoryBrief, StoryDraft
+from storyrig.core.director_store import DirectorDraftConflict, DirectorDraftStore
+from storyrig.core.production_audio import ProductionAudioMixStore
+from storyrig.render.scene_svg import AudioDucking, AudioTrack
+
+
+def make_project(database):
+    brief = StoryBrief(
+        story_id="audio-mix-story",
+        title="Audio mix story",
+        premise="A project for testing persistent audio mix settings.",
+        genre="adventure",
+        tone="hopeful",
+        target_duration_seconds=5,
+        desired_scene_count=1,
+        cast_ids=["hero"],
+    )
+    draft = StoryDraft(
+        story_id="audio-mix-story",
+        title="Audio mix story",
+        scenes=[
+            DirectorSceneDraft(
+                scene_id="opening",
+                title="Opening",
+                summary="A short opening.",
+                dramatic_purpose="Introduce the story.",
+                duration_seconds=1,
+                character_ids=["hero"],
+            )
+        ],
+    )
+    DirectorDraftStore(database).create(brief, draft, actor="test")
+
+
+def test_production_audio_mix_persists_with_optimistic_versions(tmp_path):
+    database = tmp_path / "director.sqlite3"
+    make_project(database)
+    store = ProductionAudioMixStore(database)
+    assert store.get("audio-mix-story") == {
+        "tracks": [], "version": 0, "updated_at": None
+    }
+    tracks = [
+        AudioTrack(
+            file="music/theme.mp3",
+            role="music",
+            ducking=AudioDucking(threshold=0.04, ratio=10, attack_ms=15, release_ms=300),
+        )
+    ]
+    saved = store.save(
+        "audio-mix-story", tracks, expected_version=0, actor="studio"
+    )
+    assert saved["version"] == 1
+    assert saved["tracks"][0]["ducking"]["ratio"] == 10
+    assert ProductionAudioMixStore(database).get("audio-mix-story") == saved
+    assert store.revisions("audio-mix-story")[0]["actor"] == "studio"
+    with pytest.raises(DirectorDraftConflict, match="Stale production audio mix version"):
+        store.save("audio-mix-story", tracks, expected_version=0, actor="stale-tab")
+
+
+def test_production_audio_mix_is_locked_after_approval(tmp_path):
+    database = tmp_path / "director.sqlite3"
+    make_project(database)
+    projects = DirectorDraftStore(database)
+    projects.approve("audio-mix-story", expected_version=1, approved_by="reviewer")
+    with pytest.raises(DirectorDraftConflict, match="cannot change production audio mixes"):
+        ProductionAudioMixStore(database).save(
+            "audio-mix-story", [AudioTrack(file="score.mp3")],
+            expected_version=0, actor="studio",
+        )
+
+
+def test_production_audio_mix_api_saves_reads_and_lists_revisions(tmp_path, monkeypatch):
+    database = tmp_path / "director.sqlite3"
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    make_project(database)
+    with TestClient(app) as client:
+        payload = {
+            "tracks": [
+                {"file": "theme.mp3", "role": "music",
+                 "ducking": {"threshold": 0.05, "ratio": 8,
+                             "attack_ms": 20, "release_ms": 250}}
+            ],
+            "expected_version": 0,
+            "updated_by": "studio",
+        }
+        saved = client.put("/api/v1/director/projects/audio-mix-story/audio-mix", json=payload)
+        assert saved.status_code == 200
+        assert saved.json()["version"] == 1
+        loaded = client.get("/api/v1/director/projects/audio-mix-story/audio-mix")
+        assert loaded.status_code == 200
+        assert loaded.json()["tracks"][0]["role"] == "music"
+        revisions = client.get(
+            "/api/v1/director/projects/audio-mix-story/audio-mix/revisions"
+        )
+        assert revisions.status_code == 200
+        assert revisions.json()["revisions"][0]["actor"] == "studio"
+        stale = client.put("/api/v1/director/projects/audio-mix-story/audio-mix", json=payload)
+        assert stale.status_code == 409
+
+
+def test_production_audio_mix_api_rejects_ducking_on_effects(tmp_path, monkeypatch):
+    database = tmp_path / "director.sqlite3"
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    make_project(database)
+    with TestClient(app) as client:
+        response = client.put(
+            "/api/v1/director/projects/audio-mix-story/audio-mix",
+            json={
+                "tracks": [
+                    {"file": "effect.wav", "role": "effects",
+                     "ducking": {"threshold": 0.05, "ratio": 8,
+                                 "attack_ms": 20, "release_ms": 250}}
+                ],
+                "expected_version": 0, "updated_by": "studio",
+            },
+        )
+    assert response.status_code == 422

@@ -433,3 +433,10 @@ def test_studio_persists_and_reloads_project_audio_mix():
     assert "/audio-mix" in html
     assert "expected_version:productionAudioVersion" in html
     assert "await loadProductionAudioMix(false)" in html
+
+
+def test_studio_requires_persisting_audio_edits_before_production_render():
+    html = studio_page().body.decode()
+    assert "productionAudioDirty=true" in html
+    assert "productionAudioDirty=false" in html
+    assert "Save the production audio mix before rendering" in html
