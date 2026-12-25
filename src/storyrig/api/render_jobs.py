@@ -273,5 +273,9 @@ def download_render_job(job_id: str) -> FileResponse:
                 background=BackgroundTask(_release_download, job_id),
             )
         except Exception:
-            _release_download(job_id)
+            active = _active_downloads.get(job_id, 0)
+            if active <= 1:
+                _active_downloads.pop(job_id, None)
+            else:
+                _active_downloads[job_id] = active - 1
             raise
