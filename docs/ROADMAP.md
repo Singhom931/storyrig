@@ -56,6 +56,8 @@
 - [x] Asynchronous production MP4 jobs with validation, progress, cancellation, and artifact downloads
 - [x] Studio project scene composition persistence and approved production render launch with progress and download
 - [x] Local audio-track mixing and final AAC muxing for single-scene and approved multi-scene MP4 exports\n- [x] Provider-neutral timed dialogue cue models, safe audio references, and TTS adapter contract
+- [x] Versioned dialogue-track persistence, revision restore, project API, and approval lock
+- [ ] Voice catalog, TTS generation, dialogue audio preview, and production-render integration
 - [ ] Dialogue persistence/API and Studio authoring
 - [ ] TTS provider implementations, generated voice assets, preview, and render integration
 - [ ] Audio editing and ducking/side-chain controls
