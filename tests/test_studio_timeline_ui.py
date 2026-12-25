@@ -564,3 +564,18 @@ def test_studio_waveform_supports_keyboard_seeking():
     assert "e.key==='Home'?0:e.key==='End'?limit" in html
     assert "seekProductionAudioWaveform(target)" in html
     assert "function seekProductionAudioWaveform(time)" in html
+
+
+def test_studio_has_visual_environment_image_layer_editor():
+    html = studio_page().body.decode()
+    assert 'id="environmentEditor"' in html
+    assert 'id="environmentAssetSelect"' in html
+    assert 'id="environmentLayerAdd"' in html
+    assert 'id="environmentLayerApply"' in html
+    assert 'id="environmentLayerDelete"' in html
+    assert "function imageEnvironmentLayers()" in html
+    assert "function addEnvironmentImageLayer()" in html
+    assert "function applyEnvironmentLayerEdits()" in html
+    assert "function removeEnvironmentImageLayer()" in html
+    assert "environmentDragPointer" in html
+    assert "Drag an image marker on the stage" in html
