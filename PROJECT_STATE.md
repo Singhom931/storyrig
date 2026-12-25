@@ -13,7 +13,7 @@ Last updated: 2026-12-25
 - PR #2 is open and intentionally unmerged: https://github.com/Singhom931/storyrig/pull/2
 - Character rig, animation, timeline, multi-character scene composition, SVG sequence rendering, world schemas, raster asset import, and weighted IK constraints with pole vectors are implemented on the feature branch.
 - The asset API supports multipart upload, list/search, metadata retrieval, thumbnail serving, and original-file download. Scene schemas accept asset references for characters, outfits, materials, props, and image environment shapes; scene APIs validate all referenced IDs against the registry.
-- Latest feature verification: GitHub Actions run 51749295064 is validating commit bee0b877d4bd99bdc77b18dec7a9c0fe1670c6b4; install, Ruff lint, and pytest steps have passed. Final job completion is pending.
+- Latest completed verification before MP4 work: GitHub Actions run 51749368385 passed on commit cc2043663ec593f1c287508243b2f1d2f39a40d6. MP4 export is undergoing CI validation on the latest feature commit.
 
 ## Completed on the current branch
 - Typed character, scene, and world models with cross-reference and quest-cycle validation.
@@ -32,11 +32,12 @@ Last updated: 2026-12-25
 - Cache-aware SVG-to-PNG rasterization with content-addressed keys, output-dimension isolation, atomic cache writes, and PNG validation.
 - POST /api/v1/scenes/preview.png returns a cached PNG preview with ETag and cache-hit metadata. Registered asset URLs are resolved to validated local asset files before rasterization; unknown or missing assets are rejected.
 - POST /api/v1/scenes/render.zip exports bounded PNG timeline frames and manifest.json with frame timestamps, timeline events, and SHA-256 checksums. Registered image assets are resolved through the asset registry before rasterization; export defaults to a 256 MiB cap.
+- POST /api/v1/scenes/render.mp4 encodes the deterministic PNG timeline to H.264 MP4 via local FFmpeg. It uses yuv420p output, pads odd dimensions to even dimensions, caps output size (512 MiB default), caps total raster pixels (120 million default), and enforces a 900-second encoder timeout. FFmpeg remains an optional system dependency.
 
 ## Next tasks
-1. Add FFmpeg video export with explicit codec, frame-rate, and output-size bounds.
-2. Add render-job persistence and progress/status events for long-running exports.
-3. Start the autonomous director: story brief parsing, scene decomposition, and provider-agnostic structured generation.
+1. Add render-job persistence and progress/status events for long-running exports, including cancellation and cleanup.
+2. Start the autonomous director: story brief parsing, scene decomposition, and provider-agnostic structured generation.
+3. Add an integration test against a real FFmpeg binary in an optional CI job when the encoder is available.
 
 ## Engineering rules
 - Read the current repository before changing files.
