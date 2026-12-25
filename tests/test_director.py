@@ -549,3 +549,50 @@ def test_director_project_import_api_rejects_invalid_semantic_revision(
     )
     assert imported.status_code == 422
     assert client.get("/api/v1/director/projects/lantern-quest").status_code == 404
+
+
+def test_director_project_list_api_supports_search_status_and_pagination(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
+    for story_id, title in (
+        ("lantern-one", "The Last Lantern"),
+        ("castle-two", "Castle Rescue"),
+        ("lantern-three", "Lantern Returns"),
+    ):
+        brief = make_brief(story_id=story_id, title=title)
+        draft = make_draft(story_id=story_id, title=title)
+        response = client.post(
+            "/api/v1/director/projects",
+            json={"brief": brief.model_dump(), "draft": draft.model_dump()},
+        )
+        assert response.status_code == 201
+
+    monkeypatch.setenv("STORYRIG_DIRECTOR_APPROVAL_API_KEY", "list-test-key")
+    approved = client.post(
+        "/api/v1/director/projects/castle-two/approve",
+        headers={"X-StoryRig-Approval-Key": "list-test-key"},
+        json={
+            "expected_version": 1,
+            "approved_by": "reviewer",
+            "confirmation": True,
+        },
+    )
+    assert approved.status_code == 200
+
+    searched = client.get("/api/v1/director/projects?q=lantern&limit=1")
+    assert searched.status_code == 200
+    assert searched.json()["count"] == 2
+    assert len(searched.json()["projects"]) == 1
+    next_page = client.get("/api/v1/director/projects?q=lantern&limit=1&offset=1")
+    assert next_page.status_code == 200
+    assert next_page.json()["count"] == 2
+    assert next_page.json()["projects"][0]["story_id"] == "lantern-three"
+
+    approved_only = client.get("/api/v1/director/projects?status=approved")
+    assert approved_only.status_code == 200
+    assert approved_only.json()["count"] == 1
+    assert approved_only.json()["projects"][0]["story_id"] == "castle-two"
+
+    invalid = client.get("/api/v1/director/projects?status=archived")
+    assert invalid.status_code == 422
