@@ -8,7 +8,11 @@ from storyrig.core.director import (
     StoryDraft,
     approve_story_draft,
 )
-from storyrig.core.production import (\n    ProductionManifest,\n    compile_production_manifest,\n    extract_production_scene_timeline,\n)
+from storyrig.core.production import (
+    ProductionManifest,
+    compile_production_manifest,
+    extract_production_scene_timeline,
+)
 
 
 def approved_draft() -> StoryDraft:
