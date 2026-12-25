@@ -199,3 +199,54 @@ def test_production_audio_waveform_decoder_returns_normalized_peak_buckets(
     assert result["peaks"][8] == 1.0
     assert result["peaks"][12] == 0.25
     assert len(result["peaks"]) == 16
+
+
+def test_production_audio_preview_streams_only_saved_project_assets(tmp_path, monkeypatch):
+    database = tmp_path / "director.sqlite3"
+    audio_root = tmp_path / "audio"
+    audio_root.mkdir()
+    audio = audio_root / "theme.wav"
+    audio.write_bytes(b"RIFF-preview-audio")
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(audio_root))
+    make_project(database)
+    ProductionAudioMixStore(database).save(
+        "audio-mix-story", [AudioTrack(file="theme.wav")],
+        expected_version=0, actor="test",
+    )
+    with TestClient(app) as client:
+        response = client.get(
+            "/api/v1/director/projects/audio-mix-story/audio-preview",
+            params={"file": "theme.wav"},
+        )
+        assert response.status_code == 200
+        assert response.headers["content-type"] == "audio/wav"
+        assert response.headers["cache-control"] == "no-store"
+        assert response.content == b"RIFF-preview-audio"
+        unknown = client.get(
+            "/api/v1/director/projects/audio-mix-story/audio-preview",
+            params={"file": "other.wav"},
+        )
+        assert unknown.status_code == 404
+
+
+def test_production_audio_preview_rejects_symlink_escape(tmp_path, monkeypatch):
+    database = tmp_path / "director.sqlite3"
+    audio_root = tmp_path / "audio"
+    audio_root.mkdir()
+    outside = tmp_path / "outside.wav"
+    outside.write_bytes(b"outside")
+    (audio_root / "escape.wav").symlink_to(outside)
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(audio_root))
+    make_project(database)
+    ProductionAudioMixStore(database).save(
+        "audio-mix-story", [AudioTrack(file="escape.wav")],
+        expected_version=0, actor="test",
+    )
+    with TestClient(app) as client:
+        response = client.get(
+            "/api/v1/director/projects/audio-mix-story/audio-preview",
+            params={"file": "escape.wav"},
+        )
+    assert response.status_code == 422

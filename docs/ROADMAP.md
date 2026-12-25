@@ -73,6 +73,7 @@
 - [x] Bounded FFmpeg waveform previews for saved production audio tracks in Studio
 - [x] Waveform drag-selection and non-destructive source in/out trimming for production audio
 - [x] Draggable waveform volume automation points with bounded, order-preserving edits and delete controls
+- [x] Project-scoped saved-audio playback preview in Studio with audio-root and symlink confinement
 - [x] Bounded linear per-track volume automation keyframes (backend model and FFmpeg rendering)
 - [x] Render-job submission, status, progress, cancellation, and artifact download API
 - [ ] Public automation API and push/event-based job status notifications

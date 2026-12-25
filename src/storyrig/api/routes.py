@@ -1,4 +1,5 @@
 import io
+import mimetypes
 import os
 import re
 import secrets
@@ -800,6 +801,33 @@ def get_director_project_audio_waveform(story_id: str, file: str) -> dict[str, o
         raise HTTPException(status_code=504, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/director/projects/{story_id}/audio-preview", tags=["director", "audio"])
+def get_director_project_audio_preview(story_id: str, file: str) -> FileResponse:
+    """Stream a saved project audio asset for in-browser listening."""
+    try:
+        mix = _production_audio_mix_store().get(story_id)
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    if file not in {track["file"] for track in mix["tracks"]}:
+        raise HTTPException(
+            status_code=404, detail="Audio file is not in this project's saved mix."
+        )
+    audio_root = Path(os.environ.get("STORYRIG_AUDIO_ROOT", ".storyrig/audio")).resolve()
+    audio_path = (audio_root / file).resolve()
+    if audio_path == audio_root or audio_root not in audio_path.parents:
+        raise HTTPException(status_code=422, detail="Audio path escapes STORYRIG_AUDIO_ROOT.")
+    if not audio_path.is_file():
+        raise HTTPException(status_code=404, detail="Saved audio file was not found.")
+    if audio_path.stat().st_size > 100 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Audio file exceeds the 100 MiB preview limit.")
+    return FileResponse(
+        audio_path,
+        media_type=mimetypes.guess_type(audio_path.name)[0] or "application/octet-stream",
+        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+    )
+
 
 @router.get("/director/projects/{story_id}/timeline", tags=["director", "animation"])
 def get_director_project_timeline(story_id: str) -> dict[str, object]:

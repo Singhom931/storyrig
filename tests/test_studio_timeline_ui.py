@@ -493,3 +493,13 @@ def test_studio_waveform_automation_drag_preserves_order_and_bounds():
     assert "next?next.time_seconds-0.01:productionAudioWaveformDuration" in html
     assert "Math.max(0,Math.min(2,2*(88-y)/76))" in html
     assert "A volume keyframe already exists at that time." in html
+
+
+
+def test_studio_exposes_saved_audio_track_playback_preview():
+    html = studio_page().body.decode()
+    assert 'id="productionAudioPreview"' in html
+    assert 'id="productionAudioPlayer"' in html
+    assert 'controls preload="none"' in html
+    assert "function previewProductionAudioTrack()" in html
+    assert "/audio-preview?file=" in html
