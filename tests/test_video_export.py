@@ -2,7 +2,6 @@ import shutil
 import subprocess
 from pathlib import Path
 
-
 import pytest
 
 from storyrig.animation.timeline import AnimationTimeline
@@ -19,6 +18,7 @@ def _create_symlink_or_skip(link, target):
                 "Windows symlink creation requires Developer Mode or elevated privileges."
             )
         raise
+
 
 def make_request() -> SceneRenderRequest:
     return SceneRenderRequest(
