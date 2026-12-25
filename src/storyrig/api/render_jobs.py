@@ -69,6 +69,7 @@ def _serialize_job(job: RenderJob) -> dict[str, object]:
 
 def _execute_render_job(job_id: str) -> None:
     store = _store()
+    output: Path | None = None
     try:
         job = store.claim(job_id)
         request = SceneRenderRequest.model_validate(job.request)
@@ -117,6 +118,8 @@ def _execute_render_job(job_id: str) -> None:
             current = store.get(job_id)
             if current.status == "running":
                 if current.cancel_requested or isinstance(exc, RenderCancelledError):
+                    if output is not None:
+                        output.unlink(missing_ok=True)
                     store.mark_cancelled(job_id)
                 else:
                     store.fail(job_id, error=f"{type(exc).__name__}: {exc}")
