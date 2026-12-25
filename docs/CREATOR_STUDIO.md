@@ -24,9 +24,22 @@ The resulting project remains `pending_approval`. Open Studio, refresh the proje
 
 Open `/assets` from the Creator to import and browse image assets. The library accepts PNG, JPEG, WebP, and GIF files up to 50 MiB, records source provenance and license metadata, and provides searchable thumbnails and original-file links. Imported asset IDs can be referenced by StoryRig scene composition APIs. This workflow imports existing artwork; it does not generate images.
 
+## Image generation API
+
+StoryRig can generate and register raster images through a separately configured OpenAI Images-compatible provider. Configure these environment variables before starting the server:
+
+- `STORYRIG_IMAGE_API_KEY`: provider API key (required; never stored in the project config file).
+- `STORYRIG_IMAGE_MODEL`: image model name supported by the provider (required).
+- `STORYRIG_IMAGE_BASE_URL`: API base URL (defaults to `https://api.openai.com/v1`).
+- `STORYRIG_IMAGE_TIMEOUT_SECONDS`: request timeout (defaults to 180 seconds).
+
+Call `POST /api/v1/ai/images/generate` with a JSON body containing `prompt` and optional `name` and `tags`. The endpoint requests one image, accepts only a base64 image response, validates it through the existing image importer, and registers it in the asset library with `ai_generated` provenance and an explicit reminder to review provider terms. Generated files are subject to the existing image validation and size limits. Provider errors are not automatically retried because a timeout may occur after a paid request was accepted.
+
+The image endpoint is an API capability; the current Creator Character and Scene modes still return text concepts and image prompts rather than invoking image generation automatically.
+
 ## Other creative modes
 
-Character, Scene / world, Dialogue, and Anything use `POST /api/v1/ai/generate` in text mode with a mode-specific system prompt. Character and scene modes can produce visual descriptions and image-generation prompts; they do not create raster image files.
+Character, Scene / world, Dialogue, and Anything use `POST /api/v1/ai/generate` in text mode with a mode-specific system prompt. Character and scene modes can produce visual descriptions and image-generation prompts.
 
 ## Security and runtime
 
