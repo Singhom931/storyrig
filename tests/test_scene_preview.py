@@ -9,6 +9,7 @@ from storyrig.animation.timeline import AnimationTimeline, TimelineClip
 from storyrig.api.app import app
 from storyrig.core.models import CharacterDefinition, Vec2
 from storyrig.core.rig import build_default_rig
+from storyrig.core.ik import IKConstraint
 from storyrig.render.scene_svg import (
     EnvironmentLayer,
     EnvironmentShape,
@@ -294,6 +295,66 @@ def test_actor_scoped_root_motion_channels_are_applied_to_one_character():
         "root.x": 40,
         "root.y": -12,
     }
+    assert frame["channels_by_character"]["vendor"] == {}
+
+
+
+
+def test_actor_scoped_ik_target_channels_animate_constraint_targets():
+    hero = make_character("hero")
+    hero.ik_constraints = [
+        IKConstraint(
+            id="left_hand",
+            root_segment_id="upper_arm_l",
+            mid_segment_id="forearm_l",
+            target=Vec2(x=20, y=30),
+        )
+    ]
+    vendor = make_character("vendor", x=500)
+    timeline = AnimationTimeline(
+        id="ik_target_timeline",
+        duration_seconds=1,
+        clips=[
+            TimelineClip(
+                id="ik_target",
+                clip=MotionClip(
+                    id="ik_target_clip",
+                    duration_seconds=1,
+                    tracks=[
+                        AnimationTrack(
+                            channel="actor.hero.ik.left_hand.x",
+                            keyframes=[
+                                MotionKeyframe(time_seconds=0, value=20),
+                                MotionKeyframe(time_seconds=1, value=100),
+                            ],
+                        ),
+                        AnimationTrack(
+                            channel="actor.hero.ik.left_hand.y",
+                            keyframes=[
+                                MotionKeyframe(time_seconds=0, value=30),
+                                MotionKeyframe(time_seconds=1, value=70),
+                            ],
+                        ),
+                    ],
+                ),
+                start_seconds=0,
+            )
+        ],
+    )
+    frame = render_scene_frame(
+        SceneFrameRequest(
+            scene=ScenePreviewRequest(
+                id="ik_target_scene",
+                title="IK target scene",
+                characters=[hero, vendor],
+            ),
+            timeline=timeline,
+            time_seconds=0.5,
+        )
+    )
+
+    assert frame["channels_by_character"]["hero"]["ik.left_hand.x"] == 60
+    assert frame["channels_by_character"]["hero"]["ik.left_hand.y"] == 50
     assert frame["channels_by_character"]["vendor"] == {}
 
 
