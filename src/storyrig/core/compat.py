@@ -1,7 +1,7 @@
 """Compatibility helpers for the minimum supported Python version (3.10)."""
 
-from datetime import timezone
 from enum import Enum
+from datetime import timezone
 
 
 UTC = timezone.utc
