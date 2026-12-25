@@ -61,3 +61,13 @@ def test_studio_timeline_exposes_per_track_keyframe_clear_control():
     assert "clear.setAttribute('aria-label','Clear keyframes for '+channel)" in html
     assert "studioKeyframes=studioKeyframes.filter(frame=>frame.channel!==channel)" in html
     assert "selectedTimelineKeyframe?.channel===channel" in html
+
+
+def test_studio_timeline_can_update_a_selected_keyframe_value():
+    html = studio_page().body.decode()
+    assert 'id="timelineUpdateKeyframe" disabled' in html
+    assert "function updateSelectedTimelineKeyframe()" in html
+    assert "frame.value=value" in html
+    assert "timelineChannel()!==frame.channel" in html
+    assert "$('timelineUpdateKeyframe').onclick=updateSelectedTimelineKeyframe" in html
+    assert "$('timelineUpdateKeyframe').disabled=false" in html
