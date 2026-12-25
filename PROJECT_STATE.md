@@ -11,7 +11,7 @@ Last updated: 2026-12-25
 - M0 foundation is merged.
 - PR #1 fixed the initial Ruff lint failure and added SVG XML/input validation; CI passed.
 - PR #2 is open on feat/character-rig-system.
-- Actions run 51720444429 failed on Ruff I001 in the outfit and prop rendering tests. Import-block formatting was corrected in follow-up commits; the next run must be inspected before marking CI green.
+- Actions run 51720950669 completed successfully (Ruff and pytest passed) on implementation commit 7e5e68cc00590819a00f6fca32a20d8f59c1f136. Documentation-only updates followed on the same PR branch.
 - SVG previews render socket-attached prop geometry and grip-driven finger strokes.
 - Reusable outfit/material definitions and SVG styling are now implemented.
 
