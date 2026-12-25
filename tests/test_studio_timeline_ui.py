@@ -126,7 +126,13 @@ def test_studio_timeline_supports_interpolated_clip_trimming():
     assert 'id="timelineTrimApply"' in html
     assert "function interpolateTimelineValue(frames,time)" in html
     assert "function applyTimelineClipTrim()" in html
-    assert "trimmed.push({channel,time_seconds:globalStart,value:interpolateTimelineValue(frames,globalStart)})" in html
+    assert (
+        "trimmed.push({channel,time_seconds:globalStart,"
+        "value:interpolateTimelineValue(frames,globalStart)})"
+    ) in html
     assert "studioClipSourceDuration-=trimStart+trimEnd" in html
-    assert "trimmed.push({channel,time_seconds:globalEnd,value:interpolateTimelineValue(frames,globalEnd)})" in html
+    assert (
+        "trimmed.push({channel,time_seconds:globalEnd,"
+        "value:interpolateTimelineValue(frames,globalEnd)})"
+    ) in html
     assert "$('timelineTrimApply').onclick=applyTimelineClipTrim" in html
