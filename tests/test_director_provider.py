@@ -1,6 +1,6 @@
 import json
 import sys
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 
 import pytest
 
@@ -24,6 +24,15 @@ class FakeResponse:
 
     def read(self, limit=-1):
         return self.payload[:limit]
+
+
+def install_fake_chatgpt_adapter(monkeypatch, client_class):
+    package = ModuleType("chatgpt_web_adapter")
+    package.__path__ = []
+    browserless = ModuleType("chatgpt_web_adapter.browserless_http")
+    browserless.BrowserlessHTTPClient = client_class
+    monkeypatch.setitem(sys.modules, "chatgpt_web_adapter", package)
+    monkeypatch.setitem(sys.modules, "chatgpt_web_adapter.browserless_http", browserless)
 
 
 def make_brief():
@@ -188,11 +197,7 @@ def test_chatgpt_web_provider_uses_authenticated_client_and_parses_json(monkeypa
             captured["reasoning_effort"] = reasoning_effort
             return SimpleNamespace(text='{"story_id":"demo","scenes":[]}')
 
-    monkeypatch.setitem(
-        sys.modules,
-        "chatgpt_web_adapter.browserless_http",
-        SimpleNamespace(BrowserlessHTTPClient=FakeClient),
-    )
+    install_fake_chatgpt_adapter(monkeypatch, FakeClient)
     provider = ChatGPTWebDirectorProvider(
         auth_file=".storyrig/chatgpt_auth.json",
         model="gpt-6",
@@ -225,11 +230,7 @@ def test_chatgpt_web_provider_does_not_retry_uncertain_sends(monkeypatch):
             calls.append("send")
             raise TimeoutError("uncertain remote outcome")
 
-    monkeypatch.setitem(
-        sys.modules,
-        "chatgpt_web_adapter.browserless_http",
-        SimpleNamespace(BrowserlessHTTPClient=FakeClient),
-    )
+    install_fake_chatgpt_adapter(monkeypatch, FakeClient)
     provider = ChatGPTWebDirectorProvider(auth_file="auth.json")
 
     with pytest.raises(RuntimeError, match="inspect the ChatGPT conversation"):
@@ -245,11 +246,7 @@ def test_chatgpt_web_provider_factory_uses_local_auth_file(monkeypatch):
         def __init__(self, auth_file):
             captured["auth_file"] = str(auth_file)
 
-    monkeypatch.setitem(
-        sys.modules,
-        "chatgpt_web_adapter.browserless_http",
-        SimpleNamespace(BrowserlessHTTPClient=FakeClient),
-    )
+    install_fake_chatgpt_adapter(monkeypatch, FakeClient)
     monkeypatch.setenv("STORYRIG_LLM_PROVIDER", "chatgpt-web")
     monkeypatch.delenv("STORYRIG_LLM_MODEL", raising=False)
     monkeypatch.delenv("STORYRIG_CHATGPT_AUTH_FILE", raising=False)
@@ -299,11 +296,7 @@ def test_provider_factory_reads_guided_local_chatgpt_config(tmp_path, monkeypatc
         def __init__(self, auth_file):
             captured["auth_file"] = auth_file
 
-    monkeypatch.setitem(
-        sys.modules,
-        "chatgpt_web_adapter.browserless_http",
-        SimpleNamespace(BrowserlessHTTPClient=FakeClient),
-    )
+    install_fake_chatgpt_adapter(monkeypatch, FakeClient)
     provider = create_director_provider_from_env()
 
     assert isinstance(provider, ChatGPTWebDirectorProvider)
