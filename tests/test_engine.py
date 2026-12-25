@@ -4,7 +4,19 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from storyrig.animation.clips import (\n    AnimationLayer,\n    AnimationTrack,\n    BlendMode,\n    MotionClip,\n    MotionKeyframe,\n    blend_samples,\n    evaluate_layers,\n    rig_pose_from_channels,\n    sample_clip,\n)\nfrom storyrig.animation.motions import jump_arc, walk_cycle\nfrom storyrig.api.app import app
+from storyrig.animation.clips import (
+    AnimationLayer,
+    AnimationTrack,
+    BlendMode,
+    MotionClip,
+    MotionKeyframe,
+    blend_samples,
+    evaluate_layers,
+    rig_pose_from_channels,
+    sample_clip,
+)
+from storyrig.animation.motions import jump_arc, walk_cycle
+from storyrig.api.app import app
 from storyrig.core.models import CharacterDefinition, CharacterState, ScenePlan, Vec2
 from storyrig.core.rig import (
     AttachmentSocket,
