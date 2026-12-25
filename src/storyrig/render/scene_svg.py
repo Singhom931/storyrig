@@ -206,7 +206,7 @@ class AudioTrack(BaseModel):
         if self.ducking is not None and self.role != "music":
             raise ValueError("Ducking settings are only valid for music tracks")
         times = [frame.time_seconds for frame in self.volume_automation]
-        if any(right <= left for left, right in zip(times, times[1:])):
+        if any(right <= left for left, right in zip(times, times[1:], strict=False)):
             raise ValueError("Volume automation keyframe times must be strictly increasing")
         return self
 
