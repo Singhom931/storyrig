@@ -158,7 +158,9 @@ class OpenAICompatibleDirectorProvider:
         try:
             return _parse_json_response(response_content)
         except ValueError as exc:
-            raise RuntimeError(\n                "Story director provider content did not contain valid JSON."\n            ) from exc
+            raise RuntimeError(
+                "Story director provider content did not contain valid JSON."
+            ) from exc
 
 
 class ChatGPTWebDirectorProvider:
