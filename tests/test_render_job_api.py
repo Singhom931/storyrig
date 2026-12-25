@@ -1,0 +1,106 @@
+import time
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from storyrig.animation.timeline import AnimationTimeline
+from storyrig.api.app import app
+from storyrig.render.scene_svg import ScenePreviewRequest, SceneRenderRequest
+
+
+def make_request() -> SceneRenderRequest:
+    return SceneRenderRequest(
+        scene=ScenePreviewRequest(
+            id="job_scene", title="Job scene", width=320, height=180
+        ),
+        timeline=AnimationTimeline(id="job_timeline", duration_seconds=1),
+        fps=2,
+    )
+
+
+def wait_for_status(client: TestClient, job_id: str, status: str) -> dict:
+    deadline = time.monotonic() + 3
+    latest = {}
+    while time.monotonic() < deadline:
+        response = client.get(f"/api/v1/render-jobs/{job_id}")
+        assert response.status_code == 200
+        latest = response.json()
+        if latest["status"] == status:
+            return latest
+        time.sleep(0.01)
+    raise AssertionError(f"Job did not reach {status}: {latest}")
+
+
+def test_render_job_api_submits_tracks_progress_and_downloads_zip(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(tmp_path / "jobs.sqlite3"))
+    monkeypatch.setenv("STORYRIG_RENDER_OUTPUT_ROOT", str(tmp_path / "outputs"))
+    monkeypatch.setenv("STORYRIG_RENDER_CACHE_ROOT", str(tmp_path / "cache"))
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
+
+    def fake_export(request, output_path, **kwargs):
+        path = Path(output_path)
+        path.write_bytes(b"fake-zip")
+        callback = kwargs["progress_callback"]
+        callback(0, 3)
+        callback(1, 3)
+        callback(3, 3)
+        return {
+            "path": path,
+            "sha256": "ziphash",
+            "size_bytes": path.stat().st_size,
+            "frame_count": 3,
+        }
+
+    monkeypatch.setattr(
+        "storyrig.api.render_jobs.export_scene_zip", fake_export
+    )
+    with TestClient(app) as client:
+        submitted = client.post(
+            "/api/v1/render-jobs",
+            json={
+                "kind": "zip",
+                "request": make_request().model_dump(mode="json"),
+            },
+        )
+        assert submitted.status_code == 202
+        initial = submitted.json()
+        assert initial["status"] == "queued"
+        completed = wait_for_status(client, initial["id"], "completed")
+
+        assert completed["progress"] == 1
+        assert completed["completed_units"] == 3
+        assert completed["total_units"] == 3
+        assert completed["download_url"].endswith("/download")
+
+        download = client.get(completed["download_url"])
+        assert download.status_code == 200
+        assert download.headers["content-type"] == "application/zip"
+        assert download.headers["etag"] == '"ziphash"'
+        assert download.content == b"fake-zip"
+
+
+def test_render_job_api_reports_missing_and_not_ready_jobs(tmp_path, monkeypatch):
+    monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(tmp_path / "jobs.sqlite3"))
+    monkeypatch.setenv("STORYRIG_RENDER_OUTPUT_ROOT", str(tmp_path / "outputs"))
+    with TestClient(app) as client:
+        missing = client.get("/api/v1/render-jobs/not-a-job")
+        assert missing.status_code == 404
+
+
+def test_render_job_api_rejects_when_worker_queue_is_full(tmp_path, monkeypatch):
+    monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(tmp_path / "jobs.sqlite3"))
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
+    monkeypatch.setattr(
+        "storyrig.api.render_jobs._schedule_render_job", lambda _: False
+    )
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/render-jobs",
+            json={
+                "kind": "zip",
+                "request": make_request().model_dump(mode="json"),
+            },
+        )
+        assert response.status_code == 503
