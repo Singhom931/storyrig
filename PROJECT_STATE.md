@@ -13,7 +13,7 @@ Last updated: 2026-12-25
 - PR #2 is open and intentionally unmerged: https://github.com/Singhom931/storyrig/pull/2
 - Character rig, animation, timeline, multi-character scene composition, SVG sequence rendering, world schemas, raster asset import, and weighted IK constraints with pole vectors are implemented on the feature branch.
 - The asset API supports multipart upload, list/search, metadata retrieval, thumbnail serving, and original-file download. Scene schemas accept asset references for characters, outfits, materials, props, and image environment shapes; scene APIs validate all referenced IDs against the registry.
-- Cancellation, restart-recovery, artifact retention, and periodic cleanup are implemented. The latest verified pre-sweeper head passed Actions run #150 (51751905104); periodic sweeper changes are awaiting CI.
+- Cancellation, restart-recovery, artifact retention, periodic cleanup, and optional real-FFmpeg integration coverage are implemented. Current head `524876d0c28d10fc8571ffe059825ec1b7e44ed8` passed Actions run #156 (51752364320): Ruff passed; pytest reported 147 passed and 1 skipped.
 
 ## Completed on the current branch
 - Typed character, scene, and world models with cross-reference and quest-cycle validation.
@@ -51,9 +51,9 @@ Last updated: 2026-12-25
 - Added an optional real-FFmpeg integration test: it runs when FFmpeg with `libx264` is available and otherwise skips cleanly.
 
 ## Next tasks
-1. Add an optional integration test against a real FFmpeg binary in CI when the encoder is available.
-2. Start the autonomous director: story brief parsing, scene decomposition, provider-agnostic structured generation, and explicit human approval before committing generated scene plans.
-3. Add a durable multi-process queue/worker option for deployments that need more than one application process.
+1. Start the autonomous director: story brief parsing, scene decomposition, provider-agnostic structured generation, and explicit human approval before committing generated scene plans.
+2. Add a durable multi-process queue/worker option for deployments that need more than one application process.
+3. Add retention observability (last sweep time, removed artifact count, and cleanup error metrics).
 
 ## Engineering rules
 - Read the current repository before changing files.
