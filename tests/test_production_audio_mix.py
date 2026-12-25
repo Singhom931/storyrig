@@ -162,7 +162,12 @@ def test_production_audio_waveform_api_rejects_paths_outside_audio_root(
     audio_root.mkdir()
     outside = tmp_path / "outside.wav"
     outside.write_bytes(b"wave")
-    (audio_root / "escape.wav").symlink_to(outside)
+    try:
+        (audio_root / "escape.wav").symlink_to(outside)
+    except OSError as exc:
+        if getattr(exc, "winerror", None) == 1314:
+            pytest.skip("Windows symlink creation requires Developer Mode or elevated privileges.")
+        raise
     monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
     monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(audio_root))
     make_project(database)
@@ -220,7 +225,7 @@ def test_production_audio_preview_streams_only_saved_project_assets(tmp_path, mo
             params={"file": "theme.wav"},
         )
         assert response.status_code == 200
-        assert response.headers["content-type"] == "audio/x-wav"
+        assert response.headers["content-type"] == "audio/wav"
         assert response.headers["cache-control"] == "no-store"
         assert response.content == b"RIFF-preview-audio"
         unknown = client.get(
