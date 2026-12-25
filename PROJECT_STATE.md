@@ -59,11 +59,11 @@ Last updated: 2026-12-25
 - Added a SQLite-backed project store with persistent briefs/drafts, versioned updates, immutable approved records, and an append-only event history for creation, revision, and approval.
 - Added list/get/create/update/approve/event-history project APIs. Generated drafts are saved automatically; configure `STORYRIG_DIRECTOR_DB` (default `.storyrig/director.sqlite3`) on persistent storage.
 - Optimistic version checks prevent stale edits or approvals from overwriting newer revisions. Unapproved drafts cannot be compiled.
-- Approval's `approved_by` value is an audit label, not authentication; secure deployment must add application authentication/authorization around approval routes.
-- Code head `87f88093b168174935a8ec1b1bb96364e33ad90d` passed Actions run #182 (51753862386), and the latest director persistence/test cleanup head `a472ac40070e0b9a6034b18307640953daaaa6ac` passed run #183 (51753957941): Ruff clean, 183 passed, 1 skipped.
+- Both approval endpoints now require `STORYRIG_DIRECTOR_APPROVAL_API_KEY` via `X-StoryRig-Approval-Key`; approval is disabled with HTTP 503 if the secret is not configured and rejects missing/incorrect credentials with HTTP 401. Keys are compared using `secrets.compare_digest`; the `approved_by` value remains audit metadata only. This shared-secret guard does not provide per-user identity or role-based authorization.
+- Added tests for missing, invalid, and unconfigured keys, plus successful approval with the correct key. The prior persistence milestone passed run #184 (51754054381): Ruff clean, 183 passed, 1 skipped. Approval-auth changes are being validated by the current Actions run.
 
 ## Next tasks
-1. Add authenticated approval authorization before exposing the director beyond a trusted local environment; current actor labels are audit metadata, not authentication.
+1. Replace or complement the shared approval key with per-user identity and role-based authorization if StoryRig becomes a multi-user service.
 2. Add provider-specific JSON-schema capability negotiation/fallbacks and structured generation evaluation.
 3. Add draft branching/restore and export/import for portable story projects.
 4. Add a durable multi-process queue/worker option for deployments that need more than one application process, plus retention observability.
