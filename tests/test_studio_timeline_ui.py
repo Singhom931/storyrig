@@ -519,8 +519,8 @@ def test_studio_syncs_saved_audio_waveform_playhead_with_player_time():
 def test_studio_waveform_shift_click_seeks_without_starting_trim_drag():
     html = studio_page().body.decode()
     assert "if(e.shiftKey){e.preventDefault();const player=$('productionAudioPlayer')" in html
-    assert "const seek=()=>{player.currentTime=Math.max(0,Math.min(" in html
-    assert "productionAudioWaveformDuration,time))" in html
+    assert "seekProductionAudioWaveform(time)" in html
+    assert "function seekProductionAudioWaveform(time)" in html
     assert "player.addEventListener('loadedmetadata',seek,{once:true})" in html
     assert "Preview a saved audio track before seeking." in html
     assert "shift-click to seek playback" in html
@@ -532,7 +532,7 @@ def test_studio_waveform_supports_keyboard_seeking():
     assert 'aria-keyshortcuts="ArrowLeft ArrowRight ' in html
     assert 'Shift+ArrowLeft Shift+ArrowRight Home End"' in html
     assert "svg.addEventListener('keydown'" in html
-    assert "const step=e.shiftKey?5:1" in html
+    assert "step=e.shiftKey?5:1" in html
     assert "e.key==='Home'?0:e.key==='End'?limit" in html
     assert "seekProductionAudioWaveform(target)" in html
     assert "function seekProductionAudioWaveform(time)" in html
