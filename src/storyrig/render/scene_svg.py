@@ -509,15 +509,26 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
         if prop_id in held_props:
             continue
         offset = throw_offsets.get(prop_id, Vec2())
-        loose_props.append(prop.model_copy(update={
-            "position": Vec2(
-                x=channels.get(f"prop.{prop_id}.position.x", prop.position.x)
-                + offset.x,
-                y=channels.get(f"prop.{prop_id}.position.y", prop.position.y)
-                + offset.y,
-            ),
-            "angle_degrees": channels.get(f"prop.{prop_id}.angle", prop.angle_degrees),
-        }))
+        prop_position = Vec2(
+            x=channels.get(f"prop.{prop_id}.position.x", prop.position.x) + offset.x,
+            y=channels.get(f"prop.{prop_id}.position.y", prop.position.y) + offset.y,
+        )
+        if request.scene.ground_y is not None:
+            landing_center_y = request.scene.ground_y - prop.definition.height / 2
+            prop_position = Vec2(
+                x=prop_position.x,
+                y=min(prop_position.y, landing_center_y),
+            )
+        loose_props.append(
+            prop.model_copy(
+                update={
+                    "position": prop_position,
+                    "angle_degrees": channels.get(
+                        f"prop.{prop_id}.angle", prop.angle_degrees
+                    ),
+                }
+            )
+        )
 
     frame_scene = request.scene.model_copy(
         update={

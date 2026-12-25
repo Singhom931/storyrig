@@ -1201,3 +1201,11 @@ def test_throw_compiles_ballistic_prop_tracks_and_renders_free_prop(facing, dire
         -240 + 0.5 * 520 * 1.2**2 + socket.position.y
     )
     assert 'data-prop-id="lantern"' in frame["svg"]
+
+    floor_scene = scene.model_copy(update={"ground_y": 100})
+    landed = render_scene_frame(
+        SceneFrameRequest(scene=floor_scene, timeline=timeline, time_seconds=4)
+    )
+    assert landed["loose_prop_positions"]["lantern"]["y"] == pytest.approx(
+        100 - lantern.height / 2
+    )
