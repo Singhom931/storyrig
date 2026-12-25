@@ -1,6 +1,14 @@
 import pytest
 from fastapi.testclient import TestClient
 
+
+from storyrig.api.app import app
+from storyrig.core.director import DirectorSceneDraft, StoryBrief, StoryDraft
+from storyrig.core.director_store import DirectorDraftConflict, DirectorDraftStore
+from storyrig.core.production_audio import ProductionAudioMixStore
+from storyrig.render.scene_svg import AudioDucking, AudioTrack
+
+
 def _create_symlink_or_skip(link, target):
     try:
         link.symlink_to(target)
@@ -10,14 +18,6 @@ def _create_symlink_or_skip(link, target):
                 "Windows symlink creation requires Developer Mode or elevated privileges."
             )
         raise
-
-
-from storyrig.api.app import app
-from storyrig.core.director import DirectorSceneDraft, StoryBrief, StoryDraft
-from storyrig.core.director_store import DirectorDraftConflict, DirectorDraftStore
-from storyrig.core.production_audio import ProductionAudioMixStore
-from storyrig.render.scene_svg import AudioDucking, AudioTrack
-
 
 def make_project(database):
     brief = StoryBrief(
