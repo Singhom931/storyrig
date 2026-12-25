@@ -239,3 +239,18 @@ def test_studio_multi_clip_edits_are_undoable_and_redoable():
         "captureTimelineEdit();clip.start_seconds=start;clip.speed=speed;"
         "clip.weight=weight;clip.mode=mode"
     ) in html
+
+
+def test_studio_multi_clip_lanes_support_keyframe_editing():
+    html = studio_page().body.decode()
+    assert 'id="timelineMultiClipChannel"' in html
+    assert 'id="timelineMultiClipNewChannel"' in html
+    assert 'id="timelineMultiClipKeyTime"' in html
+    assert 'id="timelineMultiClipKeyValue"' in html
+    assert 'id="timelineMultiClipKeySave"' in html
+    assert 'id="timelineMultiClipKeyDelete"' in html
+    assert "function refreshMultiClipKeyframes()" in html
+    assert "function saveMultiClipKeyframe()" in html
+    assert "function deleteMultiClipKeyframe()" in html
+    assert "captureTimelineEdit();let track=clip.clip.tracks.find" in html
+    assert "track.keyframes.sort((a,b)=>a.time_seconds-b.time_seconds)" in html
