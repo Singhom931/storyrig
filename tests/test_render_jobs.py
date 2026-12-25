@@ -205,3 +205,27 @@ def test_restart_recovery_preserves_cancellation_intent(tmp_path):
     recovered = make_store(tmp_path).get("job-restart-cancel")
     assert recovered.status == "cancelled"
     assert recovered.error == "Cancellation requested before restart."
+
+
+
+def test_expired_completed_jobs_can_be_listed_and_deleted(tmp_path):
+    store = make_store(tmp_path)
+    store.create("zip", {}, job_id="expired-job")
+    store.claim("expired-job")
+    store.complete(
+        "expired-job",
+        result_path="/renders/expired-job.zip",
+        result_sha256="expired-hash",
+        result_size_bytes=12,
+    )
+    with store._connection() as connection:
+        connection.execute(
+            "UPDATE render_jobs SET updated_at = ? WHERE id = ?",
+            ("2020-01-01T00:00:00+00:00", "expired-job"),
+        )
+
+    expired = store.list_expired_completed(before="2021-01-01T00:00:00+00:00")
+    assert [job.id for job in expired] == ["expired-job"]
+    assert store.delete_completed("expired-job") is True
+    assert store.delete_completed("expired-job") is False
+    assert store.list_expired_completed(before="2021-01-01T00:00:00+00:00") == []
