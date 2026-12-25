@@ -15,10 +15,12 @@ from storyrig.animation.timeline import TimelineSampleRequest, sample_timeline
 from storyrig.core.asset_registry import get_image_asset, list_image_assets
 from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_asset
 from storyrig.core.catalog import motion_catalog
+from storyrig.core.director_provider import create_director_provider_from_env
 from storyrig.core.director import (
     DirectorDraftApprovalRequest,
     DirectorDraftValidationRequest,
     DraftApprovalStatus,
+    StoryBrief,
     approve_story_draft,
     compile_approved_scenes,
     validate_story_draft,
@@ -294,6 +296,32 @@ def validate_scene_plan(plan: ScenePlan) -> dict[str, object]:
     if errors:
         raise HTTPException(status_code=422, detail={"errors": errors})
     return {"valid": True, "scene_id": plan.id, "approval_status": plan.approval_status}
+
+
+@router.post("/director/drafts/generate", tags=["director"])
+def generate_director_draft(brief: StoryBrief) -> dict[str, object]:
+    """Generate a bounded, schema-constrained draft with the configured provider."""
+    try:
+        provider = create_director_provider_from_env()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    if provider is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Configure STORYRIG_LLM_MODEL to enable story director generation.",
+        )
+    from storyrig.core.director import generate_story_draft
+
+    try:
+        draft = generate_story_draft(brief, provider)
+    except ValueError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return {
+        "approval_required": True,
+        "draft": draft.model_dump(mode="json"),
+    }
 
 
 @router.post("/director/drafts/validate", tags=["director"])
