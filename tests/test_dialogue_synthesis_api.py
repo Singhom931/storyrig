@@ -171,3 +171,66 @@ def test_dialogue_voice_catalog_reports_missing_local_provider(monkeypatch):
     with TestClient(app) as client:
         response = client.get("/api/v1/dialogue/voices")
     assert response.status_code == 503
+
+
+def test_dialogue_batch_synthesis_saves_successes_and_reports_skips_and_failures(
+    tmp_path, monkeypatch
+):
+    class BatchProvider:
+        def synthesize(self, request):
+            if request.text == "This line fails.":
+                raise RuntimeError("synthetic provider failure")
+            return make_wav(0.5)
+
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
+    monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(tmp_path / "audio"))
+    monkeypatch.setattr("storyrig.api.routes.create_speech_provider_from_env", lambda: BatchProvider())
+    with TestClient(app) as client:
+        assert client.post("/api/v1/director/projects", json=project_payload()).status_code == 201
+        track = {
+            "id": "main-dialogue", "duration_seconds": 20,
+            "cues": [
+                {"id": "line-1", "speaker_id": "courier", "text": "First line.",
+                 "start_seconds": 0, "end_seconds": 2, "voice_id": "en"},
+                {"id": "line-2", "speaker_id": "courier", "text": "This line fails.",
+                 "start_seconds": 2, "end_seconds": 4, "voice_id": "en"},
+                {"id": "line-3", "speaker_id": "guide", "text": "No voice assigned.",
+                 "start_seconds": 4, "end_seconds": 6},
+            ],
+        }
+        saved = client.put(
+            "/api/v1/director/projects/dialogue-synthesis-story/dialogue",
+            json={"track": track, "expected_version": 0, "updated_by": "writer"},
+        )
+        assert saved.status_code == 200
+        response = client.post(
+            "/api/v1/director/projects/dialogue-synthesis-story/dialogue/synthesize-batch",
+            json={"expected_version": 1, "synthesized_by": "batch-editor"},
+        )
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["version"] == 2
+        assert payload["synthesized_count"] == 1
+        assert payload["failed_count"] == 1
+        assert payload["skipped_count"] == 1
+        assert payload["remaining_unsynthesized"] == 2
+        assert payload["track"]["cues"][0]["audio_file"].startswith("dialogue/")
+        assert payload["results"][1]["reason"] == "synthetic provider failure"
+        assert (tmp_path / "audio" / payload["track"]["cues"][0]["audio_file"]).is_file()
+
+
+def test_dialogue_batch_synthesis_rejects_stale_versions_and_duplicate_ids(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
+    monkeypatch.setattr("storyrig.api.routes.create_speech_provider_from_env", lambda: FakeSpeechProvider())
+    with TestClient(app) as client:
+        save_track(client)
+        url = "/api/v1/director/projects/dialogue-synthesis-story/dialogue/synthesize-batch"
+        stale = client.post(url, json={"expected_version": 0, "synthesized_by": "editor"})
+        duplicate = client.post(
+            url, json={"expected_version": 1, "cue_ids": ["line-1", "line-1"],
+                      "synthesized_by": "editor"},
+        )
+        assert stale.status_code == 409
+        assert duplicate.status_code == 422
