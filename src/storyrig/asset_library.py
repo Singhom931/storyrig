@@ -1,3 +1,5 @@
+# ruff: noqa: E501
+
 """Browser-based asset library for StoryRig Creator."""
 
 from fastapi.responses import HTMLResponse
