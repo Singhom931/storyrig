@@ -13,6 +13,15 @@ from starlette.background import BackgroundTask
 from storyrig.animation.clips import ClipSampleRequest, sample_clip
 from storyrig.animation.timeline import TimelineSampleRequest, sample_timeline
 from storyrig.core.asset_registry import get_image_asset, list_image_assets
+from storyrig.core.director import (
+    DirectorDraftApprovalRequest,
+    DirectorDraftValidationRequest,
+    DraftApprovalStatus,
+    StoryDraft,
+    approve_story_draft,
+    compile_approved_scenes,
+    validate_story_draft,
+)
 from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_asset
 from storyrig.core.catalog import motion_catalog
 from storyrig.core.models import ScenePlan
@@ -286,6 +295,48 @@ def validate_scene_plan(plan: ScenePlan) -> dict[str, object]:
     if errors:
         raise HTTPException(status_code=422, detail={"errors": errors})
     return {"valid": True, "scene_id": plan.id, "approval_status": plan.approval_status}
+
+
+@router.post("/director/drafts/validate", tags=["director"])
+def validate_director_draft(request: DirectorDraftValidationRequest) -> dict[str, object]:
+    """Validate a generated draft and return it in a non-approved state."""
+    pending = request.draft.model_copy(
+        update={"approval_status": DraftApprovalStatus.PENDING_APPROVAL}
+    )
+    errors = validate_story_draft(request.brief, pending)
+    if errors:
+        raise HTTPException(status_code=422, detail={"errors": errors})
+    return {
+        "valid": True,
+        "approval_required": True,
+        "draft": pending.model_dump(mode="json"),
+    }
+
+
+@router.post("/director/drafts/approve", tags=["director"])
+def approve_director_draft(request: DirectorDraftApprovalRequest) -> dict[str, object]:
+    """Approve a validated draft through an explicit human-triggered API action."""
+    pending = request.draft.model_copy(
+        update={"approval_status": DraftApprovalStatus.PENDING_APPROVAL}
+    )
+    errors = validate_story_draft(request.brief, pending)
+    if errors:
+        raise HTTPException(status_code=422, detail={"errors": errors})
+    try:
+        approved = approve_story_draft(
+            pending,
+            approved_by=request.approved_by,
+            confirmation=request.confirmation,
+        )
+        scenes = compile_approved_scenes(approved)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {
+        "approved": True,
+        "approved_by": request.approved_by.strip(),
+        "draft": approved.model_dump(mode="json"),
+        "scenes": [scene.model_dump(mode="json") for scene in scenes],
+    }
 
 
 @router.post("/worlds/validate", tags=["worlds"])
