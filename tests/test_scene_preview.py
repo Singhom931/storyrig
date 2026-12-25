@@ -7,9 +7,9 @@ from pydantic import ValidationError
 from storyrig.animation.clips import AnimationTrack, MotionClip, MotionKeyframe
 from storyrig.animation.timeline import AnimationTimeline, TimelineClip
 from storyrig.api.app import app
+from storyrig.core.ik import IKConstraint
 from storyrig.core.models import CharacterDefinition, Vec2
 from storyrig.core.rig import build_default_rig
-from storyrig.core.ik import IKConstraint
 from storyrig.render.scene_svg import (
     EnvironmentLayer,
     EnvironmentShape,
