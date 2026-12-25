@@ -115,7 +115,7 @@ def test_video_export_enforces_output_byte_budget(tmp_path, monkeypatch):
 
 
 def test_video_export_translates_ffmpeg_timeout(tmp_path, monkeypatch):
-    clock = iter([0.0, 0.0, 0.02])
+    clock = iter([0.0, 0.0, 1.2])
 
     class SlowProcess:
         returncode = None
@@ -138,14 +138,14 @@ def test_video_export_translates_ffmpeg_timeout(tmp_path, monkeypatch):
     monkeypatch.setattr("storyrig.render.video.subprocess.Popen", SlowProcess)
     monkeypatch.setattr("storyrig.render.video.time.monotonic", lambda: next(clock))
     monkeypatch.setattr("storyrig.render.video.time.sleep", lambda _: None)
-    with pytest.raises(RuntimeError, match="exceeded 0.01 seconds"):
+    with pytest.raises(RuntimeError, match="exceeded 1 seconds"):
         export_scene_video(
             make_request(),
             tmp_path / "scene.mp4",
             cache_root=tmp_path / "cache",
             asset_root=tmp_path / "assets",
             ffmpeg_path="ffmpeg-test",
-            timeout_seconds=0.01,
+            timeout_seconds=1,
         )
 
 
