@@ -615,6 +615,8 @@ def test_storyrig_studio_page_serves_project_workspace():
     assert "sceneAngle" in response.text
     assert "function changeJointAngle" in response.text
     assert "angle_overrides" in response.text
+    assert "drawIKHandles" in response.text
+    assert "ik-handle" in response.text
     assert response.headers["x-content-type-options"] == "nosniff"
     assert "frame-ancestors 'none'" in response.headers["content-security-policy"]
 
@@ -628,6 +630,8 @@ def test_studio_scene_starter_is_a_valid_preview_payload():
         "hero",
         "companion",
     ]
+
+    assert all({item["id"] for item in character["ik_constraints"]} == {"left_hand", "right_hand"} for character in scene["characters"])
 
     preview = client.post("/api/v1/scenes/preview", json=scene)
     assert preview.status_code == 200
