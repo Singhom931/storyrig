@@ -53,7 +53,7 @@ Example production job body:
 }
 ```
 
-Store audio files under the configured audio root. This milestone provides local-file mixing; dialogue authoring, TTS generation, per-scene audio editing in Studio, and ducking/side-chain controls remain future work.
+Store audio files under the configured audio root. This milestone provides local-file mixing and per-cue local WAV speech generation; dialogue authoring in Studio, voice discovery, preview, batch synthesis, per-scene audio editing, and ducking/side-chain controls remain future work.
 
 ### Dialogue and text-to-speech
 
