@@ -320,7 +320,9 @@ def submit_production_render_job(
                 for scene_id, value in stored["scene_requests"].items()
             }
         if not scene_requests:
-            raise ValueError("No saved scene compositions found; save compositions before rendering.")
+            raise ValueError(
+                "No saved scene compositions found; save compositions before rendering."
+            )
         requests = build_production_render_requests(manifest, scene_requests)
         for request in requests:
             _validate_scene_assets(request.scene)
