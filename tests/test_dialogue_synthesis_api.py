@@ -301,3 +301,43 @@ def test_dialogue_synthesis_uses_speaker_defaults_and_cue_overrides(
         assert provider.requests[0].speaking_rate == 1.2
         assert provider.requests[1].voice_id == "en-cue"
         assert provider.requests[1].speaking_rate == 0.8
+
+
+def test_background_dialogue_synthesis_job_persists_progress_and_result(
+    tmp_path, monkeypatch
+):
+    import time
+
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
+    monkeypatch.setenv("STORYRIG_DIALOGUE_JOB_DB", str(tmp_path / "dialogue-jobs.sqlite3"))
+    monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(tmp_path / "audio"))
+    monkeypatch.setattr(
+        "storyrig.api.routes.create_speech_provider_from_env",
+        lambda: FakeSpeechProvider(),
+    )
+    with TestClient(app) as client:
+        assert save_track(client).status_code == 200
+        url = (
+            "/api/v1/director/projects/dialogue-synthesis-story/dialogue/"
+            "synthesis-jobs"
+        )
+        submitted = client.post(
+            url, json={"expected_version": 1, "synthesized_by": "studio"}
+        )
+        assert submitted.status_code == 202
+        job = submitted.json()
+        assert job["status"] in {"queued", "running", "completed"}
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            response = client.get(url + "/" + job["id"])
+            assert response.status_code == 200
+            job = response.json()
+            if job["status"] in {"completed", "failed"}:
+                break
+            time.sleep(0.01)
+        assert job["status"] == "completed", job
+        assert job["completed_units"] == job["total_units"] == 1
+        assert job["progress"] == 1
+        assert job["result"]["synthesized_count"] == 1
+        assert job["result"]["track"]["cues"][0]["audio_file"].startswith("dialogue/")
+        assert client.get(url + "/wrong-project").status_code == 404
