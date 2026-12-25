@@ -3,10 +3,17 @@
 from __future__ import annotations
 
 import json
+import os
+import tempfile
+import uuid
+from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
+
+from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_asset
+from storyrig.core.image_provider import create_image_provider_from_env
 
 from storyrig.core.director_provider import (
     ChatGPTWebDirectorProvider,
@@ -119,3 +126,61 @@ def generate_ai_content(request: AIGenerationRequest) -> dict[str, object]:
                 detail="ChatGPT response was not valid JSON; no output was accepted.",
             ) from exc
     return result
+
+
+
+class AIImageGenerationRequest(BaseModel):
+    """Bounded request for generating and registering one image asset."""
+
+    prompt: str = Field(min_length=1, max_length=4_000)
+    name: str | None = Field(default=None, max_length=160)
+    tags: list[str] = Field(default_factory=list, max_length=20)
+
+
+@router.post("/images/generate", status_code=201)
+def generate_ai_image(request: AIImageGenerationRequest) -> dict[str, object]:
+    """Generate one image and register it as a validated AI-generated asset."""
+    try:
+        provider = create_image_provider_from_env()
+    except (RuntimeError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    try:
+        image_bytes = provider.generate(request.prompt)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    asset_root = Path(os.environ.get("STORYRIG_ASSET_ROOT", ".storyrig/assets"))
+    asset_root.mkdir(parents=True, exist_ok=True)
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            dir=asset_root, prefix=".generated-", suffix=".png", delete=False
+        ) as temporary:
+            temporary_path = Path(temporary.name)
+            temporary.write(image_bytes)
+        record = import_image_asset(
+            temporary_path,
+            asset_root,
+            asset_id=uuid.uuid4().hex,
+            name=(request.name or request.prompt[:80]).strip() or "AI generated image",
+            tags=[*request.tags, "ai-generated"],
+            provenance=AssetProvenance(
+                source_kind="ai_generated",
+                creator="StoryRig image provider",
+                notes="Generated from a user prompt; review provider terms before distribution.",
+            ),
+            license=AssetLicense(
+                license_name="Provider terms apply",
+                usage_notes="Confirm the image provider's terms and usage rights before distribution.",
+            ),
+        )
+    except (ValueError, OSError) as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="Generated image could not be validated or registered as an asset.",
+        ) from exc
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+    return record.model_dump(mode="json")
