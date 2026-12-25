@@ -317,12 +317,14 @@ def render_scene_svg(
                 f"Environment layer '{layer.id}' scale must be between 0.01 and 100"
             )
         camera_offset_x = offset_x - request.camera_x * layer.parallax_factor
+        offset_y_text = f"{offset_y:.3f}" if offset_y else "0"
+        transform = f"translate({camera_offset_x:.3f} {offset_y_text})"
+        if scale != 1:
+            transform += f" scale({scale:.3f})"
         shapes = "".join(_render_environment_shape(shape) for shape in layer.shapes)
         group = (
             f'<g data-environment-layer="{escape(layer.id, quote=True)}" '
-            f'opacity="{opacity:.3f}" '
-            f'transform="translate({camera_offset_x:.3f} {offset_y:.3f}) '
-            f'scale({scale:.3f})">'
+            f'opacity="{opacity:.3f}" transform="{transform}">'
             f'{shapes}</g>'
         )
         drawables.append((layer.z_index, 0, group))
