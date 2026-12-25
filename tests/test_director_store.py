@@ -295,3 +295,15 @@ def test_store_export_unknown_project_raises_not_found(tmp_path):
     store = DirectorDraftStore(tmp_path / "director.sqlite3")
     with pytest.raises(DirectorDraftNotFound):
         store.export_package("missing")
+
+
+def test_store_rejects_oversized_revision_import_before_processing(tmp_path):
+    source = DirectorDraftStore(tmp_path / "source.sqlite3")
+    source.create(make_brief(), make_draft())
+    package = source.export_package("lantern")
+    package["revisions"] = [{}] * 10_001
+
+    destination = DirectorDraftStore(tmp_path / "destination.sqlite3")
+    with pytest.raises(ValueError, match="10,000-revision limit"):
+        destination.import_package(package, actor="importer")
+    assert destination.list() == []
