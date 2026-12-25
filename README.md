@@ -25,7 +25,7 @@ Run tests with: pytest
 ## Asynchronous render jobs
 
 - `POST /api/v1/render-jobs` queues a single-scene ZIP or MP4 export.
-- `POST /api/v1/render-jobs/production` queues an approved-story multi-scene MP4 export. Submit a `manifest` and a `scene_requests` object keyed by every manifest scene ID; each value is a complete `ScenePreviewRequest` composition. The manifest supplies authoritative scene order and scene-local timelines.
+- `POST /api/v1/render-jobs/production` queues an approved-story multi-scene MP4 export. Submit a stored `story_id` and a `scene_requests` object keyed by every scene ID in that project; each value is a complete `ScenePreviewRequest` composition. The API loads the project from the director store, rejects pending/unapproved drafts, compiles the approved draft into the authoritative manifest, and applies its scene order and local timelines.
 - `GET /api/v1/render-jobs/{job_id}` reports queued/running/completed/failed/cancelled status and monotonic progress.
 - `POST /api/v1/render-jobs/{job_id}/cancel` requests cooperative cancellation.
 - `GET /api/v1/render-jobs/{job_id}/download` downloads a completed ZIP or MP4 artifact.
