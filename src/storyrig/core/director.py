@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Protocol
+from typing import Any, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -193,3 +193,13 @@ class DirectorDraftBranchRequest(BaseModel):
     new_story_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
     source_version: int | None = Field(default=None, ge=1)
     branched_by: str = Field(min_length=1, max_length=120)
+
+
+class DirectorProjectImportRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    package: dict[str, Any]
+    imported_by: str = Field(min_length=1, max_length=120)
+    new_story_id: str | None = Field(
+        default=None, min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$"
+    )
