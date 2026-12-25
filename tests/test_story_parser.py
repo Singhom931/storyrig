@@ -56,11 +56,11 @@ def test_story_text_parser_uses_explicit_character_and_location_mentions():
 def test_story_text_parser_falls_back_to_first_cast_and_ordered_locations():
     request = make_request(
         story_text="A traveler starts. A storm arrives. The journey ends.",
-        cast_ids=["traveler"],
+        cast_ids=["hero"],
         location_ids=["start", "storm", "end"],
     )
     _, draft, notes = parse_story_text(request)
-    assert [scene.character_ids for scene in draft.scenes] == [["traveler"]] * 3
+    assert [scene.character_ids for scene in draft.scenes] == [["hero"]] * 3
     assert [scene.location_id for scene in draft.scenes] == ["start", "storm", "end"]
     assert any("placeholder" in note for note in notes)
 
