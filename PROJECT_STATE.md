@@ -11,7 +11,8 @@ Last updated: 2026-12-25
 - M0 foundation is merged.
 - PR #1 fixed the initial Ruff lint failure and added SVG XML/input validation; CI passed.
 - PR #2 is open on feat/character-rig-system.
-- Latest PR #2 Actions run 51718806638 passed both Ruff and pytest on commit 628008f79c02e36fc0c890a59f206d1219c42bc3.
+- Animation clips and their API passed Actions run 51718806638 on commit 628008f79c02e36fc0c890a59f206d1219c42bc3.
+- Prop definitions, grip-pose metadata, and socket-relative attachment transforms have since been added; their CI verification is pending.
 
 ## Completed on the current branch
 - Typed character and scene models.
@@ -21,10 +22,11 @@ Last updated: 2026-12-25
 - Looping clips, normalized weighted sample blending, and ordered additive/override layers.
 - Animation-channel to rig-pose mapping.
 - FastAPI endpoint for sampling a motion clip.
-- Tests for rig hierarchy, SVG output, clip interpolation, blending, and animation API.
+- Prop definitions, grip-pose metadata, and deterministic prop transforms relative to named rig sockets.
+- Tests for rig hierarchy, SVG output, clip interpolation, blending, animation API, and prop attachment.
 
 ## Next tasks
-1. Add hand grip poses and prop attachment data.
+1. Render prop geometry in SVG previews and connect grip data to hand articulation.
 2. Add outfit/material layers separate from character identity.
 3. Add inverse-kinematics constraints for elbows and knees.
 4. Add timeline events, transitions, and clip composition.
