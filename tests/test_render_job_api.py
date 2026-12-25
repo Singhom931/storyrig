@@ -254,3 +254,34 @@ def test_artifact_retention_zero_disables_cleanup(tmp_path, monkeypatch):
     assert render_jobs._cleanup_expired_artifacts() == 0
     assert artifact.exists()
     assert store.get("kept").status == "completed"
+
+
+def test_periodic_retention_sweeper_repeats_and_cancels_cleanly(monkeypatch):
+    monkeypatch.setenv("STORYRIG_RENDER_CLEANUP_INTERVAL_SECONDS", "1")
+    calls = []
+    original_sleep = asyncio.sleep
+
+    async def quick_sleep(_seconds):
+        await original_sleep(0.01)
+
+    async def run_inline(function):
+        function()
+
+    monkeypatch.setattr(render_jobs.asyncio, "sleep", quick_sleep)
+    monkeypatch.setattr(render_jobs.asyncio, "to_thread", run_inline)
+
+    async def exercise():
+        task = asyncio.create_task(render_jobs.run_retention_sweeper())
+        await original_sleep(0.06)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    monkeypatch.setattr(render_jobs, "_cleanup_expired_artifacts", lambda: calls.append(True))
+    asyncio.run(exercise())
+    assert len(calls) >= 2
+
+
+def test_periodic_retention_sweeper_can_be_disabled(monkeypatch):
+    monkeypatch.setenv("STORYRIG_RENDER_CLEANUP_INTERVAL_SECONDS", "0")
+    asyncio.run(render_jobs.run_retention_sweeper())
