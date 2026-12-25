@@ -20,7 +20,6 @@ from storyrig.core.validation import validate_scene, validate_world
 from storyrig.core.world import WorldDefinition
 from storyrig.render.archive import export_scene_zip
 from storyrig.render.raster import rasterize_svg
-from storyrig.render.video import export_scene_video
 from storyrig.render.scene_svg import (
     SceneFrameRequest,
     ScenePreviewRequest,
@@ -29,6 +28,7 @@ from storyrig.render.scene_svg import (
     render_scene_sequence,
     render_scene_svg,
 )
+from storyrig.render.video import export_scene_video
 
 router = APIRouter(prefix="/api/v1")
 
