@@ -632,3 +632,182 @@ class DirectorDraftStore:
                 "SELECT * FROM director_drafts WHERE story_id = ?", (new_story_id,)
             ).fetchone()
             return self._record(row)
+
+
+    def export_package(self, story_id: str) -> dict[str, Any]:
+        """Export a project and its immutable revision history as portable JSON."""
+        record = self.get(story_id)
+        with self._connection() as connection:
+            rows = connection.execute(
+                """
+                SELECT version, brief_json, draft_json, status, created_at
+                FROM director_revisions WHERE story_id = ? ORDER BY version
+                """,
+                (story_id,),
+            ).fetchall()
+        if not rows:
+            raise DirectorStoreError("Project has no revision history to export.")
+        return {
+            "format": "storyrig-director-project",
+            "schema_version": 1,
+            "project": {
+                "story_id": record.story_id,
+                "brief": record.brief,
+                "draft": record.draft,
+                "status": record.status,
+                "version": record.version,
+                "created_at": record.created_at,
+                "updated_at": record.updated_at,
+            },
+            "revisions": [
+                {
+                    "version": row["version"],
+                    "brief": json.loads(row["brief_json"]),
+                    "draft": json.loads(row["draft_json"]),
+                    "status": row["status"],
+                    "created_at": row["created_at"],
+                }
+                for row in rows
+            ],
+            "source_events": self.events(story_id),
+        }
+
+    def import_package(
+        self,
+        package: dict[str, Any],
+        *,
+        actor: str,
+        new_story_id: str | None = None,
+    ) -> StoredDirectorDraft:
+        """Import an export as pending; imported approval and actor claims are untrusted."""
+        actor = actor.strip()
+        if not actor:
+            raise DirectorStoreError("actor must not be empty.")
+        if not isinstance(package, dict):
+            raise DirectorStoreError("Import package must be a JSON object.")
+        if package.get("format") != "storyrig-director-project":
+            raise DirectorStoreError("Unsupported director project export format.")
+        if package.get("schema_version") != 1:
+            raise DirectorStoreError("Unsupported director project schema version.")
+        project = package.get("project")
+        revisions = package.get("revisions")
+        if not isinstance(project, dict) or not isinstance(revisions, list) or not revisions:
+            raise DirectorStoreError("Import package must include a project and revisions.")
+        source_id = project.get("story_id")
+        target_id = new_story_id or source_id
+        if not isinstance(source_id, str) or not source_id:
+            raise DirectorStoreError("Exported project story_id is missing.")
+        if not isinstance(target_id, str) or not target_id.strip():
+            raise DirectorStoreError("Imported story_id must not be empty.")
+        allowed = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"
+        if len(target_id) > 64 or any(character not in allowed for character in target_id):
+            raise DirectorStoreError("Imported story_id contains unsupported characters.")
+
+        imported: list[dict[str, Any]] = []
+        versions: set[int] = set()
+        try:
+            for item in revisions:
+                if not isinstance(item, dict):
+                    raise DirectorStoreError("Each exported revision must be an object.")
+                version = item.get("version")
+                if not isinstance(version, int) or isinstance(version, bool) or version < 1:
+                    raise DirectorStoreError("Revision versions must be positive integers.")
+                if version in versions:
+                    raise DirectorStoreError("Export contains duplicate revision versions.")
+                versions.add(version)
+                brief = StoryBrief.model_validate(item.get("brief"))
+                draft = StoryDraft.model_validate(item.get("draft"))
+                if brief.story_id != source_id or draft.story_id != source_id:
+                    raise DirectorStoreError("Revision story IDs do not match the exported project.")
+                brief = brief.model_copy(update={"story_id": target_id})
+                draft = draft.model_copy(
+                    update={"story_id": target_id, "approval_status": "pending_approval"}
+                )
+                imported.append(
+                    {
+                        "version": version,
+                        "brief_json": brief.model_dump_json(),
+                        "draft_json": draft.model_dump_json(),
+                        "created_at": str(item.get("created_at") or self._now()),
+                    }
+                )
+            project_version = project.get("version")
+            if not isinstance(project_version, int) or isinstance(project_version, bool):
+                raise DirectorStoreError("Exported project version must be an integer.")
+            imported.sort(key=lambda item: item["version"])
+            if [item["version"] for item in imported] != list(range(1, project_version + 1)):
+                raise DirectorStoreError("Exported revision history must be contiguous.")
+            project_brief = StoryBrief.model_validate(project.get("brief"))
+            project_draft = StoryDraft.model_validate(project.get("draft")).model_copy(
+                update={"approval_status": "pending_approval"}
+            )
+            if project_brief.story_id != source_id or project_draft.story_id != source_id:
+                raise DirectorStoreError("Project story IDs do not match the export.")
+            latest = imported[-1]
+            if latest["version"] != project_version:
+                raise DirectorStoreError("Latest revision does not match project version.")
+            if (
+                StoryBrief.model_validate_json(latest["brief_json"]).model_dump()
+                != project_brief.model_copy(update={"story_id": target_id}).model_dump()
+                or StoryDraft.model_validate_json(latest["draft_json"]).model_dump()
+                != project_draft.model_copy(update={"story_id": target_id}).model_dump()
+            ):
+                raise DirectorStoreError("Latest revision content does not match project data.")
+        except DirectorStoreError:
+            raise
+        except (TypeError, ValueError) as exc:
+            raise DirectorStoreError(f"Invalid director project export: {exc}") from exc
+
+        current_brief = StoryBrief.model_validate_json(latest["brief_json"])
+        current_draft = StoryDraft.model_validate_json(latest["draft_json"])
+        now = self._now()
+        with self._connection() as connection:
+            try:
+                connection.execute(
+                    """
+                    INSERT INTO director_drafts (
+                        story_id, brief_json, draft_json, status, version,
+                        created_at, updated_at, approved_by, approved_at
+                    ) VALUES (?, ?, ?, 'pending_approval', ?, ?, ?, NULL, NULL)
+                    """,
+                    (
+                        target_id,
+                        current_brief.model_dump_json(),
+                        current_draft.model_dump_json(),
+                        project_version,
+                        str(project.get("created_at") or now),
+                        now,
+                    ),
+                )
+            except sqlite3.IntegrityError as exc:
+                raise DirectorDraftConflict(f"Story '{target_id}' already exists.") from exc
+            for item in imported:
+                self._snapshot(
+                    connection,
+                    story_id=target_id,
+                    version=item["version"],
+                    brief_json=item["brief_json"],
+                    draft_json=item["draft_json"],
+                    status="pending_approval",
+                    created_at=item["created_at"],
+                )
+            source_events = package.get("source_events", [])
+            self._event(
+                connection,
+                story_id=target_id,
+                event_type="created",
+                actor=actor,
+                version=project_version,
+                created_at=now,
+                details={
+                    "operation": "imported",
+                    "source_story_id": source_id,
+                    "source_schema_version": 1,
+                    "source_event_count": len(source_events) if isinstance(source_events, list) else 0,
+                    "approval_reset": True,
+                },
+            )
+            row = connection.execute(
+                "SELECT * FROM director_drafts WHERE story_id = ?", (target_id,)
+            ).fetchone()
+            return self._record(row)
