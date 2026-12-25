@@ -789,9 +789,12 @@ def test_approved_timeline_schedules_same_actor_actions_sequentially():
         "clip_village_departure_2",
         "clip_village_departure_3",
     ]
-    assert [event.time_seconds for event in timeline.events if event.name == "character.action"] == [
-        0, 2, 0
+    action_times = [
+        event.time_seconds
+        for event in timeline.events
+        if event.name == "character.action"
     ]
+    assert action_times == [0, 2, 0]
 
 
 def test_approved_timeline_rejects_actor_actions_that_overrun_scene():
