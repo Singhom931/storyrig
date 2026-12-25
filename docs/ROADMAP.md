@@ -27,6 +27,8 @@
 - [x] Global timeline clip placement with playback speed and weighted layers
 - [x] Linear crossfades between overlapping clip placements
 - [x] Timestamped structured timeline events and timeline sampling API
+- [x] Multi-character SVG scene composition with backgrounds and optional ground plane
+- [x] Scene preview API with validated character, rig, outfit, and prop inputs
 
 ## M2 — World and asset pipeline
 - [ ] World, region, location, interior, NPC, quest, and interactable schemas

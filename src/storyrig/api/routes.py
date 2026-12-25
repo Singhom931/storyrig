@@ -5,6 +5,7 @@ from storyrig.animation.timeline import TimelineSampleRequest, sample_timeline
 from storyrig.core.catalog import motion_catalog
 from storyrig.core.models import ScenePlan
 from storyrig.core.validation import validate_scene
+from storyrig.render.scene_svg import ScenePreviewRequest, render_scene_svg
 
 router = APIRouter(prefix="/api/v1")
 
@@ -35,6 +36,15 @@ def sample_animation_timeline(request: TimelineSampleRequest) -> dict[str, objec
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/scenes/preview", tags=["scenes"])
+def preview_scene(request: ScenePreviewRequest) -> dict[str, object]:
+    try:
+        svg = render_scene_svg(request)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"scene_id": request.id, "svg": svg}
 
 
 @router.post("/scenes/validate", tags=["scenes"])
