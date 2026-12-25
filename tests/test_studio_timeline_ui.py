@@ -115,7 +115,9 @@ def test_studio_timeline_exposes_clip_start_and_speed_controls():
 def test_studio_timeline_protects_multi_clip_projects_from_flattening():
     html = studio_page().body.decode()
     assert "studioMultiClipUnsupported=(data.timeline?.clips||[]).length>1" in html
-    assert "Saving is disabled because this project contains multiple clips" in html
+    assert "Multi-clip · " in html
+    assert "timelinePayload(){if(studioMultiClipTimeline)" in html
+    assert "Saving is disabled because this project contains multiple clips" not in html
     assert "studioMultiClipUnsupported?'Multiple clips · protected'" in html
 
 
@@ -188,7 +190,7 @@ def test_studio_exposes_read_only_multi_clip_timeline_overview():
     assert 'id="timelineMultiClipOverview"' in html
     assert "function renderMultiClipOverview(timeline)" in html
     assert "clips.length<2" in html
-    assert "All saved clips and transitions are preserved." in html
+    assert "Clip placement, speed, blend weight and mode are editable below." in html
     assert "Global events" in html
     assert "renderMultiClipOverview(data.timeline)" in html
 
