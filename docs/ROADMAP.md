@@ -45,7 +45,7 @@
 - [x] Browser-based director project studio with search, editing, revision restore, branching, import/export, and approval
 - [x] Scene composition scratchpad with rigged starter characters, live SVG preview, draggable character placement, coordinate/layer controls, and per-segment angle offsets and draggable two-bone hand IK targets
 - [ ] TypeScript visual studio for character, scene, and timeline editing
-- [ ] Scene timeline and character editor
+- [x] Visual timeline keyframe selection and drag-to-reposition editing\n- [x] Timeline track visibility toggles and draggable/editable event markers\n- [ ] Scene timeline and character editor
 - [x] Deterministic multi-frame SVG render orchestration and output metadata
 - [ ] Raster/video export adapters, audio, and FFmpeg export
 - [ ] Public automation API and job status events
