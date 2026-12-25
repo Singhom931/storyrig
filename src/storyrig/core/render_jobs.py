@@ -329,7 +329,7 @@ class RenderJobStore:
                 UPDATE render_jobs
                 SET status = ?, result_path = ?, result_sha256 = ?,
                     result_size_bytes = ?, error = ?, updated_at = ?
-                WHERE id = ? AND status = 'running'
+                WHERE id = ? AND status = 'running' AND cancel_requested = 0
                 """,
                 (
                     status,
