@@ -779,7 +779,9 @@ class DirectorDraftStore:
                 brief = StoryBrief.model_validate(item.get("brief"))
                 draft = StoryDraft.model_validate(item.get("draft"))
                 if brief.story_id != source_id or draft.story_id != source_id:
-                    raise DirectorStoreError("Revision story IDs do not match the exported project.")
+                    raise DirectorStoreError(
+                        "Revision story IDs do not match the exported project."
+                    )
                 brief = brief.model_copy(update={"story_id": target_id})
                 draft = draft.model_copy(
                     update={"story_id": target_id, "approval_status": "pending_approval"}
@@ -867,7 +869,9 @@ class DirectorDraftStore:
                     "operation": "imported",
                     "source_story_id": source_id,
                     "source_schema_version": 1,
-                    "source_event_count": len(source_events) if isinstance(source_events, list) else 0,
+                    "source_event_count": (
+                        len(source_events) if isinstance(source_events, list) else 0
+                    ),
                     "approval_reset": True,
                 },
             )
