@@ -151,6 +151,17 @@ def submit_dialogue_synthesis_job(story_id: str, request: dict) -> dict[str, obj
     return _serialize(job)
 
 
+@router.get("")
+def list_dialogue_synthesis_jobs(
+    story_id: str, limit: int = 10
+) -> dict[str, object]:
+    try:
+        jobs = _store().list_recent(story_id, limit=limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"jobs": [_serialize(job) for job in jobs]}
+
+
 @router.get("/{job_id}")
 def read_dialogue_synthesis_job(story_id: str, job_id: str) -> dict[str, object]:
     try:
