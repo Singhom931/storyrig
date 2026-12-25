@@ -84,3 +84,18 @@ def test_studio_timeline_exposes_revision_history_and_restore_controls():
     assert "/timeline/restore" in html
     assert "expected_version:studioTimelineVersion" in html
     assert "Approved projects cannot restore timelines." in html
+
+
+def test_studio_timeline_supports_bounded_undo_and_redo():
+    html = studio_page().body.decode()
+    assert 'id="timelineUndo" disabled' in html
+    assert 'id="timelineRedo" disabled' in html
+    assert "let timelineUndoStack=[],timelineRedoStack=[]" in html
+    assert "function captureTimelineEdit()" in html
+    assert "timelineUndoStack.length>100" in html
+    assert "function undoTimelineEdit()" in html
+    assert "function redoTimelineEdit()" in html
+    assert "$('timelineUndo').onclick=undoTimelineEdit" in html
+    assert "$('timelineRedo').onclick=redoTimelineEdit" in html
+    assert "captureTimelineEdit();frame.value=value" in html
+    assert "captureTimelineEdit();studioEvents.push" in html
