@@ -1,0 +1,40 @@
+# Roadmap
+
+## M0 — Foundation
+- [x] Python package and typed domain model
+- [x] Motion vocabulary and deterministic sampling primitives
+- [x] SVG geometric character preview
+- [x] FastAPI health, catalog, and scene-validation endpoints
+- [x] Initial tests and CI workflow
+- [x] Full character rig and attachment sockets
+
+## M1 — Character and motion system
+- [x] Rig hierarchy, deterministic joint transforms, attachment sockets, and SVG preview
+- [x] Time-based motion clips, interpolation, looping, blending, and animation layers
+- [x] Animation-channel to rig-pose mapping and animation sampling API
+- [x] Prop definitions, socket-relative attachments, and grip-pose preview
+- [x] Reusable outfit and material definitions
+- [x] Deterministic two-bone IK solver and rig-pose integration
+- [x] Global timeline placement, playback speed, crossfades, and structured events
+- [x] Multi-character SVG scene composition and preview API
+- [x] Timeline-to-scene pose application and single-frame SVG rendering
+
+## M2 — World and asset pipeline (current)
+- [x] World, region, location, interior, NPC, quest, and interactable schemas with cross-reference and quest-cycle validation
+- [x] Raster asset importer with thumbnails, tags, SHA-256 hashes, and provenance
+- [x] Per-asset license and attribution records\n- [x] Multipart upload, asset registry/list/search, metadata, thumbnail, and original-file API
+- [x] Side-view environment primitives and depth-sorted parallax layers
+- [x] Camera movement via scene camera position and camera.x timeline channel
+
+## M3 — Autonomous director
+- [ ] Story brief parser and scene decomposition
+- [ ] Provider-agnostic structured generation interface
+- [ ] Continuity checks across scenes
+- [ ] Draft preview and human approval gates
+
+## M4 — Studio and production
+- [ ] TypeScript visual studio
+- [ ] Scene timeline and character editor
+- [x] Deterministic multi-frame SVG render orchestration and output metadata
+- [ ] Raster/video export adapters, audio, and FFmpeg export
+- [ ] Public automation API and job status events
