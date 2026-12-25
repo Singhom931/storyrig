@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from storyrig.api.app import app
+from storyrig.core.models import SceneAction
 from storyrig.core.director import (
     DirectorSceneDraft,
     DraftApprovalStatus,
@@ -722,12 +723,12 @@ def test_approved_draft_compiles_to_ordered_scene_and_action_timeline_events():
         scenes=[
             source.scenes[0].model_copy(update={
                 "actions": [
-                    {"actor_id": "courier", "motion": "walk", "duration_seconds": 2}
+                    SceneAction(actor_id="courier", motion="walk", duration_seconds=2)
                 ]
             }),
             source.scenes[1].model_copy(update={
                 "actions": [
-                    {"actor_id": "courier", "motion": "run", "duration_seconds": 3}
+                    SceneAction(actor_id="courier", motion="run", duration_seconds=3)
                 ]
             }),
         ]
