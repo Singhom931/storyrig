@@ -388,3 +388,12 @@ def test_studio_dialogue_supports_persistent_speaker_voice_presets():
     assert "applySpeakerPresetToEditor()" in html
     assert "cue.speaking_rate" in html
     assert "preset&&preset.voice_id" in html
+
+
+def test_studio_uses_durable_dialogue_jobs_and_can_resume_monitoring():
+    html = studio_page().body.decode()
+    assert 'id="dialogueJobs"' in html
+    assert "dialogueProjectUrl('/synthesis-jobs')" in html
+    assert "async function watchDialogueJob(jobId)" in html
+    assert "dialogueProjectUrl('/synthesis-jobs/'+encodeURIComponent(jobId))" in html
+    assert "Background batch complete" in html
