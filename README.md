@@ -21,7 +21,7 @@ Requires Python 3.11+.
 API docs: http://localhost:4310/docs
 Director workspace: http://localhost:4310/studio
 
-In Studio, open a director project, edit the scene composition, and use **Save project scenes** to persist the current layout for each draft scene. After approval, use **Render approved production MP4** to queue the complete multi-scene export, follow job progress, and download the finished video.
+In Studio, open a director project and use the **Project scene** selector to edit each scene's composition independently. Each scene starts with its own starter layout when no saved layout exists; switching scenes preserves in-memory edits. Use **Save project scenes** to persist the complete set with optimistic versioning. After approval, use **Render approved production MP4** to queue the complete multi-scene export, follow job progress, and download the finished video.
 Run tests with: pytest
 
 ## Asynchronous render jobs
