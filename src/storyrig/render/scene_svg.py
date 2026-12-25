@@ -285,19 +285,39 @@ def _render_environment_shape(shape: EnvironmentShape) -> str:
     return f'<polygon points="{points}" {common}/>'
 
 
-def render_scene_svg(request: ScenePreviewRequest) -> str:
-    """Compose environment depth layers and character rigs into one SVG scene."""
+def render_scene_svg(
+    request: ScenePreviewRequest,
+    *,
+    environment_channels: dict[str, float] | None = None,
+) -> str:
+    """Compose environment depth layers and character rigs into one SVG scene.
+
+    Environment animation channels use ``environment.<layer_id>.x``, ``.y``,
+    ``.opacity``, and ``.scale``. Position values are offsets from the saved
+    layer placement; opacity is absolute and scale is uniform around its origin.
+    """
     elements = [
         f'<rect width="{request.width}" height="{request.height}" '
         f'fill="{request.background_color}"/>'
     ]
     drawables: list[tuple[int, int, str]] = []
+    environment_channels = environment_channels or {}
     for layer in request.environment_layers:
+        prefix = f"environment.{layer.id}."
+        offset_x = environment_channels.get(f"{prefix}x", 0.0)
+        offset_y = environment_channels.get(f"{prefix}y", 0.0)
+        opacity = environment_channels.get(f"{prefix}opacity", layer.opacity)
+        scale = environment_channels.get(f"{prefix}scale", 1.0)
+        if not 0 <= opacity <= 1:
+            raise ValueError(f"Environment layer '{layer.id}' opacity must be between 0 and 1")
+        if not 0.01 <= scale <= 100:
+            raise ValueError(f"Environment layer '{layer.id}' scale must be between 0.01 and 100")
         shapes = "".join(_render_environment_shape(shape) for shape in layer.shapes)
         group = (
             f'<g data-environment-layer="{escape(layer.id, quote=True)}" '
-            f'opacity="{layer.opacity:.3f}" '
-            f'transform="translate({-request.camera_x * layer.parallax_factor:.3f} 0)">'
+            f'opacity="{opacity:.3f}" '
+            f'transform="translate({offset_x - request.camera_x * layer.parallax_factor:.3f} '
+            f'{offset_y:.3f}) scale({scale:.3f})">'
             f'{shapes}</g>'
         )
         drawables.append((layer.z_index, 0, group))
