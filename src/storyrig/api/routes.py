@@ -3,8 +3,8 @@ import os
 import re
 import secrets
 import tempfile
-import wave
 import uuid
+import wave
 from html import escape
 from pathlib import Path
 from typing import Annotated
@@ -26,7 +26,6 @@ from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_ass
 from storyrig.core.catalog import motion_catalog
 from storyrig.core.dialogue import DialogueTrack, SpeechSynthesisRequest
 from storyrig.core.dialogue_store import DialogueTrackStore
-from storyrig.core.speech_provider import create_speech_provider_from_env
 from storyrig.core.director import (
     DirectorDraftApprovalRequest,
     DirectorDraftBranchRequest,
@@ -57,6 +56,7 @@ from storyrig.core.ik import IKConstraint
 from storyrig.core.models import CharacterDefinition, ScenePlan, Vec2
 from storyrig.core.rig import build_default_rig
 from storyrig.core.scene_compositions import SceneCompositionStore
+from storyrig.core.speech_provider import create_speech_provider_from_env
 from storyrig.core.story_parser import StoryTextParseRequest, parse_story_text
 from storyrig.core.validation import validate_scene, validate_world
 from storyrig.core.world import WorldDefinition
