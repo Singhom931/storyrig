@@ -70,7 +70,9 @@
 - [x] Durable SQLite-backed background dialogue synthesis jobs with per-cue progress, restart recovery, job history, Studio monitoring/resume, and cooperative cancellation
 - [x] Dialogue-aware music ducking with configurable side-chain threshold, ratio, attack, and release in single-scene and approved production MP4 exports
 - [x] Visual Studio production audio editor for track roles and configurable music ducking; per-track volume and story-relative placement
-- [x] Bounded FFmpeg waveform previews for saved production audio tracks in Studio\n- [x] Waveform drag-selection and non-destructive source in/out trimming for production audio\n- [x] Draggable waveform volume automation points with bounded, order-preserving edits and delete controls
+- [x] Bounded FFmpeg waveform previews for saved production audio tracks in Studio
+- [x] Waveform drag-selection and non-destructive source in/out trimming for production audio
+- [x] Draggable waveform volume automation points with bounded, order-preserving edits and delete controls
 - [x] Bounded linear per-track volume automation keyframes (backend model and FFmpeg rendering)
 - [x] Render-job submission, status, progress, cancellation, and artifact download API
 - [ ] Public automation API and push/event-based job status notifications
