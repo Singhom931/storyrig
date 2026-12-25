@@ -1,7 +1,16 @@
-from fastapi import APIRouter, HTTPException
+import json
+import os
+import tempfile
+import uuid
+from pathlib import Path
+
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 
 from storyrig.animation.clips import ClipSampleRequest, sample_clip
 from storyrig.animation.timeline import TimelineSampleRequest, sample_timeline
+from storyrig.core.asset_registry import get_image_asset, list_image_assets
+from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_asset
 from storyrig.core.catalog import motion_catalog
 from storyrig.core.models import ScenePlan
 from storyrig.core.validation import validate_scene, validate_world
@@ -93,3 +102,106 @@ def validate_world_definition(world: WorldDefinition) -> dict[str, object]:
         "quests": len(world.quests),
         "interactables": len(world.interactables),
     }
+
+
+
+_ASSET_MAX_BYTES = 50 * 1024 * 1024
+
+
+def _asset_root() -> Path:
+    return Path(os.environ.get("STORYRIG_ASSET_ROOT", ".storyrig/assets"))
+
+
+@router.post("/assets", status_code=201, tags=["assets"])
+async def upload_asset(
+    file: UploadFile = File(...),
+    name: str = Form(...),
+    provenance: str = Form(...),
+    license: str = Form(...),
+    asset_id: str | None = Form(default=None),
+    tags: str = Form(default=""),
+) -> dict[str, object]:
+    try:
+        provenance_record = AssetProvenance.model_validate_json(provenance)
+        license_record = AssetLicense.model_validate_json(license)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Invalid provenance or license JSON.") from exc
+
+    root = _asset_root()
+    root.mkdir(parents=True, exist_ok=True)
+    temporary_path: Path | None = None
+    size = 0
+    try:
+        with tempfile.NamedTemporaryFile(dir=root, prefix=".upload-", delete=False) as temporary:
+            temporary_path = Path(temporary.name)
+            while chunk := await file.read(1024 * 1024):
+                size += len(chunk)
+                if size > _ASSET_MAX_BYTES:
+                    raise HTTPException(status_code=413, detail="Image upload exceeds 50 MiB.")
+                temporary.write(chunk)
+        try:
+            record = import_image_asset(
+                temporary_path,
+                root,
+                asset_id=asset_id or uuid.uuid4().hex,
+                name=name,
+                tags=[tag for tag in tags.split(",") if tag.strip()],
+                provenance=provenance_record,
+                license=license_record,
+            )
+        except FileExistsError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except (ValueError, FileNotFoundError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return record.model_dump(mode="json")
+    finally:
+        await file.close()
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+
+
+@router.get("/assets", tags=["assets"])
+def browse_assets(q: str | None = None, tag: list[str] | None = None) -> dict[str, object]:
+    records = list_image_assets(_asset_root(), query=q, tags=tag)
+    return {"count": len(records), "assets": [record.model_dump(mode="json") for record in records]}
+
+
+@router.get("/assets/{asset_id}", tags=["assets"])
+def read_asset(asset_id: str) -> dict[str, object]:
+    try:
+        record = get_image_asset(_asset_root(), asset_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="Asset not found.") from exc
+    if record is None:
+        raise HTTPException(status_code=404, detail="Asset not found.")
+    return record.model_dump(mode="json")
+
+
+def _asset_file(asset_id: str, relative_path: str, media_type: str) -> FileResponse:
+    try:
+        record = get_image_asset(_asset_root(), asset_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="Asset not found.") from exc
+    if record is None:
+        raise HTTPException(status_code=404, detail="Asset not found.")
+    root = _asset_root().resolve()
+    path = (root / relative_path).resolve()
+    if root not in path.parents or not path.is_file():
+        raise HTTPException(status_code=404, detail="Asset file not found.")
+    return FileResponse(path, media_type=media_type)
+
+
+@router.get("/assets/{asset_id}/thumbnail", tags=["assets"])
+def read_asset_thumbnail(asset_id: str) -> FileResponse:
+    record = get_image_asset(_asset_root(), asset_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Asset not found.")
+    return _asset_file(asset_id, record.thumbnail_path, "image/webp")
+
+
+@router.get("/assets/{asset_id}/file", tags=["assets"])
+def download_asset_file(asset_id: str) -> FileResponse:
+    record = get_image_asset(_asset_root(), asset_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Asset not found.")
+    return _asset_file(asset_id, record.original_path, record.media_type)

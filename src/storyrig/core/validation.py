@@ -1,6 +1,5 @@
 from storyrig.core.catalog import MOTIONS
 from storyrig.core.models import ScenePlan
-from storyrig.core.world import WorldDefinition
 
 
 def validate_scene(plan: ScenePlan) -> list[str]:
@@ -15,12 +14,3 @@ def validate_scene(plan: ScenePlan) -> list[str]:
         if action.motion not in MOTIONS:
             errors.append(f"Action {index}: unknown motion '{action.motion}'.")
     return errors
-
-
-def validate_world(world: WorldDefinition) -> list[str]:
-    """Return graph-integrity errors; Pydantic rejects invalid graphs during construction."""
-    try:
-        world.validate_graph()
-    except ValueError as exc:
-        return [str(exc)]
-    return []

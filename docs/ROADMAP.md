@@ -22,7 +22,7 @@
 ## M2 — World and asset pipeline (current)
 - [x] World, region, location, interior, NPC, quest, and interactable schemas with cross-reference and quest-cycle validation
 - [x] Raster asset importer with thumbnails, tags, SHA-256 hashes, and provenance
-- [x] Per-asset license and attribution records
+- [x] Per-asset license and attribution records\n- [x] Multipart upload, asset registry/list/search, metadata, thumbnail, and original-file API
 - [x] Side-view environment primitives and depth-sorted parallax layers
 - [x] Camera movement via scene camera position and camera.x timeline channel
 
