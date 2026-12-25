@@ -18,8 +18,10 @@
 - [x] Looping, weighted clip blending, and additive/override layers
 - [x] Rig pose mapping from animation channels
 - [x] Animation sampling API
+- [x] Prop definitions and reusable grip-pose metadata
+- [x] Socket-relative prop attachment transforms
+- [ ] Render prop geometry and grip-driven finger articulation
 - [ ] Outfit layers and palette/material definitions
-- [ ] Prop attachment sockets and grip poses
 - [ ] IK constraints for elbows and knees
 - [ ] Timeline events and clip transitions
 
