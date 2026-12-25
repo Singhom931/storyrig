@@ -4,7 +4,6 @@ from pydantic import ValidationError
 
 from storyrig.api.app import app
 from storyrig.core.story_parser import StoryTextParseRequest, parse_story_text
-from storyrig.core.director import DirectorSceneDraft, StoryBrief, StoryDraft
 
 client = TestClient(app)
 

@@ -26,7 +26,6 @@ from storyrig.core.director import (
     DirectorDraftRestoreRequest,
     DirectorDraftUpdateRequest,
     DirectorDraftValidationRequest,
-    validate_story_continuity,
     DirectorProjectImportRequest,
     DirectorStoredApprovalRequest,
     DraftApprovalStatus,
@@ -35,6 +34,7 @@ from storyrig.core.director import (
     approve_story_draft,
     compile_approved_scenes,
     generate_story_draft,
+    validate_story_continuity,
     validate_story_draft,
 )
 from storyrig.core.director_provider import create_director_provider_from_env
