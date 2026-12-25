@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from storyrig.animation.clips import rig_pose_from_channels
 from storyrig.animation.timeline import AnimationTimeline, sample_timeline
+from storyrig.core.ik import IKConstraint, apply_ik_constraints
 from storyrig.core.models import CharacterDefinition, Vec2
 from storyrig.core.outfits import MaterialDefinition, OutfitDefinition
 from storyrig.core.props import GripPose, PropAttachment, PropDefinition
@@ -73,6 +74,7 @@ class ScenePreviewCharacter(BaseModel):
     rig: CharacterRig
     position: Vec2 = Field(default_factory=Vec2)
     pose: RigPose = Field(default_factory=RigPose)
+    ik_constraints: list[IKConstraint] = Field(default_factory=list)
     prop_attachments: list[PropAttachment] = Field(default_factory=list)
     prop_definitions: dict[str, PropDefinition] = Field(default_factory=dict)
     grip_poses: dict[str, GripPose] = Field(default_factory=dict)
@@ -84,6 +86,18 @@ class ScenePreviewCharacter(BaseModel):
     def validate_character_rig(self) -> ScenePreviewCharacter:
         if self.rig.character_id != self.definition.id:
             raise ValueError("Rig character_id must match the character definition")
+        constraint_ids = [constraint.id for constraint in self.ik_constraints]
+        if len(constraint_ids) != len(set(constraint_ids)):
+            raise ValueError("IK constraint IDs must be unique per character")
+        segment_ids = {segment.id for segment in self.rig.segments}
+        for constraint in self.ik_constraints:
+            if constraint.root_segment_id not in segment_ids:
+                raise ValueError(f"IK constraint '{constraint.id}' references an unknown root segment")
+            if constraint.mid_segment_id not in segment_ids:
+                raise ValueError(f"IK constraint '{constraint.id}' references an unknown mid segment")
+            mid = next(item for item in self.rig.segments if item.id == constraint.mid_segment_id)
+            if mid.parent_id != constraint.root_segment_id:
+                raise ValueError(f"IK constraint '{constraint.id}' must target a direct child chain")
         return self
 
 
@@ -211,10 +225,13 @@ def render_scene_svg(request: ScenePreviewRequest) -> str:
         drawables.append((-1_000_000, 0, ground))
 
     for character in request.characters:
+        resolved_pose = apply_ik_constraints(
+            character.rig, character.pose, character.ik_constraints
+        )
         svg = render_rig_svg(
             character.definition,
             character.rig,
-            character.pose,
+            resolved_pose,
             canvas_width=320,
             canvas_height=360,
             prop_attachments=character.prop_attachments,

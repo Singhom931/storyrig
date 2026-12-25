@@ -3,7 +3,7 @@ from __future__ import annotations
 from math import acos, atan2, cos, degrees, hypot, isfinite, radians, sin
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from storyrig.core.models import Vec2
 from storyrig.core.rig import CharacterRig, RigPose, evaluate_rig
@@ -20,6 +20,18 @@ class TwoBoneIKResult(BaseModel):
     reached_target: bool
 
 
+class IKConstraint(BaseModel):
+    """A weighted two-bone target with an optional world-space pole vector."""
+
+    id: str = Field(min_length=1, pattern=r"^[a-zA-Z0-9_-]+$")
+    root_segment_id: str
+    mid_segment_id: str
+    target: Vec2
+    pole_vector: Vec2 | None = None
+    bend_direction: Literal[-1, 1] = 1
+    weight: float = Field(default=1, ge=0, le=1)
+
+
 def solve_two_bone_ik(
     root: Vec2,
     target: Vec2,
@@ -27,6 +39,7 @@ def solve_two_bone_ik(
     lower_length: float,
     *,
     bend_direction: Literal[-1, 1] = 1,
+    pole_vector: Vec2 | None = None,
 ) -> TwoBoneIKResult:
     """Solve a planar two-bone chain, clamping targets outside its reachable range.
 
@@ -46,6 +59,13 @@ def solve_two_bone_ik(
     minimum = abs(upper_length - lower_length)
     maximum = upper_length + lower_length
     distance = min(max(requested_distance, minimum), maximum)
+
+    if pole_vector is not None:
+        pole_dx = pole_vector.x - root.x
+        pole_dy = pole_vector.y - root.y
+        side = dx * pole_dy - dy * pole_dx
+        if abs(side) > 1e-12:
+            bend_direction = 1 if side > 0 else -1
 
     target_angle = atan2(dy, dx) if requested_distance > 1e-12 else 0.0
     safe_distance = max(distance, 1e-12)
@@ -87,6 +107,7 @@ def apply_two_bone_ik(
     target: Vec2,
     *,
     bend_direction: Literal[-1, 1] = 1,
+    pole_vector: Vec2 | None = None,
 ) -> RigPose:
     """Return a pose with a parent-child segment pair aimed at the target.
 
@@ -114,6 +135,7 @@ def apply_two_bone_ik(
         root_segment.length,
         mid_segment.length,
         bend_direction=bend_direction,
+        pole_vector=pole_vector,
     )
 
     overrides = dict(pose.angle_overrides)
@@ -122,3 +144,37 @@ def apply_two_bone_ik(
     mid_local_angle = solution.lower_angle_degrees - solution.upper_angle_degrees
     overrides[mid_segment_id] = mid_local_angle - mid_segment.angle_degrees
     return pose.model_copy(update={"angle_overrides": overrides})
+
+
+
+def apply_ik_constraints(
+    rig: CharacterRig,
+    pose: RigPose,
+    constraints: list[IKConstraint],
+) -> RigPose:
+    """Apply ordered, weighted IK constraints over an animated/base rig pose."""
+    result = pose
+    seen: set[str] = set()
+    for constraint in constraints:
+        if constraint.id in seen:
+            raise ValueError("IK constraint IDs must be unique")
+        seen.add(constraint.id)
+        if constraint.weight == 0:
+            continue
+        solved = apply_two_bone_ik(
+            rig,
+            result,
+            constraint.root_segment_id,
+            constraint.mid_segment_id,
+            constraint.target,
+            bend_direction=constraint.bend_direction,
+            pole_vector=constraint.pole_vector,
+        )
+        blended = dict(result.angle_overrides)
+        for segment_id in (constraint.root_segment_id, constraint.mid_segment_id):
+            current = blended.get(segment_id, 0.0)
+            target_angle = solved.angle_overrides[segment_id]
+            delta = (target_angle - current + 180) % 360 - 180
+            blended[segment_id] = current + delta * constraint.weight
+        result = result.model_copy(update={"angle_overrides": blended})
+    return result
