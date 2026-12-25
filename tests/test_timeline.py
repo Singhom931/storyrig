@@ -8,7 +8,10 @@ from storyrig.animation.timeline import (
     TimelineClip,
     TimelineEvent,
     TimelineTransition,
+    move_timeline_clip,
+    retime_timeline_clip,
     sample_timeline,
+    trim_timeline_clip,
 )
 from storyrig.api.app import app
 
@@ -147,3 +150,108 @@ def test_timeline_sample_api_returns_channels_and_events():
     assert response.status_code == 200
     assert response.json()["channels"] == {"joint.arm": 40}
     assert response.json()["events"][0]["name"] == "sound.effect"
+
+
+
+def test_timeline_clip_can_move_without_changing_source_animation():
+    timeline = AnimationTimeline(
+        id="move",
+        duration_seconds=6,
+        clips=[
+            TimelineClip(
+                id="actor-a",
+                clip=clip("walk", "joint.arm", 0, 100),
+                start_seconds=1,
+            )
+        ],
+    )
+    moved = move_timeline_clip(timeline, "actor-a", 3)
+    assert moved.clips[0].start_seconds == 3
+    assert moved.clips[0].clip == timeline.clips[0].clip
+    assert sample_timeline(moved, 4)["channels"] == {"joint.arm": 50}
+
+
+def test_timeline_clip_can_change_speed_and_revalidates_duration():
+    timeline = AnimationTimeline(
+        id="speed",
+        duration_seconds=5,
+        clips=[
+            TimelineClip(
+                id="actor-a",
+                clip=clip("walk", "joint.arm", 0, 100),
+                start_seconds=1,
+            )
+        ],
+    )
+    faster = retime_timeline_clip(timeline, "actor-a", 2)
+    assert faster.clips[0].speed == 2
+    assert sample_timeline(faster, 1.5)["channels"] == {"joint.arm": 50}
+    with pytest.raises(ValidationError, match="exceeds timeline duration"):
+        retime_timeline_clip(
+            AnimationTimeline(
+                id="short",
+                duration_seconds=2,
+                clips=[
+                    TimelineClip(
+                        id="actor-a",
+                        clip=clip("walk", "joint.arm", 0, 100),
+                        start_seconds=0,
+                    )
+                ],
+            ),
+            "actor-a",
+            0.5,
+        )
+
+
+def test_timeline_clip_trim_preserves_interpolated_boundary_keyframes():
+    timeline = AnimationTimeline(
+        id="trim",
+        duration_seconds=5,
+        clips=[
+            TimelineClip(
+                id="actor-a",
+                clip=clip("walk", "joint.arm", 0, 100),
+                start_seconds=1,
+            )
+        ],
+    )
+    trimmed = trim_timeline_clip(
+        timeline,
+        "actor-a",
+        trim_start_seconds=0.5,
+        trim_end_seconds=0.5,
+    )
+    placed = trimmed.clips[0]
+    assert placed.start_seconds == 1.5
+    assert placed.clip.duration_seconds == 1
+    assert [frame.time_seconds for frame in placed.clip.tracks[0].keyframes] == [
+        0,
+        1,
+    ]
+    assert [frame.value for frame in placed.clip.tracks[0].keyframes] == [25, 75]
+    assert sample_timeline(trimmed, 1.5)["channels"] == {"joint.arm": 25}
+    assert sample_timeline(trimmed, 2.5)["channels"] == {"joint.arm": 75}
+
+
+def test_timeline_clip_transform_rejects_invalid_target_and_trim():
+    timeline = AnimationTimeline(
+        id="safe",
+        duration_seconds=3,
+        clips=[
+            TimelineClip(
+                id="actor-a",
+                clip=clip("walk", "joint.arm", 0, 100),
+                start_seconds=0,
+            )
+        ],
+    )
+    with pytest.raises(ValueError, match="Unknown timeline clip"):
+        move_timeline_clip(timeline, "missing", 1)
+    with pytest.raises(ValueError, match="positive clip duration"):
+        trim_timeline_clip(
+            timeline,
+            "actor-a",
+            trim_start_seconds=1,
+            trim_end_seconds=1,
+        )
