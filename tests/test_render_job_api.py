@@ -1,10 +1,14 @@
+import asyncio
 import time
+
+import pytest
 from pathlib import Path
 
 from fastapi.testclient import TestClient
 
 from storyrig.animation.timeline import AnimationTimeline
 from storyrig.api.app import app
+from storyrig.api import render_jobs
 from storyrig.api.render_jobs import _execute_render_job
 from storyrig.core.render_jobs import RenderJobStore
 from storyrig.render.scene_svg import ScenePreviewRequest, SceneRenderRequest
@@ -176,3 +180,72 @@ def test_cancellation_winning_after_export_removes_orphaned_artifact(
     job = store.get("cancel-race")
     assert job.status == "cancelled"
     assert not (output_root / "cancel-race.zip").exists()
+
+
+
+def test_cleanup_preserves_active_download_then_removes_expired_artifact(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "jobs.sqlite3"
+    output_root = tmp_path / "outputs"
+    artifact = output_root / "expired-download.zip"
+    artifact.parent.mkdir(parents=True)
+    artifact.write_bytes(b"download-me")
+    monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(database))
+    monkeypatch.setenv("STORYRIG_RENDER_OUTPUT_ROOT", str(output_root))
+    monkeypatch.setenv("STORYRIG_RENDER_RETENTION_SECONDS", "60")
+    store = RenderJobStore(database)
+    store.create("zip", make_request().model_dump(mode="json"), job_id="expired-download")
+    store.claim("expired-download")
+    store.complete(
+        "expired-download",
+        result_path=str(artifact),
+        result_sha256="download-hash",
+        result_size_bytes=artifact.stat().st_size,
+    )
+    with store._connection() as connection:
+        connection.execute(
+            "UPDATE render_jobs SET updated_at = ? WHERE id = ?",
+            ("2020-01-01T00:00:00+00:00", "expired-download"),
+        )
+
+    response = render_jobs.download_render_job("expired-download")
+    assert render_jobs._active_downloads["expired-download"] == 1
+    assert render_jobs._cleanup_expired_artifacts() == 0
+    assert artifact.exists()
+
+    asyncio.run(response.background())
+    assert "expired-download" not in render_jobs._active_downloads
+    assert render_jobs._cleanup_expired_artifacts() == 1
+    assert not artifact.exists()
+    with pytest.raises(Exception):
+        store.get("expired-download")
+
+
+def test_artifact_retention_zero_disables_cleanup(tmp_path, monkeypatch):
+    database = tmp_path / "jobs.sqlite3"
+    output_root = tmp_path / "outputs"
+    artifact = output_root / "kept.zip"
+    artifact.parent.mkdir(parents=True)
+    artifact.write_bytes(b"keep")
+    monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(database))
+    monkeypatch.setenv("STORYRIG_RENDER_OUTPUT_ROOT", str(output_root))
+    monkeypatch.setenv("STORYRIG_RENDER_RETENTION_SECONDS", "0")
+    store = RenderJobStore(database)
+    store.create("zip", {}, job_id="kept")
+    store.claim("kept")
+    store.complete(
+        "kept",
+        result_path=str(artifact),
+        result_sha256="keep-hash",
+        result_size_bytes=4,
+    )
+    with store._connection() as connection:
+        connection.execute(
+            "UPDATE render_jobs SET updated_at = ? WHERE id = ?",
+            ("2020-01-01T00:00:00+00:00", "kept"),
+        )
+
+    assert render_jobs._cleanup_expired_artifacts() == 0
+    assert artifact.exists()
+    assert store.get("kept").status == "completed"
