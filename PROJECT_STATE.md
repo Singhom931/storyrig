@@ -15,7 +15,7 @@ Last updated: 2026-12-25
 - Timeline-to-scene frame rendering is implemented at POST /api/v1/scenes/frame, including actor-scoped animation channels and timeline events.
 - Environment primitives and depth-sorted parallax layers are implemented in the scene renderer. The camera can be set with scene.camera_x or animated through the camera.x timeline channel.
 - Deterministic SVG sequence rendering is available at POST /api/v1/scenes/render, with explicit timestamps, event delivery, output metadata, and a configurable frame budget.
-- Typed world schemas now cover characters, regions, locations, interiors, NPCs, quests, and interactables, with cross-reference and quest-cycle validation at POST /api/v1/worlds/validate.
+- Typed world schemas now cover characters, regions, locations, interiors, NPCs, quests, and interactables, with cross-reference and quest-cycle validation at POST /api/v1/worlds/validate.\n- A local raster asset importer now validates PNG/JPEG/WebP/GIF files, writes originals and 256px WebP thumbnails, and records SHA-256, dimensions, tags, provenance, and license metadata.
 - Actions run 51724155540 passed Ruff and pytest on commit d42d799b66e76967cf75e4ee6001f2752585618c.
 - Actions run 51724252038 passed install, Ruff lint, and pytest on documentation commit bb014942eab205bd20aa160f45e00778a58b9048.
 

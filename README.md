@@ -30,7 +30,7 @@ Run tests with: pytest
 
 The sequence request contains a `scene`, an `AnimationTimeline`, optional `fps` (1–60, default 24), and `max_frames` (default 600, hard limit 3,600). The response includes dimensions, duration, frame count, timestamps, per-frame events, and each SVG frame. The frame budget is validated before rendering starts.
 
-World payloads use typed region, location, interior, NPC, quest, interactable, and character records. Validation checks unique IDs, bidirectional region/location membership, all cross-entity references, and cycles in quest prerequisites. Location connections are directed; scene IDs remain references for the scene registry to resolve.
+World payloads use typed region, location, interior, NPC, quest, interactable, and character records. Validation checks unique IDs, bidirectional region/location membership, all cross-entity references, and cycles in quest prerequisites. Location connections are directed; scene IDs remain references for the scene registry to resolve.\n\nThe Python asset importer accepts PNG, JPEG, WebP, and GIF images up to 50 MiB. It stores an original, a 256-pixel WebP thumbnail, and JSON metadata containing SHA-256, dimensions, normalized tags, provenance, and license/attribution fields. Import is a local filesystem operation; the browser upload API is a separate future integration.
 
 Python owns planning, world state, validation, assets, and rendering jobs. The planned TypeScript studio will consume versioned JSON APIs. AI output is treated as untrusted structured data and is never executed as code.
 
