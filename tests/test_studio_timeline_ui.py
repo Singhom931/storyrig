@@ -347,3 +347,14 @@ def test_studio_dialogue_supports_versioned_save_and_revision_restore():
     assert "async function restoreDialogueRevision(version)" in html
     assert "source_version:version,expected_version:dialogueVersion" in html
     assert "await loadDialogueTrack(false)" in html
+
+
+def test_studio_dialogue_renders_a_selectable_speaker_timeline():
+    html = studio_page().body.decode()
+    assert 'id="dialogueTimeline"' in html
+    assert "function renderDialogueTimeline()" in html
+    assert "dialogue-lane-track" in html
+    assert "clip.style.left=(cue.start_seconds/duration*100)+'%'" in html
+    assert "clip.style.width=" in html
+    assert "clip.onclick=()=>fillDialogueEditor(cue)" in html
+    assert "clip.setAttribute('aria-label','Select dialogue cue '+cue.id+' by '+speaker)" in html
