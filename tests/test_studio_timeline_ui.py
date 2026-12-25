@@ -524,3 +524,14 @@ def test_studio_waveform_shift_click_seeks_without_starting_trim_drag():
     assert "player.addEventListener('loadedmetadata',seek,{once:true})" in html
     assert "Preview a saved audio track before seeking." in html
     assert "shift-click to seek playback" in html
+
+
+def test_studio_waveform_supports_keyboard_seeking():
+    html = studio_page().body.decode()
+    assert 'tabindex="0"' in html
+    assert 'aria-keyshortcuts="ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight Home End"' in html
+    assert "svg.addEventListener('keydown'" in html
+    assert "const step=e.shiftKey?5:1" in html
+    assert "e.key==='Home'?0:e.key==='End'?limit" in html
+    assert "seekProductionAudioWaveform(target)" in html
+    assert "function seekProductionAudioWaveform(time)" in html
