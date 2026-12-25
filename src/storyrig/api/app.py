@@ -6,9 +6,9 @@ from fastapi import FastAPI
 from storyrig import __version__
 from storyrig.api.render_jobs import (
     recover_and_schedule_render_jobs,
-    router as render_jobs_router,
     run_retention_sweeper,
 )
+from storyrig.api.render_jobs import router as render_jobs_router
 from storyrig.api.routes import router
 
 
