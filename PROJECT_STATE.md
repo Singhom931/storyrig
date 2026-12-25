@@ -129,3 +129,11 @@ Last updated: 2026-12-26
 - Text-only cues are preserved and skipped until audio generation is available; cue audio files are validated under `STORYRIG_AUDIO_ROOT` before a render job is queued.
 - Combined dialogue, music, and effects remain subject to the existing 16-track FFmpeg mixer limit. Added deterministic ordering and mixer-limit tests.
 - This integrates pre-generated dialogue audio only; local TTS generation, voice catalog, preview, and Studio editing remain outstanding.
+
+
+## Local dialogue speech synthesis
+- Added an optional local eSpeak NG CLI adapter implementing the provider-neutral speech synthesis contract. It invokes the executable without a shell, sends dialogue text through stdin, applies a bounded speaking-rate mapping, enforces a timeout and output-size cap, and accepts only valid WAV output.
+- Added POST `/api/v1/director/projects/{story_id}/dialogue/cues/{cue_id}/synthesize`. It checks the expected dialogue version, uses the cue's voice ID or a request override, validates the generated WAV duration against the authored cue window, writes the audio atomically under `STORYRIG_AUDIO_ROOT/dialogue`, and saves the asset reference as a new immutable dialogue revision.
+- Configure `STORYRIG_TTS_PROVIDER=espeak-ng` (default) and install the `espeak-ng` executable; `STORYRIG_ESPEAK_NG_PATH` can select a non-PATH executable. No Python TTS package or hosted credential is required.
+- Added fake-provider API tests and isolated CLI adapter tests; CI does not require eSpeak NG to be installed.
+- Remaining: voice discovery/catalog, preview, batch/async synthesis, Studio dialogue editing, and additional providers.
