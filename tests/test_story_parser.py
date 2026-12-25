@@ -67,7 +67,7 @@ def test_story_text_parser_falls_back_to_first_cast_and_ordered_locations():
 
 def test_story_text_parser_rejects_impossible_scene_duration_and_too_few_words():
     with pytest.raises(ValidationError, match="at least one second per scene"):
-        make_request(target_duration_seconds=2)
+        make_request(target_duration_seconds=5, desired_scene_count=6)
     with pytest.raises(ValidationError, match="at least one word per requested scene"):
         make_request(story_text="Only two", desired_scene_count=3)
 
