@@ -81,3 +81,18 @@ def test_scene_zip_export_api_returns_download_and_metadata(tmp_path, monkeypatc
     with zipfile.ZipFile(io.BytesIO(response.content)) as bundle:
         assert "manifest.json" in bundle.namelist()
         assert len([name for name in bundle.namelist() if name.endswith(".png")]) == 3
+
+
+def test_scene_zip_export_removes_partial_archive_when_cancelled(tmp_path):
+    from storyrig.render.cancellation import RenderCancelledError
+
+    archive = tmp_path / "cancelled.zip"
+    with pytest.raises(RenderCancelledError, match="cancellation requested"):
+        export_scene_zip(
+            make_request(),
+            archive,
+            cache_root=tmp_path / "cache",
+            asset_root=tmp_path / "assets",
+            cancel_check=lambda: True,
+        )
+    assert not archive.exists()
