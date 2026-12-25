@@ -522,3 +522,21 @@ def test_production_render_job_uses_saved_scene_compositions(tmp_path, monkeypat
         completed = wait_for_status(client, response.json()["id"], "completed")
         assert completed["status"] == "completed"
         assert seen["scene_ids"] == ["opening"]
+
+
+def test_production_render_job_rejects_missing_audio_before_queueing(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(tmp_path / "jobs.sqlite3"))
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
+    monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(tmp_path / "audio"))
+    submission = make_production_submission(tmp_path)
+    submission["audio_tracks"] = [
+        {"file": "missing-score.wav", "start_seconds": 0, "volume": 1}
+    ]
+
+    with TestClient(app) as client:
+        response = client.post("/api/v1/render-jobs/production", json=submission)
+
+    assert response.status_code == 422
+    assert "Audio file is missing or outside STORYRIG_AUDIO_ROOT" in response.text
