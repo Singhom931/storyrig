@@ -16,3 +16,6 @@ build/
 .DS_Store
 .idea/
 .vscode/
+
+# Local StoryRig data, including the authenticated ChatGPT session file.
+.storyrig/
