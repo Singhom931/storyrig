@@ -13,7 +13,7 @@ Last updated: 2026-12-25
 - PR #2 is open on feat/character-rig-system and remains intentionally unmerged.
 - Multi-character scene preview is implemented and the corrected scene-preview suite passed in Actions run 51723161696 on commit e12b1e97d6a5892c8c0a83283d06f53f5748b8c3.
 - Timeline-to-scene frame rendering is implemented at POST /api/v1/scenes/frame. Actor-scoped channels use actor.<character_id>.root.x, actor.<character_id>.root.y, and actor.<character_id>.joint.<segment_id>; unscoped root/joint channels remain shared for simple scenes.
-- Latest branch head 283f29b1b7871084e4765bba41debff24b4b090e contains the frame-rendering feature and an import-order cleanup; CI for this exact head is pending.
+- Actions run 51723453525 passed Ruff and pytest on commit a712e9683b72fbe0da278c723b75b2e37467e8b1.
 
 ## Completed on the current branch
 - Typed character and scene models.
