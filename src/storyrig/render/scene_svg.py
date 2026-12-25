@@ -132,6 +132,32 @@ class SceneFrameRequest(BaseModel):
     previous_time_seconds: Annotated[float, Field(ge=-1)] = -1
 
 
+class SceneRenderRequest(BaseModel):
+    """Bounded deterministic image-sequence render request."""
+
+    scene: ScenePreviewRequest
+    timeline: AnimationTimeline
+    fps: Annotated[int, Field(ge=1, le=60)] = 24
+    max_frames: Annotated[int, Field(ge=1, le=3600)] = 600
+
+    @property
+    def frame_times(self) -> list[float]:
+        intervals = int(self.timeline.duration_seconds * self.fps)
+        times = [index / self.fps for index in range(intervals + 1)]
+        if times[-1] < self.timeline.duration_seconds - 1e-9:
+            times.append(self.timeline.duration_seconds)
+        return times
+
+    @model_validator(mode="after")
+    def validate_frame_budget(self) -> SceneRenderRequest:
+        if len(self.frame_times) > self.max_frames:
+            raise ValueError(
+                f"Render requires {len(self.frame_times)} frames, "
+                f"exceeding max_frames={self.max_frames}"
+            )
+        return self
+
+
 def _render_environment_shape(shape: EnvironmentShape) -> str:
     common = (
         f'fill="{escape(shape.fill, quote=True)}" '
@@ -275,4 +301,40 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
         "camera_x": frame_scene.camera_x,
         "events": sampled["events"],
         "svg": render_scene_svg(frame_scene),
+    }
+
+
+def render_scene_sequence(request: SceneRenderRequest) -> dict[str, object]:
+    """Render a complete timeline as a deterministic, timestamped SVG sequence."""
+    frames: list[dict[str, object]] = []
+    previous_time = -1.0
+    for index, time_seconds in enumerate(request.frame_times):
+        frame = render_scene_frame(
+            SceneFrameRequest(
+                scene=request.scene,
+                timeline=request.timeline,
+                time_seconds=time_seconds,
+                previous_time_seconds=previous_time,
+            )
+        )
+        frames.append(
+            {
+                "index": index,
+                "time_seconds": time_seconds,
+                "events": frame["events"],
+                "svg": frame["svg"],
+            }
+        )
+        previous_time = time_seconds
+
+    return {
+        "scene_id": request.scene.id,
+        "timeline_id": request.timeline.id,
+        "output_format": "svg_sequence",
+        "fps": request.fps,
+        "duration_seconds": request.timeline.duration_seconds,
+        "frame_count": len(frames),
+        "width": request.scene.width,
+        "height": request.scene.height,
+        "frames": frames,
     }

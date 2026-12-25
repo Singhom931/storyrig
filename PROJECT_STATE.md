@@ -14,6 +14,7 @@ Last updated: 2026-12-25
 - Multi-character scene preview is implemented and the corrected scene-preview suite passed in Actions run 51723161696.
 - Timeline-to-scene frame rendering is implemented at POST /api/v1/scenes/frame, including actor-scoped animation channels and timeline events.
 - Environment primitives and depth-sorted parallax layers are implemented in the scene renderer. The camera can be set with scene.camera_x or animated through the camera.x timeline channel.
+- Deterministic SVG sequence rendering is available at POST /api/v1/scenes/render, with explicit timestamps, event delivery, output metadata, and a configurable frame budget.
 - Actions run 51723538606 passed Ruff and pytest on commit 869dfb9e2112aa3801f8bdd704112e474960ad44.
 
 ## Completed on the current branch
@@ -34,12 +35,13 @@ Last updated: 2026-12-25
 - Reusable environment shape primitives (rectangles, circles, ellipses, lines, polygons).
 - Environment layers with opacity, z-order, and parallax factors.
 - Camera movement through the scene camera_x field and animated camera.x timeline channel.
+- Deterministic multi-frame SVG sequence rendering with frame timestamps, per-frame events, output dimensions, FPS, and a bounded frame budget.
 
 ## Next tasks
 1. Add IK-aware animation blending and pole-vector controls.
-2. Add deterministic multi-frame render orchestration and output metadata.
-3. Begin world and asset pipeline schemas.
-4. Add asset importer with thumbnails, tags, hashes, provenance, and license records.
+2. Begin world, region, location, NPC, quest, and interactable schemas.
+3. Add asset importer with thumbnails, tags, hashes, provenance, and license records.
+4. Add render export adapters for raster/video formats after sequence output is stable.
 
 ## Engineering rules
 - Read the current repository before changing files.

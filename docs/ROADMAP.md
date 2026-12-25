@@ -35,5 +35,6 @@
 ## M4 — Studio and production
 - [ ] TypeScript visual studio
 - [ ] Scene timeline and character editor
-- [ ] Deterministic multi-frame render orchestration, output metadata, audio, and FFmpeg export
+- [x] Deterministic multi-frame SVG render orchestration and output metadata
+- [ ] Raster/video export adapters, audio, and FFmpeg export
 - [ ] Public automation API and job status events

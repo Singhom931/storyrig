@@ -8,7 +8,9 @@ from storyrig.core.validation import validate_scene
 from storyrig.render.scene_svg import (
     SceneFrameRequest,
     ScenePreviewRequest,
+    SceneRenderRequest,
     render_scene_frame,
+    render_scene_sequence,
     render_scene_svg,
 )
 
@@ -56,6 +58,14 @@ def preview_scene(request: ScenePreviewRequest) -> dict[str, object]:
 def render_animation_frame(request: SceneFrameRequest) -> dict[str, object]:
     try:
         return render_scene_frame(request)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/scenes/render", tags=["scenes", "animation"])
+def render_animation_sequence(request: SceneRenderRequest) -> dict[str, object]:
+    try:
+        return render_scene_sequence(request)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
