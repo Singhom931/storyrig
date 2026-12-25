@@ -1,10 +1,11 @@
 from __future__ import annotations
 
-from storyrig.core.compat import StringEnum
 from pathlib import PurePosixPath
 from typing import Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from storyrig.core.compat import StringEnum
 
 
 class SpeechAudioFormat(StringEnum):
