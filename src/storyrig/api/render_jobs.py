@@ -24,7 +24,10 @@ from storyrig.core.render_jobs import (
 )
 from storyrig.render.archive import export_scene_zip
 from storyrig.render.cancellation import RenderCancelledError
-from storyrig.render.production import build_production_render_requests, export_production_video
+from storyrig.render.production import (
+    build_production_render_requests,
+    export_production_video,
+)
 from storyrig.render.scene_svg import ScenePreviewRequest, SceneRenderRequest
 from storyrig.render.video import export_scene_video
 
