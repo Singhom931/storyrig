@@ -2,6 +2,7 @@ import xml.etree.ElementTree as ET
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
 from storyrig.animation.motions import jump_arc, walk_cycle
 from storyrig.api.app import app
