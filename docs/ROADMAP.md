@@ -67,6 +67,7 @@
 - [ ] Additional TTS providers
 - [x] Persistent speaker voice presets with per-cue voice and speaking-rate overrides
 - [x] Version-safe batch synthesis of up to 25 missing dialogue cues, with per-cue success/failure/skip results and partial revision persistence
+- [x] Durable SQLite-backed background dialogue synthesis jobs with per-cue progress, restart recovery, job history, and Studio monitoring/resume
 - [ ] Audio editing and ducking/side-chain controls
 - [x] Render-job submission, status, progress, cancellation, and artifact download API
 - [ ] Public automation API and push/event-based job status notifications
