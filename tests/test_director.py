@@ -1126,3 +1126,60 @@ def test_director_rejects_release_of_a_prop_not_held_by_actor():
 def test_scene_action_requires_prop_id_for_interaction():
     with pytest.raises(ValidationError, match="prop_id is required"):
         SceneAction(actor_id="courier", motion="idle", prop_action="pickup")
+
+
+
+def test_throw_compiles_ballistic_prop_tracks_and_renders_free_prop():
+    source = make_draft()
+    first_scene = source.scenes[0].model_copy(
+        update={
+            "actions": [
+                SceneAction(
+                    actor_id="courier",
+                    motion="idle",
+                    duration_seconds=1,
+                    prop_id="lantern",
+                    prop_action="pickup",
+                ),
+                SceneAction(
+                    actor_id="courier",
+                    motion="wave",
+                    duration_seconds=1,
+                    prop_id="lantern",
+                    prop_action="throw",
+                    throw_velocity=Vec2(x=300, y=-200),
+                ),
+            ]
+        }
+    )
+    approved = approve_story_draft(
+        make_draft(scenes=[first_scene, source.scenes[1]]),
+        approved_by="story-editor",
+        confirmation=True,
+    )
+    timeline = compile_approved_timeline(approved)
+    throw_clip = next(
+        clip for clip in timeline.clips if clip.id.startswith("throw_lantern_")
+    )
+    tracks = {track.channel: track for track in throw_clip.clip.tracks}
+    assert tracks["prop.lantern.position.x"].keyframes[-1].value == pytest.approx(360)
+    assert tracks["prop.lantern.position.y"].keyframes[-1].value == pytest.approx(
+        -200 + 0.5 * 520 * 1.2**2
+    )
+    scene = ScenePreviewRequest(
+        id="throw_preview",
+        title="Throw preview",
+        loose_props=[
+            ScenePreviewProp(
+                definition=PropDefinition(
+                    id="lantern", name="Lantern", width=18, height=28
+                ),
+                position=Vec2(x=10, y=20),
+            )
+        ],
+    )
+    frame = render_scene_frame(
+        SceneFrameRequest(scene=scene, timeline=timeline, time_seconds=3)
+    )
+    assert frame["loose_prop_positions"]["lantern"]["x"] == pytest.approx(360)
+    assert 'data-prop-id="lantern"' in frame["svg"]

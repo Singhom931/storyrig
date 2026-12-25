@@ -353,6 +353,7 @@ def compile_approved_timeline(draft: StoryDraft) -> AnimationTimeline:
     actor_positions: dict[str, Vec2] = {}
     actor_facings: dict[str, float] = {}
     held_props: dict[str, tuple[str, str]] = {}
+    pending_throws: list[tuple[str, float, Vec2, Vec2]] = []
     cursor = 0.0
     for scene in draft.scenes:
         events.append(
@@ -440,10 +441,15 @@ def compile_approved_timeline(draft: StoryDraft) -> AnimationTimeline:
                             "actor_id": action.actor_id,
                             "prop_id": action.prop_id,
                             "socket_id": action.prop_socket_id,
+                            "velocity_x": action.throw_velocity.x,
+                            "velocity_y": action.throw_velocity.y,
                         },
                     )
                 )
 
+            if action.prop_action == "throw":
+                start_position = action.target or actor_positions.get(action.actor_id, Vec2())
+                pending_throws.append((action.prop_id, action_start + action.duration_seconds, start_position, action.throw_velocity))
             if action.target is not None:
                 current = actor_positions.setdefault(action.actor_id, Vec2())
                 keys = position_keys.setdefault(action.actor_id, {0.0: current})
@@ -538,6 +544,21 @@ def compile_approved_timeline(draft: StoryDraft) -> AnimationTimeline:
                 )
             held_props.pop(prop_id)
 
+    for prop_id, release_time, start_position, velocity in pending_throws:
+        flight_duration = min(1.2, cursor - release_time)
+        if flight_duration <= 0:
+            continue
+        gravity = 520.0
+        flight_clip = MotionClip(
+            id=f"throw_{prop_id}_{len(clips)}",
+            duration_seconds=flight_duration,
+            tracks=[
+                AnimationTrack(channel=f"prop.{prop_id}.position.x", keyframes=[MotionKeyframe(time_seconds=0, value=start_position.x), MotionKeyframe(time_seconds=flight_duration, value=start_position.x + velocity.x * flight_duration)]),
+                AnimationTrack(channel=f"prop.{prop_id}.position.y", keyframes=[MotionKeyframe(time_seconds=0, value=start_position.y), MotionKeyframe(time_seconds=flight_duration, value=start_position.y + velocity.y * flight_duration + 0.5 * gravity * flight_duration**2)]),
+                AnimationTrack(channel=f"prop.{prop_id}.angle", keyframes=[MotionKeyframe(time_seconds=0, value=0), MotionKeyframe(time_seconds=flight_duration, value=velocity.x * flight_duration * 0.8)]),
+            ],
+        )
+        clips.append(TimelineClip(id=flight_clip.id, clip=flight_clip, start_seconds=release_time))
     return AnimationTimeline(
         id=f"{draft.story_id}_timeline",
         duration_seconds=cursor,

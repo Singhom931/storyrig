@@ -118,6 +118,15 @@ class ScenePreviewCharacter(BaseModel):
         return self
 
 
+class ScenePreviewProp(BaseModel):
+    """A free-standing prop animated independently in scene space."""
+
+    definition: PropDefinition
+    position: Vec2 = Field(default_factory=Vec2)
+    angle_degrees: float = 0
+    z_index: int = 0
+
+
 class ScenePreviewRequest(BaseModel):
     """Self-contained, deterministic scene input for the preview renderer."""
 
@@ -130,6 +139,7 @@ class ScenePreviewRequest(BaseModel):
     ground_color: str = "#53616D"
     camera_x: float = 0
     environment_layers: list[EnvironmentLayer] = Field(default_factory=list)
+    loose_props: list[ScenePreviewProp] = Field(default_factory=list)
     characters: list[ScenePreviewCharacter] = Field(default_factory=list)
 
     @field_validator("background_color", "ground_color")
@@ -247,6 +257,18 @@ def render_scene_svg(request: ScenePreviewRequest) -> str:
             f'y2="{request.ground_y:.3f}" stroke="{request.ground_color}" stroke-width="3"/>'
         )
         drawables.append((-1_000_000, 0, ground))
+
+    for prop in request.loose_props:
+        definition = prop.definition
+        half_width = definition.width / 2
+        half_height = definition.height / 2
+        prop_element = (
+            f'<g data-prop-id="{escape(definition.id, quote=True)}" '
+            f'transform="translate({prop.position.x - request.camera_x:.3f} {prop.position.y:.3f}) rotate({prop.angle_degrees:.3f})">'
+            f'<rect x="{-half_width:.3f}" y="{-half_height:.3f}" width="{definition.width:.3f}" height="{definition.height:.3f}" rx="2" fill="{definition.color}" stroke="#20242B" stroke-width="2"/>'
+            '</g>'
+        )
+        drawables.append((prop.z_index, 1, prop_element))
 
     for character in request.characters:
         resolved_pose = apply_ik_constraints(
@@ -396,8 +418,22 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
         )
         applied[character.definition.id] = merged_channels
 
+    loose_props = []
+    for prop in request.scene.loose_props:
+        prop_id = prop.definition.id
+        if prop_id in held_props:
+            continue
+        loose_props.append(prop.model_copy(update={
+            "position": Vec2(
+                x=channels.get(f"prop.{prop_id}.position.x", prop.position.x),
+                y=channels.get(f"prop.{prop_id}.position.y", prop.position.y),
+            ),
+            "angle_degrees": channels.get(f"prop.{prop_id}.angle", prop.angle_degrees),
+        }))
+
     frame_scene = request.scene.model_copy(
         update={
+            "loose_props": loose_props,
             "characters": characters,
             "camera_x": request.scene.camera_x + channels.get("camera.x", 0.0),
         }
@@ -412,6 +448,10 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
             for character in frame_scene.characters
         },
         "held_props_by_actor": held_props_by_actor,
+        "loose_prop_positions": {
+            prop.definition.id: prop.position.model_dump()
+            for prop in frame_scene.loose_props
+        },
         "camera_x": frame_scene.camera_x,
         "events": sampled["events"],
         "svg": render_scene_svg(frame_scene),
