@@ -6,7 +6,6 @@ from storyrig.animation.clips import (
     MotionKeyframe,
 )
 
-
 # Curves are expressed as offsets from the default rig pose. Times are normalized
 # to [0, 1], so a story action can choose its own duration without changing shape.
 _MOTION_CURVES: dict[str, dict[str, tuple[tuple[float, float], ...]]] = {
