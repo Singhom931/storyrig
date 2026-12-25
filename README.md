@@ -53,7 +53,7 @@ Characters, outfits, materials, and props accept optional `asset_id` references.
 
 Uploads are capped at 50 MiB, validated by Pillow rather than trusting the supplied MIME type, and stored under `STORYRIG_ASSET_ROOT` (default `.storyrig/assets`). The API streams uploads to a temporary file before invoking the existing importer.
 
-Python owns planning, world state, validation, assets, and rendering jobs. The browser-based director studio at `/studio` consumes the same versioned JSON APIs and supports project search, editing, revision restore, branching, import/export, and approval. The studio is intentionally a lightweight first UI milestone; a richer TypeScript scene/timeline editor remains planned. AI output is treated as untrusted structured data and is never executed as code.
+Python owns planning, world state, validation, assets, and rendering jobs. The browser-based director studio at `/studio` consumes the same versioned JSON APIs and supports project search, editing, revision restore, branching, import/export, and approval. Its scene composition panel loads a valid two-character rigged starter scene, lets you edit the scene JSON, and renders a live SVG preview through the existing scene API. The studio is intentionally a lightweight first UI milestone; a richer TypeScript scene/timeline editor remains planned. AI output is treated as untrusted structured data and is never executed as code.
 
 See docs/ARCHITECTURE.md and docs/ROADMAP.md.
 
