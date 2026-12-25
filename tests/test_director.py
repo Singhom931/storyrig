@@ -238,3 +238,115 @@ def test_director_generate_api_returns_pending_draft(monkeypatch):
     assert response.status_code == 200
     assert response.json()["approval_required"] is True
     assert response.json()["draft"]["approval_status"] == "pending_approval"
+
+
+
+def test_persistent_director_project_create_get_and_list(tmp_path, monkeypatch):
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
+    payload = {"brief": make_brief().model_dump(), "draft": make_draft().model_dump()}
+
+    created = client.post("/api/v1/director/projects", json=payload)
+    assert created.status_code == 201
+    project = created.json()["project"]
+    assert project["version"] == 1
+    assert project["status"] == "pending_approval"
+
+    fetched = client.get("/api/v1/director/projects/lantern-quest")
+    assert fetched.status_code == 200
+    assert fetched.json()["project"]["draft"]["title"] == "The Last Lantern"
+
+    listed = client.get("/api/v1/director/projects")
+    assert listed.status_code == 200
+    assert [item["story_id"] for item in listed.json()["projects"]] == ["lantern-quest"]
+
+    duplicate = client.post("/api/v1/director/projects", json=payload)
+    assert duplicate.status_code == 409
+
+
+def test_persistent_director_project_update_uses_optimistic_version(tmp_path, monkeypatch):
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
+    payload = {"brief": make_brief().model_dump(), "draft": make_draft().model_dump()}
+    assert client.post("/api/v1/director/projects", json=payload).status_code == 201
+
+    revised_draft = make_draft().model_dump()
+    revised_draft["title"] = "The Last Lantern - Revised"
+    updated = client.put(
+        "/api/v1/director/projects/lantern-quest",
+        json={
+            "brief": make_brief().model_dump(),
+            "draft": revised_draft,
+            "expected_version": 1,
+            "updated_by": "story-editor",
+        },
+    )
+    assert updated.status_code == 200
+    assert updated.json()["project"]["version"] == 2
+
+    stale = client.put(
+        "/api/v1/director/projects/lantern-quest",
+        json={
+            "brief": make_brief().model_dump(),
+            "draft": make_draft().model_dump(),
+            "expected_version": 1,
+            "updated_by": "stale-editor",
+        },
+    )
+    assert stale.status_code == 409
+    assert client.get("/api/v1/director/projects/lantern-quest").json()["project"]["draft"]["title"] == "The Last Lantern - Revised"
+
+
+def test_persistent_director_project_approval_and_event_history(tmp_path, monkeypatch):
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
+    payload = {"brief": make_brief().model_dump(), "draft": make_draft().model_dump()}
+    assert client.post("/api/v1/director/projects", json=payload).status_code == 201
+
+    approved = client.post(
+        "/api/v1/director/projects/lantern-quest/approve",
+        json={
+            "expected_version": 1,
+            "approved_by": "human-editor",
+            "confirmation": True,
+        },
+    )
+    assert approved.status_code == 200
+    assert approved.json()["project"]["status"] == "approved"
+    assert approved.json()["project"]["version"] == 2
+    assert all(
+        scene["approval_status"] == "approved"
+        for scene in approved.json()["scenes"]
+    )
+
+    events = client.get("/api/v1/director/projects/lantern-quest/events")
+    assert events.status_code == 200
+    assert [event["event_type"] for event in events.json()["events"]] == [
+        "created",
+        "approved",
+    ]
+    assert events.json()["events"][-1]["actor"] == "human-editor"
+
+    repeat = client.post(
+        "/api/v1/director/projects/lantern-quest/approve",
+        json={
+            "expected_version": 2,
+            "approved_by": "human-editor",
+            "confirmation": True,
+        },
+    )
+    assert repeat.status_code == 409
+
+
+def test_persistent_director_approval_requires_explicit_confirmation(tmp_path, monkeypatch):
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
+    payload = {"brief": make_brief().model_dump(), "draft": make_draft().model_dump()}
+    assert client.post("/api/v1/director/projects", json=payload).status_code == 201
+
+    response = client.post(
+        "/api/v1/director/projects/lantern-quest/approve",
+        json={
+            "expected_version": 1,
+            "approved_by": "human-editor",
+            "confirmation": False,
+        },
+    )
+    assert response.status_code == 409
+    assert client.get("/api/v1/director/projects/lantern-quest").json()["project"]["status"] == "pending_approval"
