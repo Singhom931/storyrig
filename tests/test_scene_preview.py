@@ -4,12 +4,16 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
+from storyrig.animation.clips import AnimationTrack, MotionClip, MotionKeyframe
+from storyrig.animation.timeline import AnimationTimeline, TimelineClip, TimelineEvent
 from storyrig.api.app import app
 from storyrig.core.models import CharacterDefinition, Vec2
 from storyrig.core.rig import build_default_rig
 from storyrig.render.scene_svg import (
     ScenePreviewCharacter,
+    SceneFrameRequest,
     ScenePreviewRequest,
+    render_scene_frame,
     render_scene_svg,
 )
 
@@ -115,9 +119,6 @@ def test_scene_preview_api_rejects_duplicate_character_ids():
 
     assert response.status_code == 422
 
-from storyrig.animation.clips import AnimationTrack, MotionClip, MotionKeyframe
-from storyrig.animation.timeline import AnimationTimeline, TimelineClip, TimelineEvent
-from storyrig.render.scene_svg import SceneFrameRequest, render_scene_frame
 
 
 def test_timeline_channels_drive_only_the_target_scene_character():
