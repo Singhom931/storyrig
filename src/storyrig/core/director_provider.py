@@ -10,6 +10,25 @@ from urllib.request import Request, urlopen
 from storyrig.core.director import DirectorProvider, StoryBrief
 
 
+def _parse_json_response(response_text: str) -> object:
+    """Parse a JSON value from a model response, tolerating fences and short preambles.
+
+    ChatGPT web sessions do not guarantee structured-output mode. Some responses
+    wrap an otherwise valid JSON value in Markdown fences or brief explanatory text.
+    Scan candidate object/array starts and let the JSON decoder handle quoted braces.
+    """
+    decoder = json.JSONDecoder()
+    for index, character in enumerate(response_text):
+        if character not in "{[":
+            continue
+        try:
+            value, _end = decoder.raw_decode(response_text, index)
+        except json.JSONDecodeError:
+            continue
+        return value
+    raise ValueError("Response did not contain a valid JSON object or array.")
+
+
 def _strict_json_schema(schema: dict[str, object]) -> dict[str, object]:
     """Normalize Pydantic JSON Schema for strict providers that require all keys."""
     def normalize(value: object) -> object:
@@ -137,9 +156,11 @@ class OpenAICompatibleDirectorProvider:
         if not isinstance(response_content, str):
             raise RuntimeError("Story director provider returned no structured content.")
         try:
-            return json.loads(response_content)
-        except json.JSONDecodeError as exc:
-            raise RuntimeError("Story director provider content was not valid JSON.") from exc
+            return _parse_json_response(response_content)
+        except ValueError as exc:
+            raise RuntimeError(
+                "Story director provider content did not contain valid JSON."
+            ) from exc
 
 
 class ChatGPTWebDirectorProvider:
@@ -200,10 +221,10 @@ class ChatGPTWebDirectorProvider:
         if not isinstance(response_text, str) or not response_text.strip():
             raise RuntimeError("ChatGPT web returned no final text response.")
         try:
-            return json.loads(response_text)
-        except json.JSONDecodeError as exc:
+            return _parse_json_response(response_text)
+        except ValueError as exc:
             raise RuntimeError(
-                "ChatGPT web response was not a single valid JSON object."
+                "ChatGPT web response did not contain valid JSON."
             ) from exc
 
 
