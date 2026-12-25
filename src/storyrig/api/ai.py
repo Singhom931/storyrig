@@ -119,10 +119,13 @@ def generate_ai_content(request: AIGenerationRequest) -> dict[str, object]:
     if request.response_format == "json":
         try:
             result["output"] = _parse_json_response(response_text)
-        except json.JSONDecodeError as exc:
+        except ValueError as exc:
             raise HTTPException(
                 status_code=502,
-                detail=(\n                    "ChatGPT response did not contain a valid JSON object or array; no output was accepted."\n                ),
+                detail=(
+                    "ChatGPT response did not contain a valid JSON object or array; "
+                    "no output was accepted."
+                ),
             ) from exc
     return result
 
