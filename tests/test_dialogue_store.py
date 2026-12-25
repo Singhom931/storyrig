@@ -4,6 +4,7 @@ from storyrig.core.dialogue import DialogueCue, DialogueTrack
 from storyrig.core.director import DirectorSceneDraft, StoryBrief, StoryDraft
 from storyrig.core.director_store import (
     DirectorDraftConflict,
+    DirectorDraftNotFound,
     DirectorDraftStore,
     DirectorStoreError,
 )
@@ -111,7 +112,7 @@ def test_dialogue_store_reports_missing_projects_and_invalid_actor(tmp_path):
     DirectorDraftStore(database)
     store = DialogueTrackStore(database)
 
-    with pytest.raises(Exception, match="was not found"):
+    with pytest.raises(DirectorDraftNotFound, match="was not found"):
         store.get("missing")
 
     projects = DirectorDraftStore(database)
