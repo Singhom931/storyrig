@@ -8,6 +8,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from storyrig.core.compat import UTC
+
 from storyrig.core.dialogue import DialogueTrack
 from storyrig.core.director_store import (
     DirectorDraftConflict,
