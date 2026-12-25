@@ -631,7 +631,11 @@ def test_studio_scene_starter_is_a_valid_preview_payload():
         "companion",
     ]
 
-    assert all({item["id"] for item in character["ik_constraints"]} == {"left_hand", "right_hand"} for character in scene["characters"])
+    assert all(
+        {item["id"] for item in character["ik_constraints"]}
+        == {"left_hand", "right_hand"}
+        for character in scene["characters"]
+    )
 
     preview = client.post("/api/v1/scenes/preview", json=scene)
     assert preview.status_code == 200
