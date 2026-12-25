@@ -37,7 +37,6 @@ from storyrig.core.director import (
     validate_story_draft,
 )
 from storyrig.core.director_provider import create_director_provider_from_env
-from storyrig.core.story_parser import StoryTextParseRequest, parse_story_text
 from storyrig.core.director_store import (
     DirectorDraftConflict,
     DirectorDraftNotFound,
@@ -48,6 +47,7 @@ from storyrig.core.director_store import (
 from storyrig.core.ik import IKConstraint
 from storyrig.core.models import CharacterDefinition, ScenePlan, Vec2
 from storyrig.core.rig import build_default_rig
+from storyrig.core.story_parser import StoryTextParseRequest, parse_story_text
 from storyrig.core.validation import validate_scene, validate_world
 from storyrig.core.world import WorldDefinition
 from storyrig.render.archive import export_scene_zip

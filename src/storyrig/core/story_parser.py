@@ -45,7 +45,12 @@ def _split_story(text: str, count: int) -> list[str]:
     ]
     if len(sentences) >= count:
         return [
-            " ".join(sentences[round(index * len(sentences) / count):round((index + 1) * len(sentences) / count)])
+            " ".join(
+                sentences[
+                    round(index * len(sentences) / count):
+                    round((index + 1) * len(sentences) / count)
+                ]
+            )
             for index in range(count)
         ]
 
@@ -102,7 +107,10 @@ def parse_story_text(
     scenes: list[DirectorSceneDraft] = []
     notes = [
         "This is a deterministic first-pass outline, not semantic AI story understanding.",
-        "Review scene boundaries, character presence, locations, and dramatic purposes before approval.",
+        (
+            "Review scene boundaries, character presence, locations, and dramatic "
+            "purposes before approval."
+        ),
     ]
     for index, segment in enumerate(segments):
         scene_characters = _mentioned_ids(segment, request.cast_ids)
@@ -136,9 +144,15 @@ def parse_story_text(
         approval_status=DraftApprovalStatus.PENDING_APPROVAL,
     )
     if any(_mentioned_ids(segment, request.cast_ids) == [] for segment in segments):
-        notes.append("Some scenes had no explicit cast-ID mention; the first cast member was used as a placeholder.")
+        notes.append(
+            "Some scenes had no explicit cast-ID mention; the first cast member "
+            "was used as a placeholder."
+        )
     if request.location_ids and any(
         not _mentioned_ids(segment, request.location_ids) for segment in segments
     ):
-        notes.append("Some scene locations were assigned in supplied location order because no location ID was mentioned.")
+        notes.append(
+            "Some scene locations were assigned in supplied location order because "
+            "no location ID was mentioned."
+        )
     return brief, draft, notes
