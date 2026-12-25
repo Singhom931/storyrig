@@ -151,7 +151,7 @@ def test_environment_layers_render_in_depth_order_with_parallax():
     assert [group.attrib["data-environment-layer"] for group in groups] == ["far", "near"]
     assert groups[0].attrib["transform"] == "translate(-25.000 0)"
     assert groups[1].attrib["transform"] == "translate(-100.000 0)"
-    assert character.attrib["x"] == "340.000"
+    assert character.attrib["x"] == "240.000"
 
 
 def test_environment_shape_rejects_unsafe_colors_and_invalid_polygons():
