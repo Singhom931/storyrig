@@ -157,8 +157,8 @@ def export_production_video(
 
             concat_file = workdir / "segments.ffconcat"
             concat_file.write_text(
-                "ffconcat version 1.0\\n"
-                + "".join(f"file {path.name}\\n" for path in segment_paths),
+                "ffconcat version 1.0\n"
+                + "".join(f"file {path.name}\n" for path in segment_paths),
                 encoding="utf-8",
             )
             command = [
