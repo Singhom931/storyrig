@@ -269,7 +269,7 @@ def test_production_export_mixes_project_audio_once_after_scene_concatenation(
         "[a0]amix=inputs=1:duration=longest:dropout_transition=0[aout]"
     )
     assert command[command.index("-map") + 1] == "0:v:0"
-    assert command[command.index("-map") + 2] == "[aout]"
+    assert command[command.index("-map", command.index("-map") + 1) + 1] == "[aout]"
     assert command[command.index("-c:v") + 1] == "copy"
     assert command[command.index("-c:a") + 1] == "aac"
     assert command[command.index("-t") + 1] == "10.0"
