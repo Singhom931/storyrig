@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from storyrig.animation.timeline import AnimationTimeline
-from storyrig.render.scene_svg import ScenePreviewRequest, SceneRenderRequest
+from storyrig.render.scene_svg import AudioTrack, ScenePreviewRequest, SceneRenderRequest
 from storyrig.render.video import export_scene_video
 
 
@@ -288,3 +288,85 @@ def test_video_export_with_real_ffmpeg_when_available(tmp_path):
     assert result["frame_count"] == 3
     assert result["size_bytes"] == output.stat().st_size
     assert len(str(result["sha256"])) == 64
+
+
+def test_video_export_mixes_audio_tracks_with_delay_and_volume(tmp_path, monkeypatch):
+    captured = {}
+
+    class FakeProcess:
+        returncode = 0
+
+        def __init__(self, command, **kwargs):
+            captured["command"] = command
+            Path(command[-1]).write_bytes(b"fake-mp4")
+
+        def poll(self):
+            return self.returncode
+
+        def wait(self, timeout=None):
+            return self.returncode
+
+        def kill(self):
+            self.returncode = -9
+
+        def terminate(self):
+            self.returncode = -15
+
+    audio_root = tmp_path / "audio"
+    audio_root.mkdir()
+    (audio_root / "music.mp3").write_bytes(b"audio")
+    request = make_request().model_copy(
+        update={
+            "audio_tracks": [
+                AudioTrack(file="music.mp3", start_seconds=0.5, volume=0.75)
+            ]
+        }
+    )
+    monkeypatch.setattr("storyrig.render.video.subprocess.Popen", FakeProcess)
+
+    export_scene_video(
+        request,
+        tmp_path / "with-audio.mp4",
+        cache_root=tmp_path / "cache",
+        asset_root=tmp_path / "assets",
+        audio_root=audio_root,
+        ffmpeg_path="ffmpeg-test",
+    )
+
+    command = captured["command"]
+    assert command[command.index("-filter_complex") + 1] == (
+        "[1:a]adelay=500:all=1,volume=0.7500[a0];"
+        "[a0]amix=inputs=1:duration=longest:dropout_transition=0[aout]"
+    )
+    assert command[command.index("-map") + 1] == "0:v:0"
+    assert command[command.index("-map") + 2] == "[aout]"
+    assert command[command.index("-c:a") + 1] == "aac"
+    assert "-an" not in command
+
+
+def test_video_export_rejects_audio_path_escape(tmp_path):
+    audio_root = tmp_path / "audio"
+    audio_root.mkdir()
+    outside = tmp_path / "outside.mp3"
+    outside.write_bytes(b"audio")
+    (audio_root / "escape.mp3").symlink_to(outside)
+    request = make_request().model_copy(
+        update={"audio_tracks": [AudioTrack(file="escape.mp3")]}
+    )
+
+    with pytest.raises(ValueError, match="missing or outside STORYRIG_AUDIO_ROOT"):
+        export_scene_video(
+            request,
+            tmp_path / "unsafe.mp4",
+            cache_root=tmp_path / "cache",
+            asset_root=tmp_path / "assets",
+            audio_root=audio_root,
+            ffmpeg_path="ffmpeg-test",
+        )
+
+
+def test_audio_track_rejects_traversal_and_unsupported_extensions():
+    with pytest.raises(ValueError, match="safe relative path"):
+        AudioTrack(file="../outside.mp3")
+    with pytest.raises(ValueError, match="supported audio extension"):
+        AudioTrack(file="music.exe")
