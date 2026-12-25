@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import json
 import os
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
@@ -9,8 +10,8 @@ from pathlib import Path
 from threading import BoundedSemaphore, Lock
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field, model_validator
 from starlette.background import BackgroundTask
 
@@ -428,6 +429,48 @@ def read_render_job(job_id: str) -> dict[str, object]:
         return _serialize_job(_store().get(job_id))
     except RenderJobNotFound as exc:
         raise HTTPException(status_code=404, detail="Render job not found.") from exc
+
+
+async def _render_job_event_stream(job_id: str, request: Request):
+    """Yield changed render-job snapshots as Server-Sent Events until terminal."""
+    last_payload: str | None = None
+    terminal_states = {"completed", "failed", "cancelled"}
+    while True:
+        if await request.is_disconnected():
+            return
+        try:
+            job = _store().get(job_id)
+        except RenderJobNotFound:
+            return
+        payload = _serialize_job(job)
+        serialized = json.dumps(payload, separators=(",", ":"), sort_keys=True)
+        if serialized != last_payload:
+            yield (
+                f"id: {job.updated_at}\n"
+                "event: render-job\n"
+                f"data: {serialized}\n\n"
+            )
+            last_payload = serialized
+        if job.status in terminal_states:
+            return
+        await asyncio.sleep(0.5)
+
+
+@router.get("/{job_id}/events")
+async def stream_render_job_events(job_id: str, request: Request) -> StreamingResponse:
+    """Stream render-job state changes as Server-Sent Events."""
+    try:
+        _store().get(job_id)
+    except RenderJobNotFound as exc:
+        raise HTTPException(status_code=404, detail="Render job not found.") from exc
+    return StreamingResponse(
+        _render_job_event_stream(job_id, request),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @router.get("/{job_id}/download")
