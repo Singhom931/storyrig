@@ -199,4 +199,4 @@ def test_studio_multi_clip_overview_visualizes_crossfade_spans():
     assert "timeline-transition" in html
     assert "transition.from_clip_id+' → '+transition.to_clip_id" in html
     assert "transition.start_seconds/duration*100" in html
-    assert 'aria-label','Timeline crossfades' in html
+    assert "setAttribute('aria-label','Timeline crossfades')" in html
