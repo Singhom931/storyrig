@@ -57,7 +57,9 @@ class OpenAICompatibleImageProvider:
         except HTTPError as exc:
             raise RuntimeError(f"Image provider returned HTTP {exc.code}.") from exc
         except (URLError, TimeoutError, OSError) as exc:
-            raise RuntimeError("Image provider request failed or completion was not confirmed.") from exc
+            raise RuntimeError(
+                "Image provider request failed or completion was not confirmed."
+            ) from exc
         if len(raw) > self.max_response_bytes:
             raise RuntimeError("Image provider response exceeded the configured size limit.")
         try:
