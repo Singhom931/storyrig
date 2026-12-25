@@ -10,17 +10,18 @@ def _volume_filter(track: AudioTrack) -> str:
     if not track.volume_automation:
         return f"volume={track.volume:.4f}"
     frames = track.volume_automation
+    track_time = f"(t-{track.start_seconds:.4f})"
     expression = f"{frames[-1].value:.4f}"
     for left, right in reversed(list(zip(frames, frames[1:]))):
         start = left.time_seconds
         end = right.time_seconds
         delta = right.value - left.value
         segment = (
-            f"{left.value:.4f}+({delta:.4f})*(t-{start:.4f})/"
+            f"{left.value:.4f}+({delta:.4f})*({track_time}-{start:.4f})/"
             f"{end - start:.4f}"
         )
-        expression = f"if(lt(t\\,{end:.4f})\\,{segment}\\,{expression})"
-    expression = f"if(lt(t\\,{frames[0].time_seconds:.4f})\\,{frames[0].value:.4f}\\,{expression})"
+        expression = f"if(lt({track_time}\\,{end:.4f})\\,{segment}\\,{expression})"
+    expression = f"if(lt({track_time}\\,{frames[0].time_seconds:.4f})\\,{frames[0].value:.4f}\\,{expression})"
     return f"volume='{track.volume:.4f}*({expression})':eval=frame"
 
 

@@ -533,3 +533,23 @@ def test_audio_filter_graph_keeps_static_volume_compatibility():
         "[1:a]adelay=0:all=1,volume=0.7500[a0];"
         "[a0]amix=inputs=1:duration=longest:dropout_transition=0[aout]"
     )
+
+
+def test_audio_automation_time_is_relative_to_track_start():
+    from storyrig.render.audio_mix import build_audio_filter_graph
+    from storyrig.render.scene_svg import AudioVolumeKeyframe
+
+    graph = build_audio_filter_graph(
+        [
+            AudioTrack(
+                file="music.wav",
+                start_seconds=3,
+                volume_automation=[
+                    AudioVolumeKeyframe(time_seconds=0, value=0.2),
+                    AudioVolumeKeyframe(time_seconds=2, value=1.0),
+                ],
+            )
+        ]
+    )
+    assert "(t-3.0000)-0.0000" in graph
+    assert "lt((t-3.0000)\\,2.0000)" in graph
