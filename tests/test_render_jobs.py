@@ -193,3 +193,15 @@ def test_render_job_store_migrates_existing_database_for_cancellation(tmp_path):
 
     cancelled = store.request_cancel("legacy-job")
     assert cancelled.status == "cancelled"
+
+
+def test_restart_recovery_preserves_cancellation_intent(tmp_path):
+    store = make_store(tmp_path)
+    store.create("zip", {}, job_id="job-restart-cancel")
+    store.claim("job-restart-cancel")
+    store.request_cancel("job-restart-cancel")
+
+    assert store.recover_interrupted(reason="Server restarted.") == 1
+    recovered = make_store(tmp_path).get("job-restart-cancel")
+    assert recovered.status == "cancelled"
+    assert recovered.error == "Cancellation requested before restart."
