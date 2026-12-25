@@ -5,9 +5,9 @@ import secrets
 import tempfile
 import uuid
 import wave
+from collections.abc import Callable
 from html import escape
 from pathlib import Path
-from collections.abc import Callable
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile
