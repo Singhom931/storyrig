@@ -141,3 +141,96 @@ def test_store_lists_recent_projects_with_bounded_limit(tmp_path):
     assert {item.story_id for item in store.list(limit=1)} <= {"one", "two"}
     with pytest.raises(ValueError, match="between 1 and 200"):
         store.list(limit=201)
+
+
+def test_store_preserves_revision_snapshots_and_restores_as_new_version(tmp_path):
+    store = DirectorDraftStore(tmp_path / "director.sqlite3")
+    store.create(make_brief(), make_draft(), actor="creator")
+    store.update(
+        "lantern",
+        make_brief(),
+        make_draft(title="Revision two"),
+        expected_version=1,
+        actor="editor",
+    )
+    store.update(
+        "lantern",
+        make_brief(),
+        make_draft(title="Revision three"),
+        expected_version=2,
+        actor="editor",
+    )
+
+    restored = store.restore(
+        "lantern", source_version=1, expected_version=3, actor="reviewer"
+    )
+
+    assert restored.version == 4
+    assert restored.draft["title"] == "The Lantern"
+    assert restored.status == "pending_approval"
+    assert [item["version"] for item in store.revisions("lantern")] == [4, 3, 2, 1]
+    latest_event = store.events("lantern")[-1]
+    assert latest_event["event_type"] == "updated"
+    assert latest_event["details"]["operation"] == "restored"
+    assert latest_event["details"]["source_version"] == 1
+
+
+def test_store_branches_from_historical_revision_without_mutating_source(tmp_path):
+    store = DirectorDraftStore(tmp_path / "director.sqlite3")
+    store.create(make_brief(), make_draft(), actor="creator")
+    store.update(
+        "lantern",
+        make_brief(),
+        make_draft(title="Current source"),
+        expected_version=1,
+        actor="editor",
+    )
+
+    branch = store.branch(
+        "lantern",
+        new_story_id="lantern-alt",
+        source_version=1,
+        actor="editor",
+    )
+
+    assert branch.story_id == "lantern-alt"
+    assert branch.brief["story_id"] == "lantern-alt"
+    assert branch.draft["story_id"] == "lantern-alt"
+    assert branch.draft["title"] == "The Lantern"
+    assert branch.status == "pending_approval"
+    assert store.get("lantern").draft["title"] == "Current source"
+    branch_event = store.events("lantern-alt")[0]
+    assert branch_event["details"] == {
+        "operation": "branched",
+        "source_story_id": "lantern",
+        "source_version": 1,
+    }
+
+
+def test_store_rejects_restore_from_approved_revision_and_stale_restore(tmp_path):
+    store = DirectorDraftStore(tmp_path / "director.sqlite3")
+    store.create(make_brief(), make_draft())
+    store.approve("lantern", expected_version=1, approved_by="reviewer")
+
+    with pytest.raises(DirectorDraftConflict, match="immutable"):
+        store.restore(
+            "lantern", source_version=1, expected_version=2, actor="editor"
+        )
+
+    other = DirectorDraftStore(tmp_path / "other.sqlite3")
+    other.create(make_brief(), make_draft())
+    with pytest.raises(DirectorDraftConflict, match="Stale draft version"):
+        other.restore(
+            "lantern", source_version=1, expected_version=9, actor="editor"
+        )
+
+
+def test_store_revision_history_backfills_existing_projects(tmp_path):
+    database = tmp_path / "legacy.sqlite3"
+    store = DirectorDraftStore(database)
+    store.create(make_brief(), make_draft())
+    with store._connection() as connection:
+        connection.execute("DELETE FROM director_revisions")
+
+    migrated = DirectorDraftStore(database)
+    assert [item["version"] for item in migrated.revisions("lantern")] == [1]
