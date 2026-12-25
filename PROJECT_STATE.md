@@ -80,6 +80,11 @@ Last updated: 2026-12-25
 - Studio now exposes start-position, playback-speed, and source-edge trim controls for a single placed clip; moving shifts keyframes, retiming preserves source-time positions, and trimming creates interpolated boundary keyframes. Clip edits participate in local undo/redo. Multi-clip projects are detected and put into a protected read-only timeline mode instead of being silently flattened or overwritten while multi-lane editing is developed.
 - The timeline backend can split a non-looping clip at source time into two independently placed clips, preserving interpolated boundary poses, playback speed, blend settings, and global timing. Splits are rejected when a transition references the clip; transitions must be removed and rebuilt against the new clip IDs.
 
+## Latest repository verification (2026-12-25)
+- PR #2 is merged; there are no open pull requests.
+- Post-merge `main` CI run #563 (`51806206109`) passed all steps: install, Ruff lint, and pytest.
+- The merged timeline work includes clip move/retime/trim/blend/transition/split primitives; multi-clip Studio editing remains protected read-only pending a real multi-lane editor.
+
 ## Next tasks
 1. Replace or complement the shared approval key with per-user identity and role-based authorization if StoryRig becomes a multi-user service.
 2. Add provider-specific JSON-schema capability negotiation/fallbacks and structured generation evaluation.
@@ -91,4 +96,4 @@ Last updated: 2026-12-25
 - Run Ruff and pytest for every change; verify the exact commit through GitHub Actions.
 - Treat AI-generated scene plans as untrusted structured data; never execute model-generated code.
 - Preserve manual approval gates.
-- Keep PR #2 open unless explicitly asked to merge it.
+- PR #2 was merged into `main` on 2026-12-25 (merge commit `8980df73d6bc8cd7e68a049076a36ff3802e298c`). Future feature work should use focused branches and pull requests; verify CI on the exact head before merging.
