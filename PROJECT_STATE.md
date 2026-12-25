@@ -88,17 +88,18 @@ Last updated: 2026-12-26
 
 ## Latest repository verification (2026-12-26)
 - PR #2 is merged. PR #3 (roadmap formatting), PR #4 (single-scene audio mixing), and PR #5 (approved production workflow) remain open; no PR was merged during this work.
-- PR #5 implementation head `c82b315d3273704a25d83f8e596b637973a837bb` passed push run #694 (`51833243595`) and PR run #695 (`51833249423`): Ruff clean; 315 passed, 1 skipped.
+- PR #5 implementation head `df19bd398244a5d84643585a872a40fcc7221a3f` passed push run #704 (`51833683936`) and PR run #705 (`51833688219`): Ruff clean; 324 passed, 1 skipped.
 - PR #5 now adds validated local audio tracks to single-scene and approved multi-scene MP4 exports. Production soundtracks are mixed once after scene concatenation, with offsets relative to the whole story. Audio files are constrained to `STORYRIG_AUDIO_ROOT`, checked before job queueing, and encoded as AAC.
 - Regression coverage includes audio delay/volume mixing, path traversal and symlink escape rejection, missing-file rejection before queueing, and ZIP/audio incompatibility.
 - PR #4's standalone audio branch passed its pull-request CI run #568 (`51807049700`): Ruff clean; 276 passed, 1 skipped. Its branch is based on `main`, so the audio functionality has been ported into PR #5 rather than merging the divergent branch wholesale.
 - CI reports 75 Pydantic serializer warnings across director approval-state, sprite mapping, and timeline blend serialization tests; these do not fail the suite and remain a cleanup candidate.
+- The new dialogue/TTS contract is validated by the same runs: 324 passed, 1 skipped; no provider dependency or credential was introduced.
 
 ## Next tasks
-1. Replace or complement the shared approval key with per-user identity and role-based authorization if StoryRig becomes a multi-user service.
-2. Add provider-specific JSON-schema capability negotiation/fallbacks and structured generation evaluation.
-3. Add richer timeline editing (multi-clip lanes, clip transforms, and undo/redo); then move the richer editor into the planned TypeScript frontend.
-4. Add a durable multi-process queue/worker option for deployments that need more than one application process, plus retention observability.
+1. Add persistence and API operations for dialogue tracks, voice assignments, and generated-asset status.
+2. Implement a local-first TTS adapter behind `SpeechSynthesisProvider`, then add optional hosted adapters without making credentials mandatory.
+3. Integrate generated dialogue assets into the protected audio root and final MP4 mix; add preview and Studio dialogue editing.
+4. Add ducking/side-chain controls, then continue with per-user authorization and a durable multi-process render queue.
 
 ## Engineering rules
 - Read the current repository before changing files.
