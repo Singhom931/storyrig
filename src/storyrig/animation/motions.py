@@ -1,6 +1,10 @@
 from __future__ import annotations
 
-from storyrig.animation.clips import AnimationTrack, MotionClip, MotionKeyframe
+from storyrig.animation.clips import (
+    AnimationTrack,
+    MotionClip,
+    MotionKeyframe,
+)
 
 
 # Curves are expressed as offsets from the default rig pose. Times are normalized
