@@ -82,12 +82,13 @@ def test_espeak_provider_parses_voice_catalog_and_ignores_header(monkeypatch):
             b" 5  en             --/M  English (America)     en-us                (en 4)\n"
             b" 5  en             --/M  English (Caribbean)   en-029               (en 4)\n"
             b" 5  fr             --/F  French                fr                   (fr 5)\n"
+            b" 5  af             --/M  afrikaans             gmw\\\\af\n"
         )
         stderr = b""
 
     monkeypatch.setattr(subprocess, "run", lambda command, **kwargs: Result())
     voices = instance.list_voices()
-    assert [voice["id"] for voice in voices] == ["en-us", "en-029", "fr"]
+    assert [voice["id"] for voice in voices] == ["en-us", "en-029", "fr", "af"]
     assert voices[0]["name"] == "English (America)"
     assert voices[0]["language"] == "en"
 
