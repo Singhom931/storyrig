@@ -375,7 +375,14 @@ def sample_timeline(
     for placement in timeline.clips:
         if placement.id in transitioned:
             continue
-        if placement.start_seconds <= time_seconds <= placement.end_seconds:
+        starts_another_clip = any(
+            other.id != placement.id and other.start_seconds == time_seconds
+            for other in timeline.clips
+        )
+        if (
+            placement.start_seconds <= time_seconds <= placement.end_seconds
+            and not (placement.end_seconds == time_seconds and starts_another_clip)
+        ):
             local_time = (time_seconds - placement.start_seconds) * placement.speed
             layers.append(
                 AnimationLayer(
