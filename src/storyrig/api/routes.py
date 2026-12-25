@@ -33,6 +33,7 @@ from storyrig.core.director import (
     StoryDraft,
     approve_story_draft,
     compile_approved_scenes,
+    compile_approved_timeline,
     generate_story_draft,
     validate_story_continuity,
     validate_story_draft,
@@ -617,6 +618,7 @@ def approve_persisted_director_project(
         "approved": True,
         "project": _director_record_payload(approved),
         "scenes": [scene.model_dump(mode="json") for scene in scenes],
+        "timeline": timeline.model_dump(mode="json"),
     }
 
 
@@ -819,6 +821,7 @@ def approve_director_draft(
             confirmation=request.confirmation,
         )
         scenes = compile_approved_scenes(approved)
+        timeline = compile_approved_timeline(approved)
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     return {

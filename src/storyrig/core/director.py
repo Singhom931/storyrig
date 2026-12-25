@@ -5,6 +5,7 @@ from typing import Any, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from storyrig.animation.timeline import AnimationTimeline, TimelineEvent
 from storyrig.core.catalog import MOTIONS
 from storyrig.core.models import CharacterState, SceneAction, ScenePlan
 
@@ -263,6 +264,7 @@ def compile_approved_scenes(draft: StoryDraft) -> list[ScenePlan]:
                 CharacterState(character_id=character_id)
                 for character_id in scene.character_ids
             ],
+            actions=scene.actions,
             approval_status=DraftApprovalStatus.APPROVED.value,
         )
         for scene in draft.scenes
@@ -326,4 +328,49 @@ class DirectorProjectImportRequest(BaseModel):
     imported_by: str = Field(min_length=1, max_length=120)
     new_story_id: str | None = Field(
         default=None, min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$"
+    )
+
+
+def compile_approved_timeline(draft: StoryDraft) -> AnimationTimeline:
+    """Compile approved scene beats into a global timeline of scene/action events.
+
+    Action events are emitted at their scene's start time. Character animation
+    remains driven by the existing motion-clip system; these markers provide
+    deterministic orchestration metadata for playback and render scheduling.
+    """
+    if draft.approval_status != DraftApprovalStatus.APPROVED:
+        raise ValueError("Story draft must be approved before timeline compilation.")
+
+    events: list[TimelineEvent] = []
+    cursor = 0.0
+    for scene in draft.scenes:
+        events.append(
+            TimelineEvent(
+                id=f"scene_{scene.scene_id}_start",
+                time_seconds=cursor,
+                name="scene.started",
+                payload={"scene_id": scene.scene_id, "title": scene.title},
+            )
+        )
+        for index, action in enumerate(scene.actions, start=1):
+            events.append(
+                TimelineEvent(
+                    id=f"action_{scene.scene_id}_{index}",
+                    time_seconds=cursor,
+                    name="character.action",
+                    payload={
+                        "scene_id": scene.scene_id,
+                        "actor_id": action.actor_id,
+                        "motion": action.motion,
+                        "duration_seconds": action.duration_seconds,
+                        "prop_id": action.prop_id or "",
+                    },
+                )
+            )
+        cursor += scene.duration_seconds
+
+    return AnimationTimeline(
+        id=f"{draft.story_id}_timeline",
+        duration_seconds=cursor,
+        events=events,
     )

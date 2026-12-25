@@ -10,6 +10,7 @@ from storyrig.core.director import (
     StoryDraft,
     approve_story_draft,
     compile_approved_scenes,
+    compile_approved_timeline,
     generate_story_draft,
     validate_story_draft,
 )
@@ -150,6 +151,7 @@ def test_approved_draft_compiles_to_scene_plans():
     assert [scene.id for scene in scenes] == ["village_departure", "ridge_crossing"]
     assert scenes[0].approval_status == "approved"
     assert [item.character_id for item in scenes[0].characters] == ["courier", "keeper"]
+    assert scenes[0].actions == approved.scenes[0].actions
 
 
 def test_director_validate_api_always_returns_pending_approval():
@@ -712,3 +714,35 @@ def test_project_timeline_api_rejects_invalid_timeline_and_unknown_project(
         },
     )
     assert invalid.status_code == 422
+
+
+def test_approved_draft_compiles_to_ordered_scene_and_action_timeline_events():
+    source = make_draft()
+    draft = make_draft(
+        scenes=[
+            source.scenes[0].model_copy(update={
+                "actions": [
+                    {"actor_id": "courier", "motion": "walk", "duration_seconds": 2}
+                ]
+            }),
+            source.scenes[1].model_copy(update={
+                "actions": [
+                    {"actor_id": "courier", "motion": "run", "duration_seconds": 3}
+                ]
+            }),
+        ]
+    )
+    with pytest.raises(ValueError, match="must be approved"):
+        compile_approved_timeline(draft)
+
+    approved = approve_story_draft(
+        draft, approved_by="story-editor", confirmation=True
+    )
+    timeline = compile_approved_timeline(approved)
+    assert timeline.duration_seconds == 160
+    assert [event.name for event in timeline.events] == [
+        "scene.started", "character.action", "scene.started", "character.action"
+    ]
+    assert [event.time_seconds for event in timeline.events] == [0, 0, 70, 70]
+    assert timeline.events[1].payload["motion"] == "walk"
+    assert timeline.events[3].payload["motion"] == "run"
