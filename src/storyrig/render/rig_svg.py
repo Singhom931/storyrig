@@ -136,13 +136,17 @@ def render_rig_svg(
             stroke = f"url(#asset-{material.asset_id})"
         thickness = segment.thickness * material.thickness_scale if material else segment.thickness
         if segment.asset_id:
+            sprite_length = hypot(
+                segment.end.x - segment.start.x,
+                segment.end.y - segment.start.y,
+            )
             elements.append(
                 f'<g data-rig-segment="{escape(segment.id, quote=True)}" '
                 f'data-asset-id="{escape(segment.asset_id, quote=True)}" '
                 f'transform="translate({start_x:.3f} {start_y:.3f}) '
                 f'rotate({segment.angle_degrees:.3f})">'
                 f'<image x="0" y="{-segment.thickness / 2:.3f}" '
-                f'width="{hypot(segment.end.x - segment.start.x, segment.end.y - segment.start.y):.3f}" '
+                f'width="{sprite_length:.3f}" '
                 f'height="{segment.thickness:.3f}" '
                 f'href="/api/v1/assets/{escape(segment.asset_id, quote=True)}/file" '
                 'preserveAspectRatio="xMidYMid meet"/>'
