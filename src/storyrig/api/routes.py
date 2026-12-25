@@ -380,13 +380,13 @@ def list_director_projects(
     q: str | None = None,
 ) -> dict[str, object]:
     try:
-        records = _director_store().list(
-            limit=limit, offset=offset, status=status, query=q
-        )
+        store = _director_store()
+        records = store.list(limit=limit, offset=offset, status=status, query=q)
+        total = store.count(status=status, query=q)
     except DirectorStoreError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return {
-        "count": len(records),
+        "count": total,
         "limit": limit,
         "offset": offset,
         "projects": [_director_record_payload(record) for record in records],
