@@ -115,3 +115,59 @@ def test_dialogue_synthesis_rejects_audio_longer_than_cue_window(
         )
         assert response.status_code == 422
         assert not (tmp_path / "audio").exists()
+
+
+
+def test_dialogue_audio_preview_streams_only_saved_cue_audio(tmp_path, monkeypatch):
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
+    monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(tmp_path / "audio"))
+    monkeypatch.setattr("storyrig.api.routes.create_speech_provider_from_env",
+                        lambda: FakeSpeechProvider())
+    with TestClient(app) as client:
+        assert save_track(client).status_code == 200
+        generated = client.post(
+            "/api/v1/director/projects/dialogue-synthesis-story/dialogue/cues/line-1/synthesize",
+            json={"expected_version": 1, "synthesized_by": "voice-editor"},
+        )
+        audio_url = "/api/v1/director/projects/dialogue-synthesis-story/dialogue/cues/line-1/audio"
+        preview = client.get(audio_url)
+        assert generated.status_code == 200
+        assert preview.status_code == 200
+        assert preview.headers["content-type"] == "audio/wav"
+        assert preview.headers["cache-control"] == "private, no-store"
+        assert preview.content.startswith(b"RIFF")
+
+
+def test_dialogue_audio_preview_returns_not_found_without_audio(tmp_path, monkeypatch):
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
+    with TestClient(app) as client:
+        save_track(client)
+        response = client.get(
+            "/api/v1/director/projects/dialogue-synthesis-story/dialogue/cues/line-1/audio"
+        )
+    assert response.status_code == 404
+
+
+def test_dialogue_voice_catalog_api_returns_local_voices(monkeypatch):
+    class VoiceProvider:
+        def list_voices(self):
+            return [{"id": "en-us", "language": "en", "name": "English (America)",
+                     "age_gender": "--/M", "priority": 5}]
+
+    monkeypatch.setattr("storyrig.api.routes.create_speech_provider_from_env",
+                        lambda: VoiceProvider())
+    with TestClient(app) as client:
+        response = client.get("/api/v1/dialogue/voices")
+    assert response.status_code == 200
+    assert response.json()["count"] == 1
+    assert response.json()["voices"][0]["id"] == "en-us"
+
+
+def test_dialogue_voice_catalog_reports_missing_local_provider(monkeypatch):
+    def unavailable():
+        raise RuntimeError("eSpeak NG executable is missing")
+
+    monkeypatch.setattr("storyrig.api.routes.create_speech_provider_from_env", unavailable)
+    with TestClient(app) as client:
+        response = client.get("/api/v1/dialogue/voices")
+    assert response.status_code == 503
