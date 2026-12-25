@@ -264,8 +264,11 @@ def render_scene_svg(request: ScenePreviewRequest) -> str:
         half_height = definition.height / 2
         prop_element = (
             f'<g data-prop-id="{escape(definition.id, quote=True)}" '
-            f'transform="translate({prop.position.x - request.camera_x:.3f} {prop.position.y:.3f}) rotate({prop.angle_degrees:.3f})">'
-            f'<rect x="{-half_width:.3f}" y="{-half_height:.3f}" width="{definition.width:.3f}" height="{definition.height:.3f}" rx="2" fill="{definition.color}" stroke="#20242B" stroke-width="2"/>'
+            f'transform="translate({prop.position.x - request.camera_x:.3f} '
+            f'{prop.position.y:.3f}) rotate({prop.angle_degrees:.3f})">'
+            f'<rect x="{-half_width:.3f}" y="{-half_height:.3f}" '
+            f'width="{definition.width:.3f}" height="{definition.height:.3f}" '
+            f'rx="2" fill="{definition.color}" stroke="#20242B" stroke-width="2"/>'
             '</g>'
         )
         drawables.append((prop.z_index, 1, prop_element))
