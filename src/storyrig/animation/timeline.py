@@ -34,11 +34,11 @@ class TimelineClip(BaseModel):
 def _replace_timeline_clip(
     timeline: AnimationTimeline, clip_id: str, replacement: TimelineClip
 ) -> AnimationTimeline:
+    if not any(item.id == clip_id for item in timeline.clips):
+        raise ValueError(f"Unknown timeline clip: {clip_id}")
     clips = [
         replacement if item.id == clip_id else item for item in timeline.clips
     ]
-    if len(clips) == len(timeline.clips):
-        raise ValueError(f"Unknown timeline clip: {clip_id}")
     return AnimationTimeline.model_validate(
         {**timeline.model_dump(), "clips": [item.model_dump() for item in clips]}
     )
