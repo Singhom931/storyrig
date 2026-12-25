@@ -18,6 +18,7 @@ from storyrig.api.routes import (
     _asset_root,
     _director_store,
     _render_cache_root,
+    _scene_composition_store,
     _validate_scene_assets,
 )
 from storyrig.core.director import StoryDraft
@@ -53,7 +54,7 @@ class RenderJobSubmission(BaseModel):
 
 class ProductionRenderJobSubmission(BaseModel):
     story_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
-    scene_requests: dict[str, ScenePreviewRequest]
+    scene_requests: dict[str, ScenePreviewRequest] | None = None
 
 
 
@@ -311,9 +312,16 @@ def submit_production_render_job(
         if approved_draft.approval_status.value != "approved":
             raise ValueError("Stored director project approval state is inconsistent.")
         manifest = compile_production_manifest(approved_draft)
-        requests = build_production_render_requests(
-            manifest, submission.scene_requests
-        )
+        scene_requests = submission.scene_requests
+        if scene_requests is None:
+            stored = _scene_composition_store().get(submission.story_id)
+            scene_requests = {
+                scene_id: ScenePreviewRequest.model_validate(value)
+                for scene_id, value in stored["scene_requests"].items()
+            }
+        if not scene_requests:
+            raise ValueError("No saved scene compositions found; save compositions before rendering.")
+        requests = build_production_render_requests(manifest, scene_requests)
         for request in requests:
             _validate_scene_assets(request.scene)
     except ValueError as exc:
@@ -324,7 +332,7 @@ def submit_production_render_job(
         "production_manifest": manifest.model_dump(mode="json"),
         "scene_requests": {
             scene_id: scene.model_dump(mode="json")
-            for scene_id, scene in submission.scene_requests.items()
+            for scene_id, scene in scene_requests.items()
         },
     }
     job = _store().create("mp4", payload)

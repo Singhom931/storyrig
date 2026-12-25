@@ -439,3 +439,86 @@ def test_production_render_job_rejects_unapproved_director_project(
 
     assert response.status_code == 409
     assert "Only an approved" in response.text
+
+
+def test_production_render_job_uses_saved_scene_compositions(tmp_path, monkeypatch):
+    monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(tmp_path / "jobs.sqlite3"))
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
+    monkeypatch.setenv("STORYRIG_RENDER_OUTPUT_ROOT", str(tmp_path / "outputs"))
+    monkeypatch.setenv("STORYRIG_RENDER_CACHE_ROOT", str(tmp_path / "cache"))
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
+
+    database = tmp_path / "director.sqlite3"
+    brief = StoryBrief(
+        story_id="saved-production",
+        title="Saved production",
+        premise="A story with saved scene layouts.",
+        genre="adventure",
+        tone="hopeful",
+        target_duration_seconds=5,
+        desired_scene_count=1,
+        cast_ids=["hero"],
+    )
+    draft = StoryDraft(
+        story_id="saved-production",
+        title="Saved production",
+        scenes=[
+            DirectorSceneDraft(
+                scene_id="opening",
+                title="Opening",
+                summary="The opening scene.",
+                dramatic_purpose="Introduce the story.",
+                duration_seconds=1,
+                character_ids=["hero"],
+            )
+        ],
+    )
+    director_store = DirectorDraftStore(database)
+    director_store.create(brief, draft, actor="test")
+    from storyrig.core.scene_compositions import SceneCompositionStore
+
+    composition = ScenePreviewRequest(
+        id="opening", title="Opening", width=320, height=180
+    )
+    SceneCompositionStore(database).save(
+        "saved-production",
+        {"opening": composition.model_dump(mode="json")},
+        expected_version=0,
+        actor="studio",
+    )
+    director_store.approve(
+        "saved-production", expected_version=1, approved_by="reviewer"
+    )
+
+    seen = {}
+
+    def fake_export(manifest, scene_requests, output_path, **kwargs):
+        seen["scene_ids"] = sorted(scene_requests)
+        path = Path(output_path)
+        path.write_bytes(b"saved-production-mp4")
+        total = sum(
+            len(request.frame_times) + 1
+            for request in __import__(
+                "storyrig.render.production", fromlist=["build_production_render_requests"]
+            ).build_production_render_requests(manifest, scene_requests)
+        ) + 1
+        kwargs["progress_callback"](total, total)
+        return {
+            "path": path,
+            "sha256": "saved-production-hash",
+            "size_bytes": path.stat().st_size,
+            "frame_count": 2,
+        }
+
+    monkeypatch.setattr(
+        "storyrig.api.render_jobs.export_production_video", fake_export
+    )
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/render-jobs/production",
+            json={"story_id": "saved-production"},
+        )
+        assert response.status_code == 202
+        completed = wait_for_status(client, response.json()["id"], "completed")
+        assert completed["status"] == "completed"
+        assert seen["scene_ids"] == ["opening"]

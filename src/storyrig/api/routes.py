@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile
+from pydantic import BaseModel, Field
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 
@@ -47,6 +48,7 @@ from storyrig.core.director_store import (
     DirectorStoreError,
     StoredDirectorDraft,
 )
+from storyrig.core.scene_compositions import SceneCompositionStore
 from storyrig.core.ik import IKConstraint
 from storyrig.core.models import CharacterDefinition, ScenePlan, Vec2
 from storyrig.core.rig import build_default_rig
@@ -67,6 +69,16 @@ from storyrig.render.scene_svg import (
 from storyrig.render.video import export_scene_video
 
 router = APIRouter(prefix="/api/v1")
+
+
+def _scene_composition_store() -> SceneCompositionStore:
+    return SceneCompositionStore(os.environ.get("STORYRIG_DIRECTOR_DB", ".storyrig/director.sqlite3"))
+
+
+class SceneCompositionUpdateRequest(BaseModel):
+    scene_requests: dict[str, ScenePreviewRequest]
+    expected_version: int = Field(ge=0)
+    updated_by: str = Field(min_length=1, max_length=120)
 
 
 def _require_director_approval_key(
@@ -623,6 +635,42 @@ def approve_persisted_director_project(
         "timeline": timeline.model_dump(mode="json"),
     }
 
+
+@router.get("/director/projects/{story_id}/scenes", tags=["director", "scenes"])
+def get_director_project_scene_compositions(story_id: str) -> dict[str, object]:
+    try:
+        return _scene_composition_store().get(story_id)
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.put("/director/projects/{story_id}/scenes", tags=["director", "scenes"])
+def save_director_project_scene_compositions(story_id: str, request: SceneCompositionUpdateRequest) -> dict[str, object]:
+    for scene_id, scene in request.scene_requests.items():
+        if scene.id != scene_id:
+            raise HTTPException(status_code=422, detail="Scene composition keys must match each composition's id.")
+        _validate_scene_assets(scene)
+    try:
+        return _scene_composition_store().save(
+            story_id,
+            {scene_id: scene.model_dump(mode="json") for scene_id, scene in request.scene_requests.items()},
+            expected_version=request.expected_version,
+            actor=request.updated_by,
+        )
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DirectorDraftConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/director/projects/{story_id}/scenes/revisions", tags=["director", "scenes"])
+def get_director_project_scene_composition_revisions(story_id: str) -> dict[str, object]:
+    try:
+        return {"revisions": _scene_composition_store().revisions(story_id)}
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 @router.get("/director/projects/{story_id}/timeline", tags=["director", "animation"])
 def get_director_project_timeline(story_id: str) -> dict[str, object]:

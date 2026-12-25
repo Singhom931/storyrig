@@ -25,12 +25,13 @@ Run tests with: pytest
 ## Asynchronous render jobs
 
 - `POST /api/v1/render-jobs` queues a single-scene ZIP or MP4 export.
-- `POST /api/v1/render-jobs/production` queues an approved-story multi-scene MP4 export. Submit a stored `story_id` and a `scene_requests` object keyed by every scene ID in that project; each value is a complete `ScenePreviewRequest` composition. The API loads the project from the director store, rejects pending/unapproved drafts, compiles the approved draft into the authoritative manifest, and applies its scene order and local timelines.
+- `PUT /api/v1/director/projects/{story_id}/scenes` stores every scene's `ScenePreviewRequest` composition before approval. Use the returned version for optimistic updates; `GET .../scenes` reads the saved compositions and `GET .../scenes/revisions` lists revision metadata. Approved projects lock their compositions.
+- `POST /api/v1/render-jobs/production` queues an approved-story multi-scene MP4 export. Submit a stored `story_id`; the API loads saved scene compositions automatically. A complete `scene_requests` map may still be supplied for one-off exports. The API rejects pending/unapproved drafts, compiles the approved draft into the authoritative manifest, and applies its scene order and local timelines.
 - `GET /api/v1/render-jobs/{job_id}` reports queued/running/completed/failed/cancelled status and monotonic progress.
 - `POST /api/v1/render-jobs/{job_id}/cancel` requests cooperative cancellation.
 - `GET /api/v1/render-jobs/{job_id}/download` downloads a completed ZIP or MP4 artifact.
 
-Production jobs validate that every manifest scene has exactly one matching composition and that all referenced image assets exist before entering the queue. They share the existing bounded worker pool, persistent SQLite job store, cancellation, progress, download protection, and artifact-retention lifecycle. The endpoint accepts only an already-approved production manifest; it does not bypass the director's approval gate or invent scene compositions. Configure `STORYRIG_RENDER_JOB_DB` and `STORYRIG_RENDER_OUTPUT_ROOT` on persistent storage when job state and completed videos must survive restarts.
+Scene compositions are persisted in the director database with independent optimistic versions and immutable revision records. Production jobs validate that every manifest scene has exactly one matching composition and that all referenced image assets exist before entering the queue. They share the existing bounded worker pool, persistent SQLite job store, cancellation, progress, download protection, and artifact-retention lifecycle. The endpoint accepts only an already-approved production manifest; it does not bypass the director's approval gate or invent scene compositions. Configure `STORYRIG_RENDER_JOB_DB` and `STORYRIG_RENDER_OUTPUT_ROOT` on persistent storage when job state and completed videos must survive restarts.
 
 ## Scene rendering API
 
