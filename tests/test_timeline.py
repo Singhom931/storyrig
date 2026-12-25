@@ -336,12 +336,12 @@ def test_timeline_transition_can_be_created_updated_and_removed():
             from_clip_id="a",
             to_clip_id="b",
             start_seconds=1.25,
-            end_seconds=2.5,
+            end_seconds=1.75,
         ),
     )
     assert len(updated.transitions) == 1
     assert updated.transitions[0].start_seconds == 1.25
-    assert updated.transitions[0].end_seconds == 2.5
+    assert updated.transitions[0].end_seconds == 1.75
     removed = remove_timeline_transition(updated, "fade")
     assert removed.transitions == []
 
