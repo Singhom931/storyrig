@@ -8,8 +8,8 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile
-from pydantic import BaseModel, Field
 from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 
 from storyrig.animation.clips import ClipSampleRequest, sample_clip
@@ -48,10 +48,10 @@ from storyrig.core.director_store import (
     DirectorStoreError,
     StoredDirectorDraft,
 )
-from storyrig.core.scene_compositions import SceneCompositionStore
 from storyrig.core.ik import IKConstraint
 from storyrig.core.models import CharacterDefinition, ScenePlan, Vec2
 from storyrig.core.rig import build_default_rig
+from storyrig.core.scene_compositions import SceneCompositionStore
 from storyrig.core.story_parser import StoryTextParseRequest, parse_story_text
 from storyrig.core.validation import validate_scene, validate_world
 from storyrig.core.world import WorldDefinition
@@ -72,7 +72,10 @@ router = APIRouter(prefix="/api/v1")
 
 
 def _scene_composition_store() -> SceneCompositionStore:
-    return SceneCompositionStore(os.environ.get("STORYRIG_DIRECTOR_DB", ".storyrig/director.sqlite3"))
+    database_path = os.environ.get(
+        "STORYRIG_DIRECTOR_DB", ".storyrig/director.sqlite3"
+    )
+    return SceneCompositionStore(database_path)
 
 
 class SceneCompositionUpdateRequest(BaseModel):
@@ -645,15 +648,23 @@ def get_director_project_scene_compositions(story_id: str) -> dict[str, object]:
 
 
 @router.put("/director/projects/{story_id}/scenes", tags=["director", "scenes"])
-def save_director_project_scene_compositions(story_id: str, request: SceneCompositionUpdateRequest) -> dict[str, object]:
+def save_director_project_scene_compositions(
+    story_id: str, request: SceneCompositionUpdateRequest
+) -> dict[str, object]:
     for scene_id, scene in request.scene_requests.items():
         if scene.id != scene_id:
-            raise HTTPException(status_code=422, detail="Scene composition keys must match each composition's id.")
+            raise HTTPException(
+                status_code=422,
+                detail="Scene composition keys must match each composition's id.",
+            )
         _validate_scene_assets(scene)
     try:
         return _scene_composition_store().save(
             story_id,
-            {scene_id: scene.model_dump(mode="json") for scene_id, scene in request.scene_requests.items()},
+            {
+                scene_id: scene.model_dump(mode="json")
+                for scene_id, scene in request.scene_requests.items()
+            },
             expected_version=request.expected_version,
             actor=request.updated_by,
         )
