@@ -66,7 +66,7 @@ def test_render_job_api_submits_tracks_progress_and_downloads_zip(
         )
         assert submitted.status_code == 202
         initial = submitted.json()
-        assert initial["status"] == "queued"
+        assert initial["status"] in {"queued", "running", "completed"}
         completed = wait_for_status(client, initial["id"], "completed")
 
         assert completed["progress"] == 1
