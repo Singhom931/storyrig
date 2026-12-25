@@ -423,3 +423,21 @@ def test_scene_rejects_atlas_region_dimensions_that_disagree_with_asset(
     )
     assert response.status_code == 422
     assert "invalid_asset_regions" in response.json()["detail"]
+
+
+def test_studio_starter_scene_exposes_hand_and_foot_ik_targets():
+    response = client.get("/api/v1/studio/scenes/starter")
+
+    assert response.status_code == 200
+    scene = response.json()["scene"]
+    assert len(scene["characters"]) == 2
+    for character in scene["characters"]:
+        constraints = {item["id"]: item for item in character["ik_constraints"]}
+        assert set(constraints) == {"left_hand", "right_hand", "left_foot", "right_foot"}
+        assert constraints["left_foot"]["root_segment_id"] == "thigh_l"
+        assert constraints["left_foot"]["mid_segment_id"] == "shin_l"
+        assert constraints["right_foot"]["root_segment_id"] == "thigh_r"
+        assert constraints["right_foot"]["mid_segment_id"] == "shin_r"
+
+    preview = client.post("/api/v1/scenes/preview", json=scene)
+    assert preview.status_code == 200
