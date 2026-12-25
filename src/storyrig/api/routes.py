@@ -17,7 +17,10 @@ from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_ass
 from storyrig.core.catalog import motion_catalog
 from storyrig.core.director import (
     DirectorDraftApprovalRequest,
+    DirectorDraftUpdateRequest,
     DirectorDraftValidationRequest,
+    DirectorStoredApprovalRequest,
+    StoryDraft,
     DraftApprovalStatus,
     StoryBrief,
     approve_story_draft,
@@ -26,6 +29,12 @@ from storyrig.core.director import (
     validate_story_draft,
 )
 from storyrig.core.director_provider import create_director_provider_from_env
+from storyrig.core.director_store import (
+    DirectorDraftConflict,
+    DirectorDraftNotFound,
+    DirectorDraftStore,
+    DirectorStoreError,
+)
 from storyrig.core.models import ScenePlan
 from storyrig.core.validation import validate_scene, validate_world
 from storyrig.core.world import WorldDefinition
@@ -42,6 +51,27 @@ from storyrig.render.scene_svg import (
 from storyrig.render.video import export_scene_video
 
 router = APIRouter(prefix="/api/v1")
+
+
+def _director_store() -> DirectorDraftStore:
+    database_path = os.environ.get(
+        "STORYRIG_DIRECTOR_DB", ".storyrig/director.sqlite3"
+    )
+    return DirectorDraftStore(database_path)
+
+
+def _director_record_payload(record: object) -> dict[str, object]:
+    return {
+        "story_id": record.story_id,
+        "brief": record.brief,
+        "draft": record.draft,
+        "status": record.status,
+        "version": record.version,
+        "created_at": record.created_at,
+        "updated_at": record.updated_at,
+        "approved_by": record.approved_by,
+        "approved_at": record.approved_at,
+    }
 
 
 @router.get("/catalog/motions", tags=["catalog"])
@@ -297,6 +327,125 @@ def validate_scene_plan(plan: ScenePlan) -> dict[str, object]:
     if errors:
         raise HTTPException(status_code=422, detail={"errors": errors})
     return {"valid": True, "scene_id": plan.id, "approval_status": plan.approval_status}
+
+
+@router.post("/director/projects", tags=["director"], status_code=201)
+def create_director_project(request: DirectorDraftValidationRequest) -> dict[str, object]:
+    """Persist a validated story draft for later editing and approval."""
+    pending = request.draft.model_copy(
+        update={"approval_status": DraftApprovalStatus.PENDING_APPROVAL}
+    )
+    errors = validate_story_draft(request.brief, pending)
+    if errors:
+        raise HTTPException(status_code=422, detail={"errors": errors})
+    try:
+        record = _director_store().create(request.brief, pending, actor="api")
+    except DirectorDraftConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except DirectorStoreError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"project": _director_record_payload(record)}
+
+
+@router.get("/director/projects", tags=["director"])
+def list_director_projects(limit: int = 50) -> dict[str, object]:
+    try:
+        records = _director_store().list(limit=limit)
+    except DirectorStoreError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"projects": [_director_record_payload(record) for record in records]}
+
+
+@router.get("/director/projects/{story_id}", tags=["director"])
+def get_director_project(story_id: str) -> dict[str, object]:
+    try:
+        record = _director_store().get(story_id)
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {"project": _director_record_payload(record)}
+
+
+@router.put("/director/projects/{story_id}", tags=["director"])
+def update_director_project(
+    story_id: str, request: DirectorDraftUpdateRequest
+) -> dict[str, object]:
+    pending = request.draft.model_copy(
+        update={"approval_status": DraftApprovalStatus.PENDING_APPROVAL}
+    )
+    errors = validate_story_draft(request.brief, pending)
+    if errors:
+        raise HTTPException(status_code=422, detail={"errors": errors})
+    try:
+        record = _director_store().update(
+            story_id,
+            request.brief,
+            pending,
+            expected_version=request.expected_version,
+            actor=request.updated_by,
+        )
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DirectorDraftConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except DirectorStoreError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"project": _director_record_payload(record)}
+
+
+@router.post("/director/projects/{story_id}/approve", tags=["director"])
+def approve_persisted_director_project(
+    story_id: str, request: DirectorStoredApprovalRequest
+) -> dict[str, object]:
+    if request.confirmation is not True:
+        raise HTTPException(status_code=409, detail="Explicit approval confirmation is required.")
+    store = _director_store()
+    try:
+        current = store.get(story_id)
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    if current.version != request.expected_version:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Stale draft version; current version is {current.version}.",
+        )
+    try:
+        brief = StoryBrief.model_validate(current.brief)
+        pending = StoryDraft.model_validate(current.draft).model_copy(
+            update={"approval_status": DraftApprovalStatus.PENDING_APPROVAL}
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail="Stored story data is invalid.") from exc
+    errors = validate_story_draft(brief, pending)
+    if errors:
+        raise HTTPException(status_code=422, detail={"errors": errors})
+    try:
+        approved = store.approve(
+            story_id,
+            expected_version=request.expected_version,
+            approved_by=request.approved_by,
+        )
+        approved_draft = StoryDraft.model_validate(approved.draft)
+        scenes = compile_approved_scenes(approved_draft)
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DirectorDraftConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except DirectorStoreError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {
+        "approved": True,
+        "project": _director_record_payload(approved),
+        "scenes": [scene.model_dump(mode="json") for scene in scenes],
+    }
+
+
+@router.get("/director/projects/{story_id}/events", tags=["director"])
+def get_director_project_events(story_id: str) -> dict[str, object]:
+    try:
+        events = _director_store().events(story_id)
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {"events": events}
 
 
 @router.post("/director/drafts/generate", tags=["director"])
