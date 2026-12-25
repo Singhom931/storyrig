@@ -579,3 +579,18 @@ def test_studio_has_visual_environment_image_layer_editor():
     assert "function removeEnvironmentImageLayer()" in html
     assert "environmentDragPointer" in html
     assert "Drag an image marker on the stage" in html
+
+
+def test_studio_has_visual_environment_shape_editor():
+    html = studio_page().body.decode()
+    assert 'id="environmentShapeEditor"' in html
+    assert 'id="environmentShapeType"' in html
+    assert 'id="environmentShapeAdd"' in html
+    assert 'id="environmentShapeApply"' in html
+    assert 'id="environmentShapeDelete"' in html
+    assert "function environmentShapeLayer(create=false)" in html
+    assert "function addEnvironmentShape()" in html
+    assert "function applyEnvironmentShape()" in html
+    assert "function removeEnvironmentShape()" in html
+    assert "environmentShapeDrag" in html
+    assert "Drag its marker on the preview to reposition it." in html
