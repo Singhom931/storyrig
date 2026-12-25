@@ -99,3 +99,21 @@ def test_studio_timeline_supports_bounded_undo_and_redo():
     assert "$('timelineRedo').onclick=redoTimelineEdit" in html
     assert "captureTimelineEdit();frame.value=value" in html
     assert "captureTimelineEdit();studioEvents.push" in html
+
+
+def test_studio_timeline_exposes_clip_start_and_speed_controls():
+    html = studio_page().body.decode()
+    assert 'id="timelineClipStart"' in html
+    assert 'id="timelineClipSpeed"' in html
+    assert "function updateTimelineClipStart()" in html
+    assert "function updateTimelineClipSpeed()" in html
+    assert "time_seconds:frame.time_seconds+delta" in html
+    assert "studioClipStart+(frame.time_seconds-studioClipStart)*old/value" in html
+    assert "speed:studioClipSpeed" in html
+
+
+def test_studio_timeline_protects_multi_clip_projects_from_flattening():
+    html = studio_page().body.decode()
+    assert "studioMultiClipUnsupported=(data.timeline?.clips||[]).length>1" in html
+    assert "Saving is disabled because this project contains multiple clips" in html
+    assert "studioMultiClipUnsupported?'Multiple clips · protected'" in html
