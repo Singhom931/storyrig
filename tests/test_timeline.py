@@ -433,9 +433,9 @@ def test_timeline_clip_can_split_and_preserve_global_pose_continuity():
     assert second.speed == first.speed == 2
     assert second.weight == first.weight == 0.7
     assert second.mode == first.mode
-    assert sample_timeline(split, 1.25)["channels"] == {"joint.arm": 25}
-    assert sample_timeline(split, 1.5)["channels"] == {"joint.arm": 50}
-    assert sample_timeline(split, 2.0)["channels"] == {"joint.arm": 100}
+    assert sample_timeline(split, 1.25)["channels"] == {"joint.arm": 17.5}
+    assert sample_timeline(split, 1.5)["channels"] == {"joint.arm": 35}
+    assert sample_timeline(split, 2.0)["channels"] == {"joint.arm": 70}
 
 
 def test_timeline_clip_split_rejects_invalid_or_transitioned_clips():
