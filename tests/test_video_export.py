@@ -23,13 +23,29 @@ def test_video_export_encodes_png_sequence_with_bounded_h264_settings(
 ):
     captured = {}
 
-    def fake_run(command, **kwargs):
-        captured["command"] = command
-        captured["kwargs"] = kwargs
-        Path(command[-1]).write_bytes(b"fake-mp4")
-        return subprocess.CompletedProcess(command, 0, "", "")
+    class FakeProcess:
+        returncode = 0
 
-    monkeypatch.setattr("storyrig.render.video.subprocess.run", fake_run)
+        def __init__(self, command, **kwargs):
+            captured["command"] = command
+            captured["kwargs"] = kwargs
+            Path(command[-1]).write_bytes(b"fake-mp4")
+
+        def poll(self):
+            return self.returncode
+
+        def wait(self, timeout=None):
+            return self.returncode
+
+        def kill(self):
+            self.returncode = -9
+
+        def terminate(self):
+            self.returncode = -15
+
+    monkeypatch.setattr(
+        "storyrig.render.video.subprocess.Popen", FakeProcess
+    )
     output = tmp_path / "scene.mp4"
     result = export_scene_video(
         make_request(),
@@ -50,7 +66,7 @@ def test_video_export_encodes_png_sequence_with_bounded_h264_settings(
     assert command[command.index("-frames:v") + 1] == "3"
     assert command[command.index("-fs") + 1] == str(512 * 1024 * 1024)
     assert "pad=ceil(iw/2)*2:ceil(ih/2)*2" in command
-    assert captured["kwargs"]["timeout"] == 900
+    assert captured["kwargs"]["text"] is True
 
 
 def test_video_export_reports_missing_ffmpeg(tmp_path, monkeypatch):
@@ -65,11 +81,27 @@ def test_video_export_reports_missing_ffmpeg(tmp_path, monkeypatch):
 
 
 def test_video_export_enforces_output_byte_budget(tmp_path, monkeypatch):
-    def fake_run(command, **kwargs):
-        Path(command[-1]).write_bytes(b"larger-than-budget")
-        return subprocess.CompletedProcess(command, 0, "", "")
+    class FakeProcess:
+        returncode = 0
 
-    monkeypatch.setattr("storyrig.render.video.subprocess.run", fake_run)
+        def __init__(self, command, **kwargs):
+            Path(command[-1]).write_bytes(b"larger-than-budget")
+
+        def poll(self):
+            return self.returncode
+
+        def wait(self, timeout=None):
+            return self.returncode
+
+        def kill(self):
+            self.returncode = -9
+
+        def terminate(self):
+            self.returncode = -15
+
+    monkeypatch.setattr(
+        "storyrig.render.video.subprocess.Popen", FakeProcess
+    )
     output = tmp_path / "scene.mp4"
     with pytest.raises(ValueError, match="exceeds"):
         export_scene_video(
@@ -84,18 +116,37 @@ def test_video_export_enforces_output_byte_budget(tmp_path, monkeypatch):
 
 
 def test_video_export_translates_ffmpeg_timeout(tmp_path, monkeypatch):
-    def fake_run(command, **kwargs):
-        raise subprocess.TimeoutExpired(command, kwargs["timeout"])
+    clock = iter([0.0, 0.0, 0.02])
 
-    monkeypatch.setattr("storyrig.render.video.subprocess.run", fake_run)
-    with pytest.raises(RuntimeError, match="exceeded 5 seconds"):
+    class SlowProcess:
+        returncode = None
+
+        def __init__(self, command, **kwargs):
+            self.command = command
+
+        def poll(self):
+            return self.returncode
+
+        def wait(self, timeout=None):
+            return self.returncode
+
+        def kill(self):
+            self.returncode = -9
+
+        def terminate(self):
+            self.returncode = -15
+
+    monkeypatch.setattr("storyrig.render.video.subprocess.Popen", SlowProcess)
+    monkeypatch.setattr("storyrig.render.video.time.monotonic", lambda: next(clock))
+    monkeypatch.setattr("storyrig.render.video.time.sleep", lambda _: None)
+    with pytest.raises(RuntimeError, match="exceeded 0.01 seconds"):
         export_scene_video(
             make_request(),
             tmp_path / "scene.mp4",
             cache_root=tmp_path / "cache",
             asset_root=tmp_path / "assets",
             ffmpeg_path="ffmpeg-test",
-            timeout_seconds=5,
+            timeout_seconds=0.01,
         )
 
 
