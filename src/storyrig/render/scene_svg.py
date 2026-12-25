@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from html import escape
+from pathlib import PurePosixPath
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -174,6 +175,27 @@ class SceneFrameRequest(BaseModel):
     previous_time_seconds: Annotated[float, Field(ge=-1)] = -1
 
 
+class AudioTrack(BaseModel):
+    """A local audio file mixed into the final MP4 at a timeline offset."""
+
+    file: str = Field(min_length=1, max_length=240)
+    start_seconds: Annotated[float, Field(ge=0, le=86_400)] = 0
+    volume: Annotated[float, Field(ge=0, le=2)] = 1
+
+    @field_validator("file")
+    @classmethod
+    def validate_relative_audio_file(cls, value: str) -> str:
+        if "\\\\" in value:
+            raise ValueError("Audio file must use a relative POSIX path")
+        path = PurePosixPath(value)
+        allowed = {".aac", ".flac", ".m4a", ".mp3", ".ogg", ".opus", ".wav"}
+        if path.is_absolute() or any(part in {"", ".", ".."} for part in path.parts):
+            raise ValueError("Audio file must be a safe relative path")
+        if path.suffix.lower() not in allowed:
+            raise ValueError("Audio file must use a supported audio extension")
+        return value
+
+
 class SceneRenderRequest(BaseModel):
     """Bounded deterministic image-sequence render request."""
 
@@ -181,6 +203,7 @@ class SceneRenderRequest(BaseModel):
     timeline: AnimationTimeline
     fps: Annotated[int, Field(ge=1, le=60)] = 24
     max_frames: Annotated[int, Field(ge=1, le=3600)] = 600
+    audio_tracks: list[AudioTrack] = Field(default_factory=list, max_length=16)
 
     @property
     def frame_times(self) -> list[float]:
