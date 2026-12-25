@@ -1,0 +1,34 @@
+# Roadmap
+
+## M0 — Foundation (current)
+- [x] Python package and typed domain model
+- [x] Motion vocabulary and deterministic sampling primitives
+- [x] SVG geometric character preview
+- [x] FastAPI health, catalog, and scene-validation endpoints
+- [x] Initial tests and CI workflow
+- [ ] Full character rig and attachment sockets
+
+## M1 — Character and motion system
+- [ ] Rig hierarchy for head, torso, arms, hands, legs, and feet
+- [ ] Outfit layers and palette/material definitions
+- [ ] Prop attachment sockets and grip poses
+- [ ] IK constraints for elbows and knees
+- [ ] Timeline clips, blending, and action events
+
+## M2 — World and asset pipeline
+- [ ] World, region, location, interior, NPC, quest, and interactable schemas
+- [ ] Asset importer with thumbnails, tags, hashes, and provenance
+- [ ] Per-asset license and attribution records
+- [ ] Side-view environment composition and parallax layers
+
+## M3 — Autonomous director
+- [ ] Story brief parser and scene decomposition
+- [ ] Provider-agnostic structured generation interface
+- [ ] Continuity checks across scenes
+- [ ] Draft preview and human approval gates
+
+## M4 — Studio and production
+- [ ] TypeScript visual studio
+- [ ] Scene timeline and character editor
+- [ ] Render queue, frame output, audio, and FFmpeg export
+- [ ] Public automation API and job status events
