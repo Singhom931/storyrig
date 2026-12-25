@@ -161,7 +161,13 @@ def test_studio_supports_independent_project_scene_compositions():
     assert "let sceneCompositionVersion=0,savedSceneRequests={},selectedProjectSceneId=null" in html
     assert "async function selectProjectScene(sceneId)" in html
     assert "async function resetSelectedProjectScene()" in html
-    assert "savedSceneRequests[selectedProjectSceneId]={...readScene(),id:selectedProjectSceneId}" in html
-    assert "const composition=savedSceneRequests[item.scene_id]||await starterForProjectScene(item)" in html
+    assert (
+        "savedSceneRequests[selectedProjectSceneId]={...readScene(),"
+        "id:selectedProjectSceneId}" in html
+    )
+    assert (
+        "const composition=savedSceneRequests[item.scene_id]||"
+        "await starterForProjectScene(item)" in html
+    )
     assert "$('projectSceneSelect').onchange=e=>selectProjectScene(e.target.value)" in html
     assert "$('sceneReset').onclick=resetSelectedProjectScene" in html
