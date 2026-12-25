@@ -187,7 +187,7 @@ def test_production_audio_waveform_decoder_returns_normalized_peak_buckets(
 
     class Result:
         returncode = 0
-        stdout = b"".join(struct.pack("<h", value) for value in [0, 16384, -32768, 8192])
+        stdout = b"".join(struct.pack("<h", value) for value in [0, 0, 0, 0, 16384, 0, 0, 0, -32768, 0, 0, 0, 8192, 0, 0, 0])
         stderr = b""
 
     monkeypatch.setattr(audio_waveform.shutil, "which", lambda _: "ffmpeg")
