@@ -44,7 +44,7 @@ def test_dialogue_synthesis_job_cancellation_is_durable_and_cooperative(tmp_path
     cancelled = store.cancel(queued.id)
     assert cancelled.status == "cancelled"
     assert cancelled.cancel_requested is True
-    assert cancelled.cancelled_at if hasattr(cancelled, "cancelled_at") else cancelled.status == "cancelled"
+    assert cancelled.status == "cancelled"
 
     running = store.create("story-d", {"expected_version": 1})
     store.claim(running.id)

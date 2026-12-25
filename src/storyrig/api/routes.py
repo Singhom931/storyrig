@@ -984,7 +984,7 @@ def _synthesize_director_dialogue_batch_impl(
         for cue in candidates:
             if cancellation_check is not None:
                 cancellation_check()
-            speaker = next((
+            speaker = next(
                 (item for item in track.speakers if item.id == cue.speaker_id), None
             )
             voice_id = request.voice_id or cue.voice_id or (
