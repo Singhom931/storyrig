@@ -211,3 +211,30 @@ def test_director_approval_api_rejects_missing_confirmation():
 
     assert response.status_code == 409
     assert "confirmation is required" in response.json()["detail"]
+
+
+def test_director_generate_api_requires_provider_configuration(monkeypatch):
+    monkeypatch.setattr(
+        "storyrig.api.routes.create_director_provider_from_env", lambda: None
+    )
+    response = client.post("/api/v1/director/drafts/generate", json=make_brief().model_dump())
+
+    assert response.status_code == 503
+    assert "STORYRIG_LLM_MODEL" in response.json()["detail"]
+
+
+def test_director_generate_api_returns_pending_draft(monkeypatch):
+    class StubProvider:
+        def generate(self, _brief, *, output_schema):
+            assert output_schema["type"] == "object"
+            return make_draft(approval_status="approved").model_dump()
+
+    monkeypatch.setattr(
+        "storyrig.api.routes.create_director_provider_from_env",
+        lambda: StubProvider(),
+    )
+    response = client.post("/api/v1/director/drafts/generate", json=make_brief().model_dump())
+
+    assert response.status_code == 200
+    assert response.json()["approval_required"] is True
+    assert response.json()["draft"]["approval_status"] == "pending_approval"
