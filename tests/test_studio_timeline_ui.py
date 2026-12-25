@@ -626,7 +626,7 @@ def test_studio_has_environment_animation_keyframe_controls():
     assert 'id="environmentAnimationRecord"' in html
     assert "function populateEnvironmentAnimationControls()" in html
     assert "function recordEnvironmentAnimationKeyframe()" in html
-    assert "environment."+ "layerId" in html
+    assert "environment.'+layerId+'.'+property" in html
     assert "environmentAnimationRecord').onclick=recordEnvironmentAnimationKeyframe" in html
     assert "refreshMultiClipKeyframes()" in html
 
