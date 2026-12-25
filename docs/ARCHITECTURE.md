@@ -13,6 +13,8 @@ Character identity is stable. Outfit, accessories, equipped props, facial expres
 
 A rig is a parented hierarchy of local-space segments. Segment pivots are transformed by their parent's world rotation; named sockets are evaluated from their owning segment and can anchor props, equipment, hair, and other attachments. A rig definition is independent of a character's momentary pose.
 
+Props have reusable definitions and separate attachment instances. An attachment names a rig socket, a socket-local offset, and an orientation offset. A grip pose contributes wrist rotation and normalized finger-curl metadata, so prop identity and hand pose can be reused independently.
+
 ## Animation model
 
 Motion clips contain uniquely named channel tracks with strictly increasing keyframes beginning at time zero. The sampler uses deterministic linear interpolation and either clamps at the clip end or wraps looping clips.
