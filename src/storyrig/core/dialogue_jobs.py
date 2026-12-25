@@ -155,6 +155,19 @@ class DialogueSynthesisJobStore:
             ).fetchall()
         return [self._from_row(row) for row in rows]
 
+    def list_recent(
+        self, story_id: str, *, limit: int = 10
+    ) -> list[DialogueSynthesisJob]:
+        if not 1 <= limit <= 50:
+            raise DialogueJobError("Dialogue job list limit must be between 1 and 50.")
+        with self._connection() as connection:
+            rows = connection.execute(
+                "SELECT * FROM dialogue_synthesis_jobs WHERE story_id = ? "
+                "ORDER BY created_at DESC, id LIMIT ?",
+                (story_id, limit),
+            ).fetchall()
+        return [self._from_row(row) for row in rows]
+
     def claim(self, job_id: str) -> DialogueSynthesisJob:
         now = self._now()
         with self._connection() as connection:
