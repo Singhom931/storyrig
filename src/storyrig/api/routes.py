@@ -20,6 +20,7 @@ from storyrig.core.validation import validate_scene, validate_world
 from storyrig.core.world import WorldDefinition
 from storyrig.render.archive import export_scene_zip
 from storyrig.render.raster import rasterize_svg
+from storyrig.render.video import export_scene_video
 from storyrig.render.scene_svg import (
     SceneFrameRequest,
     ScenePreviewRequest,
@@ -227,6 +228,48 @@ def export_scene_frames_zip(request: SceneRenderRequest) -> FileResponse:
         exported["path"],
         media_type="application/zip",
         filename=f"{request.scene.id}.zip",
+        background=BackgroundTask(_remove_export_file, str(exported["path"])),
+        headers={
+            "ETag": f'"{exported["sha256"]}"',
+            "Cache-Control": "private, no-store",
+            "X-StoryRig-Frame-Count": str(exported["frame_count"]),
+            "X-StoryRig-Export-Bytes": str(exported["size_bytes"]),
+        },
+    )
+
+
+@router.post("/scenes/render.mp4", tags=["scenes", "render"])
+def export_scene_video_mp4(request: SceneRenderRequest) -> FileResponse:
+    """Encode a bounded PNG timeline as an H.264 MP4 using FFmpeg."""
+    _validate_scene_assets(request.scene)
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            prefix="storyrig-video-", suffix=".mp4", delete=False
+        ) as temporary:
+            temporary_path = Path(temporary.name)
+        exported = export_scene_video(
+            request,
+            temporary_path,
+            cache_root=_render_cache_root(),
+            asset_root=_asset_root(),
+        )
+    except ValueError as exc:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+        raise
+    return FileResponse(
+        exported["path"],
+        media_type="video/mp4",
+        filename=f"{request.scene.id}.mp4",
         background=BackgroundTask(_remove_export_file, str(exported["path"])),
         headers={
             "ETag": f'"{exported["sha256"]}"',
