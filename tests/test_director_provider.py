@@ -269,3 +269,44 @@ def test_chatgpt_web_provider_rejects_invalid_reasoning_effort(monkeypatch):
             auth_file="auth.json",
             reasoning_effort="maximum",
         )
+
+
+def test_provider_factory_reads_guided_local_chatgpt_config(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".storyrig").mkdir()
+    (tmp_path / ".storyrig" / "config.json").write_text(
+        json.dumps(
+            {
+                "provider": "chatgpt-web",
+                "model": "gpt-6",
+                "reasoning_effort": "medium",
+                "auth_file": ".storyrig/chatgpt_auth.json",
+            }
+        ),
+        encoding="utf-8",
+    )
+    for name in (
+        "STORYRIG_LLM_PROVIDER",
+        "STORYRIG_LLM_MODEL",
+        "STORYRIG_CHATGPT_REASONING_EFFORT",
+        "STORYRIG_CHATGPT_AUTH_FILE",
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+    captured = {}
+
+    class FakeClient:
+        def __init__(self, auth_file):
+            captured["auth_file"] = auth_file
+
+    monkeypatch.setitem(
+        sys.modules,
+        "chatgpt_web_adapter",
+        SimpleNamespace(BrowserlessHTTPClient=FakeClient),
+    )
+    provider = create_director_provider_from_env()
+
+    assert isinstance(provider, ChatGPTWebDirectorProvider)
+    assert provider.model == "gpt-6"
+    assert provider.reasoning_effort == "medium"
+    assert captured["auth_file"] == ".storyrig/chatgpt_auth.json"
