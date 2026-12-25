@@ -73,11 +73,12 @@ Last updated: 2026-12-25
 - Extended the Studio scene scratchpad timeline with segment angle, actor root X/Y, IK target X/Y channels, editable event markers, keyframe removal, scrubbing, and playback through the production `/api/v1/scenes/frame` renderer.
 - Added project-associated animation timeline persistence with independent optimistic versions: `GET/PUT /api/v1/director/projects/{story_id}/timeline`. Timelines are stored in the director SQLite database, stale writes return HTTP 409, and approved projects cannot change their timeline.
 - Studio now loads a project's timeline when opening it and exposes explicit save/load controls. Timeline data is included in project JSON exports/imports; current-project branches copy the timeline, while historical-revision branches do not copy a potentially mismatched current timeline.
+- Project animation timelines now retain immutable, actor-attributed revision snapshots. Added timeline revision listing and restore-as-new-version APIs with optimistic concurrency, approved-project protection, and migration backfill for existing saved timelines.
 
 ## Next tasks
 1. Replace or complement the shared approval key with per-user identity and role-based authorization if StoryRig becomes a multi-user service.
 2. Add provider-specific JSON-schema capability negotiation/fallbacks and structured generation evaluation.
-3. Add visual keyframe selection/dragging, track-level controls, and timeline revision history; then move the richer editor into the planned TypeScript frontend.
+3. Add a Studio timeline revision browser/restore workflow and richer timeline editing; then move the richer editor into the planned TypeScript frontend.
 4. Add a durable multi-process queue/worker option for deployments that need more than one application process, plus retention observability.
 
 ## Engineering rules
