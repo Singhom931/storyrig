@@ -11,9 +11,9 @@ Last updated: 2026-12-25
 - M0 foundation is merged.
 - PR #1 fixed the initial Ruff lint failure and added SVG XML/input validation; CI passed.
 - PR #2 is open on feat/character-rig-system.
-- Latest observed Actions run 51719026897 passed on c04f82fefa75f3e2411d1efa0aed2c7a8aba914e.
-- Prop definitions, grip-pose metadata, and socket-relative attachment transforms are implemented.
-- SVG previews now render socket-attached prop geometry and grip-driven finger strokes (lightweight preview articulation).
+- Latest Actions run 51720111803 failed only on Ruff import sorting in tests/test_rig_render_props.py; the import order has been corrected in a follow-up commit.
+- SVG previews render socket-attached prop geometry and grip-driven finger strokes.
+- Reusable outfit/material definitions and SVG styling are now implemented.
 
 ## Completed on the current branch
 - Typed character and scene models.
@@ -21,18 +21,17 @@ Last updated: 2026-12-25
 - Hierarchical rig models, deterministic joint transforms, default humanoid rig, attachment sockets, and SVG preview.
 - Time-based motion clips with validated keyframe tracks and linear interpolation.
 - Looping clips, normalized weighted sample blending, and ordered additive/override layers.
-- Animation-channel to rig-pose mapping.
-- FastAPI endpoint for sampling a motion clip.
-- Prop definitions, grip-pose metadata, and deterministic prop transforms relative to named rig sockets.
-- SVG rendering of attached prop geometry and grip-driven finger strokes.
-- Tests for rig hierarchy, SVG output, clip interpolation, blending, animation API, prop attachment, prop rendering, and hand grip previews.
+- Animation-channel to rig-pose mapping and animation sampling API.
+- Prop definitions, grip-pose metadata, socket-relative transforms, and SVG rendering.
+- Reusable material definitions and outfit-to-rig material assignments.
+- Tests for rig hierarchy, animation, props, grip previews, outfit validation, and SVG material rendering.
 
 ## Next tasks
-1. Add outfit/material layers separate from character identity.
-2. Add inverse-kinematics constraints for elbows and knees.
-3. Add timeline events, transitions, and clip composition.
-4. Add a scene preview endpoint and studio integration contract.
-5. Expand finger geometry into explicit rig segments and add prop-specific shapes.
+1. Add inverse-kinematics constraints for elbows and knees.
+2. Add timeline events, transitions, and clip composition.
+3. Add a scene preview endpoint and studio integration contract.
+4. Expand finger geometry into explicit rig segments and add prop-specific shapes.
+5. Begin world and asset pipeline schemas.
 
 ## Engineering rules
 - Read the current repository before changing files.
