@@ -137,3 +137,12 @@ Last updated: 2026-12-26
 - Configure `STORYRIG_TTS_PROVIDER=espeak-ng` (default) and install the `espeak-ng` executable; `STORYRIG_ESPEAK_NG_PATH` can select a non-PATH executable. No Python TTS package or hosted credential is required.
 - Added fake-provider API tests and isolated CLI adapter tests; CI does not require eSpeak NG to be installed.
 - Remaining: voice discovery/catalog, preview, batch/async synthesis, Studio dialogue editing, and additional providers.
+
+
+
+## Voice discovery and dialogue preview
+- Added eSpeak NG voice discovery using the local executable's \`--voices\` output. The parser ignores headers/unrecognized rows, returns stable executable voice IDs plus language, display name, age/gender, and priority metadata, and reports CLI failures as service-unavailable errors.
+- Added \`GET /api/v1/dialogue/voices\` for the installed local voice catalog; it does not require a project or expose arbitrary filesystem paths.
+- Added \`GET /api/v1/director/projects/{story_id}/dialogue/cues/{cue_id}/audio\` to stream only audio attached to a cue in that project. It checks project, track, cue, and audio existence; resolves paths beneath \`STORYRIG_AUDIO_ROOT\` (including symlink escape protection); selects a media type from the validated extension; and disables caching.
+- Added tests for voice parsing, CLI errors, API catalog response, cue audio streaming, and missing audio.
+- Remaining: Studio dialogue authoring/editing, asynchronous batch synthesis, additional TTS providers, and audio ducking/side-chain controls.
