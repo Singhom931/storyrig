@@ -53,3 +53,11 @@ def test_studio_timeline_event_markers_are_editable():
     assert "name.setAttribute('aria-label','Event name for '+event.id)" in html
     assert "event.time_seconds=value" in html
     assert "event.name=value" in html
+
+
+def test_studio_timeline_exposes_per_track_keyframe_clear_control():
+    html = studio_page().body.decode()
+    assert "clear.title='Remove all keyframes from '+channel" in html
+    assert "clear.setAttribute('aria-label','Clear keyframes for '+channel)" in html
+    assert "studioKeyframes=studioKeyframes.filter(frame=>frame.channel!==channel)" in html
+    assert "selectedTimelineKeyframe?.channel===channel" in html
