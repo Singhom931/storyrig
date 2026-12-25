@@ -480,7 +480,10 @@ def test_studio_waveform_renders_draggable_volume_automation_curve():
     assert "point.setAttribute('role','slider')" in html
     assert "point.addEventListener('pointerdown'" in html
     assert "point.addEventListener('pointermove'" in html
-    assert "productionAudioAutomation[dragging]={time_seconds:Number(time.toFixed(2)),value:Number(value.toFixed(3))}" in html
+    assert (
+        "productionAudioAutomation[dragging]={time_seconds:Number(time.toFixed(2)),"
+        "value:Number(value.toFixed(3))}"
+    ) in html
     assert "renderProductionAudioKeyframes()}" in html
 
 
