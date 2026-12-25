@@ -45,7 +45,9 @@ class EspeakNGProvider:
             match = self._VOICE_LINE.match(line)
             if match is None:
                 continue
-            voice_id = match.group("voice_id")
+            # eSpeak prints a data-subdirectory path for many base voices
+            # (for example gmw\\af); the final path component is the CLI voice ID.
+            voice_id = match.group("voice_id").replace("\\", "/").rsplit("/", 1)[-1]
             if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_+.-]{0,63}", voice_id) or voice_id in seen:
                 continue
             seen.add(voice_id)
