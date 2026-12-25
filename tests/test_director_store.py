@@ -416,12 +416,16 @@ def test_project_package_round_trip_preserves_timeline_and_branch_copies_it(tmp_
     imported_timeline = destination.get_timeline("lantern-copy")
     assert imported_timeline["version"] == 1
     assert imported_timeline["timeline"]["events"][0]["name"] == "dialogue.start"
+    assert [item["version"] for item in destination.timeline_revisions("lantern-copy")] == [1]
 
     branch = source.branch(
         "lantern", new_story_id="lantern-branch", source_version=None, actor="editor"
     )
     assert branch.story_id == "lantern-branch"
     assert source.get_timeline("lantern-branch") == source.get_timeline("lantern")
+    assert [
+        item["version"] for item in source.timeline_revisions("lantern-branch")
+    ] == [1]
 
 
 def test_historical_project_branch_does_not_copy_current_timeline(tmp_path):
