@@ -22,6 +22,8 @@ from storyrig.animation.timeline import (
 from storyrig.core.asset_registry import get_image_asset, list_image_assets
 from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_asset
 from storyrig.core.catalog import motion_catalog
+from storyrig.core.dialogue import DialogueTrack
+from storyrig.core.dialogue_store import DialogueTrackStore
 from storyrig.core.director import (
     DirectorDraftApprovalRequest,
     DirectorDraftBranchRequest,
@@ -83,6 +85,17 @@ class SceneCompositionUpdateRequest(BaseModel):
     expected_version: int = Field(ge=0)
     updated_by: str = Field(min_length=1, max_length=120)
 
+class DialogueTrackUpdateRequest(BaseModel):
+    track: DialogueTrack
+    expected_version: int = Field(ge=0)
+    updated_by: str = Field(min_length=1, max_length=120)
+
+
+class DialogueTrackRestoreRequest(BaseModel):
+    source_version: int = Field(ge=1)
+    expected_version: int = Field(ge=0)
+    restored_by: str = Field(min_length=1, max_length=120)
+
 
 def _require_director_approval_key(
     approval_key: Annotated[str | None, Header(alias="X-StoryRig-Approval-Key")] = None,
@@ -109,6 +122,12 @@ def _director_store() -> DirectorDraftStore:
         "STORYRIG_DIRECTOR_DB", ".storyrig/director.sqlite3"
     )
     return DirectorDraftStore(database_path)
+
+def _dialogue_store() -> DialogueTrackStore:
+    database_path = os.environ.get(
+        "STORYRIG_DIRECTOR_DB", ".storyrig/director.sqlite3"
+    )
+    return DialogueTrackStore(database_path)
 
 
 def _director_record_payload(record: StoredDirectorDraft) -> dict[str, object]:
@@ -732,6 +751,66 @@ def restore_director_project_timeline(
 ) -> dict[str, object]:
     try:
         return _director_store().restore_timeline(
+            story_id,
+            source_version=request.source_version,
+            expected_version=request.expected_version,
+            actor=request.restored_by,
+        )
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DirectorDraftConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except DirectorStoreError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/director/projects/{story_id}/dialogue", tags=["director", "dialogue"])
+def get_director_project_dialogue(story_id: str) -> dict[str, object]:
+    try:
+        return _dialogue_store().get(story_id)
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.put("/director/projects/{story_id}/dialogue", tags=["director", "dialogue"])
+def save_director_project_dialogue(
+    story_id: str, request: DialogueTrackUpdateRequest
+) -> dict[str, object]:
+    try:
+        return _dialogue_store().save(
+            story_id,
+            request.track,
+            expected_version=request.expected_version,
+            actor=request.updated_by,
+        )
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DirectorDraftConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except DirectorStoreError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get(
+    "/director/projects/{story_id}/dialogue/revisions",
+    tags=["director", "dialogue"],
+)
+def get_director_project_dialogue_revisions(story_id: str) -> dict[str, object]:
+    try:
+        return {"revisions": _dialogue_store().revisions(story_id)}
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post(
+    "/director/projects/{story_id}/dialogue/restore",
+    tags=["director", "dialogue"],
+)
+def restore_director_project_dialogue(
+    story_id: str, request: DialogueTrackRestoreRequest
+) -> dict[str, object]:
+    try:
+        return _dialogue_store().restore(
             story_id,
             source_version=request.source_version,
             expected_version=request.expected_version,
