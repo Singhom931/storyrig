@@ -13,7 +13,7 @@ Last updated: 2026-12-25
 - PR #2 is open and intentionally unmerged: https://github.com/Singhom931/storyrig/pull/2
 - Character rig, animation, timeline, multi-character scene composition, SVG sequence rendering, world schemas, raster asset import, and weighted IK constraints with pole vectors are implemented on the feature branch.
 - The asset API supports multipart upload, list/search, metadata retrieval, thumbnail serving, and original-file download. Scene schemas accept asset references for characters, outfits, materials, props, and image environment shapes; scene APIs validate all referenced IDs against the registry.
-- Cancellation, restart-recovery, and artifact-retention code is implemented. Cancellation/recovery passed Actions run #143 (51751383873); the retention/concurrent-download tests are being verified on the latest branch head.
+- Cancellation, restart-recovery, artifact retention, and periodic cleanup are implemented. The latest verified pre-sweeper head passed Actions run #150 (51751905104); periodic sweeper changes are awaiting CI.
 
 ## Completed on the current branch
 - Typed character, scene, and world models with cross-reference and quest-cycle validation.
@@ -47,12 +47,12 @@ Last updated: 2026-12-25
 - Completed ZIP/MP4 artifacts expire after seven days by default. Configure `STORYRIG_RENDER_RETENTION_SECONDS`; set it to `0` to disable retention cleanup.
 - Expired artifacts are swept during startup and before new render submissions. Cleanup removes the artifact before deleting its completed job record, and skips paths outside the configured output root.
 - Downloads are reference-counted under a shared in-process lock. Cleanup cannot remove an artifact while one or more downloads are active; the protection supports concurrent downloads within the documented single-process worker model.
-- Retention cleanup is opportunistic (startup/submission), not yet a periodic timer; an idle service may keep expired files until its next startup or submission.
+- A lifespan-managed periodic retention sweeper runs every hour by default using `STORYRIG_RENDER_CLEANUP_INTERVAL_SECONDS`; set it to `0` to disable periodic sweeps. Cleanup runs off the event loop, logs failures, and is cancelled cleanly during application shutdown.
 
 ## Next tasks
-1. Add a periodic retention sweep so expired artifacts are removed even when a deployment remains idle.
-2. Add an optional integration test against a real FFmpeg binary in CI when the encoder is available.
-3. Start the autonomous director: story brief parsing, scene decomposition, provider-agnostic structured generation, and explicit human approval before committing generated scene plans.
+1. Add an optional integration test against a real FFmpeg binary in CI when the encoder is available.
+2. Start the autonomous director: story brief parsing, scene decomposition, provider-agnostic structured generation, and explicit human approval before committing generated scene plans.
+3. Add a durable multi-process queue/worker option for deployments that need more than one application process.
 
 ## Engineering rules
 - Read the current repository before changing files.
