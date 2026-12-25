@@ -40,13 +40,15 @@ from storyrig.core.director_store import (
     DirectorStoreError,
     StoredDirectorDraft,
 )
-from storyrig.core.models import ScenePlan
+from storyrig.core.models import CharacterDefinition, ScenePlan, Vec2
+from storyrig.core.rig import build_default_rig
 from storyrig.core.validation import validate_scene, validate_world
 from storyrig.core.world import WorldDefinition
 from storyrig.render.archive import export_scene_zip
 from storyrig.render.raster import rasterize_svg
 from storyrig.render.scene_svg import (
     SceneFrameRequest,
+    ScenePreviewCharacter,
     ScenePreviewRequest,
     SceneRenderRequest,
     render_scene_frame,
@@ -352,6 +354,39 @@ def validate_scene_plan(plan: ScenePlan) -> dict[str, object]:
     if errors:
         raise HTTPException(status_code=422, detail={"errors": errors})
     return {"valid": True, "scene_id": plan.id, "approval_status": plan.approval_status}
+
+
+@router.get("/studio/scenes/starter", tags=["studio"])
+def get_studio_scene_starter() -> dict[str, object]:
+    """Return a valid two-character scene payload to start visual composition."""
+    characters = [
+        ScenePreviewCharacter(
+            definition=CharacterDefinition(id="hero", name="Hero"),
+            rig=build_default_rig("hero"),
+            position=Vec2(x=420, y=560),
+            z_index=10,
+        ),
+        ScenePreviewCharacter(
+            definition=CharacterDefinition(
+                id="companion",
+                name="Companion",
+                skin_color="#C98F6B",
+                outline_color="#20242B",
+            ),
+            rig=build_default_rig("companion"),
+            position=Vec2(x=820, y=560),
+            z_index=10,
+        ),
+    ]
+    scene = ScenePreviewRequest(
+        id="studio_scene",
+        title="A new story scene",
+        width=1280,
+        height=720,
+        ground_y=620,
+        characters=characters,
+    )
+    return {"scene": scene.model_dump(mode="json")}
 
 
 @router.post("/director/projects", tags=["director"], status_code=201)
