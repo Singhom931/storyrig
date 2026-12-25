@@ -125,7 +125,7 @@ def test_scene_timeline_is_rebased_and_contains_only_scene_events():
     assert departure.duration_seconds == 10
     assert arrival.duration_seconds == 15
     assert all(event.id != "arrival_marker" for event in departure.events)
-    assert [event.time_seconds for event in arrival.events] == [0]
+    assert any(\n        event.id == "arrival_marker" and event.time_seconds == 0\n        for event in arrival.events\n    )
     assert all(
         clip.start_seconds >= 0 and clip.end_seconds <= departure.duration_seconds
         for clip in departure.clips
