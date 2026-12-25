@@ -55,6 +55,12 @@ Example production job body:
 
 Store audio files under the configured audio root. This milestone provides local-file mixing; dialogue authoring, TTS generation, per-scene audio editing in Studio, and ducking/side-chain controls remain future work.
 
+### Dialogue and text-to-speech foundation
+
+The dialogue domain now defines timed speaker-attributed cues, optional voice IDs, and safe relative audio-asset references. A provider-neutral speech synthesis request and `SpeechSynthesisProvider` protocol define the adapter boundary for local or hosted TTS engines. The contract is deliberately vendor-independent and does not add a network dependency or require credentials.
+
+This is the domain/API foundation only: persistence and editing endpoints, provider implementations, audio generation, preview, and final-render integration remain future work.
+
 ## Scene rendering API
 
 - `POST /api/v1/scenes/preview` renders a static scene to SVG.
