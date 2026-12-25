@@ -259,3 +259,16 @@ def test_studio_multi_clip_lanes_support_keyframe_editing():
     assert "function deleteMultiClipKeyframe()" in html
     assert "captureTimelineEdit();let track=clip.clip.tracks.find" in html
     assert "track.keyframes.sort((a,b)=>a.time_seconds-b.time_seconds)" in html
+
+def test_studio_multi_clip_editor_supports_source_aware_trimming():
+    html = studio_page().body.decode()
+    assert 'id="timelineMultiClipTrimStart"' in html
+    assert 'id="timelineMultiClipTrimEnd"' in html
+    assert 'id="timelineMultiClipTrimApply"' in html
+    assert "function applyMultiClipTrim()" in html
+    assert "interpolateTimelineValue(frames,trimStart)" in html
+    assert "interpolateTimelineValue(frames,sourceDuration-trimEnd)" in html
+    assert "frame.time_seconds-trimStart" in html
+    assert "clip.clip.duration_seconds=newDuration" in html
+    assert "This trim would invalidate an existing crossfade." in html
+    assert "$('timelineMultiClipTrimApply').onclick=applyMultiClipTrim" in html
