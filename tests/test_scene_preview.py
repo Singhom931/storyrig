@@ -114,3 +114,105 @@ def test_scene_preview_api_rejects_duplicate_character_ids():
     )
 
     assert response.status_code == 422
+
+from storyrig.animation.clips import AnimationTrack, MotionClip, MotionKeyframe
+from storyrig.animation.timeline import AnimationTimeline, TimelineClip, TimelineEvent
+from storyrig.render.scene_svg import SceneFrameRequest, render_scene_frame
+
+
+def test_timeline_channels_drive_only_the_target_scene_character():
+    timeline = AnimationTimeline(
+        id="actor_timeline",
+        duration_seconds=1,
+        clips=[
+            TimelineClip(
+                id="hero_pose",
+                clip=MotionClip(
+                    id="hero_motion",
+                    duration_seconds=1,
+                    tracks=[
+                        AnimationTrack(
+                            channel="actor.hero.joint.upper_arm_l",
+                            keyframes=[
+                                MotionKeyframe(time_seconds=0, value=0),
+                                MotionKeyframe(time_seconds=1, value=60),
+                            ],
+                        ),
+                        AnimationTrack(
+                            channel="actor.hero.root.x",
+                            keyframes=[
+                                MotionKeyframe(time_seconds=0, value=0),
+                                MotionKeyframe(time_seconds=1, value=20),
+                            ],
+                        ),
+                    ],
+                ),
+                start_seconds=0,
+            )
+        ],
+        events=[TimelineEvent(id="cue", time_seconds=0.5, name="gesture")],
+    )
+    request = SceneFrameRequest(
+        scene=ScenePreviewRequest(
+            id="animated",
+            title="Animated scene",
+            characters=[make_character("hero"), make_character("vendor", x=400)],
+        ),
+        timeline=timeline,
+        time_seconds=0.5,
+        previous_time_seconds=0,
+    )
+
+    frame = render_scene_frame(request)
+
+    assert frame["channels_by_character"]["hero"] == {
+        "joint.upper_arm_l": 30,
+        "root.x": 10,
+    }
+    assert frame["channels_by_character"]["vendor"] == {}
+    assert frame["events"][0]["name"] == "gesture"
+    assert ET.fromstring(frame["svg"]).tag == f"{SVG}svg"
+
+
+def test_scene_frame_api_samples_timeline_and_returns_svg():
+    character = make_character("hero").model_dump(mode="json")
+    response = client.post(
+        "/api/v1/scenes/frame",
+        json={
+            "scene": {
+                "id": "animated_api",
+                "title": "Animated API",
+                "characters": [character],
+            },
+            "timeline": {
+                "id": "api_timeline",
+                "duration_seconds": 1,
+                "clips": [
+                    {
+                        "id": "arm",
+                        "clip": {
+                            "id": "arm_motion",
+                            "duration_seconds": 1,
+                            "tracks": [
+                                {
+                                    "channel": "actor.hero.joint.upper_arm_l",
+                                    "keyframes": [
+                                        {"time_seconds": 0, "value": 0},
+                                        {"time_seconds": 1, "value": 90},
+                                    ],
+                                }
+                            ],
+                        },
+                        "start_seconds": 0,
+                    }
+                ],
+            },
+            "time_seconds": 0.5,
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["channels_by_character"]["hero"] == {
+        "joint.upper_arm_l": 45
+    }
+    assert ET.fromstring(response.json()["svg"]).tag == f"{SVG}svg"

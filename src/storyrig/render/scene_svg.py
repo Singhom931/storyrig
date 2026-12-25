@@ -1,13 +1,16 @@
 from __future__ import annotations
 
 from html import escape
+from typing import Annotated
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from storyrig.animation.timeline import AnimationTimeline, sample_timeline
 from storyrig.core.models import CharacterDefinition, Vec2
 from storyrig.core.outfits import MaterialDefinition, OutfitDefinition
 from storyrig.core.props import GripPose, PropAttachment, PropDefinition
 from storyrig.core.rig import CharacterRig, RigPose
+from storyrig.animation.clips import rig_pose_from_channels
 from storyrig.render.rig_svg import render_rig_svg
 
 
@@ -63,6 +66,15 @@ class ScenePreviewRequest(BaseModel):
         return self
 
 
+class SceneFrameRequest(BaseModel):
+    """A scene and timeline sampled together to produce one animation frame."""
+
+    scene: ScenePreviewRequest
+    timeline: AnimationTimeline
+    time_seconds: Annotated[float, Field(ge=0)]
+    previous_time_seconds: Annotated[float, Field(ge=-1)] = -1
+
+
 def render_scene_svg(request: ScenePreviewRequest) -> str:
     """Compose independently rendered character rigs into one scene SVG."""
     elements = [
@@ -108,3 +120,58 @@ def render_scene_svg(request: ScenePreviewRequest) -> str:
         f'{"".join(elements)}'
         '</g></svg>'
     )
+
+
+def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
+    """Sample a timeline, apply actor-scoped channels, and render one SVG frame.
+
+    Channels such as actor.hero.joint.upper_arm_l and actor.hero.root.x
+    target one character. Unscoped joint.* and root.* channels are shared
+    across every character for simple single-actor timelines.
+    """
+    sampled = sample_timeline(
+        request.timeline,
+        request.time_seconds,
+        request.previous_time_seconds,
+    )
+    channels = sampled["channels"]
+    assert isinstance(channels, dict)
+    shared = {
+        key: value
+        for key, value in channels.items()
+        if key in {"root.x", "root.y"} or key.startswith("joint.")
+    }
+    applied: dict[str, dict[str, float]] = {}
+    characters: list[ScenePreviewCharacter] = []
+
+    for character in request.scene.characters:
+        prefix = f"actor.{character.definition.id}."
+        actor_channels = {
+            key.removeprefix(prefix): value
+            for key, value in channels.items()
+            if key.startswith(prefix)
+        }
+        merged_channels = {**shared, **actor_channels}
+        mapped_pose = rig_pose_from_channels(merged_channels)
+        pose = RigPose(
+            root_position=Vec2(
+                x=character.pose.root_position.x + mapped_pose.root_position.x,
+                y=character.pose.root_position.y + mapped_pose.root_position.y,
+            ),
+            angle_overrides={
+                **character.pose.angle_overrides,
+                **mapped_pose.angle_overrides,
+            },
+        )
+        characters.append(character.model_copy(update={"pose": pose}))
+        applied[character.definition.id] = merged_channels
+
+    frame_scene = request.scene.model_copy(update={"characters": characters})
+    return {
+        "scene_id": request.scene.id,
+        "timeline_id": request.timeline.id,
+        "time_seconds": request.time_seconds,
+        "channels_by_character": applied,
+        "events": sampled["events"],
+        "svg": render_scene_svg(frame_scene),
+    }

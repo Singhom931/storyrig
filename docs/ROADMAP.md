@@ -29,6 +29,8 @@
 - [x] Timestamped structured timeline events and timeline sampling API
 - [x] Multi-character SVG scene composition with backgrounds and optional ground plane
 - [x] Scene preview API with validated character, rig, outfit, and prop inputs
+- [x] Timeline-to-scene pose application with actor-scoped channels
+- [x] Single-frame SVG rendering endpoint driven by a global animation timeline
 
 ## M2 — World and asset pipeline
 - [ ] World, region, location, interior, NPC, quest, and interactable schemas

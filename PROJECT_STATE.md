@@ -11,9 +11,8 @@ Last updated: 2026-12-25
 - M0 foundation is merged.
 - PR #1 fixed the initial Ruff lint failure and added SVG XML/input validation; CI passed.
 - PR #2 is open on feat/character-rig-system and remains intentionally unmerged.
-- Scene preview is implemented: multiple rigged characters can be positioned and layered in a shared SVG scene, with a background and optional ground line.
-- Actions run 51722960802 failed on commit e85785b4538ad76827e76a742a7b75097e31aed7: Ruff passed; pytest had one assertion failure because the test counted character limb lines along with the ground line. This is a test-selector issue, not a renderer failure; a targeted marker and corrected assertion are now pushed for re-verification.
-- Last fully green run before scene preview: 51721267086 on commit 600171b127383a0e33e3c02224da6ec30523ece6.
+- Multi-character scene preview is implemented and the corrected scene-preview suite passed in Actions run 51723161696 on commit e12b1e97d6a5892c8c0a83283d06f53f5748b8c3.
+- Timeline-to-scene frame rendering is now implemented and pushed; its new Actions run must pass before treating it as verified.
 
 ## Completed on the current branch
 - Typed character and scene models.
@@ -29,11 +28,12 @@ Last updated: 2026-12-25
 - Global timeline clip placement with playback speed, crossfades, structured timestamped events, and a sampling API.
 - Multi-character SVG scene composition with validated per-character rigs, outfits, props, positions, and z-order.
 - Scene preview API at POST /api/v1/scenes/preview.
+- Scene frame rendering from timeline samples at POST /api/v1/scenes/frame, with actor-scoped animation channels and timeline events.
 
 ## Next tasks
-1. Connect timeline samples directly to scene character poses for frame rendering.
-2. Add scene layers, parallax backgrounds, and reusable environment primitives.
-3. Add IK-aware animation blending and pole-vector controls.
+1. Add reusable environment layers and parallax backgrounds to scene rendering.
+2. Add IK-aware animation blending and pole-vector controls.
+3. Add deterministic multi-frame render orchestration and output metadata.
 4. Begin world and asset pipeline schemas.
 
 ## Engineering rules
