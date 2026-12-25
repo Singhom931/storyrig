@@ -50,8 +50,9 @@ def export_scene_video(
         with tempfile.TemporaryDirectory(prefix="storyrig-video-") as working:
             workdir = Path(working)
             total_frames = len(sequence["frames"])
+            total_units = total_frames + 1
             if progress_callback is not None:
-                progress_callback(0, total_frames)
+                progress_callback(0, total_units)
             for frame in sequence["frames"]:
                 index = int(frame["index"])
                 svg = _resolve_asset_urls(str(frame["svg"]), Path(asset_root))
@@ -65,7 +66,7 @@ def export_scene_video(
                     rendered.path.read_bytes()
                 )
                 if progress_callback is not None:
-                    progress_callback(index + 1, total_frames)
+                    progress_callback(index + 1, total_units)
 
             command = [
                 str(executable),
@@ -105,6 +106,8 @@ def export_scene_video(
                     timeout=timeout_seconds,
                     cwd=workdir,
                 )
+                if progress_callback is not None:
+                    progress_callback(total_units, total_units)
             except subprocess.TimeoutExpired as exc:
                 raise RuntimeError(
                     f"FFmpeg video export exceeded {timeout_seconds} seconds."
