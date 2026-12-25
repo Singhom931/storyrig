@@ -393,3 +393,49 @@ def test_store_rejects_timeline_edits_after_project_approval(tmp_path):
             expected_version=0,
             actor="studio",
         )
+
+
+def test_project_package_round_trip_preserves_timeline_and_branch_copies_it(tmp_path):
+    from storyrig.animation.timeline import AnimationTimeline, TimelineEvent
+
+    source = DirectorDraftStore(tmp_path / "source.sqlite3")
+    source.create(make_brief(), make_draft())
+    timeline = AnimationTimeline(
+        id="story_timeline",
+        duration_seconds=4,
+        events=[TimelineEvent(id="cue", time_seconds=2, name="dialogue.start")],
+    )
+    source.save_timeline("lantern", timeline, expected_version=0, actor="studio")
+
+    package = source.export_package("lantern")
+    destination = DirectorDraftStore(tmp_path / "destination.sqlite3")
+    imported = destination.import_package(
+        package, actor="importer", new_story_id="lantern-copy"
+    )
+    assert imported.story_id == "lantern-copy"
+    imported_timeline = destination.get_timeline("lantern-copy")
+    assert imported_timeline["version"] == 1
+    assert imported_timeline["timeline"]["events"][0]["name"] == "dialogue.start"
+
+    branch = source.branch(
+        "lantern", new_story_id="lantern-branch", source_version=None, actor="editor"
+    )
+    assert branch.story_id == "lantern-branch"
+    assert source.get_timeline("lantern-branch") == source.get_timeline("lantern")
+
+
+def test_historical_project_branch_does_not_copy_current_timeline(tmp_path):
+    from storyrig.animation.timeline import AnimationTimeline
+
+    store = DirectorDraftStore(tmp_path / "director.sqlite3")
+    store.create(make_brief(), make_draft())
+    store.save_timeline(
+        "lantern", AnimationTimeline(id="current", duration_seconds=1),
+        expected_version=0, actor="studio",
+    )
+    store.branch(
+        "lantern", new_story_id="lantern-old", source_version=1, actor="editor"
+    )
+    assert store.get_timeline("lantern-old") == {
+        "timeline": None, "version": 0, "updated_at": None
+    }
