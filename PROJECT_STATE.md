@@ -11,9 +11,9 @@ Last updated: 2026-12-25
 - M0 foundation is merged.
 - PR #1 fixed the initial Ruff lint failure and added SVG XML/input validation; CI passed.
 - PR #2 is open on feat/character-rig-system.
-- Animation clips and their API passed Actions run 51718806638 on commit 628008f79c02e36fc0c890a59f206d1219c42bc3.
+- Latest observed Actions run 51719026897 passed on c04f82fefa75f3e2411d1efa0aed2c7a8aba914e.
 - Prop definitions, grip-pose metadata, and socket-relative attachment transforms are implemented.
-- Actions run 51718954021 passed Ruff and pytest on the prop attachment test commit f330150d03a5fd26e8deabc4fbdf06bdf2547725. Subsequent changes only update project documentation.
+- SVG previews now render socket-attached prop geometry and grip-driven finger strokes (lightweight preview articulation).
 
 ## Completed on the current branch
 - Typed character and scene models.
@@ -24,14 +24,15 @@ Last updated: 2026-12-25
 - Animation-channel to rig-pose mapping.
 - FastAPI endpoint for sampling a motion clip.
 - Prop definitions, grip-pose metadata, and deterministic prop transforms relative to named rig sockets.
-- Tests for rig hierarchy, SVG output, clip interpolation, blending, animation API, and prop attachment.
+- SVG rendering of attached prop geometry and grip-driven finger strokes.
+- Tests for rig hierarchy, SVG output, clip interpolation, blending, animation API, prop attachment, prop rendering, and hand grip previews.
 
 ## Next tasks
-1. Render prop geometry in SVG previews and connect grip data to hand articulation.
-2. Add outfit/material layers separate from character identity.
-3. Add inverse-kinematics constraints for elbows and knees.
-4. Add timeline events, transitions, and clip composition.
-5. Add a scene preview endpoint and studio integration contract.
+1. Add outfit/material layers separate from character identity.
+2. Add inverse-kinematics constraints for elbows and knees.
+3. Add timeline events, transitions, and clip composition.
+4. Add a scene preview endpoint and studio integration contract.
+5. Expand finger geometry into explicit rig segments and add prop-specific shapes.
 
 ## Engineering rules
 - Read the current repository before changing files.
