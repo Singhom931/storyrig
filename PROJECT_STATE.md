@@ -11,9 +11,10 @@ Last updated: 2026-12-25
 - M0 foundation is merged.
 - PR #1 fixed the initial Ruff lint failure and added SVG XML/input validation; CI passed.
 - PR #2 is open on feat/character-rig-system and remains intentionally unmerged.
-- Multi-character scene preview is implemented and the corrected scene-preview suite passed in Actions run 51723161696 on commit e12b1e97d6a5892c8c0a83283d06f53f5748b8c3.
-- Timeline-to-scene frame rendering is implemented at POST /api/v1/scenes/frame. Actor-scoped channels use actor.<character_id>.root.x, actor.<character_id>.root.y, and actor.<character_id>.joint.<segment_id>; unscoped root/joint channels remain shared for simple scenes.
-- Actions run 51723453525 passed Ruff and pytest on commit a712e9683b72fbe0da278c723b75b2e37467e8b1.
+- Multi-character scene preview is implemented and the corrected scene-preview suite passed in Actions run 51723161696.
+- Timeline-to-scene frame rendering is implemented at POST /api/v1/scenes/frame, including actor-scoped animation channels and timeline events.
+- Environment primitives and depth-sorted parallax layers are implemented in the scene renderer. The camera can be set with scene.camera_x or animated through the camera.x timeline channel.
+- Actions run 51723538606 passed Ruff and pytest on commit 869dfb9e2112aa3801f8bdd704112e474960ad44.
 
 ## Completed on the current branch
 - Typed character and scene models.
@@ -25,17 +26,20 @@ Last updated: 2026-12-25
 - Prop definitions, grip-pose metadata, socket-relative transforms, and SVG rendering.
 - Reusable material definitions and outfit-to-rig material assignments.
 - Deterministic two-bone inverse kinematics with reachable-range clamping and mirrored bend direction.
-- IK-to-rig-pose integration for any direct parent-child segment pair, enabling elbow and knee targeting.
+- IK-to-rig-pose integration for parent-child limb chains, enabling elbow and knee targeting.
 - Global timeline clip placement with playback speed, crossfades, structured timestamped events, and a sampling API.
-- Multi-character SVG scene composition with validated per-character rigs, outfits, props, positions, and z-order.
+- Multi-character SVG scene composition with validated character, rig, outfit, props, positions, and z-order.
 - Scene preview API at POST /api/v1/scenes/preview.
-- Scene frame rendering from timeline samples at POST /api/v1/scenes/frame, with actor-scoped animation channels and timeline events.
+- Scene frame rendering from timeline samples at POST /api/v1/scenes/frame.
+- Reusable environment shape primitives (rectangles, circles, ellipses, lines, polygons).
+- Environment layers with opacity, z-order, and parallax factors.
+- Camera movement through the scene camera_x field and animated camera.x timeline channel.
 
 ## Next tasks
-1. Add reusable environment layers and parallax backgrounds to scene rendering.
-2. Add IK-aware animation blending and pole-vector controls.
-3. Add deterministic multi-frame render orchestration and output metadata.
-4. Begin world and asset pipeline schemas.
+1. Add IK-aware animation blending and pole-vector controls.
+2. Add deterministic multi-frame render orchestration and output metadata.
+3. Begin world and asset pipeline schemas.
+4. Add asset importer with thumbnails, tags, hashes, provenance, and license records.
 
 ## Engineering rules
 - Read the current repository before changing files.

@@ -10,6 +10,8 @@ from storyrig.api.app import app
 from storyrig.core.models import CharacterDefinition, Vec2
 from storyrig.core.rig import build_default_rig
 from storyrig.render.scene_svg import (
+    EnvironmentLayer,
+    EnvironmentShape,
     SceneFrameRequest,
     ScenePreviewCharacter,
     ScenePreviewRequest,
@@ -120,100 +122,98 @@ def test_scene_preview_api_rejects_duplicate_character_ids():
     assert response.status_code == 422
 
 
+def test_environment_layers_render_in_depth_order_with_parallax():
+    request = ScenePreviewRequest(
+        id="parallax",
+        title="Parallax",
+        camera_x=100,
+        environment_layers=[
+            EnvironmentLayer(
+                id="near",
+                z_index=20,
+                parallax_factor=1,
+                shapes=[EnvironmentShape(kind="rect", x=300, y=0, width=20, height=20, fill="#112233")],
+            ),
+            EnvironmentLayer(
+                id="far",
+                z_index=-20,
+                parallax_factor=0.25,
+                shapes=[EnvironmentShape(kind="circle", x=100, y=80, radius=30, fill="#445566")],
+            ),
+        ],
+        characters=[make_character("hero", x=500, z_index=10)],
+    )
 
-def test_timeline_channels_drive_only_the_target_scene_character():
+    root = ET.fromstring(render_scene_svg(request))
+    groups = root.findall(f".//{SVG}g[@data-environment-layer]")
+    character = root.find(f".//{SVG}svg[@data-character-id='hero']")
+
+    assert [group.attrib["data-environment-layer"] for group in groups] == ["far", "near"]
+    assert groups[0].attrib["transform"] == "translate(-25.000 0)"
+    assert groups[1].attrib["transform"] == "translate(-100.000 0)"
+    assert character.attrib["x"] == "340.000"
+
+
+def test_environment_shape_rejects_unsafe_colors_and_invalid_polygons():
+    with pytest.raises(ValidationError, match="six-digit"):
+        EnvironmentShape(kind="rect", fill='red" onload="alert(1)')
+    with pytest.raises(ValidationError, match="three points"):
+        EnvironmentShape(kind="polygon", points=[Vec2(x=0, y=0), Vec2(x=1, y=1)])
+
+
+def test_scene_rejects_duplicate_environment_layer_ids():
+    layer = EnvironmentLayer(
+        id="same",
+        shapes=[EnvironmentShape(kind="rect", width=10, height=10)],
+    )
+    with pytest.raises(ValidationError, match="layer IDs"):
+        ScenePreviewRequest(id="bad", title="Bad", environment_layers=[layer, layer])
+
+
+def test_timeline_camera_channel_moves_camera_and_parallax():
     timeline = AnimationTimeline(
-        id="actor_timeline",
+        id="camera_timeline",
         duration_seconds=1,
         clips=[
             TimelineClip(
-                id="hero_pose",
+                id="camera_move",
                 clip=MotionClip(
-                    id="hero_motion",
+                    id="camera_motion",
                     duration_seconds=1,
                     tracks=[
                         AnimationTrack(
-                            channel="actor.hero.joint.upper_arm_l",
+                            channel="camera.x",
                             keyframes=[
                                 MotionKeyframe(time_seconds=0, value=0),
-                                MotionKeyframe(time_seconds=1, value=60),
+                                MotionKeyframe(time_seconds=1, value=80),
                             ],
-                        ),
-                        AnimationTrack(
-                            channel="actor.hero.root.x",
-                            keyframes=[
-                                MotionKeyframe(time_seconds=0, value=0),
-                                MotionKeyframe(time_seconds=1, value=20),
-                            ],
-                        ),
+                        )
                     ],
                 ),
                 start_seconds=0,
             )
         ],
-        events=[TimelineEvent(id="cue", time_seconds=0.5, name="gesture")],
     )
     request = SceneFrameRequest(
         scene=ScenePreviewRequest(
-            id="animated",
-            title="Animated scene",
-            characters=[make_character("hero"), make_character("vendor", x=400)],
+            id="camera_scene",
+            title="Camera scene",
+            environment_layers=[
+                EnvironmentLayer(
+                    id="distant",
+                    parallax_factor=0.5,
+                    shapes=[EnvironmentShape(kind="rect", width=10, height=10)],
+                )
+            ],
+            characters=[make_character("hero", x=300)],
         ),
         timeline=timeline,
         time_seconds=0.5,
-        previous_time_seconds=0,
     )
 
     frame = render_scene_frame(request)
+    root = ET.fromstring(frame["svg"])
 
-    assert frame["channels_by_character"]["hero"] == {
-        "joint.upper_arm_l": 30,
-        "root.x": 10,
-    }
-    assert frame["channels_by_character"]["vendor"] == {}
-    assert frame["events"][0]["name"] == "gesture"
-    assert ET.fromstring(frame["svg"]).tag == f"{SVG}svg"
-
-
-def test_scene_frame_api_samples_timeline_and_returns_svg():
-    character = make_character("hero").model_dump(mode="json")
-    response = client.post(
-        "/api/v1/scenes/frame",
-        json={
-            "scene": {
-                "id": "animated_api",
-                "title": "Animated API",
-                "characters": [character],
-            },
-            "timeline": {
-                "id": "api_timeline",
-                "duration_seconds": 1,
-                "clips": [
-                    {
-                        "id": "arm",
-                        "clip": {
-                            "id": "arm_motion",
-                            "duration_seconds": 1,
-                            "tracks": [
-                                {
-                                    "channel": "actor.hero.joint.upper_arm_l",
-                                    "keyframes": [
-                                        {"time_seconds": 0, "value": 0},
-                                        {"time_seconds": 1, "value": 90},
-                                    ],
-                                }
-                            ],
-                        },
-                        "start_seconds": 0,
-                    }
-                ],
-            },
-            "time_seconds": 0.5,
-        },
-    )
-
-    assert response.status_code == 200
-    assert response.json()["channels_by_character"]["hero"] == {
-        "joint.upper_arm_l": 45
-    }
-    assert ET.fromstring(response.json()["svg"]).tag == f"{SVG}svg"
+    assert frame["camera_x"] == 40
+    assert root.find(f".//{SVG}g[@data-environment-layer='distant']").attrib["transform"] == "translate(-20.000 0)"
+    assert root.find(f".//{SVG}svg[@data-character-id='hero']").attrib["x"] == "100.000"

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from html import escape
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -12,6 +12,58 @@ from storyrig.core.outfits import MaterialDefinition, OutfitDefinition
 from storyrig.core.props import GripPose, PropAttachment, PropDefinition
 from storyrig.core.rig import CharacterRig, RigPose
 from storyrig.render.rig_svg import render_rig_svg
+
+
+class EnvironmentShape(BaseModel):
+    """A safe, renderer-owned SVG primitive (never arbitrary SVG markup)."""
+
+    kind: Literal["rect", "circle", "ellipse", "line", "polygon"]
+    x: float = 0
+    y: float = 0
+    width: Annotated[float, Field(ge=0)] = 0
+    height: Annotated[float, Field(ge=0)] = 0
+    radius: Annotated[float, Field(ge=0)] = 0
+    radius_x: Annotated[float, Field(ge=0)] = 0
+    radius_y: Annotated[float, Field(ge=0)] = 0
+    points: list[Vec2] = Field(default_factory=list)
+    fill: str = "none"
+    stroke: str = "none"
+    stroke_width: Annotated[float, Field(ge=0, le=100)] = 0
+
+    @field_validator("fill", "stroke")
+    @classmethod
+    def validate_paint(cls, value: str) -> str:
+        if value == "none":
+            return value
+        if len(value) != 7 or not value.startswith("#"):
+            raise ValueError("Environment paint must be 'none' or a six-digit hex color")
+        try:
+            int(value[1:], 16)
+        except ValueError as exc:
+            raise ValueError("Environment paint must be 'none' or a six-digit hex color") from exc
+        return value.upper()
+
+    @model_validator(mode="after")
+    def validate_geometry(self) -> EnvironmentShape:
+        if self.kind == "circle" and self.radius <= 0:
+            raise ValueError("Circle radius must be greater than zero")
+        if self.kind == "ellipse" and (self.radius_x <= 0 or self.radius_y <= 0):
+            raise ValueError("Ellipse radii must be greater than zero")
+        if self.kind == "polygon" and len(self.points) < 3:
+            raise ValueError("Polygon requires at least three points")
+        if self.kind == "line" and self.stroke == "none":
+            raise ValueError("Line requires a visible stroke")
+        return self
+
+
+class EnvironmentLayer(BaseModel):
+    """Reusable depth layer; parallax_factor 0 is screen-fixed, 1 tracks camera."""
+
+    id: str = Field(min_length=1, pattern=r"^[a-zA-Z0-9_-]+$")
+    z_index: int = 0
+    parallax_factor: Annotated[float, Field(ge=0, le=2)] = 1
+    opacity: Annotated[float, Field(ge=0, le=1)] = 1
+    shapes: list[EnvironmentShape] = Field(min_length=1)
 
 
 class ScenePreviewCharacter(BaseModel):
@@ -45,6 +97,8 @@ class ScenePreviewRequest(BaseModel):
     background_color: str = "#DCE8F2"
     ground_y: float | None = None
     ground_color: str = "#53616D"
+    camera_x: float = 0
+    environment_layers: list[EnvironmentLayer] = Field(default_factory=list)
     characters: list[ScenePreviewCharacter] = Field(default_factory=list)
 
     @field_validator("background_color", "ground_color")
@@ -59,10 +113,13 @@ class ScenePreviewRequest(BaseModel):
         return value.upper()
 
     @model_validator(mode="after")
-    def validate_unique_characters(self) -> ScenePreviewRequest:
+    def validate_scene_contents(self) -> ScenePreviewRequest:
         ids = [item.definition.id for item in self.characters]
         if len(ids) != len(set(ids)):
             raise ValueError("Scene character IDs must be unique")
+        layer_ids = [item.id for item in self.environment_layers]
+        if len(layer_ids) != len(set(layer_ids)):
+            raise ValueError("Environment layer IDs must be unique")
         return self
 
 
@@ -75,20 +132,59 @@ class SceneFrameRequest(BaseModel):
     previous_time_seconds: Annotated[float, Field(ge=-1)] = -1
 
 
+def _render_environment_shape(shape: EnvironmentShape) -> str:
+    common = (
+        f'fill="{escape(shape.fill, quote=True)}" '
+        f'stroke="{escape(shape.stroke, quote=True)}" '
+        f'stroke-width="{shape.stroke_width:.3f}"'
+    )
+    if shape.kind == "rect":
+        return (
+            f'<rect x="{shape.x:.3f}" y="{shape.y:.3f}" '
+            f'width="{shape.width:.3f}" height="{shape.height:.3f}" {common}/>'
+        )
+    if shape.kind == "circle":
+        return f'<circle cx="{shape.x:.3f}" cy="{shape.y:.3f}" r="{shape.radius:.3f}" {common}/>'
+    if shape.kind == "ellipse":
+        return (
+            f'<ellipse cx="{shape.x:.3f}" cy="{shape.y:.3f}" '
+            f'rx="{shape.radius_x:.3f}" ry="{shape.radius_y:.3f}" {common}/>'
+        )
+    if shape.kind == "line":
+        return (
+            f'<line x1="{shape.x:.3f}" y1="{shape.y:.3f}" '
+            f'x2="{shape.width:.3f}" y2="{shape.height:.3f}" {common}/>'
+        )
+    points = " ".join(f"{point.x:.3f},{point.y:.3f}" for point in shape.points)
+    return f'<polygon points="{points}" {common}/>'
+
+
 def render_scene_svg(request: ScenePreviewRequest) -> str:
-    """Compose independently rendered character rigs into one scene SVG."""
+    """Compose environment depth layers and character rigs into one SVG scene."""
     elements = [
         f'<rect width="{request.width}" height="{request.height}" '
         f'fill="{request.background_color}"/>'
     ]
-    if request.ground_y is not None:
-        elements.append(
-            f'<line data-ground="true" x1="0" y1="{request.ground_y:.3f}" '
-            f'x2="{request.width}" y2="{request.ground_y:.3f}" '
-            f'stroke="{request.ground_color}" stroke-width="3"/>'
+    drawables: list[tuple[int, int, str]] = []
+    for layer in request.environment_layers:
+        shapes = "".join(_render_environment_shape(shape) for shape in layer.shapes)
+        group = (
+            f'<g data-environment-layer="{escape(layer.id, quote=True)}" '
+            f'opacity="{layer.opacity:.3f}" '
+            f'transform="translate({-request.camera_x * layer.parallax_factor:.3f} 0)">'
+            f'{shapes}</g>'
         )
+        drawables.append((layer.z_index, 0, group))
 
-    for character in sorted(request.characters, key=lambda item: item.z_index):
+    if request.ground_y is not None:
+        ground = (
+            f'<line data-ground="true" x1="{request.camera_x:.3f}" '
+            f'y1="{request.ground_y:.3f}" x2="{request.camera_x + request.width:.3f}" '
+            f'y2="{request.ground_y:.3f}" stroke="{request.ground_color}" stroke-width="3"/>'
+        )
+        drawables.append((-1_000_000, 0, ground))
+
+    for character in request.characters:
         svg = render_rig_svg(
             character.definition,
             character.rig,
@@ -101,24 +197,22 @@ def render_scene_svg(request: ScenePreviewRequest) -> str:
             outfit=character.outfit,
             materials=character.materials,
         )
-        x = character.position.x - 160
+        x = character.position.x - 160 - request.camera_x
         y = character.position.y - 180
-        elements.append(
+        element = (
             f'<svg data-character-id="{escape(character.definition.id, quote=True)}" '
-            f'x="{x:.3f}" y="{y:.3f}" width="320" height="360" '
-            'viewBox="0 0 320 360">'
-            f'{svg.split(">", 1)[1].rsplit("</svg>", 1)[0]}'
-            '</svg>'
+            f'x="{x:.3f}" y="{y:.3f}" width="320" height="360" viewBox="0 0 320 360">'
+            f'{svg.split(">", 1)[1].rsplit("</svg>", 1)[0]}</svg>'
         )
+        drawables.append((character.z_index, 1, element))
 
+    elements.extend(item[2] for item in sorted(drawables, key=lambda item: (item[0], item[1])))
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" '
         f'width="{request.width}" height="{request.height}" '
         f'viewBox="0 0 {request.width} {request.height}">'
         f'<title>{escape(request.title)}</title>'
-        f'<g data-scene-id="{escape(request.id, quote=True)}">'
-        f'{"".join(elements)}'
-        '</g></svg>'
+        f'<g data-scene-id="{escape(request.id, quote=True)}">{"".join(elements)}</g></svg>'
     )
 
 
@@ -127,7 +221,8 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
 
     Channels such as actor.hero.joint.upper_arm_l and actor.hero.root.x
     target one character. Unscoped joint.* and root.* channels are shared
-    across every character for simple single-actor timelines.
+    across every character for simple single-actor timelines. camera.x moves
+    the scene camera and drives parallax offsets.
     """
     sampled = sample_timeline(
         request.timeline,
@@ -166,12 +261,18 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
         characters.append(character.model_copy(update={"pose": pose}))
         applied[character.definition.id] = merged_channels
 
-    frame_scene = request.scene.model_copy(update={"characters": characters})
+    frame_scene = request.scene.model_copy(
+        update={
+            "characters": characters,
+            "camera_x": request.scene.camera_x + channels.get("camera.x", 0.0),
+        }
+    )
     return {
         "scene_id": request.scene.id,
         "timeline_id": request.timeline.id,
         "time_seconds": request.time_seconds,
         "channels_by_character": applied,
+        "camera_x": frame_scene.camera_x,
         "events": sampled["events"],
         "svg": render_scene_svg(frame_scene),
     }
