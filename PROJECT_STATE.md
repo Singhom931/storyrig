@@ -1,6 +1,6 @@
 # StoryRig project state
 
-Last updated: 2026-12-25
+Last updated: 2026-12-26
 
 ## Repository
 - GitHub: https://github.com/Singhom931/storyrig
@@ -15,7 +15,7 @@ Last updated: 2026-12-25
 - The production branch includes deterministic approved-story manifests, scene-local timeline extraction, ordered render request planning, and multi-scene MP4 assembly.
 - Asynchronous render jobs accept a stored director project ID, verify approval, compile the authoritative production manifest, load persisted scene compositions, validate every scene and registered asset, then queue a multi-scene MP4 through the existing progress/cancellation/download lifecycle.
 - Studio now loads and saves versioned scene compositions with the director project, provides a scene selector with independent per-scene layouts and reset-to-starter, and launches approved production MP4 jobs with progress polling and a download link.
-- Studio renders multi-clip timelines with editable clip placement, speed, blend weight/mode, per-lane source keyframes, and source-aware trimming with interpolated boundary poses. Trims rebase source keyframes, preserve playback speed, and reject edits that invalidate crossfades; undo/redo includes multi-clip changes. Clip splitting and transition authoring remain next editor milestones.
+- Studio renders multi-clip timelines with editable clip placement, speed, blend weight/mode, per-lane source keyframes, source-aware trimming, source-time splitting, and visual crossfade authoring. Trims and splits interpolate boundary poses and preserve playback timing; crossfades are editable by clip pair and global time range, validated against clip overlap and conflicting transitions. All multi-clip edits participate in undo/redo.
 - Character rig, animation, timeline, multi-character scene composition, SVG sequence rendering, world schemas, raster asset import, and weighted IK constraints with pole vectors are implemented.
 - The asset API supports multipart upload, list/search, metadata retrieval, thumbnail serving, and original-file download. Scene schemas accept asset references for characters, outfits, materials, props, and image environment shapes; scene APIs validate all referenced IDs against the registry.
 - Cancellation, restart-recovery, artifact retention, periodic cleanup, and optional real-FFmpeg integration coverage are implemented. Earlier Actions runs passed the production planner and FFmpeg segment-assembly changes; the latest approval-gated production-job integration passed CI on commit 79bb6fb.
@@ -84,7 +84,7 @@ Last updated: 2026-12-25
 - Studio timeline edits now support bounded (100-step) local undo/redo for keyframe recording, value edits, deletion, drag moves, event creation/edits/deletion, and duration changes. Loading or restoring a saved project timeline clears the local edit stacks; persisted revision history remains the durable recovery mechanism.
 - Timeline validation rejects simultaneous crossfades that share a clip, avoiding ambiguous double participation during sampling.\n- Added validated timeline clip transformation primitives: move a clip on the global timeline, retime playback speed without changing source keyframes, and trim either source-time edge while generating interpolated boundary poses. Every operation rebuilds and validates the timeline, so duration/transition constraints remain enforced. Added a validated clip blend update primitive for weight and override/additive mode; it preserves source animation and revalidates the complete timeline. Added transition create/replace/remove primitives; every edit validates clip references, overlap bounds, and timeline duration.
 - Studio exposes start-position, playback-speed, and source-edge trim controls for single clips, plus editable multi-clip lane placement, speed, blend settings, source keyframes, and source-aware trimming. Multi-clip trims interpolate boundary poses and preserve the remaining source-time keyframes; crossfade validation prevents invalid edits. Timeline edits participate in local undo/redo.
-- The timeline backend can split a non-looping clip at source time into two independently placed clips, preserving interpolated boundary poses, playback speed, blend settings, and global timing. Splits are rejected when a transition references the clip; transitions must be removed and rebuilt against the new clip IDs.
+- The timeline backend can split a non-looping clip at source time into two independently placed clips, preserving interpolated boundary poses, playback speed, blend settings, and global timing. Splits are rejected when a transition references the clip; transitions must be removed and rebuilt against the new clip IDs. Studio exposes this operation and visual crossfade create/update/remove controls.
 
 ## Latest repository verification (2026-12-26)
 - PR #2 is merged. PR #5 remains open and intentionally unmerged.
