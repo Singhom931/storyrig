@@ -16,7 +16,7 @@ from storyrig.core.director import (
     validate_story_draft,
 )
 from storyrig.core.models import CharacterDefinition, SceneAction, Vec2
-from storyrig.core.props import PropDefinition
+from storyrig.core.props import GripPose, PropDefinition
 from storyrig.core.rig import build_default_rig, evaluate_sockets
 from storyrig.render.scene_svg import (
     SceneFrameRequest,
