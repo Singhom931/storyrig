@@ -8,7 +8,13 @@ from storyrig.core.dialogue import SpeechAudioFormat, SpeechSynthesisRequest
 
 
 class EspeakNGProvider:
-    """Local WAV speech synthesis adapter backed by the eSpeak NG CLI."""
+    """Local WAV speech synthesis and voice discovery backed by eSpeak NG."""
+
+    _VOICE_LINE = re.compile(
+        r"^\s*(?P<priority>\d+)\s+(?P<language>\S+)\s+"
+        r"(?P<age_gender>\S+)\s+(?P<name>.+?)\s{2,}"
+        r"(?P<voice_id>\S+)(?:\s+(?P<other_languages>.*))?$"
+    )
 
     def __init__(self, executable: str = "espeak-ng", *, timeout_seconds: float = 30,
                  max_output_bytes: int = 20 * 1024 * 1024) -> None:
@@ -20,6 +26,37 @@ class EspeakNGProvider:
         self.executable = resolved
         self.timeout_seconds = timeout_seconds
         self.max_output_bytes = max_output_bytes
+
+    def list_voices(self) -> list[dict[str, str | int]]:
+        """Return installed voices with stable eSpeak voice IDs and display metadata."""
+        try:
+            result = subprocess.run(
+                [self.executable, "--voices"], capture_output=True,
+                timeout=self.timeout_seconds, check=False,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError("eSpeak NG voice discovery timed out.") from exc
+        if result.returncode != 0:
+            detail = result.stderr.decode("utf-8", errors="replace").strip()[-1000:]
+            raise RuntimeError(detail or "eSpeak NG voice discovery failed.")
+        voices: list[dict[str, str | int]] = []
+        seen: set[str] = set()
+        for line in result.stdout.decode("utf-8", errors="replace").splitlines():
+            match = self._VOICE_LINE.match(line)
+            if match is None:
+                continue
+            voice_id = match.group("voice_id")
+            if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_+.-]{0,63}", voice_id) or voice_id in seen:
+                continue
+            seen.add(voice_id)
+            voices.append({
+                "id": voice_id,
+                "language": match.group("language"),
+                "name": match.group("name").strip(),
+                "age_gender": match.group("age_gender"),
+                "priority": int(match.group("priority")),
+            })
+        return voices
 
     def synthesize(self, request: SpeechSynthesisRequest) -> bytes:
         if request.output_format != SpeechAudioFormat.WAV:
