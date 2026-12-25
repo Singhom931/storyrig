@@ -22,6 +22,16 @@ API docs: http://localhost:4310/docs
 Director workspace: http://localhost:4310/studio
 Run tests with: pytest
 
+## Asynchronous render jobs
+
+- `POST /api/v1/render-jobs` queues a single-scene ZIP or MP4 export.
+- `POST /api/v1/render-jobs/production` queues an approved-story multi-scene MP4 export. Submit a `manifest` and a `scene_requests` object keyed by every manifest scene ID; each value is a complete `ScenePreviewRequest` composition. The manifest supplies authoritative scene order and scene-local timelines.
+- `GET /api/v1/render-jobs/{job_id}` reports queued/running/completed/failed/cancelled status and monotonic progress.
+- `POST /api/v1/render-jobs/{job_id}/cancel` requests cooperative cancellation.
+- `GET /api/v1/render-jobs/{job_id}/download` downloads a completed ZIP or MP4 artifact.
+
+Production jobs validate that every manifest scene has exactly one matching composition and that all referenced image assets exist before entering the queue. They share the existing bounded worker pool, persistent SQLite job store, cancellation, progress, download protection, and artifact-retention lifecycle. The endpoint accepts only an already-approved production manifest; it does not bypass the director's approval gate or invent scene compositions. Configure `STORYRIG_RENDER_JOB_DB` and `STORYRIG_RENDER_OUTPUT_ROOT` on persistent storage when job state and completed videos must survive restarts.
+
 ## Scene rendering API
 
 - `POST /api/v1/scenes/preview` renders a static scene to SVG.
