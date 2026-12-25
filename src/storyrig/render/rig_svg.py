@@ -2,6 +2,7 @@ from html import escape
 from math import cos, radians, sin
 
 from storyrig.core.models import CharacterDefinition, Vec2
+from storyrig.core.outfits import MaterialDefinition, OutfitDefinition
 from storyrig.core.props import (
     GripPose,
     PropAttachment,
@@ -26,8 +27,10 @@ def render_rig_svg(
     prop_attachments: list[PropAttachment] | None = None,
     prop_definitions: dict[str, PropDefinition] | None = None,
     grip_poses: dict[str, GripPose] | None = None,
+    outfit: OutfitDefinition | None = None,
+    materials: dict[str, MaterialDefinition] | None = None,
 ) -> str:
-    """Render a rig, its attached props, and optional socket-driven hand grips."""
+    """Render a rig with optional outfit materials, props, and hand grips."""
     if canvas_width <= 0 or canvas_height <= 0:
         raise ValueError("Canvas dimensions must be positive integers")
     if rig.character_id != definition.id:
@@ -37,6 +40,23 @@ def render_rig_svg(
     attachments = prop_attachments or []
     definitions = prop_definitions or {}
     grips = grip_poses or {}
+    material_catalog = materials or {}
+    torso_material = None
+    segment_materials: dict[str, MaterialDefinition] = {}
+    if outfit is not None:
+        material_ids = set(outfit.segment_materials.values())
+        if outfit.torso_material_id is not None:
+            material_ids.add(outfit.torso_material_id)
+        missing = sorted(material_ids - set(material_catalog))
+        if missing:
+            raise ValueError(f"Outfit references unknown materials: {missing}")
+        if outfit.torso_material_id is not None:
+            torso_material = material_catalog[outfit.torso_material_id]
+        segment_materials = {
+            segment_id: material_catalog[material_id]
+            for segment_id, material_id in outfit.segment_materials.items()
+        }
+
     segments = evaluate_rig(rig, active_pose)
     sockets = {socket.id: socket for socket in evaluate_sockets(rig, active_pose)}
     by_id = {segment.id: segment for segment in segments}
@@ -55,9 +75,14 @@ def render_rig_svg(
         point(torso.end.x + perpendicular.x, torso.end.y + perpendicular.y),
     ]
     polygon = " ".join(f"{x:.3f},{y:.3f}" for x, y in corners)
+    torso_fill = torso_material.color if torso_material else "#477DB8"
+    torso_outline = (
+        torso_material.outline_color if torso_material else definition.outline_color
+    )
+    torso_stroke_width = 4 * torso_material.thickness_scale if torso_material else 4
     elements = [
-        f'<polygon points="{polygon}" fill="#477DB8" '
-        f'stroke="{definition.outline_color}" stroke-width="4" '
+        f'<polygon points="{polygon}" fill="{torso_fill}" '
+        f'stroke="{torso_outline}" stroke-width="{torso_stroke_width:.3f}" '
         'stroke-linejoin="round"/>'
     ]
 
@@ -66,10 +91,13 @@ def render_rig_svg(
             continue
         start_x, start_y = point(segment.start.x, segment.start.y)
         end_x, end_y = point(segment.end.x, segment.end.y)
+        material = segment_materials.get(segment.id)
+        stroke = material.color if material else segment.color
+        thickness = segment.thickness * material.thickness_scale if material else segment.thickness
         elements.append(
             f'<line x1="{start_x:.3f}" y1="{start_y:.3f}" '
             f'x2="{end_x:.3f}" y2="{end_y:.3f}" '
-            f'stroke="{segment.color}" stroke-width="{segment.thickness:.3f}" '
+            f'stroke="{stroke}" stroke-width="{thickness:.3f}" '
             'stroke-linecap="round"/>'
         )
         elements.append(
