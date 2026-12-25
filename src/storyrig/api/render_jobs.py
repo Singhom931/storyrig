@@ -36,7 +36,7 @@ from storyrig.render.production import (
     build_production_render_requests,
     export_production_video,
 )
-from storyrig.render.scene_svg import ScenePreviewRequest, SceneRenderRequest
+from storyrig.render.scene_svg import AudioTrack, ScenePreviewRequest, SceneRenderRequest
 from storyrig.render.video import export_scene_video
 
 router = APIRouter(prefix="/api/v1/render-jobs", tags=["render-jobs"])
@@ -55,6 +55,7 @@ class RenderJobSubmission(BaseModel):
 class ProductionRenderJobSubmission(BaseModel):
     story_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
     scene_requests: dict[str, ScenePreviewRequest] | None = None
+    audio_tracks: list[AudioTrack] = Field(default_factory=list, max_length=16)
 
 
 
@@ -175,6 +176,10 @@ def _execute_render_job(job_id: str) -> None:
         production_payload = "production_manifest" in job.request
         if production_payload:
             manifest = ProductionManifest.model_validate(job.request["production_manifest"])
+            audio_tracks = [
+                AudioTrack.model_validate(value)
+                for value in job.request.get("audio_tracks", [])
+            ]
             scene_requests = {
                 scene_id: ScenePreviewRequest.model_validate(value)
                 for scene_id, value in job.request["scene_requests"].items()
@@ -206,6 +211,8 @@ def _execute_render_job(job_id: str) -> None:
                 str(output),
                 cache_root=str(_render_cache_root()),
                 asset_root=str(_asset_root()),
+                audio_tracks=audio_tracks,
+                audio_root=str(Path(os.environ.get("STORYRIG_AUDIO_ROOT", ".storyrig/audio"))),
                 progress_callback=report_progress,
                 cancel_check=cancel_check,
             )
@@ -224,6 +231,7 @@ def _execute_render_job(job_id: str) -> None:
                 output,
                 cache_root=_render_cache_root(),
                 asset_root=_asset_root(),
+                audio_root=Path(os.environ.get("STORYRIG_AUDIO_ROOT", ".storyrig/audio")),
                 progress_callback=report_progress,
                 cancel_check=cancel_check,
             )
@@ -326,6 +334,13 @@ def submit_production_render_job(
         requests = build_production_render_requests(manifest, scene_requests)
         for request in requests:
             _validate_scene_assets(request.scene)
+        audio_root = Path(os.environ.get("STORYRIG_AUDIO_ROOT", ".storyrig/audio")).resolve()
+        for track in submission.audio_tracks:
+            audio_path = (audio_root / track.file).resolve()
+            if audio_root not in audio_path.parents or not audio_path.is_file():
+                raise ValueError(
+                    f"Audio file is missing or outside STORYRIG_AUDIO_ROOT: {track.file}"
+                )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -336,6 +351,9 @@ def submit_production_render_job(
             scene_id: scene.model_dump(mode="json")
             for scene_id, scene in scene_requests.items()
         },
+        "audio_tracks": [
+            track.model_dump(mode="json") for track in submission.audio_tracks
+        ],
     }
     job = _store().create("mp4", payload)
     if not _schedule_render_job(job.id):
