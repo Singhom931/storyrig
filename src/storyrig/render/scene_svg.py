@@ -92,12 +92,20 @@ class ScenePreviewCharacter(BaseModel):
         segment_ids = {segment.id for segment in self.rig.segments}
         for constraint in self.ik_constraints:
             if constraint.root_segment_id not in segment_ids:
-                raise ValueError(f"IK constraint '{constraint.id}' references an unknown root segment")
+                raise ValueError(
+                    f"IK constraint '{constraint.id}' references an unknown root segment"
+                )
             if constraint.mid_segment_id not in segment_ids:
-                raise ValueError(f"IK constraint '{constraint.id}' references an unknown mid segment")
-            mid = next(item for item in self.rig.segments if item.id == constraint.mid_segment_id)
+                raise ValueError(
+                    f"IK constraint '{constraint.id}' references an unknown mid segment"
+                )
+            mid = next(
+                item for item in self.rig.segments if item.id == constraint.mid_segment_id
+            )
             if mid.parent_id != constraint.root_segment_id:
-                raise ValueError(f"IK constraint '{constraint.id}' must target a direct child chain")
+                raise ValueError(
+                    f"IK constraint '{constraint.id}' must target a direct child chain"
+                )
         return self
 
 
