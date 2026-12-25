@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -26,6 +26,7 @@ class CharacterDefinition(BaseModel):
     skin_color: str = "#E8B98A"
     outline_color: str = "#20242B"
     shape: CharacterShape = CharacterShape.GEOMETRIC
+    asset_id: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]+$")
 
     @field_validator("skin_color", "outline_color")
     @classmethod
@@ -54,6 +55,32 @@ class SceneAction(BaseModel):
     duration_seconds: Annotated[float, Field(gt=0, le=120)] = 1
     target: Vec2 | None = None
     prop_id: str | None = None
+    prop_action: Literal["pickup", "release", "throw"] | None = None
+    reach_target: Vec2 | None = None
+    prop_grip_pose_id: str | None = Field(default=None, min_length=1, pattern=r"^[a-zA-Z0-9_-]+$")
+    prop_socket_id: str = Field(default="right_hand", min_length=1, pattern=r"^[a-zA-Z0-9_-]+$")
+    throw_velocity: Vec2 = Field(default_factory=lambda: Vec2(x=260, y=-240))
+
+    @field_validator("prop_action")
+    @classmethod
+    def validate_prop_action_requires_prop(cls, value, info):
+        if value is not None and not info.data.get("prop_id"):
+            raise ValueError("prop_id is required when prop_action is set")
+        return value
+
+    @field_validator("reach_target")
+    @classmethod
+    def validate_reach_target_requires_pickup(cls, value, info):
+        if value is not None and info.data.get("prop_action") != "pickup":
+            raise ValueError("reach_target is only valid for pickup actions")
+        return value
+
+    @field_validator("prop_grip_pose_id")
+    @classmethod
+    def validate_grip_pose_requires_pickup(cls, value, info):
+        if value is not None and info.data.get("prop_action") != "pickup":
+            raise ValueError("prop_grip_pose_id is only valid for pickup actions")
+        return value
 
 
 class ScenePlan(BaseModel):

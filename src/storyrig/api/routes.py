@@ -1,15 +1,360 @@
-from fastapi import APIRouter, HTTPException
+import os
+import re
+import secrets
+import tempfile
+import uuid
+from html import escape
+from pathlib import Path
+from typing import Annotated
 
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile
+from fastapi.responses import FileResponse
+from starlette.background import BackgroundTask
+
+from storyrig.animation.clips import ClipSampleRequest, sample_clip
+from storyrig.animation.timeline import (
+    ProjectTimelineRestoreRequest,
+    ProjectTimelineUpdateRequest,
+    TimelineSampleRequest,
+    sample_timeline,
+)
+from storyrig.core.asset_registry import get_image_asset, list_image_assets
+from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_asset
 from storyrig.core.catalog import motion_catalog
-from storyrig.core.models import ScenePlan
-from storyrig.core.validation import validate_scene
+from storyrig.core.director import (
+    DirectorDraftApprovalRequest,
+    DirectorDraftBranchRequest,
+    DirectorDraftRestoreRequest,
+    DirectorDraftUpdateRequest,
+    DirectorDraftValidationRequest,
+    DirectorProjectImportRequest,
+    DirectorStoredApprovalRequest,
+    DraftApprovalStatus,
+    StoryBrief,
+    StoryDraft,
+    approve_story_draft,
+    compile_approved_scenes,
+    compile_approved_timeline,
+    generate_story_draft,
+    validate_story_continuity,
+    validate_story_draft,
+)
+from storyrig.core.director_provider import create_director_provider_from_env
+from storyrig.core.director_store import (
+    DirectorDraftConflict,
+    DirectorDraftNotFound,
+    DirectorDraftStore,
+    DirectorStoreError,
+    StoredDirectorDraft,
+)
+from storyrig.core.ik import IKConstraint
+from storyrig.core.models import CharacterDefinition, ScenePlan, Vec2
+from storyrig.core.rig import build_default_rig
+from storyrig.core.story_parser import StoryTextParseRequest, parse_story_text
+from storyrig.core.validation import validate_scene, validate_world
+from storyrig.core.world import WorldDefinition
+from storyrig.render.archive import export_scene_zip
+from storyrig.render.raster import rasterize_svg
+from storyrig.render.scene_svg import (
+    SceneFrameRequest,
+    ScenePreviewCharacter,
+    ScenePreviewRequest,
+    SceneRenderRequest,
+    render_scene_frame,
+    render_scene_sequence,
+    render_scene_svg,
+)
+from storyrig.render.video import export_scene_video
 
 router = APIRouter(prefix="/api/v1")
+
+
+def _require_director_approval_key(
+    approval_key: Annotated[str | None, Header(alias="X-StoryRig-Approval-Key")] = None,
+) -> None:
+    """Fail closed unless the configured approval secret matches the request."""
+    expected = os.environ.get("STORYRIG_DIRECTOR_APPROVAL_API_KEY", "")
+    if not expected:
+        raise HTTPException(
+            status_code=503,
+            detail="Director approval is disabled; configure STORYRIG_DIRECTOR_APPROVAL_API_KEY.",
+        )
+    if approval_key is None or not secrets.compare_digest(
+        approval_key.encode("utf-8"), expected.encode("utf-8")
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="A valid director approval key is required.",
+            headers={"WWW-Authenticate": "APIKey"},
+        )
+
+
+def _director_store() -> DirectorDraftStore:
+    database_path = os.environ.get(
+        "STORYRIG_DIRECTOR_DB", ".storyrig/director.sqlite3"
+    )
+    return DirectorDraftStore(database_path)
+
+
+def _director_record_payload(record: StoredDirectorDraft) -> dict[str, object]:
+    return {
+        "story_id": record.story_id,
+        "brief": record.brief,
+        "draft": record.draft,
+        "status": record.status,
+        "version": record.version,
+        "created_at": record.created_at,
+        "updated_at": record.updated_at,
+        "approved_by": record.approved_by,
+        "approved_at": record.approved_at,
+    }
 
 
 @router.get("/catalog/motions", tags=["catalog"])
 def get_motion_catalog() -> list[dict[str, str]]:
     return motion_catalog()
+
+
+@router.post("/animation/sample", tags=["animation"])
+def sample_animation(request: ClipSampleRequest) -> dict[str, object]:
+    try:
+        channels = sample_clip(request.clip, request.time_seconds)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {
+        "clip_id": request.clip.id,
+        "time_seconds": request.time_seconds,
+        "channels": channels,
+    }
+
+
+@router.post("/animation/timeline/sample", tags=["animation"])
+def sample_animation_timeline(request: TimelineSampleRequest) -> dict[str, object]:
+    try:
+        return sample_timeline(
+            request.timeline, request.time_seconds, request.previous_time_seconds
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+
+
+def _validate_scene_assets(scene: ScenePreviewRequest) -> None:
+    """Reject scene references to assets absent from the configured registry."""
+    referenced: set[str] = set()
+    sprite_regions: list[tuple[str, object]] = []
+    for layer in scene.environment_layers:
+        for shape in layer.shapes:
+            if shape.asset_id:
+                referenced.add(shape.asset_id)
+    for character in scene.characters:
+        if character.definition.asset_id:
+            referenced.add(character.definition.asset_id)
+        referenced.update(
+            segment.asset_id for segment in character.rig.segments if segment.asset_id
+        )
+        sprite_regions.extend(
+            (segment.asset_id, segment.sprite.region)
+            for segment in character.rig.segments
+            if segment.asset_id and segment.sprite and segment.sprite.region
+        )
+        if character.outfit and character.outfit.asset_id:
+            referenced.add(character.outfit.asset_id)
+        for material in character.materials.values():
+            if material.asset_id:
+                referenced.add(material.asset_id)
+        for prop in character.prop_definitions.values():
+            if prop.asset_id:
+                referenced.add(prop.asset_id)
+                if prop.sprite and prop.sprite.region:
+                    sprite_regions.append((prop.asset_id, prop.sprite.region))
+    missing = sorted(
+        asset_id for asset_id in referenced
+        if get_image_asset(_asset_root(), asset_id) is None
+    )
+    if missing:
+        raise HTTPException(status_code=422, detail={"unknown_asset_ids": missing})
+    invalid_regions = []
+    for asset_id, region in sprite_regions:
+        record = get_image_asset(_asset_root(), asset_id)
+        if record is not None and (
+            region.source_width != record.width or region.source_height != record.height
+        ):
+            invalid_regions.append(
+                f"{asset_id}: region source is {region.source_width}x{region.source_height}; "
+                f"registered asset is {record.width}x{record.height}"
+            )
+    if invalid_regions:
+        raise HTTPException(
+            status_code=422, detail={"invalid_asset_regions": invalid_regions}
+        )
+
+
+
+def _render_cache_root() -> Path:
+    return Path(os.environ.get("STORYRIG_RENDER_CACHE_ROOT", ".storyrig/renders"))
+
+
+def _resolve_svg_asset_urls(svg: str) -> str:
+    """Resolve renderer-owned asset URLs to validated local originals for CairoSVG."""
+    root = _asset_root().resolve()
+
+    def resolve(match: re.Match[str]) -> str:
+        asset_id = match.group(1)
+        record = get_image_asset(root, asset_id)
+        if record is None:
+            raise HTTPException(status_code=422, detail={"unknown_asset_ids": [asset_id]})
+        path = (root / record.original_path).resolve()
+        if root not in path.parents or not path.is_file():
+            raise HTTPException(status_code=422, detail={"missing_asset_files": [asset_id]})
+        return f'href="{escape(path.as_uri(), quote=True)}"'
+
+    return re.sub(r'href="/api/v1/assets/([a-zA-Z0-9_-]+)/file"', resolve, svg)
+
+
+@router.post("/scenes/preview.png", tags=["scenes", "render"])
+def preview_scene_png(request: ScenePreviewRequest) -> FileResponse:
+    """Render a validated scene preview as a cached PNG image."""
+    _validate_scene_assets(request)
+    try:
+        svg = _resolve_svg_asset_urls(render_scene_svg(request))
+        rendered = rasterize_svg(
+            svg,
+            _render_cache_root(),
+            width=request.width,
+            height=request.height,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return FileResponse(
+        rendered.path,
+        media_type="image/png",
+        filename=f"{request.id}.png",
+        headers={
+            "ETag": f'"{rendered.sha256}"',
+            "Cache-Control": "private, max-age=0, must-revalidate",
+            "X-StoryRig-Cache": "hit" if rendered.cache_hit else "miss",
+        },
+    )
+
+
+@router.post("/scenes/preview", tags=["scenes"])
+def preview_scene(request: ScenePreviewRequest) -> dict[str, object]:
+    _validate_scene_assets(request)
+    try:
+        svg = render_scene_svg(request)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"scene_id": request.id, "svg": svg}
+
+
+@router.post("/scenes/frame", tags=["scenes", "animation"])
+def render_animation_frame(request: SceneFrameRequest) -> dict[str, object]:
+    _validate_scene_assets(request.scene)
+    try:
+        return render_scene_frame(request)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/scenes/render", tags=["scenes", "animation"])
+def render_animation_sequence(request: SceneRenderRequest) -> dict[str, object]:
+    _validate_scene_assets(request.scene)
+    try:
+        return render_scene_sequence(request)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+def _remove_export_file(path: str) -> None:
+    Path(path).unlink(missing_ok=True)
+
+
+@router.post("/scenes/render.zip", tags=["scenes", "render"])
+def export_scene_frames_zip(request: SceneRenderRequest) -> FileResponse:
+    """Export a bounded timeline as a ZIP of PNG frames and a JSON manifest."""
+    _validate_scene_assets(request.scene)
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            prefix="storyrig-export-", suffix=".zip", delete=False
+        ) as temporary:
+            temporary_path = Path(temporary.name)
+        exported = export_scene_zip(
+            request,
+            temporary_path,
+            cache_root=_render_cache_root(),
+            asset_root=_asset_root(),
+        )
+    except ValueError as exc:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+        raise
+    return FileResponse(
+        exported["path"],
+        media_type="application/zip",
+        filename=f"{request.scene.id}.zip",
+        background=BackgroundTask(_remove_export_file, str(exported["path"])),
+        headers={
+            "ETag": f'"{exported["sha256"]}"',
+            "Cache-Control": "private, no-store",
+            "X-StoryRig-Frame-Count": str(exported["frame_count"]),
+            "X-StoryRig-Export-Bytes": str(exported["size_bytes"]),
+        },
+    )
+
+
+@router.post("/scenes/render.mp4", tags=["scenes", "render"])
+def export_scene_video_mp4(request: SceneRenderRequest) -> FileResponse:
+    """Encode a bounded PNG timeline as an H.264 MP4 using FFmpeg."""
+    _validate_scene_assets(request.scene)
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            prefix="storyrig-video-", suffix=".mp4", delete=False
+        ) as temporary:
+            temporary_path = Path(temporary.name)
+        exported = export_scene_video(
+            request,
+            temporary_path,
+            cache_root=_render_cache_root(),
+            asset_root=_asset_root(),
+        )
+    except ValueError as exc:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+        raise
+    return FileResponse(
+        exported["path"],
+        media_type="video/mp4",
+        filename=f"{request.scene.id}.mp4",
+        background=BackgroundTask(_remove_export_file, str(exported["path"])),
+        headers={
+            "ETag": f'"{exported["sha256"]}"',
+            "Cache-Control": "private, no-store",
+            "X-StoryRig-Frame-Count": str(exported["frame_count"]),
+            "X-StoryRig-Export-Bytes": str(exported["size_bytes"]),
+        },
+    )
 
 
 @router.post("/scenes/validate", tags=["scenes"])
@@ -18,3 +363,638 @@ def validate_scene_plan(plan: ScenePlan) -> dict[str, object]:
     if errors:
         raise HTTPException(status_code=422, detail={"errors": errors})
     return {"valid": True, "scene_id": plan.id, "approval_status": plan.approval_status}
+
+
+@router.get("/studio/scenes/starter", tags=["studio"])
+def get_studio_scene_starter() -> dict[str, object]:
+    """Return a valid two-character scene payload to start visual composition."""
+    characters = [
+        ScenePreviewCharacter(
+            definition=CharacterDefinition(id="hero", name="Hero"),
+            rig=build_default_rig("hero"),
+            ik_constraints=[
+                IKConstraint(
+                    id="left_hand",
+                    root_segment_id="upper_arm_l",
+                    mid_segment_id="forearm_l",
+                    target=Vec2(x=-52, y=-28),
+                    bend_direction=1,
+                ),
+                IKConstraint(
+                    id="right_hand",
+                    root_segment_id="upper_arm_r",
+                    mid_segment_id="forearm_r",
+                    target=Vec2(x=52, y=-28),
+                    bend_direction=-1,
+                ),
+                IKConstraint(
+                    id="left_foot",
+                    root_segment_id="thigh_l",
+                    mid_segment_id="shin_l",
+                    target=Vec2(x=-12, y=112),
+                    bend_direction=-1,
+                ),
+                IKConstraint(
+                    id="right_foot",
+                    root_segment_id="thigh_r",
+                    mid_segment_id="shin_r",
+                    target=Vec2(x=12, y=112),
+                    bend_direction=1,
+                ),
+            ],
+            position=Vec2(x=420, y=560),
+            z_index=10,
+        ),
+        ScenePreviewCharacter(
+            definition=CharacterDefinition(
+                id="companion",
+                name="Companion",
+                skin_color="#C98F6B",
+                outline_color="#20242B",
+            ),
+            rig=build_default_rig("companion"),
+            ik_constraints=[
+                IKConstraint(
+                    id="left_hand",
+                    root_segment_id="upper_arm_l",
+                    mid_segment_id="forearm_l",
+                    target=Vec2(x=-52, y=-28),
+                    bend_direction=1,
+                ),
+                IKConstraint(
+                    id="right_hand",
+                    root_segment_id="upper_arm_r",
+                    mid_segment_id="forearm_r",
+                    target=Vec2(x=52, y=-28),
+                    bend_direction=-1,
+                ),
+                IKConstraint(
+                    id="left_foot",
+                    root_segment_id="thigh_l",
+                    mid_segment_id="shin_l",
+                    target=Vec2(x=-12, y=112),
+                    bend_direction=-1,
+                ),
+                IKConstraint(
+                    id="right_foot",
+                    root_segment_id="thigh_r",
+                    mid_segment_id="shin_r",
+                    target=Vec2(x=12, y=112),
+                    bend_direction=1,
+                ),
+            ],
+            position=Vec2(x=820, y=560),
+            z_index=10,
+        ),
+    ]
+    scene = ScenePreviewRequest(
+        id="studio_scene",
+        title="A new story scene",
+        width=1280,
+        height=720,
+        ground_y=620,
+        characters=characters,
+    )
+    return {"scene": scene.model_dump(mode="json")}
+
+
+@router.post("/director/projects", tags=["director"], status_code=201)
+def create_director_project(request: DirectorDraftValidationRequest) -> dict[str, object]:
+    """Persist a validated story draft for later editing and approval."""
+    pending = request.draft.model_copy(
+        update={"approval_status": DraftApprovalStatus.PENDING_APPROVAL}
+    )
+    errors = validate_story_draft(request.brief, pending)
+    if errors:
+        raise HTTPException(status_code=422, detail={"errors": errors})
+    try:
+        record = _director_store().create(request.brief, pending, actor="api")
+    except DirectorDraftConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except DirectorStoreError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"project": _director_record_payload(record)}
+
+
+@router.get("/director/projects", tags=["director"])
+def list_director_projects(
+    limit: int = 50,
+    offset: int = 0,
+    status: str | None = None,
+    q: str | None = None,
+) -> dict[str, object]:
+    try:
+        store = _director_store()
+        records = store.list(limit=limit, offset=offset, status=status, query=q)
+        total = store.count(status=status, query=q)
+    except DirectorStoreError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {
+        "count": total,
+        "limit": limit,
+        "offset": offset,
+        "projects": [_director_record_payload(record) for record in records],
+    }
+
+
+@router.post("/director/projects/import", tags=["director"], status_code=201)
+def import_director_project(request: DirectorProjectImportRequest) -> dict[str, object]:
+    try:
+        project = request.package.get("project", {})
+        revisions = request.package.get("revisions", [])
+        if isinstance(project, dict):
+            brief = StoryBrief.model_validate(project.get("brief"))
+            draft = StoryDraft.model_validate(project.get("draft")).model_copy(
+                update={"approval_status": DraftApprovalStatus.PENDING_APPROVAL}
+            )
+            errors = validate_story_draft(brief, draft)
+            if errors:
+                raise DirectorStoreError("Invalid project draft: " + " ".join(errors))
+        if isinstance(revisions, list):
+            for revision in revisions:
+                if not isinstance(revision, dict):
+                    continue
+                brief = StoryBrief.model_validate(revision.get("brief"))
+                draft = StoryDraft.model_validate(revision.get("draft")).model_copy(
+                    update={"approval_status": DraftApprovalStatus.PENDING_APPROVAL}
+                )
+                errors = validate_story_draft(brief, draft)
+                if errors:
+                    raise DirectorStoreError(
+                        f"Invalid revision {revision.get('version')}: " + " ".join(errors)
+                    )
+        record = _director_store().import_package(
+            request.package,
+            actor=request.imported_by,
+            new_story_id=request.new_story_id,
+        )
+    except DirectorDraftConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except DirectorStoreError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=f"Invalid project export: {exc}") from exc
+    return {"project": _director_record_payload(record)}
+
+
+@router.get("/director/projects/{story_id}", tags=["director"])
+def get_director_project(story_id: str) -> dict[str, object]:
+    try:
+        record = _director_store().get(story_id)
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {"project": _director_record_payload(record)}
+
+
+@router.put("/director/projects/{story_id}", tags=["director"])
+def update_director_project(
+    story_id: str, request: DirectorDraftUpdateRequest
+) -> dict[str, object]:
+    pending = request.draft.model_copy(
+        update={"approval_status": DraftApprovalStatus.PENDING_APPROVAL}
+    )
+    errors = validate_story_draft(request.brief, pending)
+    if errors:
+        raise HTTPException(status_code=422, detail={"errors": errors})
+    try:
+        record = _director_store().update(
+            story_id,
+            request.brief,
+            pending,
+            expected_version=request.expected_version,
+            actor=request.updated_by,
+        )
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DirectorDraftConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except DirectorStoreError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"project": _director_record_payload(record)}
+
+
+@router.post("/director/projects/{story_id}/approve", tags=["director"])
+def approve_persisted_director_project(
+    story_id: str,
+    request: DirectorStoredApprovalRequest,
+    _: Annotated[None, Depends(_require_director_approval_key)],
+) -> dict[str, object]:
+    if request.confirmation is not True:
+        raise HTTPException(status_code=409, detail="Explicit approval confirmation is required.")
+    store = _director_store()
+    try:
+        current = store.get(story_id)
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    if current.version != request.expected_version:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Stale draft version; current version is {current.version}.",
+        )
+    try:
+        brief = StoryBrief.model_validate(current.brief)
+        pending = StoryDraft.model_validate(current.draft).model_copy(
+            update={"approval_status": DraftApprovalStatus.PENDING_APPROVAL}
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail="Stored story data is invalid.") from exc
+    errors = validate_story_draft(brief, pending)
+    if errors:
+        raise HTTPException(status_code=422, detail={"errors": errors})
+    try:
+        approved = store.approve(
+            story_id,
+            expected_version=request.expected_version,
+            approved_by=request.approved_by,
+        )
+        approved_draft = StoryDraft.model_validate(approved.draft)
+        scenes = compile_approved_scenes(approved_draft)
+        timeline = compile_approved_timeline(approved_draft)
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DirectorDraftConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except DirectorStoreError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {
+        "approved": True,
+        "project": _director_record_payload(approved),
+        "scenes": [scene.model_dump(mode="json") for scene in scenes],
+        "timeline": timeline.model_dump(mode="json"),
+    }
+
+
+@router.get("/director/projects/{story_id}/timeline", tags=["director", "animation"])
+def get_director_project_timeline(story_id: str) -> dict[str, object]:
+    try:
+        return _director_store().get_timeline(story_id)
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.put("/director/projects/{story_id}/timeline", tags=["director", "animation"])
+def save_director_project_timeline(
+    story_id: str, request: ProjectTimelineUpdateRequest
+) -> dict[str, object]:
+    try:
+        saved = _director_store().save_timeline(
+            story_id,
+            request.timeline,
+            expected_version=request.expected_version,
+            actor=request.updated_by,
+        )
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DirectorDraftConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except DirectorStoreError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return saved
+
+
+@router.get(
+    "/director/projects/{story_id}/timeline/revisions",
+    tags=["director", "animation"],
+)
+def get_director_project_timeline_revisions(story_id: str) -> dict[str, object]:
+    try:
+        return {"revisions": _director_store().timeline_revisions(story_id)}
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post(
+    "/director/projects/{story_id}/timeline/restore",
+    tags=["director", "animation"],
+)
+def restore_director_project_timeline(
+    story_id: str, request: ProjectTimelineRestoreRequest
+) -> dict[str, object]:
+    try:
+        return _director_store().restore_timeline(
+            story_id,
+            source_version=request.source_version,
+            expected_version=request.expected_version,
+            actor=request.restored_by,
+        )
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DirectorDraftConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except DirectorStoreError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/director/projects/{story_id}/export", tags=["director"])
+def export_director_project(story_id: str) -> dict[str, object]:
+    try:
+        return _director_store().export_package(story_id)
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DirectorStoreError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.get("/director/projects/{story_id}/revisions", tags=["director"])
+def get_director_project_revisions(story_id: str) -> dict[str, object]:
+    try:
+        revisions = _director_store().revisions(story_id)
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {"revisions": revisions}
+
+
+@router.post("/director/projects/{story_id}/restore", tags=["director"])
+def restore_director_project_revision(
+    story_id: str, request: DirectorDraftRestoreRequest
+) -> dict[str, object]:
+    try:
+        record = _director_store().restore(
+            story_id,
+            source_version=request.source_version,
+            expected_version=request.expected_version,
+            actor=request.restored_by,
+        )
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DirectorDraftConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except DirectorStoreError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"project": _director_record_payload(record)}
+
+
+@router.post("/director/projects/{story_id}/branches", tags=["director"], status_code=201)
+def branch_director_project(
+    story_id: str, request: DirectorDraftBranchRequest
+) -> dict[str, object]:
+    try:
+        record = _director_store().branch(
+            story_id,
+            new_story_id=request.new_story_id,
+            source_version=request.source_version,
+            actor=request.branched_by,
+        )
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DirectorDraftConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except DirectorStoreError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"project": _director_record_payload(record)}
+
+
+@router.get("/director/projects/{story_id}/events", tags=["director"])
+def get_director_project_events(story_id: str) -> dict[str, object]:
+    try:
+        events = _director_store().events(story_id)
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {"events": events}
+
+
+@router.post("/director/brief/parse", tags=["director"])
+def parse_director_story_brief(request: StoryTextParseRequest) -> dict[str, object]:
+    """Turn raw story text into an editable, unapproved scene outline."""
+    try:
+        brief, draft, notes = parse_story_text(request)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {
+        "parser": {"mode": "deterministic_heuristic", "notes": notes},
+        "approval_required": True,
+        "brief": brief.model_dump(mode="json"),
+        "draft": draft.model_dump(mode="json"),
+    }
+
+
+@router.post("/director/drafts/generate", tags=["director"])
+def generate_director_draft(brief: StoryBrief) -> dict[str, object]:
+    """Generate a bounded, schema-constrained draft with the configured provider."""
+    try:
+        provider = create_director_provider_from_env()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    if provider is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Configure STORYRIG_LLM_MODEL to enable story director generation.",
+        )
+    try:
+        draft = generate_story_draft(brief, provider)
+    except ValueError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    try:
+        project = _director_store().create(brief, draft, actor="director")
+    except DirectorDraftConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {
+        "approval_required": True,
+        "draft": draft.model_dump(mode="json"),
+        "project": _director_record_payload(project),
+    }
+
+
+@router.post("/director/drafts/validate", tags=["director"])
+def validate_director_draft(request: DirectorDraftValidationRequest) -> dict[str, object]:
+    """Validate a generated draft and return it in a non-approved state."""
+    pending = request.draft.model_copy(
+        update={"approval_status": DraftApprovalStatus.PENDING_APPROVAL}
+    )
+    errors = validate_story_draft(request.brief, pending)
+    if errors:
+        raise HTTPException(status_code=422, detail={"errors": errors})
+    continuity = validate_story_continuity(request.brief, pending)
+    return {
+        "valid": True,
+        "approval_required": True,
+        "draft": pending.model_dump(mode="json"),
+        "continuity": {
+            "valid": continuity.valid,
+            "warnings": [
+                issue.model_dump(mode="json") for issue in continuity.warnings
+            ],
+        },
+    }
+
+
+@router.post("/director/drafts/continuity", tags=["director"])
+def check_director_draft_continuity(
+    request: DirectorDraftValidationRequest,
+) -> dict[str, object]:
+    """Return deterministic cross-scene continuity errors and review warnings."""
+    pending = request.draft.model_copy(
+        update={"approval_status": DraftApprovalStatus.PENDING_APPROVAL}
+    )
+    report = validate_story_continuity(request.brief, pending)
+    return {
+        "valid": report.valid,
+        "approval_required": True,
+        "errors": [issue.model_dump(mode="json") for issue in report.errors],
+        "warnings": [issue.model_dump(mode="json") for issue in report.warnings],
+    }
+
+
+@router.post("/director/drafts/approve", tags=["director"])
+def approve_director_draft(
+    request: DirectorDraftApprovalRequest,
+    _: Annotated[None, Depends(_require_director_approval_key)],
+) -> dict[str, object]:
+    """Approve a validated draft through an explicit human-triggered API action."""
+    pending = request.draft.model_copy(
+        update={"approval_status": DraftApprovalStatus.PENDING_APPROVAL}
+    )
+    errors = validate_story_draft(request.brief, pending)
+    if errors:
+        raise HTTPException(status_code=422, detail={"errors": errors})
+    try:
+        approved = approve_story_draft(
+            pending,
+            approved_by=request.approved_by,
+            confirmation=request.confirmation,
+        )
+        scenes = compile_approved_scenes(approved)
+        timeline = compile_approved_timeline(approved)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {
+        "approved": True,
+        "approved_by": request.approved_by.strip(),
+        "draft": approved.model_dump(mode="json"),
+        "scenes": [scene.model_dump(mode="json") for scene in scenes],
+        "timeline": timeline.model_dump(mode="json"),
+    }
+
+
+@router.post("/worlds/validate", tags=["worlds"])
+def validate_world_definition(world: WorldDefinition) -> dict[str, object]:
+    errors = validate_world(world)
+    if errors:
+        raise HTTPException(status_code=422, detail={"errors": errors})
+    return {
+        "valid": True,
+        "world_id": world.id,
+        "regions": len(world.regions),
+        "locations": len(world.locations),
+        "npcs": len(world.npcs),
+        "quests": len(world.quests),
+        "interactables": len(world.interactables),
+    }
+
+
+
+_ASSET_MAX_BYTES = 50 * 1024 * 1024
+
+
+def _asset_root() -> Path:
+    return Path(os.environ.get("STORYRIG_ASSET_ROOT", ".storyrig/assets"))
+
+
+@router.post("/assets", status_code=201, tags=["assets"])
+async def upload_asset(
+    file: Annotated[UploadFile, File()],
+    name: Annotated[str, Form()],
+    provenance: Annotated[str, Form()],
+    license: Annotated[str, Form()],
+    asset_id: Annotated[str | None, Form()] = None,
+    tags: Annotated[str, Form()] = "",
+) -> dict[str, object]:
+    try:
+        provenance_record = AssetProvenance.model_validate_json(provenance)
+        license_record = AssetLicense.model_validate_json(license)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Invalid provenance or license JSON.") from exc
+
+    root = _asset_root()
+    root.mkdir(parents=True, exist_ok=True)
+    temporary_path: Path | None = None
+    size = 0
+    try:
+        with tempfile.NamedTemporaryFile(dir=root, prefix=".upload-", delete=False) as temporary:
+            temporary_path = Path(temporary.name)
+            while chunk := await file.read(1024 * 1024):
+                size += len(chunk)
+                if size > _ASSET_MAX_BYTES:
+                    raise HTTPException(status_code=413, detail="Image upload exceeds 50 MiB.")
+                temporary.write(chunk)
+        try:
+            record = import_image_asset(
+                temporary_path,
+                root,
+                asset_id=asset_id or uuid.uuid4().hex,
+                name=name,
+                tags=[tag for tag in tags.split(",") if tag.strip()],
+                provenance=provenance_record,
+                license=license_record,
+            )
+        except FileExistsError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except (ValueError, FileNotFoundError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return record.model_dump(mode="json")
+    finally:
+        await file.close()
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+
+
+@router.get("/assets", tags=["assets"])
+def browse_assets(q: str | None = None, tag: list[str] | None = None) -> dict[str, object]:
+    records = list_image_assets(_asset_root(), query=q, tags=tag)
+    return {"count": len(records), "assets": [record.model_dump(mode="json") for record in records]}
+
+
+@router.get("/assets/{asset_id}", tags=["assets"])
+def read_asset(asset_id: str) -> dict[str, object]:
+    try:
+        record = get_image_asset(_asset_root(), asset_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="Asset not found.") from exc
+    if record is None:
+        raise HTTPException(status_code=404, detail="Asset not found.")
+    return record.model_dump(mode="json")
+
+
+def _asset_file(asset_id: str, relative_path: str, media_type: str) -> FileResponse:
+    try:
+        record = get_image_asset(_asset_root(), asset_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="Asset not found.") from exc
+    if record is None:
+        raise HTTPException(status_code=404, detail="Asset not found.")
+    root = _asset_root().resolve()
+    path = (root / relative_path).resolve()
+    if root not in path.parents or not path.is_file():
+        raise HTTPException(status_code=404, detail="Asset file not found.")
+    return FileResponse(
+        path,
+        media_type=media_type,
+        headers={
+            "Cache-Control": "public, max-age=31536000, immutable",
+            "ETag": f'"{record.sha256}"',
+        },
+    )
+
+
+@router.get("/assets/{asset_id}/thumbnail", tags=["assets"])
+def read_asset_thumbnail(asset_id: str) -> FileResponse:
+    try:
+        record = get_image_asset(_asset_root(), asset_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="Asset not found.") from exc
+    if record is None:
+        raise HTTPException(status_code=404, detail="Asset not found.")
+    return _asset_file(asset_id, record.thumbnail_path, "image/webp")
+
+
+@router.get("/assets/{asset_id}/file", tags=["assets"])
+def download_asset_file(asset_id: str) -> FileResponse:
+    try:
+        record = get_image_asset(_asset_root(), asset_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="Asset not found.") from exc
+    if record is None:
+        raise HTTPException(status_code=404, detail="Asset not found.")
+    return _asset_file(asset_id, record.original_path, record.media_type)

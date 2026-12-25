@@ -1,34 +1,56 @@
 # Roadmap
 
-## M0 — Foundation (current)
+## M0 — Foundation
 - [x] Python package and typed domain model
 - [x] Motion vocabulary and deterministic sampling primitives
 - [x] SVG geometric character preview
 - [x] FastAPI health, catalog, and scene-validation endpoints
 - [x] Initial tests and CI workflow
-- [ ] Full character rig and attachment sockets
+- [x] Full character rig and attachment sockets
 
 ## M1 — Character and motion system
-- [ ] Rig hierarchy for head, torso, arms, hands, legs, and feet
-- [ ] Outfit layers and palette/material definitions
-- [ ] Prop attachment sockets and grip poses
-- [ ] IK constraints for elbows and knees
-- [ ] Timeline clips, blending, and action events
+- [x] Rig hierarchy, deterministic joint transforms, attachment sockets, and SVG preview
+- [x] Time-based motion clips, interpolation, looping, blending, and animation layers
+- [x] Animation-channel to rig-pose mapping and animation sampling API
+- [x] Prop definitions, socket-relative attachments, and grip-pose preview
+- [x] Reusable outfit and material definitions
+- [x] Deterministic two-bone IK solver and rig-pose integration
+- [x] Weighted IK constraints, shortest-angle blending, and pole-vector controls
+- [x] Global timeline placement, playback speed, crossfades, and structured events
+- [x] Multi-character SVG scene composition and preview API
+- [x] Timeline-to-scene pose application and single-frame SVG rendering
+- [x] Story-director action compilation into actor-scoped timeline clips, with per-actor sequential scheduling and multi-character frame rendering
+- [x] Absolute action-target travel, per-actor position continuity across scenes, and automatic facing direction in the SVG renderer
+- [x] Director prop pickup/release/throw state events with actor ownership checks and frame-time hand attachment for held props
+- [x] Ballistic throw trajectories with independent prop position/rotation tracks and free-prop SVG rendering
+- [x] Timed pickup reach targets with interpolated two-bone IK, eased loose-prop travel, named grip-pose selection, and contact-time attachment
 
-## M2 — World and asset pipeline
-- [ ] World, region, location, interior, NPC, quest, and interactable schemas
-- [ ] Asset importer with thumbnails, tags, hashes, and provenance
-- [ ] Per-asset license and attribution records
-- [ ] Side-view environment composition and parallax layers
+## M2 — World and asset pipeline (current)
+- [x] World, region, location, interior, NPC, quest, and interactable schemas with cross-reference and quest-cycle validation
+- [x] Raster asset importer with thumbnails, tags, SHA-256 hashes, and provenance
+- [x] Per-asset license and attribution records
+- [x] Multipart upload, asset registry/list/search, metadata, thumbnail, and original-file API
+- [x] Side-view environment primitives and depth-sorted parallax layers
+- [x] Camera movement via scene camera position and camera.x timeline channel
+- [x] Registry-backed asset references for characters, outfits, materials, props, and image environment shapes
+- [x] SVG material textures clipped to rig geometry and socket-transformed prop image sprites
+- [x] Rig-segment sprite mapping that follows evaluated bone transforms
+- [x] Atlas source-region crops and normalized sprite pivots for rig segments and props
+- [x] Immutable asset response caching with SHA-256 ETags
+- [x] Atlas source-region crops and normalized sprite pivots for rig segments and props
+- [x] Immutable asset response caching with SHA-256 ETags
 
 ## M3 — Autonomous director
-- [ ] Story brief parser and scene decomposition
-- [ ] Provider-agnostic structured generation interface
-- [ ] Continuity checks across scenes
-- [ ] Draft preview and human approval gates
+- [x] Deterministic story-text parsing into editable scene beats with character/location hints and review notes
+- [x] Provider-agnostic structured generation interface
+- [x] Deterministic continuity reports for invalid references, unused cast/locations, and character re-entry gaps
+- [x] Draft preview and human approval gates
 
 ## M4 — Studio and production
-- [ ] TypeScript visual studio
-- [ ] Scene timeline and character editor
-- [ ] Render queue, frame output, audio, and FFmpeg export
+- [x] Browser-based director project studio with search, editing, revision restore, branching, import/export, and approval
+- [x] Scene composition scratchpad with rigged starter characters, live SVG preview, draggable character placement, coordinate/layer controls, and per-segment angle offsets and draggable two-bone hand IK targets
+- [ ] TypeScript visual studio for character, scene, and timeline editing
+- [x] Visual timeline keyframe selection and drag-to-reposition editing\n- [x] Timeline track visibility toggles and draggable/editable event markers\n- [ ] Scene timeline and character editor
+- [x] Deterministic multi-frame SVG render orchestration and output metadata
+- [ ] Raster/video export adapters, audio, and FFmpeg export
 - [ ] Public automation API and job status events

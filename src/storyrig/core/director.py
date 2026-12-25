@@ -1,0 +1,649 @@
+from __future__ import annotations
+
+from enum import StrEnum
+from typing import Any, Protocol
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from storyrig.animation.clips import AnimationTrack, MotionClip, MotionKeyframe
+from storyrig.animation.motions import build_motion_clip
+from storyrig.animation.timeline import (
+    AnimationTimeline,
+    TimelineClip,
+    TimelineEvent,
+)
+from storyrig.core.catalog import MOTIONS
+from storyrig.core.models import CharacterState, SceneAction, ScenePlan, Vec2
+
+
+class DraftApprovalStatus(StrEnum):
+    PENDING_APPROVAL = "pending_approval"
+    APPROVED = "approved"
+
+
+class StoryBrief(BaseModel):
+    """Bounded input contract for a provider-independent story director."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    story_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    title: str = Field(min_length=1, max_length=160)
+    premise: str = Field(min_length=20, max_length=4000)
+    genre: str = Field(min_length=1, max_length=60)
+    tone: str = Field(min_length=1, max_length=60)
+    target_duration_seconds: int = Field(ge=5, le=3600, default=120)
+    desired_scene_count: int = Field(ge=1, le=12, default=3)
+    cast_ids: list[str] = Field(min_length=1, max_length=20)
+    location_ids: list[str] = Field(default_factory=list, max_length=30)
+
+    @model_validator(mode="after")
+    def validate_reference_lists(self) -> StoryBrief:
+        if len(self.cast_ids) != len(set(self.cast_ids)):
+            raise ValueError("Story brief cast IDs must be unique.")
+        if len(self.location_ids) != len(set(self.location_ids)):
+            raise ValueError("Story brief location IDs must be unique.")
+        return self
+
+
+class DirectorSceneDraft(BaseModel):
+    """One proposed scene; fields are descriptive and never executable code."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    scene_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    title: str = Field(min_length=1, max_length=160)
+    summary: str = Field(min_length=1, max_length=1200)
+    dramatic_purpose: str = Field(min_length=1, max_length=500)
+    duration_seconds: int = Field(ge=1, le=900)
+    character_ids: list[str] = Field(min_length=1, max_length=20)
+    location_id: str | None = None
+    actions: list[SceneAction] = Field(default_factory=list, max_length=40)
+
+
+class StoryDraft(BaseModel):
+    """Untrusted provider output, held in a pending state until a human approves it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    schema_version: int = Field(default=1, ge=1, le=1)
+    story_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    title: str = Field(min_length=1, max_length=160)
+    scenes: list[DirectorSceneDraft] = Field(min_length=1, max_length=12)
+    approval_status: DraftApprovalStatus = DraftApprovalStatus.PENDING_APPROVAL
+
+    @model_validator(mode="after")
+    def validate_unique_scenes(self) -> StoryDraft:
+        scene_ids = [scene.scene_id for scene in self.scenes]
+        if len(scene_ids) != len(set(scene_ids)):
+            raise ValueError("Director scene IDs must be unique.")
+        return self
+
+
+class ContinuityIssue(BaseModel):
+    """A review finding tied to one or more proposed scenes."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    code: str
+    severity: str
+    message: str
+    scene_ids: list[str] = Field(default_factory=list)
+
+
+class ContinuityReport(BaseModel):
+    """Deterministic cross-scene checks; warnings require editorial judgement."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    valid: bool
+    issues: list[ContinuityIssue] = Field(default_factory=list)
+
+    @property
+    def errors(self) -> list[ContinuityIssue]:
+        return [issue for issue in self.issues if issue.severity == "error"]
+
+    @property
+    def warnings(self) -> list[ContinuityIssue]:
+        return [issue for issue in self.issues if issue.severity == "warning"]
+
+
+def validate_story_continuity(
+    brief: StoryBrief, draft: StoryDraft
+) -> ContinuityReport:
+    """Check references and flag cast/location gaps across the ordered scene list."""
+    issues = [
+        ContinuityIssue(
+            code="draft_reference_error",
+            severity="error",
+            message=message,
+        )
+        for message in validate_story_draft(brief, draft)
+    ]
+    cast_scene_indexes: dict[str, list[int]] = {
+        character_id: [
+            index
+            for index, scene in enumerate(draft.scenes)
+            if character_id in scene.character_ids
+        ]
+        for character_id in brief.cast_ids
+    }
+    for character_id, indexes in cast_scene_indexes.items():
+        if not indexes:
+            issues.append(
+                ContinuityIssue(
+                    code="unused_cast_member",
+                    severity="warning",
+                    message=(
+                        f"Cast member '{character_id}' is not assigned to any scene."
+                    ),
+                )
+            )
+        elif len(indexes) > 1 and any(
+            right - left > 1 for left, right in zip(indexes, indexes[1:], strict=False)
+        ):
+            issues.append(
+                ContinuityIssue(
+                    code="character_reentry",
+                    severity="warning",
+                    message=(
+                        f"Cast member '{character_id}' leaves and later re-enters "
+                        "the scene sequence; review their off-screen continuity."
+                    ),
+                    scene_ids=[
+                        draft.scenes[index].scene_id for index in indexes
+                    ],
+                )
+            )
+    used_locations = {
+        scene.location_id for scene in draft.scenes if scene.location_id is not None
+    }
+    for location_id in brief.location_ids:
+        if location_id not in used_locations:
+            issues.append(
+                ContinuityIssue(
+                    code="unused_location",
+                    severity="warning",
+                    message=(
+                        f"Location '{location_id}' is supplied in the brief but "
+                        "is not used by any scene."
+                    ),
+                )
+            )
+    if brief.location_ids:
+        for scene in draft.scenes:
+            if scene.location_id is None:
+                issues.append(
+                    ContinuityIssue(
+                        code="missing_scene_location",
+                        severity="warning",
+                        message=f"Scene '{scene.scene_id}' has no location assignment.",
+                        scene_ids=[scene.scene_id],
+                    )
+                )
+    return ContinuityReport(
+        valid=not any(issue.severity == "error" for issue in issues),
+        issues=issues,
+    )
+
+
+class DirectorProvider(Protocol):
+    """Adapter contract implemented by hosted or local model providers."""
+
+    def generate(self, brief: StoryBrief, *, output_schema: dict[str, object]) -> object:
+        """Return a JSON-compatible structured draft; it is always treated as untrusted."""
+
+
+def validate_story_draft(brief: StoryBrief, draft: StoryDraft) -> list[str]:
+    """Apply semantic checks that a JSON schema cannot express."""
+    errors: list[str] = []
+    if draft.story_id != brief.story_id:
+        errors.append("Draft story_id must match the submitted brief.")
+    if len(draft.scenes) != brief.desired_scene_count:
+        errors.append(
+            f"Draft must contain exactly {brief.desired_scene_count} scenes."
+        )
+    known_cast = set(brief.cast_ids)
+    known_locations = set(brief.location_ids)
+    total_duration = 0
+    for index, scene in enumerate(draft.scenes):
+        unknown_cast = sorted(set(scene.character_ids) - known_cast)
+        if unknown_cast:
+            errors.append(f"Scene {index} references unknown cast IDs: {unknown_cast}.")
+        if len(scene.character_ids) != len(set(scene.character_ids)):
+            errors.append(f"Scene {index} contains duplicate character IDs.")
+        if scene.location_id and scene.location_id not in known_locations:
+            errors.append(
+                f"Scene {index} references unknown location '{scene.location_id}'."
+            )
+        total_duration += scene.duration_seconds
+        for action_index, action in enumerate(scene.actions):
+            if action.actor_id not in scene.character_ids:
+                errors.append(
+                    f"Scene {index} action {action_index} references actor "
+                    f"'{action.actor_id}' who is not assigned to the scene."
+                )
+            if action.motion not in MOTIONS:
+                errors.append(
+                    f"Scene {index} action {action_index} uses unknown motion "
+                    f"'{action.motion}'."
+                )
+            if action.duration_seconds > scene.duration_seconds:
+                errors.append(
+                    f"Scene {index} action {action_index} exceeds the scene duration."
+                )
+    if total_duration > brief.target_duration_seconds * 2:
+        errors.append("Draft scene durations exceed twice the requested story duration.")
+    return errors
+
+
+def generate_story_draft(brief: StoryBrief, provider: DirectorProvider) -> StoryDraft:
+    """Generate and validate a draft, overriding any provider-supplied approval status."""
+    raw = provider.generate(brief, output_schema=StoryDraft.model_json_schema())
+    draft = StoryDraft.model_validate(raw)
+    errors = validate_story_draft(brief, draft)
+    if errors:
+        raise ValueError("Invalid story draft: " + " ".join(errors))
+    return draft.model_copy(update={"approval_status": DraftApprovalStatus.PENDING_APPROVAL})
+
+
+def approve_story_draft(draft: StoryDraft, *, approved_by: str, confirmation: bool) -> StoryDraft:
+    """Explicit human-triggered transition; generation cannot approve its own output."""
+    approver = approved_by.strip()
+    if not approver:
+        raise ValueError("approved_by must identify the human approver.")
+    if confirmation is not True:
+        raise ValueError("Explicit approval confirmation is required.")
+    if draft.approval_status != DraftApprovalStatus.PENDING_APPROVAL:
+        raise ValueError("Only pending story drafts can be approved.")
+    return draft.model_copy(update={"approval_status": DraftApprovalStatus.APPROVED})
+
+
+def compile_approved_scenes(draft: StoryDraft) -> list[ScenePlan]:
+    """Convert approved scene descriptions into engine plans; never compile drafts."""
+    if draft.approval_status != DraftApprovalStatus.APPROVED:
+        raise ValueError("Story draft must be approved before scene compilation.")
+    return [
+        ScenePlan(
+            id=scene.scene_id,
+            title=scene.title,
+            characters=[
+                CharacterState(character_id=character_id)
+                for character_id in scene.character_ids
+            ],
+            actions=scene.actions,
+            approval_status=DraftApprovalStatus.APPROVED.value,
+        )
+        for scene in draft.scenes
+    ]
+
+
+
+class DirectorDraftValidationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    brief: StoryBrief
+    draft: StoryDraft
+
+
+class DirectorDraftApprovalRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    brief: StoryBrief
+    draft: StoryDraft
+    approved_by: str = Field(min_length=1, max_length=120)
+    confirmation: bool
+
+
+class DirectorDraftUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    brief: StoryBrief
+    draft: StoryDraft
+    expected_version: int = Field(ge=1)
+    updated_by: str = Field(min_length=1, max_length=120)
+
+
+class DirectorStoredApprovalRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expected_version: int = Field(ge=1)
+    approved_by: str = Field(min_length=1, max_length=120)
+    confirmation: bool
+
+
+class DirectorDraftRestoreRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    source_version: int = Field(ge=1)
+    expected_version: int = Field(ge=1)
+    restored_by: str = Field(min_length=1, max_length=120)
+
+
+class DirectorDraftBranchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    new_story_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    source_version: int | None = Field(default=None, ge=1)
+    branched_by: str = Field(min_length=1, max_length=120)
+
+
+class DirectorProjectImportRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    package: dict[str, Any]
+    imported_by: str = Field(min_length=1, max_length=120)
+    new_story_id: str | None = Field(
+        default=None, min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$"
+    )
+
+
+def compile_approved_timeline(draft: StoryDraft) -> AnimationTimeline:
+    """Compile approved actions into actor-scoped pose and scene-position clips.
+
+    Actions for one actor are sequential; different actors can act concurrently.
+    A target is an absolute scene-space position in the renderer coordinate system.
+    Per-actor position tracks interpolate from the previous position to each action
+    target and hold the final position for the rest of the scene.
+    """
+    if draft.approval_status != DraftApprovalStatus.APPROVED:
+        raise ValueError("Story draft must be approved before timeline compilation.")
+
+    clips: list[TimelineClip] = []
+    events: list[TimelineEvent] = []
+    actor_positions: dict[str, Vec2] = {}
+    actor_facings: dict[str, float] = {}
+    held_props: dict[str, tuple[str, str]] = {}
+    pending_throws: list[tuple[str, float, Vec2, Vec2]] = []
+    cursor = 0.0
+    for scene in draft.scenes:
+        events.append(
+            TimelineEvent(
+                id=f"scene_{scene.scene_id}_start",
+                time_seconds=cursor,
+                name="scene.started",
+                payload={"scene_id": scene.scene_id, "title": scene.title},
+            )
+        )
+        actor_offsets: dict[str, float] = {}
+        position_keys: dict[str, dict[float, Vec2]] = {
+            actor_id: {0.0: position}
+            for actor_id, position in actor_positions.items()
+        }
+        facing_keys: dict[str, dict[float, float]] = {
+            actor_id: {0.0: actor_facings.get(actor_id, 1.0)}
+            for actor_id in actor_positions
+        }
+        for index, action in enumerate(scene.actions, start=1):
+            actor_offset = actor_offsets.get(action.actor_id, 0.0)
+            if actor_offset + action.duration_seconds > scene.duration_seconds:
+                raise ValueError(
+                    f"Scene '{scene.scene_id}' actions exceed the available "
+                    f"duration for actor '{action.actor_id}'."
+                )
+
+            action_start = cursor + actor_offset
+            motion_clip = build_motion_clip(
+                action.motion,
+                duration_seconds=action.duration_seconds,
+            )
+            scoped_tracks = [
+                track.model_copy(
+                    update={"channel": f"actor.{action.actor_id}.{track.channel}"}
+                )
+                for track in motion_clip.tracks
+            ]
+            motion_clip = motion_clip.model_copy(update={"tracks": scoped_tracks})
+            clips.append(
+                TimelineClip(
+                    id=f"clip_{scene.scene_id}_{index}",
+                    clip=motion_clip,
+                    start_seconds=action_start,
+                )
+            )
+            events.append(
+                TimelineEvent(
+                    id=f"action_{scene.scene_id}_{index}",
+                    time_seconds=action_start,
+                    name="character.action",
+                    payload={
+                        "scene_id": scene.scene_id,
+                        "actor_id": action.actor_id,
+                        "motion": action.motion,
+                        "duration_seconds": action.duration_seconds,
+                        "prop_id": action.prop_id or "",
+                        "prop_action": action.prop_action or "",
+                        "prop_socket_id": action.prop_socket_id,
+                    },
+                )
+            )
+
+            if action.reach_target is not None:
+                reach_id = f"director_{action.prop_socket_id}"
+                clips.append(
+                    TimelineClip(
+                        id=f"reach_{scene.scene_id}_{index}",
+                        clip=MotionClip(
+                            id=f"reach_{scene.scene_id}_{index}",
+                            duration_seconds=action.duration_seconds,
+                            tracks=[
+                                AnimationTrack(
+                                    channel=f"actor.{action.actor_id}.ik.{reach_id}.{axis}",
+                                    keyframes=[
+                                        MotionKeyframe(time_seconds=0, value=0.0),
+                                        MotionKeyframe(
+                                            time_seconds=action.duration_seconds,
+                                            value=getattr(action.reach_target, axis),
+                                        ),
+                                    ],
+                                )
+                                for axis in ("x", "y")
+                            ],
+                        ),
+                        start_seconds=action_start,
+                    )
+                )
+
+            if action.prop_action is not None:
+                assert action.prop_id is not None
+                prop_event_name = (
+                    "prop.picked_up"
+                    if action.prop_action == "pickup"
+                    else "prop.released"
+                    if action.prop_action == "release"
+                    else "prop.thrown"
+                )
+                prop_event_time = (
+                    action_start + action.duration_seconds
+                    if action.prop_action == "pickup" and action.reach_target is not None
+                    else action_start
+                    if action.prop_action == "pickup"
+                    else action_start + action.duration_seconds
+                )
+                events.append(
+                    TimelineEvent(
+                        id=f"prop_{scene.scene_id}_{index}",
+                        time_seconds=prop_event_time,
+                        name=prop_event_name,
+                        payload={
+                            "scene_id": scene.scene_id,
+                            "actor_id": action.actor_id,
+                            "prop_id": action.prop_id,
+                            "socket_id": action.prop_socket_id,
+                            "grip_pose_id": action.prop_grip_pose_id or "",
+                            "pickup_start_time": (
+                                action_start
+                                if action.prop_action == "pickup"
+                                and action.reach_target is not None
+                                else 0.0
+                            ),
+                            "pickup_duration": (
+                                action.duration_seconds
+                                if action.prop_action == "pickup"
+                                and action.reach_target is not None
+                                else 0.0
+                            ),
+                            "socket_origin": action.target is None,
+                            "velocity_x": action.throw_velocity.x,
+                            "velocity_y": action.throw_velocity.y,
+                        },
+                    )
+                )
+
+            if action.prop_action == "throw":
+                start_position = action.target or actor_positions.get(
+                    action.actor_id, Vec2()
+                )
+                pending_throws.append(
+                    (
+                        action.prop_id,
+                        action_start + action.duration_seconds,
+                        start_position,
+                        action.throw_velocity,
+                    )
+                )
+            if action.target is not None:
+                current = actor_positions.setdefault(action.actor_id, Vec2())
+                keys = position_keys.setdefault(action.actor_id, {0.0: current})
+                keys[actor_offset] = current
+                end_offset = actor_offset + action.duration_seconds
+                keys[end_offset] = action.target
+                actor_positions[action.actor_id] = action.target
+
+                previous_facing = actor_facings.setdefault(action.actor_id, 1.0)
+                facing = previous_facing
+                if action.target.x < current.x:
+                    facing = -1.0
+                elif action.target.x > current.x:
+                    facing = 1.0
+                direction_keys = facing_keys.setdefault(
+                    action.actor_id, {0.0: facing}
+                )
+                if actor_offset > 0:
+                    turn_time = actor_offset - min(1e-6, actor_offset / 2)
+                    direction_keys[turn_time] = previous_facing
+                direction_keys[actor_offset] = facing
+                direction_keys[end_offset] = facing
+                actor_facings[action.actor_id] = facing
+            actor_offsets[action.actor_id] = actor_offset + action.duration_seconds
+
+        for actor_id, keys in position_keys.items():
+            final_position = actor_positions[actor_id]
+            keys[float(scene.duration_seconds)] = final_position
+            position_tracks = [
+                AnimationTrack(
+                    channel=f"actor.{actor_id}.position.{axis}",
+                    keyframes=[
+                        MotionKeyframe(time_seconds=time, value=getattr(point, axis))
+                        for time, point in sorted(keys.items())
+                    ],
+                )
+                for axis in ("x", "y")
+            ]
+            direction_keys = facing_keys.setdefault(
+                actor_id, {0.0: actor_facings.get(actor_id, 1.0)}
+            )
+            direction_keys[float(scene.duration_seconds)] = actor_facings.get(
+                actor_id, 1.0
+            )
+            position_tracks.append(
+                AnimationTrack(
+                    channel=f"actor.{actor_id}.facing",
+                    keyframes=[
+                        MotionKeyframe(time_seconds=time, value=value)
+                        for time, value in sorted(direction_keys.items())
+                    ],
+                )
+            )
+            position_clip = MotionClip(
+                id=f"path_{scene.scene_id}_{actor_id}",
+                duration_seconds=scene.duration_seconds,
+                tracks=position_tracks,
+            )
+            clips.append(
+                TimelineClip(
+                    id=f"path_{scene.scene_id}_{actor_id}",
+                    clip=position_clip,
+                    start_seconds=cursor,
+                )
+            )
+        cursor += scene.duration_seconds
+
+    for event in sorted(
+        (item for item in events if item.name.startswith("prop.")),
+        key=lambda item: item.time_seconds,
+    ):
+        actor_id = str(event.payload["actor_id"])
+        prop_id = str(event.payload["prop_id"])
+        socket_id = str(event.payload["socket_id"])
+        held_by = held_props.get(prop_id)
+        if event.name == "prop.picked_up":
+            if held_by is not None:
+                raise ValueError(
+                    f"Prop '{prop_id}' is already held by actor '{held_by[0]}'."
+                )
+            held_props[prop_id] = (actor_id, socket_id)
+        elif held_by is None or held_by[0] != actor_id:
+            raise ValueError(
+                f"Actor '{actor_id}' cannot {event.name.removeprefix('prop.')} "
+                f"prop '{prop_id}' because they do not hold it."
+            )
+        else:
+            if held_by[1] != socket_id:
+                raise ValueError(
+                    f"Prop '{prop_id}' must be released from its pickup socket "
+                    f"'{held_by[1]}'."
+                )
+            held_props.pop(prop_id)
+
+    for prop_id, release_time, start_position, velocity in pending_throws:
+        flight_duration = min(1.2, cursor - release_time)
+        if flight_duration <= 0:
+            continue
+        gravity = 520.0
+        flight_clip = MotionClip(
+            id=f"throw_{prop_id}_{len(clips)}",
+            duration_seconds=cursor - release_time,
+            tracks=[
+                AnimationTrack(
+                    channel=f"prop.{prop_id}.position.x",
+                    keyframes=[
+                        MotionKeyframe(time_seconds=0, value=start_position.x),
+                        MotionKeyframe(
+                            time_seconds=flight_duration,
+                            value=start_position.x + velocity.x * flight_duration,
+                        ),
+                    ],
+                ),
+                AnimationTrack(
+                    channel=f"prop.{prop_id}.position.y",
+                    keyframes=[
+                        MotionKeyframe(time_seconds=0, value=start_position.y),
+                        MotionKeyframe(
+                            time_seconds=flight_duration,
+                            value=(
+                                start_position.y
+                                + velocity.y * flight_duration
+                                + 0.5 * gravity * flight_duration**2
+                            ),
+                        ),
+                    ],
+                ),
+                AnimationTrack(
+                    channel=f"prop.{prop_id}.angle",
+                    keyframes=[
+                        MotionKeyframe(time_seconds=0, value=0),
+                        MotionKeyframe(
+                            time_seconds=flight_duration,
+                            value=velocity.x * flight_duration * 0.8,
+                        ),
+                    ],
+                ),
+            ],
+        )
+        clips.append(TimelineClip(id=flight_clip.id, clip=flight_clip, start_seconds=release_time))
+    return AnimationTimeline(
+        id=f"{draft.story_id}_timeline",
+        duration_seconds=cursor,
+        clips=clips,
+        events=events,
+    )

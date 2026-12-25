@@ -1,0 +1,556 @@
+import xml.etree.ElementTree as ET
+
+import pytest
+from fastapi.testclient import TestClient
+from pydantic import ValidationError
+
+from storyrig.animation.clips import AnimationTrack, MotionClip, MotionKeyframe
+from storyrig.animation.timeline import AnimationTimeline, TimelineClip
+from storyrig.api.app import app
+from storyrig.core.ik import IKConstraint
+from storyrig.core.models import CharacterDefinition, Vec2
+from storyrig.core.rig import build_default_rig
+from storyrig.render.scene_svg import (
+    EnvironmentLayer,
+    EnvironmentShape,
+    SceneFrameRequest,
+    ScenePreviewCharacter,
+    ScenePreviewRequest,
+    render_scene_frame,
+    render_scene_svg,
+)
+
+client = TestClient(app)
+SVG = "{http://www.w3.org/2000/svg}"
+
+
+def make_character(character_id: str, *, x: float = 160, z_index: int = 0):
+    definition = CharacterDefinition(id=character_id, name=f"{character_id} <hero>")
+    return ScenePreviewCharacter(
+        definition=definition,
+        rig=build_default_rig(character_id),
+        position=Vec2(x=x, y=180),
+        z_index=z_index,
+    )
+
+
+def test_scene_preview_composes_multiple_characters_and_background():
+    request = ScenePreviewRequest(
+        id="market",
+        title="Market scene",
+        width=800,
+        height=450,
+        ground_y=360,
+        characters=[make_character("hero", x=180), make_character("vendor", x=540)],
+    )
+
+    root = ET.fromstring(render_scene_svg(request))
+
+    assert root.tag == f"{SVG}svg"
+    assert len(root.findall(f".//{SVG}svg[@data-character-id]")) == 2
+    assert len(root.findall(f".//{SVG}line[@data-ground='true']")) == 1
+    assert root.find(f"{SVG}title").text == "Market scene"
+
+
+def test_scene_preview_positions_characters_in_scene_coordinates():
+    request = ScenePreviewRequest(
+        id="positions",
+        title="Positions",
+        characters=[make_character("hero", x=410)],
+    )
+
+    root = ET.fromstring(render_scene_svg(request))
+    character = root.find(f".//{SVG}svg[@data-character-id='hero']")
+
+    assert character.attrib["x"] == "250.000"
+
+
+def test_scene_preview_escapes_scene_and_character_names():
+    request = ScenePreviewRequest(
+        id="safe",
+        title="A <scene> & friends",
+        characters=[make_character("hero")],
+    )
+
+    root = ET.fromstring(render_scene_svg(request))
+    assert root.find(f"{SVG}title").text == "A <scene> & friends"
+    assert root.find(f".//{SVG}svg[@data-character-id='hero']") is not None
+
+
+def test_scene_preview_rejects_duplicate_character_ids():
+    with pytest.raises(ValidationError, match="unique"):
+        ScenePreviewRequest(
+            id="duplicate",
+            title="Duplicate",
+            characters=[make_character("hero"), make_character("hero")],
+        )
+
+
+def test_scene_preview_rejects_mismatched_rig_identity():
+    character = make_character("hero")
+    character.rig = build_default_rig("villain")
+
+    with pytest.raises(ValidationError, match="must match"):
+        ScenePreviewCharacter.model_validate(character.model_dump())
+
+
+def test_scene_preview_api_returns_svg():
+    response = client.post(
+        "/api/v1/scenes/preview",
+        json=ScenePreviewRequest(
+            id="api_scene",
+            title="API scene",
+            characters=[make_character("hero").model_dump(mode="json")],
+        ).model_dump(mode="json"),
+    )
+
+    assert response.status_code == 200
+    assert response.json()["scene_id"] == "api_scene"
+    assert ET.fromstring(response.json()["svg"]).tag == f"{SVG}svg"
+
+
+def test_scene_preview_png_api_rasterizes_and_caches(tmp_path, monkeypatch):
+    monkeypatch.setenv("STORYRIG_RENDER_CACHE_ROOT", str(tmp_path / "render-cache"))
+    scene = ScenePreviewRequest(
+        id="raster_scene",
+        title="Raster scene",
+        width=320,
+        height=180,
+    ).model_dump(mode="json")
+
+    first = client.post("/api/v1/scenes/preview.png", json=scene)
+    second = client.post("/api/v1/scenes/preview.png", json=scene)
+
+    assert first.status_code == 200
+    assert first.headers["content-type"] == "image/png"
+    assert first.content.startswith(b"\x89PNG\r\n\x1a\n")
+    assert first.headers["x-storyrig-cache"] == "miss"
+    assert second.status_code == 200
+    assert second.headers["x-storyrig-cache"] == "hit"
+    assert first.headers["etag"] == second.headers["etag"]
+
+
+def test_scene_preview_api_rejects_duplicate_character_ids():
+    character = make_character("hero").model_dump(mode="json")
+    response = client.post(
+        "/api/v1/scenes/preview",
+        json={
+            "id": "bad_scene",
+            "title": "Bad scene",
+            "characters": [character, character],
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_environment_layers_render_in_depth_order_with_parallax():
+    request = ScenePreviewRequest(
+        id="parallax",
+        title="Parallax",
+        camera_x=100,
+        environment_layers=[
+            EnvironmentLayer(
+                id="near",
+                z_index=20,
+                parallax_factor=1,
+                shapes=[
+                    EnvironmentShape(
+                        kind="rect", x=300, y=0, width=20, height=20, fill="#112233"
+                    )
+                ],
+            ),
+            EnvironmentLayer(
+                id="far",
+                z_index=-20,
+                parallax_factor=0.25,
+                shapes=[EnvironmentShape(kind="circle", x=100, y=80, radius=30, fill="#445566")],
+            ),
+        ],
+        characters=[make_character("hero", x=500, z_index=10)],
+    )
+
+    root = ET.fromstring(render_scene_svg(request))
+    groups = root.findall(f".//{SVG}g[@data-environment-layer]")
+    character = root.find(f".//{SVG}svg[@data-character-id='hero']")
+
+    assert [group.attrib["data-environment-layer"] for group in groups] == ["far", "near"]
+    assert groups[0].attrib["transform"] == "translate(-25.000 0)"
+    assert groups[1].attrib["transform"] == "translate(-100.000 0)"
+    assert character.attrib["x"] == "240.000"
+
+
+def test_environment_shape_rejects_unsafe_colors_and_invalid_polygons():
+    with pytest.raises(ValidationError, match="six-digit"):
+        EnvironmentShape(kind="rect", fill='red" onload="alert(1)')
+    with pytest.raises(ValidationError, match="three points"):
+        EnvironmentShape(kind="polygon", points=[Vec2(x=0, y=0), Vec2(x=1, y=1)])
+
+
+def test_scene_rejects_duplicate_environment_layer_ids():
+    layer = EnvironmentLayer(
+        id="same",
+        shapes=[EnvironmentShape(kind="rect", width=10, height=10)],
+    )
+    with pytest.raises(ValidationError, match="layer IDs"):
+        ScenePreviewRequest(id="bad", title="Bad", environment_layers=[layer, layer])
+
+
+def test_timeline_camera_channel_moves_camera_and_parallax():
+    timeline = AnimationTimeline(
+        id="camera_timeline",
+        duration_seconds=1,
+        clips=[
+            TimelineClip(
+                id="camera_move",
+                clip=MotionClip(
+                    id="camera_motion",
+                    duration_seconds=1,
+                    tracks=[
+                        AnimationTrack(
+                            channel="camera.x",
+                            keyframes=[
+                                MotionKeyframe(time_seconds=0, value=0),
+                                MotionKeyframe(time_seconds=1, value=80),
+                            ],
+                        )
+                    ],
+                ),
+                start_seconds=0,
+            )
+        ],
+    )
+    request = SceneFrameRequest(
+        scene=ScenePreviewRequest(
+            id="camera_scene",
+            title="Camera scene",
+            environment_layers=[
+                EnvironmentLayer(
+                    id="distant",
+                    parallax_factor=0.5,
+                    shapes=[EnvironmentShape(kind="rect", width=10, height=10)],
+                )
+            ],
+            characters=[make_character("hero", x=300)],
+        ),
+        timeline=timeline,
+        time_seconds=0.5,
+    )
+
+    frame = render_scene_frame(request)
+    root = ET.fromstring(frame["svg"])
+
+    assert frame["camera_x"] == 40
+    layer = root.find(f".//{SVG}g[@data-environment-layer='distant']")
+    assert layer.attrib["transform"] == "translate(-20.000 0)"
+    assert root.find(f".//{SVG}svg[@data-character-id='hero']").attrib["x"] == "100.000"
+
+
+
+
+def test_actor_scoped_root_motion_channels_are_applied_to_one_character():
+    timeline = AnimationTimeline(
+        id="root_motion_timeline",
+        duration_seconds=1,
+        clips=[
+            TimelineClip(
+                id="root_motion",
+                clip=MotionClip(
+                    id="root_motion_clip",
+                    duration_seconds=1,
+                    tracks=[
+                        AnimationTrack(
+                            channel="actor.hero.root.x",
+                            keyframes=[
+                                MotionKeyframe(time_seconds=0, value=0),
+                                MotionKeyframe(time_seconds=1, value=80),
+                            ],
+                        ),
+                        AnimationTrack(
+                            channel="actor.hero.root.y",
+                            keyframes=[
+                                MotionKeyframe(time_seconds=0, value=0),
+                                MotionKeyframe(time_seconds=1, value=-24),
+                            ],
+                        ),
+                    ],
+                ),
+                start_seconds=0,
+            )
+        ],
+    )
+    request = SceneFrameRequest(
+        scene=ScenePreviewRequest(
+            id="root_motion_scene",
+            title="Root motion scene",
+            characters=[make_character("hero"), make_character("vendor", x=500)],
+        ),
+        timeline=timeline,
+        time_seconds=0.5,
+    )
+
+    frame = render_scene_frame(request)
+
+    assert frame["channels_by_character"]["hero"] == {
+        "root.x": 40,
+        "root.y": -12,
+    }
+    assert frame["channels_by_character"]["vendor"] == {}
+
+
+
+
+def test_actor_scoped_ik_target_channels_animate_constraint_targets():
+    hero = make_character("hero")
+    hero.ik_constraints = [
+        IKConstraint(
+            id="left_hand",
+            root_segment_id="upper_arm_l",
+            mid_segment_id="forearm_l",
+            target=Vec2(x=20, y=30),
+        )
+    ]
+    vendor = make_character("vendor", x=500)
+    timeline = AnimationTimeline(
+        id="ik_target_timeline",
+        duration_seconds=1,
+        clips=[
+            TimelineClip(
+                id="ik_target",
+                clip=MotionClip(
+                    id="ik_target_clip",
+                    duration_seconds=1,
+                    tracks=[
+                        AnimationTrack(
+                            channel="actor.hero.ik.left_hand.x",
+                            keyframes=[
+                                MotionKeyframe(time_seconds=0, value=20),
+                                MotionKeyframe(time_seconds=1, value=100),
+                            ],
+                        ),
+                        AnimationTrack(
+                            channel="actor.hero.ik.left_hand.y",
+                            keyframes=[
+                                MotionKeyframe(time_seconds=0, value=30),
+                                MotionKeyframe(time_seconds=1, value=70),
+                            ],
+                        ),
+                    ],
+                ),
+                start_seconds=0,
+            )
+        ],
+    )
+    frame = render_scene_frame(
+        SceneFrameRequest(
+            scene=ScenePreviewRequest(
+                id="ik_target_scene",
+                title="IK target scene",
+                characters=[hero, vendor],
+            ),
+            timeline=timeline,
+            time_seconds=0.5,
+        )
+    )
+
+    assert frame["channels_by_character"]["hero"]["ik.left_hand.x"] == 60
+    assert frame["channels_by_character"]["hero"]["ik.left_hand.y"] == 50
+    assert frame["channels_by_character"]["vendor"] == {}
+
+
+
+def test_scene_asset_references_are_checked_against_registry(tmp_path, monkeypatch):
+    from PIL import Image
+
+    from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_asset
+    from storyrig.core.outfits import MaterialDefinition, OutfitDefinition
+    from storyrig.core.props import PropDefinition
+
+    asset_root = tmp_path / "assets"
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(asset_root))
+    source = tmp_path / "scene.png"
+    Image.new("RGB", (64, 64), "blue").save(source)
+    import_image_asset(
+        source,
+        asset_root,
+        asset_id="scene_asset",
+        name="Scene asset",
+        provenance=AssetProvenance(source_kind="user_upload"),
+        license=AssetLicense(license_name="CC0-1.0"),
+    )
+    character = make_character("hero").model_copy(
+        update={
+            "definition": CharacterDefinition(
+                id="hero", name="Hero", asset_id="scene_asset"
+            ),
+            "outfit": OutfitDefinition(
+                id="traveler", name="Traveler", asset_id="scene_asset"
+            ),
+            "materials": {
+                "fabric": MaterialDefinition(
+                    id="fabric", color="#445566", asset_id="scene_asset"
+                )
+            },
+            "prop_definitions": {
+                "lantern": PropDefinition(
+                    id="lantern", name="Lantern", asset_id="scene_asset"
+                )
+            },
+        }
+    )
+    scene = ScenePreviewRequest(
+        id="asset_scene",
+        title="Asset scene",
+        environment_layers=[
+            EnvironmentLayer(
+                id="background",
+                shapes=[
+                    EnvironmentShape(
+                        kind="image",
+                        asset_id="scene_asset",
+                        width=640,
+                        height=360,
+                    )
+                ],
+            )
+        ],
+        characters=[character],
+    )
+    response = client.post("/api/v1/scenes/preview", json=scene.model_dump(mode="json"))
+    assert response.status_code == 200
+    root = ET.fromstring(response.json()["svg"])
+    image = root.find(f".//{SVG}image")
+    assert image is not None
+    assert image.attrib["href"] == "/api/v1/assets/scene_asset/file"
+    character_svg = root.find(f".//{SVG}svg[@data-character-id='hero']")
+    assert character_svg.attrib["data-asset-id"] == "scene_asset"
+    monkeypatch.setenv("STORYRIG_RENDER_CACHE_ROOT", str(tmp_path / "render-cache"))
+    png_response = client.post(
+        "/api/v1/scenes/preview.png", json=scene.model_dump(mode="json")
+    )
+    assert png_response.status_code == 200
+    assert png_response.content.startswith(b"\x89PNG\r\n\x1a\n")
+
+
+def test_scene_preview_rejects_unknown_asset_references(tmp_path, monkeypatch):
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
+    scene = ScenePreviewRequest(
+        id="missing_asset_scene",
+        title="Missing asset",
+        characters=[
+            make_character("hero").model_copy(
+                update={
+                    "definition": CharacterDefinition(
+                        id="hero", name="Hero", asset_id="not_registered"
+                    )
+                }
+            )
+        ],
+    )
+    response = client.post("/api/v1/scenes/preview", json=scene.model_dump(mode="json"))
+    assert response.status_code == 422
+    assert response.json()["detail"]["unknown_asset_ids"] == ["not_registered"]
+
+
+def test_image_environment_shape_requires_asset_and_dimensions():
+    with pytest.raises(ValidationError, match="asset_id"):
+        EnvironmentShape(kind="image", width=10, height=10)
+    with pytest.raises(ValidationError, match="width and height"):
+        EnvironmentShape(kind="image", asset_id="scene_bg", width=0, height=10)
+
+
+def test_scene_preview_rejects_unregistered_rig_segment_sprite(tmp_path, monkeypatch):
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
+    character = make_character("hero")
+    rig = character.rig.model_copy(
+        update={
+            "segments": [
+                segment.model_copy(update={"asset_id": "missing_sprite"})
+                if segment.id == "upper_arm_l" else segment
+                for segment in character.rig.segments
+            ]
+        }
+    )
+    character = character.model_copy(update={"rig": rig})
+    response = client.post(
+        "/api/v1/scenes/preview",
+        json=ScenePreviewRequest(
+            id="missing_rig_sprite",
+            title="Missing rig sprite",
+            characters=[character],
+        ).model_dump(mode="json"),
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"]["unknown_asset_ids"] == ["missing_sprite"]
+
+
+def test_scene_rejects_atlas_region_dimensions_that_disagree_with_asset(
+    tmp_path, monkeypatch
+):
+    from PIL import Image
+
+    from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_asset
+
+    asset_root = tmp_path / "assets"
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(asset_root))
+    source = tmp_path / "atlas.png"
+    Image.new("RGB", (64, 64), "purple").save(source)
+    import_image_asset(
+        source,
+        asset_root,
+        asset_id="hero_atlas",
+        name="Hero atlas",
+        provenance=AssetProvenance(source_kind="user_upload"),
+        license=AssetLicense(license_name="CC0-1.0"),
+    )
+    character = make_character("hero")
+    rig = character.rig.model_copy(
+        update={
+            "segments": [
+                segment.model_copy(
+                    update={
+                        "asset_id": "hero_atlas",
+                        "sprite": {
+                            "region": {
+                                "source_width": 128,
+                                "source_height": 64,
+                                "x": 0,
+                                "y": 0,
+                                "width": 32,
+                                "height": 32,
+                            }
+                        },
+                    }
+                ) if segment.id == "upper_arm_l" else segment
+                for segment in character.rig.segments
+            ]
+        }
+    )
+    scene = ScenePreviewRequest(
+        id="invalid_atlas",
+        title="Invalid atlas",
+        characters=[character.model_copy(update={"rig": rig})],
+    )
+    response = client.post(
+        "/api/v1/scenes/preview", json=scene.model_dump(mode="json")
+    )
+    assert response.status_code == 422
+    assert "invalid_asset_regions" in response.json()["detail"]
+
+
+def test_studio_starter_scene_exposes_hand_and_foot_ik_targets():
+    response = client.get("/api/v1/studio/scenes/starter")
+
+    assert response.status_code == 200
+    scene = response.json()["scene"]
+    assert len(scene["characters"]) == 2
+    for character in scene["characters"]:
+        constraints = {item["id"]: item for item in character["ik_constraints"]}
+        assert set(constraints) == {"left_hand", "right_hand", "left_foot", "right_foot"}
+        assert constraints["left_foot"]["root_segment_id"] == "thigh_l"
+        assert constraints["left_foot"]["mid_segment_id"] == "shin_l"
+        assert constraints["right_foot"]["root_segment_id"] == "thigh_r"
+        assert constraints["right_foot"]["mid_segment_id"] == "shin_r"
+
+    preview = client.post("/api/v1/scenes/preview", json=scene)
+    assert preview.status_code == 200

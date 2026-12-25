@@ -1,0 +1,313 @@
+from __future__ import annotations
+
+import asyncio
+import logging
+import os
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from threading import BoundedSemaphore, Lock
+from typing import Literal
+
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import FileResponse
+from pydantic import BaseModel
+from starlette.background import BackgroundTask
+
+from storyrig.api.routes import _asset_root, _render_cache_root, _validate_scene_assets
+from storyrig.core.render_jobs import (
+    RenderJob,
+    RenderJobConflict,
+    RenderJobNotFound,
+    RenderJobStore,
+)
+from storyrig.render.archive import export_scene_zip
+from storyrig.render.cancellation import RenderCancelledError
+from storyrig.render.scene_svg import SceneRenderRequest
+from storyrig.render.video import export_scene_video
+
+router = APIRouter(prefix="/api/v1/render-jobs", tags=["render-jobs"])
+_logger = logging.getLogger(__name__)
+_executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="storyrig-render")
+_capacity = BoundedSemaphore(10)
+_download_lock = Lock()
+_active_downloads: dict[str, int] = {}
+
+
+class RenderJobSubmission(BaseModel):
+    kind: Literal["zip", "mp4"]
+    request: SceneRenderRequest
+
+
+
+def _retention_sweep_interval_seconds() -> int:
+    try:
+        interval = int(
+            os.environ.get("STORYRIG_RENDER_CLEANUP_INTERVAL_SECONDS", "3600")
+        )
+    except ValueError as exc:
+        raise RuntimeError(
+            "STORYRIG_RENDER_CLEANUP_INTERVAL_SECONDS must be an integer."
+        ) from exc
+    if interval < 0:
+        raise RuntimeError(
+            "STORYRIG_RENDER_CLEANUP_INTERVAL_SECONDS cannot be negative."
+        )
+    return interval
+
+
+async def run_retention_sweeper() -> None:
+    """Periodically remove expired artifacts without blocking the event loop."""
+    interval = _retention_sweep_interval_seconds()
+    if interval == 0:
+        return
+    while True:
+        await asyncio.sleep(interval)
+        try:
+            await asyncio.to_thread(_cleanup_expired_artifacts)
+        except Exception:
+            _logger.exception("Periodic render artifact cleanup failed.")
+
+
+def _retention_seconds() -> int:
+    try:
+        seconds = int(os.environ.get("STORYRIG_RENDER_RETENTION_SECONDS", "604800"))
+    except ValueError as exc:
+        raise RuntimeError("STORYRIG_RENDER_RETENTION_SECONDS must be an integer.") from exc
+    if seconds < 0:
+        raise RuntimeError("STORYRIG_RENDER_RETENTION_SECONDS cannot be negative.")
+    return seconds
+
+
+def _release_download(job_id: str) -> None:
+    with _download_lock:
+        active = _active_downloads.get(job_id, 0)
+        if active <= 1:
+            _active_downloads.pop(job_id, None)
+        else:
+            _active_downloads[job_id] = active - 1
+
+
+def _cleanup_expired_artifacts() -> int:
+    retention = _retention_seconds()
+    if retention == 0:
+        return 0
+    cutoff = (datetime.now(UTC) - timedelta(seconds=retention)).isoformat()
+    store = _store()
+    root = _output_root()
+    removed = 0
+    # The lock makes download registration and deletion mutually exclusive in
+    # this single-process worker model.
+    with _download_lock:
+        for job in store.list_expired_completed(before=cutoff):
+            if _active_downloads.get(job.id, 0):
+                continue
+            path = Path(job.result_path or "").resolve()
+            if root not in path.parents:
+                continue
+            try:
+                path.unlink(missing_ok=True)
+            except OSError:
+                continue
+            if store.delete_completed(job.id):
+                removed += 1
+    return removed
+
+
+def _store() -> RenderJobStore:
+    return RenderJobStore(
+        os.environ.get("STORYRIG_RENDER_JOB_DB", ".storyrig/render-jobs.sqlite3")
+    )
+
+
+def _output_root() -> Path:
+    root = Path(
+        os.environ.get("STORYRIG_RENDER_OUTPUT_ROOT", ".storyrig/render-outputs")
+    )
+    root.mkdir(parents=True, exist_ok=True)
+    return root.resolve()
+
+
+def _serialize_job(job: RenderJob) -> dict[str, object]:
+    return {
+        "id": job.id,
+        "kind": job.kind,
+        "status": job.status,
+        "cancel_requested": job.cancel_requested,
+        "created_at": job.created_at,
+        "updated_at": job.updated_at,
+        "completed_units": job.completed_units,
+        "total_units": job.total_units,
+        "progress": job.progress,
+        "result_size_bytes": job.result_size_bytes,
+        "error": job.error,
+        "download_url": (
+            f"/api/v1/render-jobs/{job.id}/download"
+            if job.status == "completed"
+            else None
+        ),
+    }
+
+
+def _execute_render_job(job_id: str) -> None:
+    store = _store()
+    output: Path | None = None
+    try:
+        job = store.claim(job_id)
+        request = SceneRenderRequest.model_validate(job.request)
+        _validate_scene_assets(request.scene)
+        total_frames = len(request.frame_times)
+        total_units = total_frames + (1 if job.kind == "mp4" else 0)
+        store.update_progress(
+            job_id, completed_units=0, total_units=total_units
+        )
+        output = _output_root() / f"{job_id}.{job.kind}"
+
+        def report_progress(completed: int, total: int) -> None:
+            store.update_progress(
+                job_id, completed_units=completed, total_units=total
+            )
+
+        def cancel_check() -> bool:
+            return store.cancellation_requested(job_id)
+
+        if job.kind == "zip":
+            result = export_scene_zip(
+                request,
+                output,
+                cache_root=_render_cache_root(),
+                asset_root=_asset_root(),
+                progress_callback=report_progress,
+                cancel_check=cancel_check,
+            )
+        else:
+            result = export_scene_video(
+                request,
+                output,
+                cache_root=_render_cache_root(),
+                asset_root=_asset_root(),
+                progress_callback=report_progress,
+                cancel_check=cancel_check,
+            )
+        store.complete(
+            job_id,
+            result_path=str(result["path"]),
+            result_sha256=str(result["sha256"]),
+            result_size_bytes=int(result["size_bytes"]),
+        )
+    except Exception as exc:
+        try:
+            current = store.get(job_id)
+            if current.status == "running":
+                if current.cancel_requested or isinstance(exc, RenderCancelledError):
+                    if output is not None:
+                        output.unlink(missing_ok=True)
+                    store.mark_cancelled(job_id)
+                else:
+                    store.fail(job_id, error=f"{type(exc).__name__}: {exc}")
+        except Exception:
+            # The original render failure must not escape the worker thread.
+            pass
+
+
+def _schedule_render_job(job_id: str) -> bool:
+    if not _capacity.acquire(blocking=False):
+        return False
+
+    def run() -> None:
+        try:
+            _execute_render_job(job_id)
+        finally:
+            _capacity.release()
+
+    try:
+        _executor.submit(run)
+    except RuntimeError:
+        _capacity.release()
+        return False
+    return True
+
+
+def recover_and_schedule_render_jobs() -> None:
+    """Recover interrupted jobs and resume queued work on single-process startup."""
+    _cleanup_expired_artifacts()
+    store = _store()
+    store.recover_interrupted()
+    for job in store.list_queued(limit=100):
+        if not _schedule_render_job(job.id):
+            break
+
+
+@router.post("", status_code=202)
+def submit_render_job(submission: RenderJobSubmission) -> dict[str, object]:
+    _cleanup_expired_artifacts()
+    _validate_scene_assets(submission.request.scene)
+    job = _store().create(
+        submission.kind,
+        submission.request.model_dump(mode="json"),
+    )
+    if not _schedule_render_job(job.id):
+        _store().delete_queued(job.id)
+        raise HTTPException(
+            status_code=503,
+            detail="Render worker queue is full. Retry the submission shortly.",
+        )
+    return _serialize_job(job)
+
+
+@router.post("/{job_id}/cancel")
+def cancel_render_job(job_id: str) -> dict[str, object]:
+    try:
+        job = _store().request_cancel(job_id)
+        return _serialize_job(job)
+    except RenderJobNotFound as exc:
+        raise HTTPException(status_code=404, detail="Render job not found.") from exc
+    except RenderJobConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.get("/{job_id}")
+def read_render_job(job_id: str) -> dict[str, object]:
+    try:
+        return _serialize_job(_store().get(job_id))
+    except RenderJobNotFound as exc:
+        raise HTTPException(status_code=404, detail="Render job not found.") from exc
+
+
+@router.get("/{job_id}/download")
+def download_render_job(job_id: str) -> FileResponse:
+    # Re-read the job while holding the same lock used by cleanup. This closes
+    # the race where cleanup removes an artifact between lookup and registration.
+    with _download_lock:
+        try:
+            job = _store().get(job_id)
+        except RenderJobNotFound as exc:
+            raise HTTPException(status_code=404, detail="Render job not found.") from exc
+        if job.status != "completed" or not job.result_path:
+            raise HTTPException(status_code=409, detail="Render job is not completed.")
+        root = _output_root()
+        path = Path(job.result_path).resolve()
+        if root not in path.parents or not path.is_file():
+            raise HTTPException(
+                status_code=404, detail="Render output is no longer available."
+            )
+        _active_downloads[job_id] = _active_downloads.get(job_id, 0) + 1
+        try:
+            return FileResponse(
+                path,
+                media_type="application/zip" if job.kind == "zip" else "video/mp4",
+                filename=f"{job.id}.{job.kind}",
+                headers={
+                    "ETag": f'"{job.result_sha256}"',
+                    "Cache-Control": "private, no-store",
+                    "X-StoryRig-Export-Bytes": str(job.result_size_bytes),
+                },
+                background=BackgroundTask(_release_download, job_id),
+            )
+        except Exception:
+            active = _active_downloads.get(job_id, 0)
+            if active <= 1:
+                _active_downloads.pop(job_id, None)
+            else:
+                _active_downloads[job_id] = active - 1
+            raise

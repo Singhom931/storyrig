@@ -19,8 +19,77 @@ Requires Python 3.11+.
     uvicorn storyrig.api.app:app --reload --port 4310
 
 API docs: http://localhost:4310/docs
+Director workspace: http://localhost:4310/studio
 Run tests with: pytest
 
-Python owns planning, world state, validation, assets, and rendering jobs. The planned TypeScript studio will consume versioned JSON APIs. AI output is treated as untrusted structured data and is never executed as code.
+## Scene rendering API
+
+- `POST /api/v1/scenes/preview` renders a static scene to SVG.
+- `POST /api/v1/scenes/frame` samples one timeline timestamp and returns the SVG plus crossed events.
+- `POST /api/v1/scenes/render` renders a timeline as a deterministic SVG frame sequence.
+- `POST /api/v1/worlds/validate` validates a world graph and reports entity counts.
+
+The sequence request contains a `scene`, an `AnimationTimeline`, optional `fps` (1–60, default 24), and `max_frames` (default 600, hard limit 3,600). The response includes dimensions, duration, frame count, timestamps, per-frame events, and each SVG frame. The frame budget is validated before rendering starts.
+
+World payloads use typed region, location, interior, NPC, quest, interactable, and character records. Validation checks unique IDs, bidirectional region/location membership, all cross-entity references, and cycles in quest prerequisites. Location connections are directed; scene IDs remain references for the scene registry to resolve.
+
+The Python asset importer accepts PNG, JPEG, WebP, and GIF images up to 50 MiB. It stores an original, a 256-pixel WebP thumbnail, and JSON metadata containing SHA-256, dimensions, normalized tags, provenance, and license/attribution fields. The importer is also exposed through a local upload and registry API.
+
+## Inverse kinematics
+
+Scene character entries can include ordered `ik_constraints`. Each constraint names a direct parent-child rig segment pair, a world-space target, an optional world-space `pole_vector`, a bend-direction fallback, and a weight from 0 to 1. Constraints are applied after the sampled/base pose, blending the affected local joint angles along the shortest angular path. This allows hand and foot targets to influence an animated pose without replacing it abruptly.
+
+## Registry-backed scene assets
+
+Characters, outfits, materials, and props accept optional `asset_id` references. Environment layers can contain `kind: "image"` shapes with a registered `asset_id`, width, and height; the SVG renderer emits an asset-file URL for these images. Scene preview, frame, and sequence APIs validate every referenced ID against the configured asset registry and reject missing assets with HTTP 422. Material and outfit assets render as SVG image patterns clipped to torso polygons or rig-segment strokes. Prop assets render as images inside socket-relative transforms, so they follow animated hands and other attachment sockets. Materials and props without image assets retain geometric fallbacks. Character-level assets remain metadata until a rig-aware sprite/atlas mapping is defined; static images do not silently replace animated rigs.
+
+## Asset API
+
+- `POST /api/v1/assets` accepts a multipart image upload with name, comma-separated tags, and JSON provenance/license fields.
+- `GET /api/v1/assets` lists assets and supports `q` plus repeatable `tag` filters.
+- `GET /api/v1/assets/{asset_id}` returns metadata, including provenance and license.
+- `GET /api/v1/assets/{asset_id}/thumbnail` serves the generated WebP thumbnail.
+- `GET /api/v1/assets/{asset_id}/file` downloads the original image.
+
+Uploads are capped at 50 MiB, validated by Pillow rather than trusting the supplied MIME type, and stored under `STORYRIG_ASSET_ROOT` (default `.storyrig/assets`). The API streams uploads to a temporary file before invoking the existing importer.
+
+Python owns planning, world state, validation, assets, and rendering jobs. The browser-based director studio at `/studio` consumes the same versioned JSON APIs and supports project search, editing, revision restore, branching, import/export, and approval. Its scene composition panel loads a valid two-character rigged starter scene, lets you edit the scene JSON, and renders a live SVG preview through the existing scene API. The studio is intentionally a lightweight first UI milestone; a richer TypeScript scene/timeline editor remains planned. AI output is treated as untrusted structured data and is never executed as code.
 
 See docs/ARCHITECTURE.md and docs/ROADMAP.md.
+
+
+### Rig-aware character sprites
+
+Each rig segment can reference a registered image with `asset_id`. The SVG renderer places that image along the segment's evaluated bone axis, scaled to the segment length and thickness, so its position and rotation update with the sampled pose. The torso supports the same mapping. Segments without sprite assets retain the existing geometric renderer. Segment sprite IDs are checked against the asset registry at scene API boundaries.
+
+
+### Sprite atlas regions and pivots
+
+Rig segments and props can define an optional `sprite` mapping alongside their registered `asset_id`. A mapping can select a pixel rectangle from a shared atlas using `region.source_width`, `region.source_height`, `region.x`, `region.y`, `region.width`, and `region.height`. The crop is validated against the source dimensions. Normalized `pivot_x` and `pivot_y` values (0–1) control the artwork anchor within its destination bounds. Without a region, the whole registered image is used. Asset file and thumbnail responses advertise immutable one-year caching and an SHA-256 ETag; asset IDs are immutable in the registry.
+
+
+### Sprite atlas regions and pivots
+
+Rig segments and props can define an optional `sprite` mapping alongside their registered `asset_id`. A mapping can select a pixel rectangle from a shared atlas using `region.source_width`, `region.source_height`, `region.x`, `region.y`, `region.width`, and `region.height`. The crop is validated against the source dimensions and the registered asset's actual dimensions. Normalized `pivot_x` and `pivot_y` values (0–1) control the artwork anchor within its destination bounds. Without a region, the whole registered image is used. Asset file and thumbnail responses advertise immutable one-year caching and an SHA-256 ETag; asset IDs are immutable in the registry.
+
+
+## Autonomous story director (draft workflow)
+
+The director uses a provider-independent adapter contract and strict Pydantic schemas. A provider implements `DirectorProvider.generate(brief, output_schema=...)`; the returned value is treated as untrusted, parsed against the versioned draft contract, and checked against the submitted cast, location, scene-count, and duration constraints. Provider output cannot set its own approval state.
+
+- `POST /api/v1/director/drafts/generate` generates a draft through the configured OpenAI-compatible chat-completions endpoint using strict JSON-schema output, then saves it as a new persistent project. The standard-library adapter supports local Ollama-compatible servers and hosted gateways.
+- Configure `STORYRIG_LLM_MODEL` (required), `STORYRIG_LLM_BASE_URL` (default `http://127.0.0.1:11434/v1`), and optional `STORYRIG_LLM_API_KEY`. Bound generation with `STORYRIG_LLM_TIMEOUT_SECONDS`, `STORYRIG_LLM_MAX_OUTPUT_TOKENS`, and `STORYRIG_LLM_MAX_RESPONSE_BYTES`.
+- `POST /api/v1/director/drafts/validate` accepts a story brief and generated draft, validates semantic references, and always returns the draft as `pending_approval`.
+- `POST /api/v1/director/drafts/approve` requires an explicit confirmation and approver label, then compiles the approved draft into engine `ScenePlan` records.
+- Persistent projects are available through `POST/GET /api/v1/director/projects`, `GET /api/v1/director/projects/{story_id}`, `PUT /api/v1/director/projects/{story_id}`, `POST /api/v1/director/projects/{story_id}/approve`, and `GET /api/v1/director/projects/{story_id}/events`.
+- `GET /api/v1/director/projects` supports `q`, `status`, `limit`, and `offset` filters and returns the total matching project count for paginated project browsers.
+- `GET /api/v1/director/projects/{story_id}/revisions` lists immutable revision metadata. `POST /api/v1/director/projects/{story_id}/restore` restores a selected pending revision as a new version using an expected-version check.
+- `POST /api/v1/director/projects/{story_id}/branches` creates an independent pending project from the current draft or a selected historical revision; the new branch gets its own story ID and revision history.
+- `GET /api/v1/director/projects/{story_id}/export` returns a versioned JSON package containing the project and complete revision history. `POST /api/v1/director/projects/import` validates and imports that package; use `new_story_id` to import as a separate project.
+- Configure `STORYRIG_DIRECTOR_DB` to place the SQLite store on persistent storage; the default is `.storyrig/director.sqlite3`. Project revisions use optimistic version checks, and approved drafts are immutable. Historical snapshots are stored transactionally; existing databases are upgraded by seeding a snapshot of each current project. Portable exports include all revisions and source audit-event metadata. Import validates the schema, contiguous version history, story IDs, and semantic references; imported actor claims are not replayed as trusted local events, and every imported revision is reset to pending approval so an exported approval cannot authorize a new installation.
+- Approval endpoints require `STORYRIG_DIRECTOR_APPROVAL_API_KEY` and the matching `X-StoryRig-Approval-Key` request header. If the key is not configured, approval is disabled (HTTP 503); missing or incorrect keys receive HTTP 401. Store the secret in the deployment's secret manager and never commit it.
+- Unapproved drafts cannot be compiled into scene plans. The director never executes model-generated code.
+
+CI runs on `main` and active feature-branch pushes, pull requests targeting `main`, and manual `workflow_dispatch` requests.
+
+The provider adapter uses a strict JSON-schema request, a bounded HTTP timeout, output-token and response-byte limits, and rejects truncation or malformed output. Persisted projects record created, updated, and approved events with actor labels and revision numbers. Approval is protected by a dedicated API key checked with a constant-time comparison; the `approved_by` label remains audit metadata and is not an identity claim. This is a single shared-secret gate, not per-user identity or role-based access control.

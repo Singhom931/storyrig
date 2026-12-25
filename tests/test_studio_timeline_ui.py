@@ -1,0 +1,138 @@
+from storyrig.studio import studio_page
+
+
+def test_studio_timeline_exposes_event_marker_controls():
+    html = studio_page().body.decode()
+    assert 'id="timelineEventTime"' in html
+    assert 'id="timelineEventName"' in html
+    assert 'id="timelineEventId"' in html
+    assert 'id="timelineAddEvent"' in html
+    assert 'function addTimelineEvent()' in html
+    assert 'events:studioEvents.map' in html
+    assert 'previous_time_seconds:previous' in html
+
+
+def test_studio_timeline_supports_event_only_playback():
+    html = studio_page().body.decode()
+    assert "!studioKeyframes.length&&!studioEvents.length" in html
+
+
+def test_studio_timeline_is_connected_to_project_save_and_load():
+    html = studio_page().body.decode()
+    assert 'id="timelineSave"' in html
+    assert 'id="timelineLoad"' in html
+    assert 'id="timelineVersion"' in html
+    assert "function saveProjectTimeline()" in html
+    assert "function loadProjectTimeline(notify=true)" in html
+    assert "/timeline" in html
+    assert "expected_version:studioTimelineVersion" in html
+
+
+def test_studio_timeline_has_selectable_draggable_visual_keyframes():
+    html = studio_page().body.decode()
+    assert 'id="timelineVisual"' in html
+    assert "marker.className='timeline-marker'" in html
+    assert 'marker.onpointerdown' in html
+    assert 'marker.onpointermove' in html
+    assert 'function selectTimelineKeyframe(frame,redraw=true)' in html
+    assert 'selectedTimelineKeyframe=frame' in html
+
+
+def test_studio_timeline_supports_track_visibility_and_draggable_events():
+    html = studio_page().body.decode()
+    assert "let hiddenTimelineTracks=new Set()" in html
+    assert "toggle.setAttribute('aria-label','Show '+channel)" in html
+    assert "marker.className='timeline-marker event'" in html
+    assert "marker.onpointermove" in html
+    assert "Moved event " in html
+
+
+def test_studio_timeline_event_markers_are_editable():
+    html = studio_page().body.decode()
+    assert "time.setAttribute('aria-label','Event time for '+event.name)" in html
+    assert "name.setAttribute('aria-label','Event name for '+event.id)" in html
+    assert "event.time_seconds=value" in html
+    assert "event.name=value" in html
+
+
+def test_studio_timeline_exposes_per_track_keyframe_clear_control():
+    html = studio_page().body.decode()
+    assert "clear.title='Remove all keyframes from '+channel" in html
+    assert "clear.setAttribute('aria-label','Clear keyframes for '+channel)" in html
+    assert "studioKeyframes=studioKeyframes.filter(frame=>frame.channel!==channel)" in html
+    assert "selectedTimelineKeyframe?.channel===channel" in html
+
+
+def test_studio_timeline_can_update_a_selected_keyframe_value():
+    html = studio_page().body.decode()
+    assert 'id="timelineUpdateKeyframe" disabled' in html
+    assert "function updateSelectedTimelineKeyframe()" in html
+    assert "frame.value=value" in html
+    assert "timelineChannel()!==frame.channel" in html
+    assert "$('timelineUpdateKeyframe').onclick=updateSelectedTimelineKeyframe" in html
+    assert "$('timelineUpdateKeyframe').disabled=false" in html
+
+
+def test_studio_timeline_exposes_revision_history_and_restore_controls():
+    html = studio_page().body.decode()
+    assert 'id="timelineHistoryRefresh"' in html
+    assert 'id="timelineHistoryCount"' in html
+    assert 'id="timelineHistory"' in html
+    assert "async function loadTimelineHistory(notify=true)" in html
+    assert "async function restoreTimelineRevision(version)" in html
+    assert "/timeline/revisions" in html
+    assert "/timeline/restore" in html
+    assert "expected_version:studioTimelineVersion" in html
+    assert "Approved projects cannot restore timelines." in html
+
+
+def test_studio_timeline_supports_bounded_undo_and_redo():
+    html = studio_page().body.decode()
+    assert 'id="timelineUndo" disabled' in html
+    assert 'id="timelineRedo" disabled' in html
+    assert "let timelineUndoStack=[],timelineRedoStack=[]" in html
+    assert "function captureTimelineEdit()" in html
+    assert "timelineUndoStack.length>100" in html
+    assert "function undoTimelineEdit()" in html
+    assert "function redoTimelineEdit()" in html
+    assert "$('timelineUndo').onclick=undoTimelineEdit" in html
+    assert "$('timelineRedo').onclick=redoTimelineEdit" in html
+    assert "captureTimelineEdit();frame.value=value" in html
+    assert "captureTimelineEdit();studioEvents.push" in html
+
+
+def test_studio_timeline_exposes_clip_start_and_speed_controls():
+    html = studio_page().body.decode()
+    assert 'id="timelineClipStart"' in html
+    assert 'id="timelineClipSpeed"' in html
+    assert "function updateTimelineClipStart()" in html
+    assert "function updateTimelineClipSpeed()" in html
+    assert "time_seconds:frame.time_seconds+delta" in html
+    assert "studioClipStart+(frame.time_seconds-studioClipStart)*old/value" in html
+    assert "speed:studioClipSpeed" in html
+
+
+def test_studio_timeline_protects_multi_clip_projects_from_flattening():
+    html = studio_page().body.decode()
+    assert "studioMultiClipUnsupported=(data.timeline?.clips||[]).length>1" in html
+    assert "Saving is disabled because this project contains multiple clips" in html
+    assert "studioMultiClipUnsupported?'Multiple clips · protected'" in html
+
+
+def test_studio_timeline_supports_interpolated_clip_trimming():
+    html = studio_page().body.decode()
+    assert 'id="timelineTrimStart"' in html
+    assert 'id="timelineTrimEnd"' in html
+    assert 'id="timelineTrimApply"' in html
+    assert "function interpolateTimelineValue(frames,time)" in html
+    assert "function applyTimelineClipTrim()" in html
+    assert (
+        "trimmed.push({channel,time_seconds:globalStart,"
+        "value:interpolateTimelineValue(frames,globalStart)})"
+    ) in html
+    assert "studioClipSourceDuration-=trimStart+trimEnd" in html
+    assert (
+        "trimmed.push({channel,time_seconds:globalEnd,"
+        "value:interpolateTimelineValue(frames,globalEnd)})"
+    ) in html
+    assert "$('timelineTrimApply').onclick=applyTimelineClipTrim" in html

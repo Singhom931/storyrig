@@ -1,0 +1,290 @@
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from storyrig.animation.timeline import AnimationTimeline
+from storyrig.render.scene_svg import ScenePreviewRequest, SceneRenderRequest
+from storyrig.render.video import export_scene_video
+
+
+def make_request() -> SceneRenderRequest:
+    return SceneRenderRequest(
+        scene=ScenePreviewRequest(
+            id="video_scene", title="Video scene", width=321, height=181
+        ),
+        timeline=AnimationTimeline(id="video_timeline", duration_seconds=1),
+        fps=2,
+    )
+
+
+def test_video_export_encodes_png_sequence_with_bounded_h264_settings(
+    tmp_path, monkeypatch
+):
+    captured = {}
+
+    class FakeProcess:
+        returncode = 0
+
+        def __init__(self, command, **kwargs):
+            captured["command"] = command
+            captured["kwargs"] = kwargs
+            Path(command[-1]).write_bytes(b"fake-mp4")
+
+        def poll(self):
+            return self.returncode
+
+        def wait(self, timeout=None):
+            return self.returncode
+
+        def kill(self):
+            self.returncode = -9
+
+        def terminate(self):
+            self.returncode = -15
+
+    monkeypatch.setattr(
+        "storyrig.render.video.subprocess.Popen", FakeProcess
+    )
+    output = tmp_path / "scene.mp4"
+    result = export_scene_video(
+        make_request(),
+        output,
+        cache_root=tmp_path / "cache",
+        asset_root=tmp_path / "assets",
+        ffmpeg_path="ffmpeg-test",
+    )
+
+    command = captured["command"]
+    assert result["frame_count"] == 3
+    assert result["fps"] == 2
+    assert result["size_bytes"] == len(b"fake-mp4")
+    assert output.read_bytes() == b"fake-mp4"
+    assert command[command.index("-framerate") + 1] == "2"
+    assert command[command.index("-c:v") + 1] == "libx264"
+    assert command[command.index("-pix_fmt") + 1] == "yuv420p"
+    assert command[command.index("-frames:v") + 1] == "3"
+    assert command[command.index("-fs") + 1] == str(512 * 1024 * 1024)
+    assert "pad=ceil(iw/2)*2:ceil(ih/2)*2" in command
+    assert captured["kwargs"]["text"] is True
+
+
+def test_video_export_reports_missing_ffmpeg(tmp_path, monkeypatch):
+    monkeypatch.setattr("storyrig.render.video.shutil.which", lambda _: None)
+    with pytest.raises(RuntimeError, match="FFmpeg is not installed"):
+        export_scene_video(
+            make_request(),
+            tmp_path / "scene.mp4",
+            cache_root=tmp_path / "cache",
+            asset_root=tmp_path / "assets",
+        )
+
+
+def test_video_export_enforces_output_byte_budget(tmp_path, monkeypatch):
+    class FakeProcess:
+        returncode = 0
+
+        def __init__(self, command, **kwargs):
+            Path(command[-1]).write_bytes(b"larger-than-budget")
+
+        def poll(self):
+            return self.returncode
+
+        def wait(self, timeout=None):
+            return self.returncode
+
+        def kill(self):
+            self.returncode = -9
+
+        def terminate(self):
+            self.returncode = -15
+
+    monkeypatch.setattr(
+        "storyrig.render.video.subprocess.Popen", FakeProcess
+    )
+    output = tmp_path / "scene.mp4"
+    with pytest.raises(ValueError, match="exceeds"):
+        export_scene_video(
+            make_request(),
+            output,
+            cache_root=tmp_path / "cache",
+            asset_root=tmp_path / "assets",
+            ffmpeg_path="ffmpeg-test",
+            max_bytes=2,
+        )
+    assert not output.exists()
+
+
+def test_video_export_translates_ffmpeg_timeout(tmp_path, monkeypatch):
+    clock = iter([0.0, 0.0, 1.2])
+
+    class SlowProcess:
+        returncode = None
+
+        def __init__(self, command, **kwargs):
+            self.command = command
+
+        def poll(self):
+            return self.returncode
+
+        def wait(self, timeout=None):
+            return self.returncode
+
+        def kill(self):
+            self.returncode = -9
+
+        def terminate(self):
+            self.returncode = -15
+
+    monkeypatch.setattr("storyrig.render.video.subprocess.Popen", SlowProcess)
+    monkeypatch.setattr("storyrig.render.video.time.monotonic", lambda: next(clock))
+    monkeypatch.setattr("storyrig.render.video.time.sleep", lambda _: None)
+    with pytest.raises(RuntimeError, match="exceeded 1 seconds"):
+        export_scene_video(
+            make_request(),
+            tmp_path / "scene.mp4",
+            cache_root=tmp_path / "cache",
+            asset_root=tmp_path / "assets",
+            ffmpeg_path="ffmpeg-test",
+            timeout_seconds=1,
+        )
+
+
+
+def test_video_export_api_returns_mp4_download(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from storyrig.api.app import app
+
+    def fake_export(request, output_path, **kwargs):
+        path = Path(output_path)
+        path.write_bytes(b"fake-mp4")
+        return {
+            "path": path,
+            "sha256": "abc123",
+            "size_bytes": path.stat().st_size,
+            "frame_count": 3,
+        }
+
+    monkeypatch.setenv("STORYRIG_RENDER_CACHE_ROOT", str(tmp_path / "cache"))
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
+    monkeypatch.setattr("storyrig.api.routes.export_scene_video", fake_export)
+    response = TestClient(app).post(
+        "/api/v1/scenes/render.mp4", json=make_request().model_dump(mode="json")
+    )
+
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "video/mp4"
+    assert response.headers["etag"] == '"abc123"'
+    assert response.headers["x-storyrig-frame-count"] == "3"
+    assert response.content == b"fake-mp4"
+
+
+
+def test_video_export_rejects_excessive_total_pixel_budget(tmp_path):
+    with pytest.raises(ValueError, match="max_total_pixels"):
+        export_scene_video(
+            make_request(),
+            tmp_path / "scene.mp4",
+            cache_root=tmp_path / "cache",
+            asset_root=tmp_path / "assets",
+            ffmpeg_path="ffmpeg-test",
+            max_total_pixels=100,
+        )
+
+
+def test_video_export_stops_when_cancelled_before_frame_rendering(tmp_path):
+    from storyrig.render.cancellation import RenderCancelledError
+
+    output = tmp_path / "cancelled.mp4"
+    with pytest.raises(RenderCancelledError, match="cancellation requested"):
+        export_scene_video(
+            make_request(),
+            output,
+            cache_root=tmp_path / "cache",
+            asset_root=tmp_path / "assets",
+            ffmpeg_path="ffmpeg-test",
+            cancel_check=lambda: True,
+        )
+    assert not output.exists()
+
+
+def test_video_export_terminates_ffmpeg_when_cancelled(tmp_path, monkeypatch):
+    from storyrig.render.cancellation import RenderCancelledError
+
+    checks = 0
+
+    def cancel_after_frames():
+        nonlocal checks
+        checks += 1
+        return checks >= 7
+
+    class RunningProcess:
+        returncode = None
+        terminated = False
+
+        def __init__(self, command, **kwargs):
+            self.command = command
+
+        def poll(self):
+            return self.returncode
+
+        def terminate(self):
+            self.terminated = True
+            self.returncode = -15
+
+        def wait(self, timeout=None):
+            return self.returncode
+
+        def kill(self):
+            self.returncode = -9
+
+    process = RunningProcess
+    monkeypatch.setattr("storyrig.render.video.subprocess.Popen", process)
+    output = tmp_path / "cancelled-encode.mp4"
+    with pytest.raises(RenderCancelledError, match="cancellation requested"):
+        export_scene_video(
+            make_request(),
+            output,
+            cache_root=tmp_path / "cache",
+            asset_root=tmp_path / "assets",
+            ffmpeg_path="ffmpeg-test",
+            cancel_check=cancel_after_frames,
+        )
+    assert not output.exists()
+
+
+
+def test_video_export_with_real_ffmpeg_when_available(tmp_path):
+    ffmpeg = shutil.which("ffmpeg")
+    if ffmpeg is None:
+        pytest.skip("FFmpeg is not installed on this test runner.")
+
+    encoders = subprocess.run(
+        [ffmpeg, "-hide_banner", "-encoders"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    if "libx264" not in encoders:
+        pytest.skip("The available FFmpeg build does not include libx264.")
+
+    output = tmp_path / "real-scene.mp4"
+    result = export_scene_video(
+        make_request(),
+        output,
+        cache_root=tmp_path / "cache",
+        asset_root=tmp_path / "assets",
+        ffmpeg_path=ffmpeg,
+        max_bytes=10_000_000,
+        timeout_seconds=30,
+    )
+
+    assert output.is_file()
+    assert output.stat().st_size > 0
+    assert output.read_bytes()[4:8] == b"ftyp"
+    assert result["path"] == output.resolve()
+    assert result["frame_count"] == 3
+    assert result["size_bytes"] == output.stat().st_size
+    assert len(str(result["sha256"])) == 64

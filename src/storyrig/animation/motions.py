@@ -1,12 +1,119 @@
+from __future__ import annotations
+
 from math import pi, sin
+
+from storyrig.animation.clips import (
+    AnimationTrack,
+    MotionClip,
+    MotionKeyframe,
+)
+
+# Curves are expressed as offsets from the default rig pose. Times are normalized
+# to [0, 1], so a story action can choose its own duration without changing shape.
+_MOTION_CURVES: dict[str, dict[str, tuple[tuple[float, float], ...]]] = {
+    "idle": {
+        "root.y": ((0, 0), (0.5, -1.5), (1, 0)),
+        "joint.upper_arm_l": ((0, 0), (0.5, 1), (1, 0)),
+        "joint.upper_arm_r": ((0, 0), (0.5, -1), (1, 0)),
+    },
+    "walk": {
+        "joint.thigh_l": ((0, 0), (0.25, 28), (0.5, 0), (0.75, -28), (1, 0)),
+        "joint.thigh_r": ((0, 0), (0.25, -28), (0.5, 0), (0.75, 28), (1, 0)),
+        "joint.upper_arm_l": ((0, 0), (0.25, -18), (0.5, 0), (0.75, 18), (1, 0)),
+        "joint.upper_arm_r": ((0, 0), (0.25, 18), (0.5, 0), (0.75, -18), (1, 0)),
+        "root.y": ((0, 0), (0.25, -3), (0.5, 0), (0.75, -3), (1, 0)),
+    },
+    "run": {
+        "joint.thigh_l": ((0, 0), (0.25, 48), (0.5, 0), (0.75, -48), (1, 0)),
+        "joint.thigh_r": ((0, 0), (0.25, -48), (0.5, 0), (0.75, 48), (1, 0)),
+        "joint.upper_arm_l": ((0, 0), (0.25, -32), (0.5, 0), (0.75, 32), (1, 0)),
+        "joint.upper_arm_r": ((0, 0), (0.25, 32), (0.5, 0), (0.75, -32), (1, 0)),
+        "root.y": ((0, 0), (0.25, -6), (0.5, 0), (0.75, -6), (1, 0)),
+    },
+    "jump": {
+        "root.y": ((0, 0), (0.35, -42), (0.65, -42), (1, 0)),
+        "joint.upper_arm_l": ((0, 0), (0.35, -65), (0.65, -65), (1, 0)),
+        "joint.upper_arm_r": ((0, 0), (0.35, 65), (0.65, 65), (1, 0)),
+        "joint.thigh_l": ((0, 0), (0.35, -25), (0.65, -25), (1, 0)),
+        "joint.thigh_r": ((0, 0), (0.35, 25), (0.65, 25), (1, 0)),
+    },
+    "wave": {
+        "joint.upper_arm_r": ((0, 0), (0.2, -75), (0.8, -75), (1, 0)),
+        "joint.forearm_r": ((0, 0), (0.25, 35), (0.5, -35), (0.75, 35), (1, 0)),
+    },
+    "point": {
+        "joint.upper_arm_r": ((0, 0), (0.25, -55), (0.8, -55), (1, 0)),
+        "joint.forearm_r": ((0, 0), (0.25, -20), (0.8, -20), (1, 0)),
+    },
+    "punch": {
+        "joint.upper_arm_r": ((0, 0), (0.3, -85), (0.55, -85), (1, 0)),
+        "joint.forearm_r": ((0, 0), (0.3, 15), (0.55, 15), (1, 0)),
+        "root.x": ((0, 0), (0.3, 8), (0.55, 8), (1, 0)),
+    },
+    "kick": {
+        "joint.thigh_r": ((0, 0), (0.35, -75), (0.6, -75), (1, 0)),
+        "joint.shin_r": ((0, 0), (0.35, 45), (0.6, 45), (1, 0)),
+        "joint.upper_arm_l": ((0, 0), (0.35, 25), (0.6, 25), (1, 0)),
+        "joint.upper_arm_r": ((0, 0), (0.35, -25), (0.6, -25), (1, 0)),
+    },
+    "talk": {
+        "joint.upper_arm_l": ((0, 0), (0.4, -12), (0.7, 5), (1, 0)),
+        "joint.upper_arm_r": ((0, 0), (0.3, 10), (0.65, -8), (1, 0)),
+        "joint.torso": ((0, 0), (0.35, 4), (0.7, -4), (1, 0)),
+    },
+    "fall": {
+        "joint.torso": ((0, 0), (0.7, 65), (1, 90)),
+        "joint.upper_arm_l": ((0, 0), (0.7, -35), (1, -50)),
+        "joint.upper_arm_r": ((0, 0), (0.7, 35), (1, 50)),
+        "root.y": ((0, 0), (0.7, 18), (1, 30)),
+    },
+}
+
+
+def build_motion_clip(
+    motion: str, *, duration_seconds: float = 1.0
+) -> MotionClip:
+    """Build a deterministic, rig-channel motion clip from a catalog motion name.
+
+    Curves are normalized and scaled to the requested duration. Walk and run
+    loop; all other actions settle at their final keyframe.
+    """
+    if motion not in _MOTION_CURVES:
+        raise ValueError(f"Unknown motion '{motion}'")
+    if duration_seconds <= 0:
+        raise ValueError("duration_seconds must be positive")
+
+    tracks = [
+        AnimationTrack(
+            channel=channel,
+            keyframes=[
+                MotionKeyframe(
+                    time_seconds=round(progress * duration_seconds, 6),
+                    value=value,
+                )
+                for progress, value in curve
+            ],
+        )
+        for channel, curve in _MOTION_CURVES[motion].items()
+    ]
+    return MotionClip(
+        id=f"{motion}_motion",
+        duration_seconds=duration_seconds,
+        tracks=tracks,
+        loop=motion in {"walk", "run", "idle"},
+    )
 
 
 def walk_cycle(time_seconds: float, *, cycles_per_second: float = 1.8) -> dict[str, float]:
     phase = time_seconds * cycles_per_second * 2 * pi
     stride = sin(phase)
-    return {"left_leg": stride, "right_leg": -stride,
-            "left_arm": -stride * 0.65, "right_arm": stride * 0.65,
-            "body_bob": abs(sin(phase * 2)) * 0.06}
+    return {
+        "left_leg": stride,
+        "right_leg": -stride,
+        "left_arm": -stride * 0.65,
+        "right_arm": stride * 0.65,
+        "body_bob": abs(sin(phase * 2)) * 0.06,
+    }
 
 
 def jump_arc(progress: float, *, height: float = 1.0) -> float:

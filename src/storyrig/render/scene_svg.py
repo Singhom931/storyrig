@@ -1,0 +1,707 @@
+from __future__ import annotations
+
+from html import escape
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+from storyrig.animation.clips import rig_pose_from_channels
+from storyrig.animation.timeline import AnimationTimeline, sample_timeline
+from storyrig.core.ik import IKConstraint, apply_ik_constraints
+from storyrig.core.models import CharacterDefinition, Vec2
+from storyrig.core.outfits import MaterialDefinition, OutfitDefinition
+from storyrig.core.props import GripPose, PropAttachment, PropDefinition
+from storyrig.core.rig import CharacterRig, RigPose, evaluate_rig, evaluate_sockets
+from storyrig.render.rig_svg import render_rig_svg
+
+
+class EnvironmentShape(BaseModel):
+    """A safe, renderer-owned SVG primitive (never arbitrary SVG markup)."""
+
+    kind: Literal["rect", "circle", "ellipse", "line", "polygon", "image"]
+    x: float = 0
+    y: float = 0
+    width: Annotated[float, Field(ge=0)] = 0
+    height: Annotated[float, Field(ge=0)] = 0
+    radius: Annotated[float, Field(ge=0)] = 0
+    radius_x: Annotated[float, Field(ge=0)] = 0
+    radius_y: Annotated[float, Field(ge=0)] = 0
+    points: list[Vec2] = Field(default_factory=list)
+    asset_id: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]+$")
+    fill: str = "none"
+    stroke: str = "none"
+    stroke_width: Annotated[float, Field(ge=0, le=100)] = 0
+
+    @field_validator("fill", "stroke")
+    @classmethod
+    def validate_paint(cls, value: str) -> str:
+        if value == "none":
+            return value
+        if len(value) != 7 or not value.startswith("#"):
+            raise ValueError("Environment paint must be 'none' or a six-digit hex color")
+        try:
+            int(value[1:], 16)
+        except ValueError as exc:
+            raise ValueError("Environment paint must be 'none' or a six-digit hex color") from exc
+        return value.upper()
+
+    @model_validator(mode="after")
+    def validate_geometry(self) -> EnvironmentShape:
+        if self.kind == "image":
+            if self.asset_id is None:
+                raise ValueError("Image shape requires an asset_id")
+            if self.width <= 0 or self.height <= 0:
+                raise ValueError("Image shape width and height must be greater than zero")
+        elif self.asset_id is not None:
+            raise ValueError("asset_id is only valid for image shapes")
+        if self.kind == "circle" and self.radius <= 0:
+            raise ValueError("Circle radius must be greater than zero")
+        if self.kind == "ellipse" and (self.radius_x <= 0 or self.radius_y <= 0):
+            raise ValueError("Ellipse radii must be greater than zero")
+        if self.kind == "polygon" and len(self.points) < 3:
+            raise ValueError("Polygon requires at least three points")
+        if self.kind == "line" and self.stroke == "none":
+            raise ValueError("Line requires a visible stroke")
+        return self
+
+
+class EnvironmentLayer(BaseModel):
+    """Reusable depth layer; parallax_factor 0 is screen-fixed, 1 tracks camera."""
+
+    id: str = Field(min_length=1, pattern=r"^[a-zA-Z0-9_-]+$")
+    z_index: int = 0
+    parallax_factor: Annotated[float, Field(ge=0, le=2)] = 1
+    opacity: Annotated[float, Field(ge=0, le=1)] = 1
+    shapes: list[EnvironmentShape] = Field(min_length=1)
+
+
+class ScenePreviewCharacter(BaseModel):
+    """A fully described character instance placed in a scene preview."""
+
+    definition: CharacterDefinition
+    rig: CharacterRig
+    position: Vec2 = Field(default_factory=Vec2)
+    facing: Literal["left", "right"] = "right"
+    pose: RigPose = Field(default_factory=RigPose)
+    ik_constraints: list[IKConstraint] = Field(default_factory=list)
+    prop_attachments: list[PropAttachment] = Field(default_factory=list)
+    prop_definitions: dict[str, PropDefinition] = Field(default_factory=dict)
+    grip_poses: dict[str, GripPose] = Field(default_factory=dict)
+    grip_pose_library: dict[str, GripPose] = Field(default_factory=dict)
+    outfit: OutfitDefinition | None = None
+    materials: dict[str, MaterialDefinition] = Field(default_factory=dict)
+    z_index: int = 0
+
+    @model_validator(mode="after")
+    def validate_character_rig(self) -> ScenePreviewCharacter:
+        if self.rig.character_id != self.definition.id:
+            raise ValueError("Rig character_id must match the character definition")
+        constraint_ids = [constraint.id for constraint in self.ik_constraints]
+        if len(constraint_ids) != len(set(constraint_ids)):
+            raise ValueError("IK constraint IDs must be unique per character")
+        segment_ids = {segment.id for segment in self.rig.segments}
+        for constraint in self.ik_constraints:
+            if constraint.root_segment_id not in segment_ids:
+                raise ValueError(
+                    f"IK constraint '{constraint.id}' references an unknown root segment"
+                )
+            if constraint.mid_segment_id not in segment_ids:
+                raise ValueError(
+                    f"IK constraint '{constraint.id}' references an unknown mid segment"
+                )
+            mid = next(
+                item for item in self.rig.segments if item.id == constraint.mid_segment_id
+            )
+            if mid.parent_id != constraint.root_segment_id:
+                raise ValueError(
+                    f"IK constraint '{constraint.id}' must target a direct child chain"
+                )
+        return self
+
+
+class ScenePreviewProp(BaseModel):
+    """A free-standing prop animated independently in scene space."""
+
+    definition: PropDefinition
+    position: Vec2 = Field(default_factory=Vec2)
+    angle_degrees: float = 0
+    z_index: int = 0
+
+
+class ScenePreviewRequest(BaseModel):
+    """Self-contained, deterministic scene input for the preview renderer."""
+
+    id: str = Field(min_length=1, pattern=r"^[a-zA-Z0-9_-]+$")
+    title: str = Field(min_length=1, max_length=160)
+    width: int = Field(default=1280, ge=320, le=7680)
+    height: int = Field(default=720, ge=180, le=4320)
+    background_color: str = "#DCE8F2"
+    ground_y: float | None = None
+    ground_color: str = "#53616D"
+    camera_x: float = 0
+    environment_layers: list[EnvironmentLayer] = Field(default_factory=list)
+    loose_props: list[ScenePreviewProp] = Field(default_factory=list)
+    characters: list[ScenePreviewCharacter] = Field(default_factory=list)
+
+    @field_validator("background_color", "ground_color")
+    @classmethod
+    def validate_color(cls, value: str) -> str:
+        if len(value) != 7 or not value.startswith("#"):
+            raise ValueError("Color must be a six-digit hex value")
+        try:
+            int(value[1:], 16)
+        except ValueError as exc:
+            raise ValueError("Color must be a six-digit hex value") from exc
+        return value.upper()
+
+    @model_validator(mode="after")
+    def validate_scene_contents(self) -> ScenePreviewRequest:
+        ids = [item.definition.id for item in self.characters]
+        if len(ids) != len(set(ids)):
+            raise ValueError("Scene character IDs must be unique")
+        layer_ids = [item.id for item in self.environment_layers]
+        if len(layer_ids) != len(set(layer_ids)):
+            raise ValueError("Environment layer IDs must be unique")
+        return self
+
+
+class SceneFrameRequest(BaseModel):
+    """A scene and timeline sampled together to produce one animation frame."""
+
+    scene: ScenePreviewRequest
+    timeline: AnimationTimeline
+    time_seconds: Annotated[float, Field(ge=0)]
+    previous_time_seconds: Annotated[float, Field(ge=-1)] = -1
+
+
+class SceneRenderRequest(BaseModel):
+    """Bounded deterministic image-sequence render request."""
+
+    scene: ScenePreviewRequest
+    timeline: AnimationTimeline
+    fps: Annotated[int, Field(ge=1, le=60)] = 24
+    max_frames: Annotated[int, Field(ge=1, le=3600)] = 600
+
+    @property
+    def frame_times(self) -> list[float]:
+        intervals = int(self.timeline.duration_seconds * self.fps)
+        times = [index / self.fps for index in range(intervals + 1)]
+        if times[-1] < self.timeline.duration_seconds - 1e-9:
+            times.append(self.timeline.duration_seconds)
+        return times
+
+    @model_validator(mode="after")
+    def validate_frame_budget(self) -> SceneRenderRequest:
+        if len(self.frame_times) > self.max_frames:
+            raise ValueError(
+                f"Render requires {len(self.frame_times)} frames, "
+                f"exceeding max_frames={self.max_frames}"
+            )
+        return self
+
+
+def _render_environment_shape(shape: EnvironmentShape) -> str:
+    common = (
+        f'fill="{escape(shape.fill, quote=True)}" '
+        f'stroke="{escape(shape.stroke, quote=True)}" '
+        f'stroke-width="{shape.stroke_width:.3f}"'
+    )
+    if shape.kind == "image":
+        return (
+            f'<image x="{shape.x:.3f}" y="{shape.y:.3f}" '
+            f'width="{shape.width:.3f}" height="{shape.height:.3f}" '
+            f'href="/api/v1/assets/{escape(shape.asset_id or "", quote=True)}/file" '
+            'preserveAspectRatio="xMidYMid meet"/>'
+        )
+    if shape.kind == "rect":
+        return (
+            f'<rect x="{shape.x:.3f}" y="{shape.y:.3f}" '
+            f'width="{shape.width:.3f}" height="{shape.height:.3f}" {common}/>'
+        )
+    if shape.kind == "circle":
+        return f'<circle cx="{shape.x:.3f}" cy="{shape.y:.3f}" r="{shape.radius:.3f}" {common}/>'
+    if shape.kind == "ellipse":
+        return (
+            f'<ellipse cx="{shape.x:.3f}" cy="{shape.y:.3f}" '
+            f'rx="{shape.radius_x:.3f}" ry="{shape.radius_y:.3f}" {common}/>'
+        )
+    if shape.kind == "line":
+        return (
+            f'<line x1="{shape.x:.3f}" y1="{shape.y:.3f}" '
+            f'x2="{shape.width:.3f}" y2="{shape.height:.3f}" {common}/>'
+        )
+    points = " ".join(f"{point.x:.3f},{point.y:.3f}" for point in shape.points)
+    return f'<polygon points="{points}" {common}/>'
+
+
+def render_scene_svg(request: ScenePreviewRequest) -> str:
+    """Compose environment depth layers and character rigs into one SVG scene."""
+    elements = [
+        f'<rect width="{request.width}" height="{request.height}" '
+        f'fill="{request.background_color}"/>'
+    ]
+    drawables: list[tuple[int, int, str]] = []
+    for layer in request.environment_layers:
+        shapes = "".join(_render_environment_shape(shape) for shape in layer.shapes)
+        group = (
+            f'<g data-environment-layer="{escape(layer.id, quote=True)}" '
+            f'opacity="{layer.opacity:.3f}" '
+            f'transform="translate({-request.camera_x * layer.parallax_factor:.3f} 0)">'
+            f'{shapes}</g>'
+        )
+        drawables.append((layer.z_index, 0, group))
+
+    if request.ground_y is not None:
+        ground = (
+            f'<line data-ground="true" x1="{request.camera_x:.3f}" '
+            f'y1="{request.ground_y:.3f}" x2="{request.camera_x + request.width:.3f}" '
+            f'y2="{request.ground_y:.3f}" stroke="{request.ground_color}" stroke-width="3"/>'
+        )
+        drawables.append((-1_000_000, 0, ground))
+
+    for prop in request.loose_props:
+        definition = prop.definition
+        half_width = definition.width / 2
+        half_height = definition.height / 2
+        prop_element = (
+            f'<g data-prop-id="{escape(definition.id, quote=True)}" '
+            f'transform="translate({prop.position.x - request.camera_x:.3f} '
+            f'{prop.position.y:.3f}) rotate({prop.angle_degrees:.3f})">'
+            f'<rect x="{-half_width:.3f}" y="{-half_height:.3f}" '
+            f'width="{definition.width:.3f}" height="{definition.height:.3f}" '
+            f'rx="2" fill="{definition.color}" stroke="#20242B" stroke-width="2"/>'
+            '</g>'
+        )
+        drawables.append((prop.z_index, 1, prop_element))
+
+    for character in request.characters:
+        resolved_pose = apply_ik_constraints(
+            character.rig, character.pose, character.ik_constraints
+        )
+        svg = render_rig_svg(
+            character.definition,
+            character.rig,
+            resolved_pose,
+            canvas_width=320,
+            canvas_height=360,
+            prop_attachments=character.prop_attachments,
+            prop_definitions=character.prop_definitions,
+            grip_poses=character.grip_poses,
+            outfit=character.outfit,
+            materials=character.materials,
+        )
+        x = character.position.x - 160 - request.camera_x
+        y = character.position.y - 180
+        character_asset_id = escape(character.definition.asset_id or "", quote=True)
+        rig_contents = svg.split(">", 1)[1].rsplit("</svg>", 1)[0]
+        if character.facing == "left":
+            rig_contents = (
+                '<g transform="translate(320 0) scale(-1 1)">'
+                f"{rig_contents}</g>"
+            )
+        element = (
+            f'<svg data-character-id="{escape(character.definition.id, quote=True)}" '
+            f'data-facing="{character.facing}" data-asset-id="{character_asset_id}" '
+            f'x="{x:.3f}" y="{y:.3f}" width="320" height="360" viewBox="0 0 320 360">'
+            f'{rig_contents}</svg>'
+        )
+        drawables.append((character.z_index, 1, element))
+
+    elements.extend(item[2] for item in sorted(drawables, key=lambda item: (item[0], item[1])))
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" '
+        f'width="{request.width}" height="{request.height}" '
+        f'viewBox="0 0 {request.width} {request.height}">'
+        f'<title>{escape(request.title)}</title>'
+        f'<g data-scene-id="{escape(request.id, quote=True)}">{"".join(elements)}</g></svg>'
+    )
+
+
+def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
+    """Sample a timeline, apply actor-scoped channels, and render one SVG frame.
+
+    Channels such as actor.hero.joint.upper_arm_l and actor.hero.root.x
+    target one character. Unscoped joint.* and root.* channels are shared
+    across every character for simple single-actor timelines. camera.x moves
+    the scene camera and drives parallax offsets.
+    """
+    sampled = sample_timeline(
+        request.timeline,
+        request.time_seconds,
+        request.previous_time_seconds,
+    )
+    channels = sampled["channels"]
+    assert isinstance(channels, dict)
+    shared = {
+        key: value
+        for key, value in channels.items()
+        if key in {"root.x", "root.y"} or key.startswith("joint.")
+    }
+    applied: dict[str, dict[str, float]] = {}
+    characters: list[ScenePreviewCharacter] = []
+    held_props: dict[str, tuple[str, str]] = {}
+    held_prop_grips: dict[str, str] = {}
+    for event in sorted(request.timeline.events, key=lambda item: item.time_seconds):
+        if event.time_seconds > request.time_seconds:
+            break
+        if event.name not in {"prop.picked_up", "prop.released", "prop.thrown"}:
+            continue
+        actor_id = str(event.payload.get("actor_id", ""))
+        prop_id = str(event.payload.get("prop_id", ""))
+        socket_id = str(event.payload.get("socket_id", "hand_r"))
+        if event.name == "prop.picked_up":
+            held_props[prop_id] = (actor_id, socket_id)
+            grip_pose_id = str(event.payload.get("grip_pose_id", ""))
+            if grip_pose_id:
+                held_prop_grips[prop_id] = grip_pose_id
+        else:
+            held_props.pop(prop_id, None)
+            held_prop_grips.pop(prop_id, None)
+
+    held_props_by_actor: dict[str, list[str]] = {}
+    for prop_id, (actor_id, _) in held_props.items():
+        held_props_by_actor.setdefault(actor_id, []).append(prop_id)
+
+    for character in request.scene.characters:
+        prefix = f"actor.{character.definition.id}."
+        actor_channels = {
+            key.removeprefix(prefix): value
+            for key, value in channels.items()
+            if key.startswith(prefix)
+        }
+        merged_channels = {**shared, **actor_channels}
+        mapped_pose = rig_pose_from_channels(merged_channels)
+        position = Vec2(
+            x=actor_channels.get("position.x", character.position.x),
+            y=actor_channels.get("position.y", character.position.y),
+        )
+        facing_value = actor_channels.get("facing")
+        facing = (
+            ("left" if facing_value < 0 else "right")
+            if facing_value is not None
+            else character.facing
+        )
+        pose = RigPose(
+            root_position=Vec2(
+                x=character.pose.root_position.x + mapped_pose.root_position.x,
+                y=character.pose.root_position.y + mapped_pose.root_position.y,
+            ),
+            angle_overrides={
+                **character.pose.angle_overrides,
+                **mapped_pose.angle_overrides,
+            },
+        )
+        animated_constraints = []
+        configured_constraint_ids = set()
+        for constraint in character.ik_constraints:
+            configured_constraint_ids.add(constraint.id)
+            animated_constraints.append(
+                constraint.model_copy(
+                    update={
+                        "target": Vec2(
+                            x=actor_channels.get(
+                                f"ik.{constraint.id}.x", constraint.target.x
+                            ),
+                            y=actor_channels.get(
+                                f"ik.{constraint.id}.y", constraint.target.y
+                            ),
+                        )
+                    }
+                )
+            )
+        segments = {segment.id: segment for segment in character.rig.segments}
+        evaluated_segments = {
+            segment.id: segment for segment in evaluate_rig(character.rig, pose)
+        }
+        for socket in character.rig.sockets:
+            reach_id = f"director_{socket.id}"
+            if (
+                reach_id in configured_constraint_ids
+                or f"ik.{reach_id}.x" not in actor_channels
+                or f"ik.{reach_id}.y" not in actor_channels
+            ):
+                continue
+            end_segment = segments[socket.segment_id]
+            mid_segment = segments.get(end_segment.parent_id)
+            root_segment = (
+                segments.get(mid_segment.parent_id) if mid_segment is not None else None
+            )
+            if mid_segment is None or root_segment is None:
+                continue
+            animated_constraints.append(
+                IKConstraint(
+                    id=reach_id,
+                    root_segment_id=root_segment.id,
+                    mid_segment_id=mid_segment.id,
+                    target=Vec2(
+                        x=evaluated_segments[mid_segment.id].end.x
+                        + actor_channels[f"ik.{reach_id}.x"],
+                        y=evaluated_segments[mid_segment.id].end.y
+                        + actor_channels[f"ik.{reach_id}.y"],
+                    ),
+                )
+            )
+        dynamic_attachments = [
+            PropAttachment(prop_id=prop_id, socket_id=socket_id)
+            for prop_id, (owner_id, socket_id) in held_props.items()
+            if owner_id == character.definition.id
+            and prop_id in character.prop_definitions
+            and prop_id not in {item.prop_id for item in character.prop_attachments}
+        ]
+        active_grips = dict(character.grip_poses)
+        for prop_id, (owner_id, socket_id) in held_props.items():
+            grip_pose_id = held_prop_grips.get(prop_id)
+            if owner_id != character.definition.id or not grip_pose_id:
+                continue
+            selected_grip = next(
+                (
+                    grip
+                    for grip in (
+                        *character.grip_pose_library.values(),
+                        *character.grip_poses.values(),
+                    )
+                    if grip.id == grip_pose_id
+                ),
+                None,
+            )
+            if selected_grip is None:
+                raise ValueError(
+                    f"Character '{owner_id}' has no grip pose '{grip_pose_id}'"
+                )
+            active_grips[socket_id] = selected_grip
+        characters.append(
+            character.model_copy(
+                update={
+                    "prop_attachments": [*character.prop_attachments, *dynamic_attachments],
+                    "grip_poses": active_grips,
+                    "position": position,
+                    "facing": facing,
+                    "pose": pose,
+                    "ik_constraints": animated_constraints,
+                }
+            )
+        )
+        applied[character.definition.id] = merged_channels
+
+    pickup_positions: dict[str, Vec2] = {}
+    frame_character_by_id = {
+        item.definition.id: item for item in characters
+    }
+    for event in request.timeline.events:
+        if event.name != "prop.picked_up":
+            continue
+        start_time = event.payload.get("pickup_start_time")
+        duration = float(event.payload.get("pickup_duration", 0.0))
+        if start_time is None or duration <= 0:
+            continue
+        start_time = float(start_time)
+        if not start_time <= request.time_seconds < event.time_seconds:
+            continue
+        actor_id = str(event.payload.get("actor_id", ""))
+        socket_id = str(event.payload.get("socket_id", "right_hand"))
+        character = frame_character_by_id.get(actor_id)
+        if character is None:
+            continue
+        sockets = {
+            socket.id: socket
+            for socket in evaluate_sockets(
+                character.rig,
+                apply_ik_constraints(
+                    character.rig, character.pose, character.ik_constraints
+                ),
+            )
+        }
+        socket = sockets.get(socket_id)
+        if socket is None:
+            continue
+        is_left = character.facing == "left"
+        hand_position = Vec2(
+            x=character.position.x + (-socket.position.x if is_left else socket.position.x),
+            y=character.position.y + socket.position.y,
+        )
+        progress = min(1.0, max(0.0, (request.time_seconds - start_time) / duration))
+        eased = progress * progress * (3.0 - 2.0 * progress)
+        prop_id = str(event.payload.get("prop_id", ""))
+        pickup_positions[prop_id] = Vec2(
+            x=hand_position.x,
+            y=hand_position.y,
+        )
+        pickup_positions[f"{prop_id}.__progress"] = Vec2(x=eased, y=0.0)
+
+    throw_offsets: dict[str, Vec2] = {}
+    character_by_id = {
+        item.definition.id: item for item in request.scene.characters
+    }
+    for event in sorted(request.timeline.events, key=lambda item: item.time_seconds):
+        if (
+            event.name != "prop.thrown"
+            or event.time_seconds > request.time_seconds
+            or not event.payload.get("socket_origin", False)
+        ):
+            continue
+        actor_id = str(event.payload.get("actor_id", ""))
+        socket_id = str(event.payload.get("socket_id", "right_hand"))
+        character = character_by_id.get(actor_id)
+        if character is None:
+            continue
+        release_sample = sample_timeline(
+            request.timeline, event.time_seconds, -1.0
+        )
+        release_channels = release_sample["channels"]
+        assert isinstance(release_channels, dict)
+        prefix = f"actor.{actor_id}."
+        actor_channels = {
+            key.removeprefix(prefix): value
+            for key, value in release_channels.items()
+            if key.startswith(prefix)
+        }
+        release_position = Vec2(
+            x=actor_channels.get("position.x", character.position.x),
+            y=actor_channels.get("position.y", character.position.y),
+        )
+        mapped_release_pose = rig_pose_from_channels(actor_channels)
+        release_pose = RigPose(
+            root_position=Vec2(
+                x=character.pose.root_position.x + mapped_release_pose.root_position.x,
+                y=character.pose.root_position.y + mapped_release_pose.root_position.y,
+            ),
+            angle_overrides={
+                **character.pose.angle_overrides,
+                **mapped_release_pose.angle_overrides,
+            },
+        )
+        release_constraints = [
+            constraint.model_copy(
+                update={
+                    "target": Vec2(
+                        x=actor_channels.get(
+                            f"ik.{constraint.id}.x", constraint.target.x
+                        ),
+                        y=actor_channels.get(
+                            f"ik.{constraint.id}.y", constraint.target.y
+                        ),
+                    )
+                }
+            )
+            for constraint in character.ik_constraints
+        ]
+        release_pose = apply_ik_constraints(
+            character.rig, release_pose, release_constraints
+        )
+        sockets = {
+            socket.id: socket
+            for socket in evaluate_sockets(character.rig, release_pose)
+        }
+        socket = sockets.get(socket_id)
+        if socket is None:
+            continue
+        facing = actor_channels.get("facing")
+        is_left = (
+            facing < 0
+            if facing is not None
+            else character.facing == "left"
+        )
+        socket_world = Vec2(
+            x=release_position.x + (-socket.position.x if is_left else socket.position.x),
+            y=release_position.y + socket.position.y,
+        )
+        throw_offsets[str(event.payload.get("prop_id", ""))] = Vec2(
+            x=socket_world.x - release_position.x,
+            y=socket_world.y - release_position.y,
+        )
+
+    loose_props = []
+    for prop in request.scene.loose_props:
+        prop_id = prop.definition.id
+        if prop_id in held_props:
+            continue
+        offset = throw_offsets.get(prop_id, Vec2())
+        prop_position = Vec2(
+            x=channels.get(f"prop.{prop_id}.position.x", prop.position.x) + offset.x,
+            y=channels.get(f"prop.{prop_id}.position.y", prop.position.y) + offset.y,
+        )
+        if prop_id in pickup_positions:
+            target = pickup_positions[prop_id]
+            progress = pickup_positions[f"{prop_id}.__progress"].x
+            prop_position = Vec2(
+                x=prop.position.x + (target.x - prop.position.x) * progress,
+                y=prop.position.y + (target.y - prop.position.y) * progress,
+            )
+        if request.scene.ground_y is not None:
+            landing_center_y = request.scene.ground_y - prop.definition.height / 2
+            prop_position = Vec2(
+                x=prop_position.x,
+                y=min(prop_position.y, landing_center_y),
+            )
+        loose_props.append(
+            prop.model_copy(
+                update={
+                    "position": prop_position,
+                    "angle_degrees": channels.get(
+                        f"prop.{prop_id}.angle", prop.angle_degrees
+                    ),
+                }
+            )
+        )
+
+    frame_scene = request.scene.model_copy(
+        update={
+            "loose_props": loose_props,
+            "characters": characters,
+            "camera_x": request.scene.camera_x + channels.get("camera.x", 0.0),
+        }
+    )
+    return {
+        "scene_id": request.scene.id,
+        "timeline_id": request.timeline.id,
+        "time_seconds": request.time_seconds,
+        "channels_by_character": applied,
+        "character_positions": {
+            character.definition.id: character.position.model_dump()
+            for character in frame_scene.characters
+        },
+        "held_props_by_actor": held_props_by_actor,
+        "loose_prop_positions": {
+            prop.definition.id: prop.position.model_dump()
+            for prop in frame_scene.loose_props
+        },
+        "camera_x": frame_scene.camera_x,
+        "events": sampled["events"],
+        "svg": render_scene_svg(frame_scene),
+    }
+
+
+def render_scene_sequence(request: SceneRenderRequest) -> dict[str, object]:
+    """Render a complete timeline as a deterministic, timestamped SVG sequence."""
+    frames: list[dict[str, object]] = []
+    previous_time = -1.0
+    for index, time_seconds in enumerate(request.frame_times):
+        frame = render_scene_frame(
+            SceneFrameRequest(
+                scene=request.scene,
+                timeline=request.timeline,
+                time_seconds=time_seconds,
+                previous_time_seconds=previous_time,
+            )
+        )
+        frames.append(
+            {
+                "index": index,
+                "time_seconds": time_seconds,
+                "events": frame["events"],
+                "svg": frame["svg"],
+            }
+        )
+        previous_time = time_seconds
+
+    return {
+        "scene_id": request.scene.id,
+        "timeline_id": request.timeline.id,
+        "output_format": "svg_sequence",
+        "fps": request.fps,
+        "duration_seconds": request.timeline.duration_seconds,
+        "frame_count": len(frames),
+        "width": request.scene.width,
+        "height": request.scene.height,
+        "frames": frames,
+    }

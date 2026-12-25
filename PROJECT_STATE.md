@@ -1,0 +1,94 @@
+# StoryRig project state
+
+Last updated: 2026-12-25
+
+## Repository
+- GitHub: https://github.com/Singhom931/storyrig
+- Default branch: main
+- Active branch: feat/character-rig-system
+- Architecture: Python-first engine; TypeScript is reserved for the future browser studio.
+
+## Current status
+- M0 foundation is merged.
+- PR #2 is open and intentionally unmerged: https://github.com/Singhom931/storyrig/pull/2
+- Character rig, animation, timeline, multi-character scene composition, SVG sequence rendering, world schemas, raster asset import, and weighted IK constraints with pole vectors are implemented on the feature branch.
+- The asset API supports multipart upload, list/search, metadata retrieval, thumbnail serving, and original-file download. Scene schemas accept asset references for characters, outfits, materials, props, and image environment shapes; scene APIs validate all referenced IDs against the registry.
+- Cancellation, restart-recovery, artifact retention, periodic cleanup, and optional real-FFmpeg integration coverage are implemented. Actions run #157 passed documentation updates; the prior code head passed Ruff and pytest (147 passed, 1 skipped).
+
+## Completed on the current branch
+- Typed character, scene, and world models with cross-reference and quest-cycle validation.
+- Motion catalog, deterministic motion clips, interpolation, looping, weighted blending, and override/additive animation layers.
+- Hierarchical character rigs, deterministic transforms, humanoid rig, attachment sockets, and SVG preview.
+- Prop definitions, grip-pose metadata, socket-relative attachments, director-driven pickup/release/throw events, frame-time held-prop attachments, outfit definitions, and reusable materials.
+- Deterministic two-bone inverse kinematics with reach clamping and rig-pose integration.
+- Weighted IK constraints blended over animation/base poses, pole-vector bend-side selection, and scene-render integration.
+- Global timeline placement, playback speed, crossfades, structured events, and sampling API.
+- Multi-character SVG scene composition and preview API.
+- Timeline-to-scene frame rendering and deterministic multi-frame SVG sequence rendering.
+- Environment primitives, depth-sorted parallax layers, and camera movement through scene state or timeline channels.
+- Raster image importer for PNG/JPEG/WebP/GIF with 50 MiB limit, originals, 256px WebP thumbnails, SHA-256, dimensions, tags, provenance, and license metadata.
+- Asset API: POST /api/v1/assets; GET /api/v1/assets; GET /api/v1/assets/{asset_id}; GET /api/v1/assets/{asset_id}/thumbnail; GET /api/v1/assets/{asset_id}/file.
+- Registry-backed asset references on characters, outfits, materials, props, and environment image shapes. Preview, frame, and sequence APIs reject unknown asset IDs. Material assets render as SVG image patterns clipped to torso polygons and rig-segment strokes; prop assets render as images inside socket-relative transforms. Rig segments support registered sprite assets along evaluated bone transforms. Segment sprite IDs are checked against the asset registry. Rig segments and props support validated atlas source regions and normalized pivots. Asset responses use immutable caching with SHA-256 ETags.
+- Cache-aware SVG-to-PNG rasterization with content-addressed keys, output-dimension isolation, atomic cache writes, and PNG validation.
+- POST /api/v1/scenes/preview.png returns a cached PNG preview with ETag and cache-hit metadata. Registered asset URLs are resolved to validated local asset files before rasterization; unknown or missing assets are rejected.
+- POST /api/v1/scenes/render.zip exports bounded PNG timeline frames and manifest.json with frame timestamps, timeline events, and SHA-256 checksums. Registered image assets are resolved through the asset registry before rasterization; export defaults to a 256 MiB cap.
+- POST /api/v1/scenes/render.mp4 encodes the deterministic PNG timeline to H.264 MP4 via local FFmpeg. It uses yuv420p output, pads odd dimensions to even dimensions, caps output size (512 MiB default), caps total raster pixels (120 million default), and enforces a 900-second encoder timeout. FFmpeg remains an optional system dependency.
+
+## Asynchronous render jobs
+- Added a SQLite-backed render-job store with durable request payloads, queued/running/completed/failed states, monotonic progress counters, result metadata, bounded recent-job listing, and startup recovery for jobs left running after a process restart.
+- Added POST /api/v1/render-jobs for ZIP/MP4 submission, GET /api/v1/render-jobs/{job_id} for status and progress, and GET /api/v1/render-jobs/{job_id}/download for completed artifacts.
+- The in-process worker pool allows two concurrent renderers and up to ten accepted in-flight jobs. Queue saturation returns HTTP 503 and rolls back the queued record.
+- ZIP and MP4 exporters report per-frame progress; MP4 progress reserves a final unit for FFmpeg encoding so completion is not reported prematurely.
+- Configure the SQLite database with STORYRIG_RENDER_JOB_DB and artifact output directory with STORYRIG_RENDER_OUTPUT_ROOT. Both must be on persistent storage in deployments that need restart durability.
+- Startup recovery marks stale running jobs failed, preserves persisted cancellation requests as cancelled, and resumes queued jobs. This worker model is intentionally single-process; multiple app processes or hosts need a dedicated queue/worker architecture.
+- Added POST /api/v1/render-jobs/{job_id}/cancel. Queued jobs transition immediately to cancelled; running jobs persist a cancellation request and stop cooperatively at frame boundaries.
+- ZIP export checks cancellation between frames and removes partial archives. MP4 export checks between frames and monitors FFmpeg with Popen so it can terminate/kill the encoder when cancellation is requested; encoder timeout handling remains bounded.
+- Existing SQLite job databases are migrated to add the cancellation flag and cancelled terminal state without discarding job records.
+- Completed ZIP/MP4 artifacts expire after seven days by default. Configure `STORYRIG_RENDER_RETENTION_SECONDS`; set it to `0` to disable retention cleanup.
+- Expired artifacts are swept during startup and before new render submissions. Cleanup removes the artifact before deleting its completed job record, and skips paths outside the configured output root.
+- Downloads are reference-counted under a shared in-process lock. Cleanup cannot remove an artifact while one or more downloads are active; the protection supports concurrent downloads within the documented single-process worker model.
+- A lifespan-managed periodic retention sweeper runs every hour by default using `STORYRIG_RENDER_CLEANUP_INTERVAL_SECONDS`; set it to `0` to disable periodic sweeps. Cleanup runs off the event loop, logs failures, and is cancelled cleanly during application shutdown.
+- Added an optional real-FFmpeg integration test: it runs when FFmpeg with `libx264` is available and otherwise skips cleanly.
+
+## Autonomous story director (first milestone)
+- Added bounded, versioned Pydantic contracts for story briefs and scene drafts, with strict rejection of unknown fields and duplicate identifiers.
+- Added a provider-independent `DirectorProvider` protocol and an OpenAI-compatible chat-completions adapter that works with local Ollama-compatible servers and hosted gateways. It requests normalized strict JSON-schema output (all object keys required, no additional properties) and enforces timeout, output-token, and response-byte limits.
+- Semantic checks enforce story identity, requested scene count, cast membership, location membership, unique scene IDs, and bounded aggregate duration.
+- Provider-supplied approval state is ignored: generated drafts are always forced to `pending_approval`.
+- Approved story actions compile into real actor-scoped motion clips on the global timeline. Actions for the same actor are scheduled sequentially within a scene, while different actors can animate concurrently; action events are timestamped at their clip starts. The existing scene-frame renderer applies the namespaced channels to only the matching character rig. Optional absolute scene-space action targets compile into per-actor position tracks that interpolate from the prior position and persist across scene boundaries. The renderer applies those tracks to the correct character and mirrors the rig toward the travel direction; facing changes are stepped at action boundaries rather than interpolated through an unintended backward-facing turn. Actions can also declare prop pickup, release, or throw interactions; the compiler enforces ownership transitions across scenes and emits timestamped prop events. Frame rendering reconstructs held-prop state at any timestamp and attaches registered props to the actor's configured hand socket while held. Throw actions compile independent prop-space position and rotation tracks using configurable initial velocity and a gravity arc; scene previews render free props at their sampled trajectory positions. Props are clamped to the scene ground plane on contact, preventing free props from falling through the floor. Pickup actions can declare a rig-local wrist offset and a named grip-pose ID; the renderer interpolates a two-bone IK reach, moves the loose prop toward the animated hand with smoothstep easing, then applies the selected wrist/finger grip when attaching it at contact. Unknown grip IDs are rejected during frame rendering.
+- Deterministic rig-channel motion templates now cover all ten catalog actions (idle, walk, run, jump, wave, point, punch, kick, talk, and fall), scale to each action's duration, and preserve looping behavior for idle/walk/run. Legacy procedural walk-cycle and jump-arc helpers remain available.
+- Added `POST /api/v1/director/drafts/generate`, `POST /api/v1/director/drafts/validate`, and `POST /api/v1/director/drafts/approve`. Generation is disabled until `STORYRIG_LLM_MODEL` is configured; approval requires explicit confirmation and compiles approved scenes into existing `ScenePlan` objects.
+- Added a SQLite-backed project store with persistent briefs/drafts, versioned updates, immutable approved records, and an append-only event history for creation, revision, and approval.
+- Added list/get/create/update/approve/event-history project APIs. Generated drafts are saved automatically; configure `STORYRIG_DIRECTOR_DB` (default `.storyrig/director.sqlite3`) on persistent storage.
+- Optimistic version checks prevent stale edits or approvals from overwriting newer revisions. Unapproved drafts cannot be compiled.
+- Both approval endpoints now require `STORYRIG_DIRECTOR_APPROVAL_API_KEY` via `X-StoryRig-Approval-Key`; approval is disabled with HTTP 503 if the secret is not configured and rejects missing/incorrect credentials with HTTP 401. Keys are compared using `secrets.compare_digest`; the `approved_by` value remains audit metadata only. This shared-secret guard does not provide per-user identity or role-based authorization.
+- Added tests for missing, invalid, and unconfigured keys, plus successful approval with the correct key. Actions run #188 (51754477303) passed the approval-auth milestone: Ruff clean, 185 passed, 1 skipped.
+- Added immutable SQLite snapshots for every draft revision, including transactional snapshot writes for create/update/approval and a safe migration that seeds the current revision for existing projects.
+- Added revision history, restore-as-new-version, and branch-from-current-or-historical-version operations. Restore uses optimistic version checks and is disabled for approved projects; branches receive a new story ID, independent history, and pending approval state.
+- Added portable versioned JSON project exports containing the current draft and full immutable revision history. Imports validate project/revision schemas, contiguous version numbering, matching story IDs, and semantic scene references. Imported approval state is always reset to pending; source audit events are retained as provenance metadata rather than replayed as trusted local events.
+- Project listing supports case-insensitive search across story IDs and titles, approval-status filtering, bounded limit/offset pagination, and total matching counts. SQL wildcard characters are treated literally. Portable imports validate project/revision schemas, contiguous version numbering, matching story IDs, and semantic scene references; imported approval state is reset to pending and source audit events remain provenance only.
+
+- Added `/studio`, a browser-based director workspace with searchable/filterable projects, JSON brief/draft editing, optimistic version saves, revision history and restore, branching, package import/export, and approval using the configured shared API key. Approval key is held in page memory only; the page sets a restrictive CSP and anti-framing/nosniff headers.
+- Extended the Studio timeline editor with an explicit update-selected-keyframe action; it validates that the selected character/segment/IK target still owns the selected channel before changing its value, and preserves the keyframe timestamp. Added regression coverage.
+- Extended the Studio scene scratchpad timeline with segment angle, actor root X/Y, IK target X/Y channels, editable event markers, keyframe removal, scrubbing, and playback through the production `/api/v1/scenes/frame` renderer.
+- Added project-associated animation timeline persistence with independent optimistic versions: `GET/PUT /api/v1/director/projects/{story_id}/timeline`. Timelines are stored in the director SQLite database, stale writes return HTTP 409, and approved projects cannot change their timeline.
+- Studio now loads a project's timeline when opening it and exposes explicit save/load controls. Timeline data is included in project JSON exports/imports; current-project branches copy the timeline, while historical-revision branches do not copy a potentially mismatched current timeline.
+- Project animation timelines now retain immutable, actor-attributed revision snapshots. Added timeline revision listing and restore-as-new-version APIs with optimistic concurrency, approved-project protection, and migration backfill for existing saved timelines.
+- Studio now displays timeline revision history with actor/time metadata and supports restoring an earlier timeline as a new version; restores refresh keyframes/events and preserve the manual approval lock.
+- Studio timeline edits now support bounded (100-step) local undo/redo for keyframe recording, value edits, deletion, drag moves, event creation/edits/deletion, and duration changes. Loading or restoring a saved project timeline clears the local edit stacks; persisted revision history remains the durable recovery mechanism.
+- Timeline validation rejects simultaneous crossfades that share a clip, avoiding ambiguous double participation during sampling.\n- Added validated timeline clip transformation primitives: move a clip on the global timeline, retime playback speed without changing source keyframes, and trim either source-time edge while generating interpolated boundary poses. Every operation rebuilds and validates the timeline, so duration/transition constraints remain enforced. Added a validated clip blend update primitive for weight and override/additive mode; it preserves source animation and revalidates the complete timeline. Added transition create/replace/remove primitives; every edit validates clip references, overlap bounds, and timeline duration.
+- Studio now exposes start-position, playback-speed, and source-edge trim controls for a single placed clip; moving shifts keyframes, retiming preserves source-time positions, and trimming creates interpolated boundary keyframes. Clip edits participate in local undo/redo. Multi-clip projects are detected and put into a protected read-only timeline mode instead of being silently flattened or overwritten while multi-lane editing is developed.
+- The timeline backend can split a non-looping clip at source time into two independently placed clips, preserving interpolated boundary poses, playback speed, blend settings, and global timing. Splits are rejected when a transition references the clip; transitions must be removed and rebuilt against the new clip IDs.
+
+## Next tasks
+1. Replace or complement the shared approval key with per-user identity and role-based authorization if StoryRig becomes a multi-user service.
+2. Add provider-specific JSON-schema capability negotiation/fallbacks and structured generation evaluation.
+3. Add richer timeline editing (multi-clip lanes, clip transforms, and undo/redo); then move the richer editor into the planned TypeScript frontend.
+4. Add a durable multi-process queue/worker option for deployments that need more than one application process, plus retention observability.
+
+## Engineering rules
+- Read the current repository before changing files.
+- Run Ruff and pytest for every change; verify the exact commit through GitHub Actions.
+- Treat AI-generated scene plans as untrusted structured data; never execute model-generated code.
+- Preserve manual approval gates.
+- Keep PR #2 open unless explicitly asked to merge it.

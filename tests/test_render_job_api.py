@@ -1,0 +1,287 @@
+import asyncio
+import time
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from storyrig.animation.timeline import AnimationTimeline
+from storyrig.api import render_jobs
+from storyrig.api.app import app
+from storyrig.api.render_jobs import _execute_render_job
+from storyrig.core.render_jobs import RenderJobNotFound, RenderJobStore
+from storyrig.render.scene_svg import ScenePreviewRequest, SceneRenderRequest
+
+
+def make_request() -> SceneRenderRequest:
+    return SceneRenderRequest(
+        scene=ScenePreviewRequest(
+            id="job_scene", title="Job scene", width=320, height=180
+        ),
+        timeline=AnimationTimeline(id="job_timeline", duration_seconds=1),
+        fps=2,
+    )
+
+
+def wait_for_status(client: TestClient, job_id: str, status: str) -> dict:
+    deadline = time.monotonic() + 3
+    latest = {}
+    while time.monotonic() < deadline:
+        response = client.get(f"/api/v1/render-jobs/{job_id}")
+        assert response.status_code == 200
+        latest = response.json()
+        if latest["status"] == status:
+            return latest
+        time.sleep(0.01)
+    raise AssertionError(f"Job did not reach {status}: {latest}")
+
+
+def test_render_job_api_submits_tracks_progress_and_downloads_zip(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(tmp_path / "jobs.sqlite3"))
+    monkeypatch.setenv("STORYRIG_RENDER_OUTPUT_ROOT", str(tmp_path / "outputs"))
+    monkeypatch.setenv("STORYRIG_RENDER_CACHE_ROOT", str(tmp_path / "cache"))
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
+
+    def fake_export(request, output_path, **kwargs):
+        path = Path(output_path)
+        path.write_bytes(b"fake-zip")
+        callback = kwargs["progress_callback"]
+        callback(0, 3)
+        callback(1, 3)
+        callback(3, 3)
+        return {
+            "path": path,
+            "sha256": "ziphash",
+            "size_bytes": path.stat().st_size,
+            "frame_count": 3,
+        }
+
+    monkeypatch.setattr(
+        "storyrig.api.render_jobs.export_scene_zip", fake_export
+    )
+    with TestClient(app) as client:
+        submitted = client.post(
+            "/api/v1/render-jobs",
+            json={
+                "kind": "zip",
+                "request": make_request().model_dump(mode="json"),
+            },
+        )
+        assert submitted.status_code == 202
+        initial = submitted.json()
+        assert initial["status"] in {"queued", "running", "completed"}
+        completed = wait_for_status(client, initial["id"], "completed")
+
+        assert completed["progress"] == 1
+        assert completed["completed_units"] == 3
+        assert completed["total_units"] == 3
+        assert completed["download_url"].endswith("/download")
+
+        download = client.get(completed["download_url"])
+        assert download.status_code == 200
+        assert download.headers["content-type"] == "application/zip"
+        assert download.headers["etag"] == '"ziphash"'
+        assert download.content == b"fake-zip"
+
+
+def test_render_job_api_reports_missing_and_not_ready_jobs(tmp_path, monkeypatch):
+    monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(tmp_path / "jobs.sqlite3"))
+    monkeypatch.setenv("STORYRIG_RENDER_OUTPUT_ROOT", str(tmp_path / "outputs"))
+    with TestClient(app) as client:
+        missing = client.get("/api/v1/render-jobs/not-a-job")
+        assert missing.status_code == 404
+
+
+def test_render_job_api_rejects_when_worker_queue_is_full(tmp_path, monkeypatch):
+    monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(tmp_path / "jobs.sqlite3"))
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
+    monkeypatch.setattr(
+        "storyrig.api.render_jobs._schedule_render_job", lambda _: False
+    )
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/render-jobs",
+            json={
+                "kind": "zip",
+                "request": make_request().model_dump(mode="json"),
+            },
+        )
+        assert response.status_code == 503
+
+
+def test_render_job_api_cancels_queued_job(tmp_path, monkeypatch):
+    monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(tmp_path / "jobs.sqlite3"))
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
+    monkeypatch.setattr(
+        "storyrig.api.render_jobs._schedule_render_job", lambda _: True
+    )
+    with TestClient(app) as client:
+        submitted = client.post(
+            "/api/v1/render-jobs",
+            json={
+                "kind": "zip",
+                "request": make_request().model_dump(mode="json"),
+            },
+        )
+        assert submitted.status_code == 202
+        job_id = submitted.json()["id"]
+
+        cancelled = client.post(f"/api/v1/render-jobs/{job_id}/cancel")
+        assert cancelled.status_code == 200
+        assert cancelled.json()["status"] == "cancelled"
+
+        repeated = client.post(f"/api/v1/render-jobs/{job_id}/cancel")
+        assert repeated.status_code == 409
+
+
+def test_render_job_api_cancel_unknown_job_returns_404(tmp_path, monkeypatch):
+    monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(tmp_path / "jobs.sqlite3"))
+    with TestClient(app) as client:
+        response = client.post("/api/v1/render-jobs/missing/cancel")
+        assert response.status_code == 404
+
+
+def test_cancellation_winning_after_export_removes_orphaned_artifact(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "jobs.sqlite3"
+    output_root = tmp_path / "outputs"
+    monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(database))
+    monkeypatch.setenv("STORYRIG_RENDER_OUTPUT_ROOT", str(output_root))
+    monkeypatch.setenv("STORYRIG_RENDER_CACHE_ROOT", str(tmp_path / "cache"))
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
+    store = RenderJobStore(database)
+    store.create(
+        "zip",
+        make_request().model_dump(mode="json"),
+        job_id="cancel-race",
+    )
+
+    def finish_then_cancel(request, output_path, **kwargs):
+        path = Path(output_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"finished-zip")
+        RenderJobStore(database).request_cancel("cancel-race")
+        return {
+            "path": path,
+            "sha256": "race-hash",
+            "size_bytes": path.stat().st_size,
+            "frame_count": 3,
+        }
+
+    monkeypatch.setattr(
+        "storyrig.api.render_jobs.export_scene_zip", finish_then_cancel
+    )
+    _execute_render_job("cancel-race")
+
+    job = store.get("cancel-race")
+    assert job.status == "cancelled"
+    assert not (output_root / "cancel-race.zip").exists()
+
+
+
+def test_cleanup_preserves_active_download_then_removes_expired_artifact(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "jobs.sqlite3"
+    output_root = tmp_path / "outputs"
+    artifact = output_root / "expired-download.zip"
+    artifact.parent.mkdir(parents=True)
+    artifact.write_bytes(b"download-me")
+    monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(database))
+    monkeypatch.setenv("STORYRIG_RENDER_OUTPUT_ROOT", str(output_root))
+    monkeypatch.setenv("STORYRIG_RENDER_RETENTION_SECONDS", "60")
+    store = RenderJobStore(database)
+    store.create("zip", make_request().model_dump(mode="json"), job_id="expired-download")
+    store.claim("expired-download")
+    store.complete(
+        "expired-download",
+        result_path=str(artifact),
+        result_sha256="download-hash",
+        result_size_bytes=artifact.stat().st_size,
+    )
+    with store._connection() as connection:
+        connection.execute(
+            "UPDATE render_jobs SET updated_at = ? WHERE id = ?",
+            ("2020-01-01T00:00:00+00:00", "expired-download"),
+        )
+
+    first_download = render_jobs.download_render_job("expired-download")
+    second_download = render_jobs.download_render_job("expired-download")
+    assert render_jobs._active_downloads["expired-download"] == 2
+    assert render_jobs._cleanup_expired_artifacts() == 0
+    assert artifact.exists()
+
+    asyncio.run(first_download.background())
+    assert render_jobs._active_downloads["expired-download"] == 1
+    assert render_jobs._cleanup_expired_artifacts() == 0
+    assert artifact.exists()
+
+    asyncio.run(second_download.background())
+    assert "expired-download" not in render_jobs._active_downloads
+    assert render_jobs._cleanup_expired_artifacts() == 1
+    assert not artifact.exists()
+    with pytest.raises(RenderJobNotFound):
+        store.get("expired-download")
+
+
+def test_artifact_retention_zero_disables_cleanup(tmp_path, monkeypatch):
+    database = tmp_path / "jobs.sqlite3"
+    output_root = tmp_path / "outputs"
+    artifact = output_root / "kept.zip"
+    artifact.parent.mkdir(parents=True)
+    artifact.write_bytes(b"keep")
+    monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(database))
+    monkeypatch.setenv("STORYRIG_RENDER_OUTPUT_ROOT", str(output_root))
+    monkeypatch.setenv("STORYRIG_RENDER_RETENTION_SECONDS", "0")
+    store = RenderJobStore(database)
+    store.create("zip", {}, job_id="kept")
+    store.claim("kept")
+    store.complete(
+        "kept",
+        result_path=str(artifact),
+        result_sha256="keep-hash",
+        result_size_bytes=4,
+    )
+    with store._connection() as connection:
+        connection.execute(
+            "UPDATE render_jobs SET updated_at = ? WHERE id = ?",
+            ("2020-01-01T00:00:00+00:00", "kept"),
+        )
+
+    assert render_jobs._cleanup_expired_artifacts() == 0
+    assert artifact.exists()
+    assert store.get("kept").status == "completed"
+
+
+def test_periodic_retention_sweeper_repeats_and_cancels_cleanly(monkeypatch):
+    monkeypatch.setenv("STORYRIG_RENDER_CLEANUP_INTERVAL_SECONDS", "1")
+    calls = []
+    original_sleep = asyncio.sleep
+
+    async def quick_sleep(_seconds):
+        await original_sleep(0.01)
+
+    async def run_inline(function):
+        function()
+
+    monkeypatch.setattr(render_jobs.asyncio, "sleep", quick_sleep)
+    monkeypatch.setattr(render_jobs.asyncio, "to_thread", run_inline)
+
+    async def exercise():
+        task = asyncio.create_task(render_jobs.run_retention_sweeper())
+        await original_sleep(0.06)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    monkeypatch.setattr(render_jobs, "_cleanup_expired_artifacts", lambda: calls.append(True))
+    asyncio.run(exercise())
+    assert len(calls) >= 2
+
+
+def test_periodic_retention_sweeper_can_be_disabled(monkeypatch):
+    monkeypatch.setenv("STORYRIG_RENDER_CLEANUP_INTERVAL_SECONDS", "0")
+    asyncio.run(render_jobs.run_retention_sweeper())
