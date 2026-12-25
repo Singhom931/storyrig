@@ -34,7 +34,6 @@ def install_provider(monkeypatch, client):
         lambda: provider,
     )
 
-
 def test_ai_generate_returns_text_from_configured_chatgpt_session(monkeypatch):
     client = FakeClient("A story idea.")
     install_provider(monkeypatch, client)
@@ -48,7 +47,6 @@ def test_ai_generate_returns_text_from_configured_chatgpt_session(monkeypatch):
     assert response.json()["provider"] == "chatgpt-web"
     assert client.calls[0]["model"] == "gpt-6"
     assert "Suggest a story idea." in client.calls[0]["prompt"]
-
 
 def test_ai_generate_supports_schema_guided_json(monkeypatch):
     client = FakeClient('{"title":"A small adventure"}')
@@ -69,14 +67,12 @@ def test_ai_generate_supports_schema_guided_json(monkeypatch):
     assert response.json()["output"] == {"title": "A small adventure"}
     assert "JSON Schema:" in client.calls[0]["prompt"]
 
-
 def test_ai_generate_requires_schema_for_json_mode():
     response = TestClient(app).post(
         "/api/v1/ai/generate",
         json={"prompt": "Generate JSON.", "response_format": "json"},
     )
     assert response.status_code == 422
-
 
 def test_ai_generate_rejects_schema_in_text_mode():
     response = TestClient(app).post(
@@ -87,7 +83,6 @@ def test_ai_generate_rejects_schema_in_text_mode():
         },
     )
     assert response.status_code == 422
-
 
 def test_ai_generate_returns_service_unavailable_without_chatgpt(monkeypatch):
     monkeypatch.setattr(
@@ -100,7 +95,6 @@ def test_ai_generate_returns_service_unavailable_without_chatgpt(monkeypatch):
     )
     assert response.status_code == 503
 
-
 def test_ai_generate_rejects_invalid_json_from_provider(monkeypatch):
     install_provider(monkeypatch, FakeClient("not json"))
     response = TestClient(app).post(
@@ -112,8 +106,6 @@ def test_ai_generate_rejects_invalid_json_from_provider(monkeypatch):
         },
     )
     assert response.status_code == 502
-
-
 
 def test_ai_image_generation_registers_a_validated_asset(tmp_path, monkeypatch):
     monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
@@ -146,7 +138,6 @@ def test_ai_image_generation_registers_a_validated_asset(tmp_path, monkeypatch):
     assert asset["width"] == 32
     assert (tmp_path / "assets" / asset["id"] / "original.png").is_file()
 
-
 def test_ai_image_generation_requires_provider_configuration(monkeypatch):
     def unavailable():
         raise RuntimeError("Image generation is not configured.")
@@ -157,8 +148,6 @@ def test_ai_image_generation_requires_provider_configuration(monkeypatch):
         json={"prompt": "A character portrait"},
     )
     assert response.status_code == 503
-
-
 
 def test_ai_generate_accepts_markdown_fenced_json(monkeypatch):
     install_provider(
