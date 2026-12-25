@@ -1,13 +1,13 @@
 from __future__ import annotations
 
-from enum import StrEnum
+from storyrig.core.compat import StringEnum
 from pathlib import PurePosixPath
 from typing import Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
-class SpeechAudioFormat(StrEnum):
+class SpeechAudioFormat(StringEnum):
     WAV = "wav"
     MP3 = "mp3"
     OGG = "ogg"
