@@ -13,7 +13,7 @@ Last updated: 2026-12-25
 - PR #2 is open and intentionally unmerged: https://github.com/Singhom931/storyrig/pull/2
 - Character rig, animation, timeline, multi-character scene composition, SVG sequence rendering, world schemas, raster asset import, and weighted IK constraints with pole vectors are implemented on the feature branch.
 - The asset API supports multipart upload, list/search, metadata retrieval, thumbnail serving, and original-file download. Scene schemas accept asset references for characters, outfits, materials, props, and image environment shapes; scene APIs validate all referenced IDs against the registry.
-- Last verified commit before the current cancellation work: 9732afce8cdf1bce303ba5f3e24f312010953a83. GitHub Actions run #124 (51750781878) passed install, Ruff, and pytest. Cancellation changes are awaiting CI verification.
+- Cancellation API and export-cancellation tests passed in GitHub Actions run #140 (51751268368) on commit f4d6e4185c9130ddaa4e31260432130bb94d927f. The latest restart-recovery refinement is awaiting CI verification.
 
 ## Completed on the current branch
 - Typed character, scene, and world models with cross-reference and quest-cycle validation.
@@ -40,7 +40,7 @@ Last updated: 2026-12-25
 - The in-process worker pool allows two concurrent renderers and up to ten accepted in-flight jobs. Queue saturation returns HTTP 503 and rolls back the queued record.
 - ZIP and MP4 exporters report per-frame progress; MP4 progress reserves a final unit for FFmpeg encoding so completion is not reported prematurely.
 - Configure the SQLite database with STORYRIG_RENDER_JOB_DB and artifact output directory with STORYRIG_RENDER_OUTPUT_ROOT. Both must be on persistent storage in deployments that need restart durability.
-- Startup recovery marks stale running jobs failed and resumes queued jobs. This worker model is intentionally single-process; multiple app processes or hosts need a dedicated queue/worker architecture.
+- Startup recovery marks stale running jobs failed, preserves persisted cancellation requests as cancelled, and resumes queued jobs. This worker model is intentionally single-process; multiple app processes or hosts need a dedicated queue/worker architecture.
 - Added POST /api/v1/render-jobs/{job_id}/cancel. Queued jobs transition immediately to cancelled; running jobs persist a cancellation request and stop cooperatively at frame boundaries.
 - ZIP export checks cancellation between frames and removes partial archives. MP4 export checks between frames and monitors FFmpeg with Popen so it can terminate/kill the encoder when cancellation is requested; encoder timeout handling remains bounded.
 - Existing SQLite job databases are migrated to add the cancellation flag and cancelled terminal state without discarding job records.
