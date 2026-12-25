@@ -179,7 +179,8 @@ def test_director_validate_api_rejects_unknown_character_reference():
     assert "unknown cast IDs" in str(response.json()["detail"])
 
 
-def test_director_approval_api_requires_confirmation_and_returns_scene_plans():
+def test_director_approval_api_requires_confirmation_and_returns_scene_plans(monkeypatch):
+    monkeypatch.setenv("STORYRIG_DIRECTOR_APPROVAL_API_KEY", "test-approval-secret")
     brief = make_brief()
     draft = make_draft()
     payload = {
@@ -188,7 +189,11 @@ def test_director_approval_api_requires_confirmation_and_returns_scene_plans():
         "approved_by": "human-editor",
         "confirmation": True,
     }
-    response = client.post("/api/v1/director/drafts/approve", json=payload)
+    response = client.post(
+        "/api/v1/director/drafts/approve",
+        json=payload,
+        headers={"X-StoryRig-Approval-Key": "test-approval-secret"},
+    )
 
     assert response.status_code == 200
     result = response.json()
@@ -197,10 +202,12 @@ def test_director_approval_api_requires_confirmation_and_returns_scene_plans():
     assert all(scene["approval_status"] == "approved" for scene in result["scenes"])
 
 
-def test_director_approval_api_rejects_missing_confirmation():
+def test_director_approval_api_rejects_missing_confirmation(monkeypatch):
+    monkeypatch.setenv("STORYRIG_DIRECTOR_APPROVAL_API_KEY", "test-approval-secret")
     brief = make_brief()
     response = client.post(
         "/api/v1/director/drafts/approve",
+        headers={"X-StoryRig-Approval-Key": "test-approval-secret"},
         json={
             "brief": brief.model_dump(),
             "draft": make_draft().model_dump(),
@@ -303,11 +310,13 @@ def test_persistent_director_project_update_uses_optimistic_version(tmp_path, mo
 
 def test_persistent_director_project_approval_and_event_history(tmp_path, monkeypatch):
     monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
+    monkeypatch.setenv("STORYRIG_DIRECTOR_APPROVAL_API_KEY", "test-approval-secret")
     payload = {"brief": make_brief().model_dump(), "draft": make_draft().model_dump()}
     assert client.post("/api/v1/director/projects", json=payload).status_code == 201
 
     approved = client.post(
         "/api/v1/director/projects/lantern-quest/approve",
+        headers={"X-StoryRig-Approval-Key": "test-approval-secret"},
         json={
             "expected_version": 1,
             "approved_by": "human-editor",
@@ -343,6 +352,7 @@ def test_persistent_director_project_approval_and_event_history(tmp_path, monkey
 
 def test_persistent_director_approval_requires_explicit_confirmation(tmp_path, monkeypatch):
     monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
+    monkeypatch.setenv("STORYRIG_DIRECTOR_APPROVAL_API_KEY", "test-approval-secret")
     payload = {"brief": make_brief().model_dump(), "draft": make_draft().model_dump()}
     assert client.post("/api/v1/director/projects", json=payload).status_code == 201
 
