@@ -1260,3 +1260,52 @@ def download_asset_file(asset_id: str) -> FileResponse:
     if record is None:
         raise HTTPException(status_code=404, detail="Asset not found.")
     return _asset_file(asset_id, record.original_path, record.media_type)
+
+
+
+@router.get("/dialogue/voices", tags=["dialogue", "catalog"])
+def list_dialogue_voices() -> dict[str, object]:
+    """List locally installed eSpeak NG voices; no project or credentials required."""
+    try:
+        voices = create_speech_provider_from_env().list_voices()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {"provider": "espeak-ng", "voices": voices, "count": len(voices)}
+
+
+@router.get(
+    "/director/projects/{story_id}/dialogue/cues/{cue_id}/audio",
+    tags=["director", "dialogue"],
+)
+def preview_director_dialogue_cue_audio(story_id: str, cue_id: str) -> FileResponse:
+    """Stream only the generated audio attached to a cue in the requested project."""
+    try:
+        current = _dialogue_store().get(story_id)
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    if current["track"] is None:
+        raise HTTPException(status_code=404, detail="Dialogue track not found.")
+    track = DialogueTrack.model_validate(current["track"])
+    cue = next((item for item in track.cues if item.id == cue_id), None)
+    if cue is None:
+        raise HTTPException(status_code=404, detail="Dialogue cue not found.")
+    if not cue.audio_file:
+        raise HTTPException(status_code=404, detail="Dialogue cue has no generated audio.")
+    audio_root = Path(os.environ.get("STORYRIG_AUDIO_ROOT", ".storyrig/audio")).resolve()
+    audio_path = (audio_root / Path(cue.audio_file)).resolve()
+    if audio_path == audio_root or audio_root not in audio_path.parents:
+        raise HTTPException(status_code=422, detail="Dialogue audio path escapes STORYRIG_AUDIO_ROOT.")
+    if not audio_path.is_file():
+        raise HTTPException(status_code=404, detail="Generated dialogue audio file was not found.")
+    media_types = {
+        ".aac": "audio/aac", ".mp3": "audio/mpeg", ".ogg": "audio/ogg",
+        ".opus": "audio/opus", ".wav": "audio/wav",
+    }
+    media_type = media_types.get(audio_path.suffix.lower())
+    if media_type is None:
+        raise HTTPException(status_code=422, detail="Unsupported dialogue audio format.")
+    return FileResponse(
+        audio_path,
+        media_type=media_type,
+        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+    )
