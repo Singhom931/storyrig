@@ -208,17 +208,36 @@ class ChatGPTWebDirectorProvider:
 
 
 def create_director_provider_from_env() -> DirectorProvider | None:
-    """Build the optional provider from environment settings; no secret is hard-coded."""
-    provider_name = os.environ.get("STORYRIG_LLM_PROVIDER", "openai-compatible").strip().lower()
-    model = os.environ.get("STORYRIG_LLM_MODEL", "").strip()
+    """Build a provider from environment settings or the local guided-setup config."""
+    local_config: dict[str, object] = {}
+    config_path = os.environ.get("STORYRIG_CONFIG_FILE", ".storyrig/config.json")
+    try:
+        with open(config_path, encoding="utf-8") as config_stream:
+            loaded_config = json.load(config_stream)
+        if isinstance(loaded_config, dict):
+            local_config = loaded_config
+    except FileNotFoundError:
+        pass
+    except (OSError, json.JSONDecodeError) as exc:
+        raise RuntimeError("StoryRig local AI configuration could not be read.") from exc
+
+    provider_name = os.environ.get(
+        "STORYRIG_LLM_PROVIDER",
+        str(local_config.get("provider", "openai-compatible")),
+    ).strip().lower()
+    model = os.environ.get(
+        "STORYRIG_LLM_MODEL", str(local_config.get("model", ""))
+    ).strip()
     if provider_name in {"chatgpt-web", "chatgpt"}:
         return ChatGPTWebDirectorProvider(
             auth_file=os.environ.get(
-                "STORYRIG_CHATGPT_AUTH_FILE", ".storyrig/chatgpt_auth.json"
+                "STORYRIG_CHATGPT_AUTH_FILE",
+                str(local_config.get("auth_file", ".storyrig/chatgpt_auth.json")),
             ),
             model=model or "gpt-6",
             reasoning_effort=os.environ.get(
-                "STORYRIG_CHATGPT_REASONING_EFFORT", "high"
+                "STORYRIG_CHATGPT_REASONING_EFFORT",
+                str(local_config.get("reasoning_effort", "high")),
             ).strip().lower(),
         )
     if provider_name != "openai-compatible":
