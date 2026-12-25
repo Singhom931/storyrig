@@ -8,7 +8,7 @@ from storyrig.core.director import (
     StoryDraft,
     approve_story_draft,
 )
-from storyrig.core.production import ProductionManifest, compile_production_manifest
+from storyrig.core.production import (\n    ProductionManifest,\n    compile_production_manifest,\n    extract_production_scene_timeline,\n)
 
 
 def approved_draft() -> StoryDraft:
@@ -95,3 +95,45 @@ def test_production_manifest_rejects_duplicate_scene_ids():
 
     with pytest.raises(ValidationError, match="scene IDs must be unique"):
         ProductionManifest.model_validate(payload)
+
+
+
+def test_scene_timeline_is_rebased_and_contains_only_scene_events():
+    manifest = compile_production_manifest(approved_draft())
+    timeline_payload = manifest.timeline.model_dump(mode="json")
+    timeline_payload["events"].append(
+        {
+            "id": "arrival_marker",
+            "time_seconds": 10,
+            "name": "scene.arrival",
+            "payload": {"scene_id": "arrival"},
+        }
+    )
+    manifest = manifest.model_copy(
+        update={
+            "timeline": type(manifest.timeline).model_validate(timeline_payload)
+        }
+    )
+
+    departure = extract_production_scene_timeline(manifest, "departure")
+    arrival = extract_production_scene_timeline(manifest, "arrival")
+
+    assert departure.duration_seconds == 10
+    assert arrival.duration_seconds == 15
+    assert all(event["id"] != "arrival_marker" for event in departure.events)
+    assert [event["time_seconds"] for event in arrival.events] == [0]
+    assert all(
+        clip.start_seconds >= 0 and clip.end_seconds <= departure.duration_seconds
+        for clip in departure.clips
+    )
+    assert all(
+        clip.start_seconds >= 0 and clip.end_seconds <= arrival.duration_seconds
+        for clip in arrival.clips
+    )
+
+
+def test_scene_timeline_rejects_unknown_scene():
+    manifest = compile_production_manifest(approved_draft())
+
+    with pytest.raises(ValueError, match="Unknown production scene"):
+        extract_production_scene_timeline(manifest, "missing")
