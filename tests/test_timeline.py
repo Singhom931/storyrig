@@ -10,9 +10,9 @@ from storyrig.animation.timeline import (
     TimelineTransition,
     move_timeline_clip,
     remove_timeline_transition,
-    set_timeline_transition,
     retime_timeline_clip,
     sample_timeline,
+    set_timeline_transition,
     trim_timeline_clip,
     update_timeline_clip_blend,
 )
