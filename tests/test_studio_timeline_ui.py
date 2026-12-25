@@ -581,6 +581,18 @@ def test_studio_has_visual_environment_image_layer_editor():
     assert "Drag an image marker on the stage" in html
 
 
+def test_studio_environment_image_and_vector_layers_have_direct_resize_handles():
+    html = studio_page().body.decode()
+    assert "function addEnvironmentResizeHandle(stage,shape,isImage)" in html
+    assert "environment-resize-handle" in html
+    assert "shape.width=width;shape.height=height" in html
+    assert "shape.radius_x=width;shape.radius_y=height" in html
+    assert "addEnvironmentResizeHandle(stage,shape,false)" in html
+    assert "addEnvironmentResizeHandle(stage,shape,true)" in html
+    assert "Resized image layer. Save project scenes to persist the change." in html
+    assert "Resized shape. Save project scenes to persist the change." in html
+
+
 def test_studio_has_visual_environment_shape_editor():
     html = studio_page().body.decode()
     assert 'id="environmentShapeEditor"' in html
