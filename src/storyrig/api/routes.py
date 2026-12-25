@@ -932,11 +932,7 @@ def synthesize_director_dialogue_cue(
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
-@router.post(
-    "/director/projects/{story_id}/dialogue/synthesize-batch",
-    tags=["director", "dialogue"],
-)
-def synthesize_director_dialogue_batch(
+def _synthesize_director_dialogue_batch_impl(
     story_id: str,
     request: DialogueBatchSynthesisRequest,
     *,
@@ -1097,6 +1093,17 @@ def synthesize_director_dialogue_batch(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@router.post(
+    "/director/projects/{story_id}/dialogue/synthesize-batch",
+    tags=["director", "dialogue"],
+)
+def synthesize_director_dialogue_batch(
+    story_id: str, request: DialogueBatchSynthesisRequest
+) -> dict[str, object]:
+    """Synthesize a bounded batch synchronously for direct API clients."""
+    return _synthesize_director_dialogue_batch_impl(story_id, request)
 
 
 @router.get(
