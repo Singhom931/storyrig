@@ -9,8 +9,8 @@ from storyrig.animation.timeline import AnimationTimeline
 from storyrig.api import render_jobs
 from storyrig.api.app import app
 from storyrig.api.render_jobs import _execute_render_job
-from storyrig.core.director import DirectorSceneDraft, StoryDraft, approve_story_draft
-from storyrig.core.production import compile_production_manifest
+from storyrig.core.director import DirectorSceneDraft, StoryBrief, StoryDraft
+from storyrig.core.director_store import DirectorDraftStore
 from storyrig.core.render_jobs import RenderJobNotFound, RenderJobStore
 from storyrig.render.scene_svg import ScenePreviewRequest, SceneRenderRequest
 
@@ -25,7 +25,17 @@ def make_request() -> SceneRenderRequest:
     )
 
 
-def make_production_submission():
+def make_production_submission(tmp_path):
+    brief = StoryBrief(
+        story_id="job_production",
+        title="Job production",
+        premise="A small story prepared for production rendering.",
+        genre="adventure",
+        tone="hopeful",
+        target_duration_seconds=5,
+        desired_scene_count=1,
+        cast_ids=["hero"],
+    )
     draft = StoryDraft(
         story_id="job_production",
         title="Job production",
@@ -40,14 +50,16 @@ def make_production_submission():
             )
         ],
     )
-    manifest = compile_production_manifest(
-        approve_story_draft(draft, approved_by="test-editor", confirmation=True)
+    store = DirectorDraftStore(tmp_path / "director.sqlite3")
+    store.create(brief, draft, actor="test")
+    store.approve(
+        "job_production", expected_version=1, approved_by="test-editor"
     )
     scene = ScenePreviewRequest(
         id="opening", title="Opening", width=320, height=180
     )
     return {
-        "manifest": manifest.model_dump(mode="json"),
+        "story_id": "job_production",
         "scene_requests": {"opening": scene.model_dump(mode="json")},
     }
 
@@ -347,7 +359,7 @@ def test_production_render_job_api_queues_multiscene_mp4_and_downloads(
     )
     with TestClient(app) as client:
         submitted = client.post(
-            "/api/v1/render-jobs/production", json=make_production_submission()
+            "/api/v1/render-jobs/production", json=make_production_submission(tmp_path)
         )
         assert submitted.status_code == 202
         initial = submitted.json()
@@ -366,7 +378,7 @@ def test_production_render_job_rejects_missing_scene_compositions(
     tmp_path, monkeypatch
 ):
     monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(tmp_path / "jobs.sqlite3"))
-    submission = make_production_submission()
+    submission = make_production_submission(tmp_path)
     submission["scene_requests"] = {}
 
     with TestClient(app) as client:
@@ -376,3 +388,52 @@ def test_production_render_job_rejects_missing_scene_compositions(
 
     assert response.status_code == 422
     assert "Missing scene compositions" in response.text
+
+
+def test_production_render_job_rejects_unapproved_director_project(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(tmp_path / "jobs.sqlite3"))
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
+    brief = StoryBrief(
+        story_id="pending_production",
+        title="Pending production",
+        premise="A small story that has not been approved yet.",
+        genre="adventure",
+        tone="hopeful",
+        target_duration_seconds=5,
+        desired_scene_count=1,
+        cast_ids=["hero"],
+    )
+    draft = StoryDraft(
+        story_id="pending_production",
+        title="Pending production",
+        scenes=[
+            DirectorSceneDraft(
+                scene_id="opening",
+                title="Opening",
+                summary="A short opening.",
+                dramatic_purpose="Introduce the scene.",
+                duration_seconds=1,
+                character_ids=["hero"],
+            )
+        ],
+    )
+    DirectorDraftStore(tmp_path / "director.sqlite3").create(
+        brief, draft, actor="test"
+    )
+    scene = ScenePreviewRequest(
+        id="opening", title="Opening", width=320, height=180
+    )
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/render-jobs/production",
+            json={
+                "story_id": "pending_production",
+                "scene_requests": {"opening": scene.model_dump(mode="json")},
+            },
+        )
+
+    assert response.status_code == 409
+    assert "Only an approved" in response.text
