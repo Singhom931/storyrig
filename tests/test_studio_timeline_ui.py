@@ -71,3 +71,16 @@ def test_studio_timeline_can_update_a_selected_keyframe_value():
     assert "timelineChannel()!==frame.channel" in html
     assert "$('timelineUpdateKeyframe').onclick=updateSelectedTimelineKeyframe" in html
     assert "$('timelineUpdateKeyframe').disabled=false" in html
+
+
+def test_studio_timeline_exposes_revision_history_and_restore_controls():
+    html = studio_page().body.decode()
+    assert 'id="timelineHistoryRefresh"' in html
+    assert 'id="timelineHistoryCount"' in html
+    assert 'id="timelineHistory"' in html
+    assert "async function loadTimelineHistory(notify=true)" in html
+    assert "async function restoreTimelineRevision(version)" in html
+    assert "/timeline/revisions" in html
+    assert "/timeline/restore" in html
+    assert "expected_version:studioTimelineVersion" in html
+    assert "Approved projects cannot restore timelines." in html
