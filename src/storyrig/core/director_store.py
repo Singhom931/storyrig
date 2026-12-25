@@ -693,6 +693,8 @@ class DirectorDraftStore:
         revisions = package.get("revisions")
         if not isinstance(project, dict) or not isinstance(revisions, list) or not revisions:
             raise DirectorStoreError("Import package must include a project and revisions.")
+        if len(revisions) > 10_000:
+            raise DirectorStoreError("Import package exceeds the 10,000-revision limit.")
         source_id = project.get("story_id")
         target_id = new_story_id or source_id
         if not isinstance(source_id, str) or not source_id:
@@ -735,7 +737,10 @@ class DirectorDraftStore:
             if not isinstance(project_version, int) or isinstance(project_version, bool):
                 raise DirectorStoreError("Exported project version must be an integer.")
             imported.sort(key=lambda item: item["version"])
-            if [item["version"] for item in imported] != list(range(1, project_version + 1)):
+            if project_version != len(imported) or any(
+                item["version"] != index
+                for index, item in enumerate(imported, start=1)
+            ):
                 raise DirectorStoreError("Exported revision history must be contiguous.")
             project_brief = StoryBrief.model_validate(project.get("brief"))
             project_draft = StoryDraft.model_validate(project.get("draft")).model_copy(
