@@ -721,6 +721,18 @@ class DirectorDraftStore:
                             source_timeline["updated_at"],
                         ),
                     )
+                    connection.execute(
+                        "INSERT INTO director_timeline_revisions "
+                        "(story_id, version, timeline_json, created_at, actor) "
+                        "VALUES (?, ?, ?, ?, ?)",
+                        (
+                            new_story_id,
+                            source_timeline["version"],
+                            source_timeline["timeline_json"],
+                            source_timeline["updated_at"],
+                            actor,
+                        ),
+                    )
             self._snapshot(
                 connection,
                 story_id=new_story_id,
@@ -956,6 +968,18 @@ class DirectorDraftStore:
                         imported_timeline[0],
                         imported_timeline[1],
                         imported_timeline[2],
+                    ),
+                )
+                connection.execute(
+                    "INSERT INTO director_timeline_revisions "
+                    "(story_id, version, timeline_json, created_at, actor) "
+                    "VALUES (?, ?, ?, ?, ?)",
+                    (
+                        target_id,
+                        imported_timeline[1],
+                        imported_timeline[0],
+                        imported_timeline[2],
+                        actor,
                     ),
                 )
             source_events = package.get("source_events", [])
