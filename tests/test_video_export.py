@@ -1,4 +1,6 @@
 from pathlib import Path
+import shutil
+import subprocess
 
 import pytest
 
@@ -251,3 +253,38 @@ def test_video_export_terminates_ffmpeg_when_cancelled(tmp_path, monkeypatch):
             cancel_check=cancel_after_frames,
         )
     assert not output.exists()
+
+
+
+def test_video_export_with_real_ffmpeg_when_available(tmp_path):
+    ffmpeg = shutil.which("ffmpeg")
+    if ffmpeg is None:
+        pytest.skip("FFmpeg is not installed on this test runner.")
+
+    encoders = subprocess.run(
+        [ffmpeg, "-hide_banner", "-encoders"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    if "libx264" not in encoders:
+        pytest.skip("The available FFmpeg build does not include libx264.")
+
+    output = tmp_path / "real-scene.mp4"
+    result = export_scene_video(
+        make_request(),
+        output,
+        cache_root=tmp_path / "cache",
+        asset_root=tmp_path / "assets",
+        ffmpeg_path=ffmpeg,
+        max_bytes=10_000_000,
+        timeout_seconds=30,
+    )
+
+    assert output.is_file()
+    assert output.stat().st_size > 0
+    assert output.read_bytes()[4:8] == b"ftyp"
+    assert result["path"] == output.resolve()
+    assert result["frame_count"] == 3
+    assert result["size_bytes"] == output.stat().st_size
+    assert len(str(result["sha256"])) == 64
