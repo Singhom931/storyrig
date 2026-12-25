@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from storyrig.animation.timeline import AnimationTimeline
-from storyrig.render.scene_svg import ScenePreviewRequest, SceneRenderRequest
+from storyrig.render.scene_svg import AudioTrack, ScenePreviewRequest, SceneRenderRequest
 from storyrig.render.video import export_scene_video
 
 
@@ -68,6 +68,76 @@ def test_video_export_encodes_png_sequence_with_bounded_h264_settings(
     assert command[command.index("-fs") + 1] == str(512 * 1024 * 1024)
     assert "pad=ceil(iw/2)*2:ceil(ih/2)*2" in command
     assert captured["kwargs"]["text"] is True
+
+
+def test_video_export_mixes_audio_tracks_from_configured_root(tmp_path, monkeypatch):
+    captured = {}
+
+    class FakeProcess:
+        returncode = 0
+
+        def __init__(self, command, **kwargs):
+            captured["command"] = command
+            Path(command[-1]).write_bytes(b"fake-mp4")
+
+        def poll(self):
+            return self.returncode
+
+        def wait(self, timeout=None):
+            return self.returncode
+
+        def kill(self):
+            self.returncode = -9
+
+        def terminate(self):
+            self.returncode = -15
+
+    audio_root = tmp_path / "audio"
+    audio_root.mkdir()
+    (audio_root / "music.mp3").write_bytes(b"audio")
+    request = make_request().model_copy(update={
+        "audio_tracks": [AudioTrack(file="music.mp3", start_seconds=0.5, volume=0.75)]
+    })
+    monkeypatch.setattr("storyrig.render.video.subprocess.Popen", FakeProcess)
+
+    export_scene_video(
+        request,
+        tmp_path / "with-audio.mp4",
+        cache_root=tmp_path / "cache",
+        asset_root=tmp_path / "assets",
+        audio_root=audio_root,
+        ffmpeg_path="ffmpeg-test",
+    )
+
+    command = captured["command"]
+    assert command[command.index("-i", command.index("-i") + 1) + 1] == str(audio_root / "music.mp3")
+    assert "[1:a]adelay=500:all=1,volume=0.7500[a0]" in command[command.index("-filter_complex") + 1]
+    assert command[command.index("-map") + 1] == "0:v:0"
+    assert "[aout]" in command
+    assert command[command.index("-c:a") + 1] == "aac"
+    assert "-an" not in command
+
+
+def test_video_export_rejects_missing_audio_file_before_encoding(tmp_path):
+    request = make_request().model_copy(update={
+        "audio_tracks": [AudioTrack(file="missing.mp3")]
+    })
+    with pytest.raises(ValueError, match="Audio file is missing"):
+        export_scene_video(
+            request,
+            tmp_path / "missing-audio.mp4",
+            cache_root=tmp_path / "cache",
+            asset_root=tmp_path / "assets",
+            audio_root=tmp_path / "audio",
+            ffmpeg_path="ffmpeg-test",
+        )
+
+
+def test_audio_track_rejects_unsafe_or_unsupported_paths():
+    with pytest.raises(ValueError, match="safe relative path"):
+        AudioTrack(file="../outside.mp3")
+    with pytest.raises(ValueError, match="supported audio extension"):
+        AudioTrack(file="music.exe")
 
 
 def test_video_export_reports_missing_ffmpeg(tmp_path, monkeypatch):
