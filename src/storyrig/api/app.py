@@ -9,6 +9,10 @@ from storyrig.api.render_jobs import (
     run_retention_sweeper,
 )
 from storyrig.api.render_jobs import router as render_jobs_router
+from storyrig.api.dialogue_jobs import (
+    recover_and_schedule_dialogue_jobs,
+    router as dialogue_jobs_router,
+)
 from storyrig.api.routes import router
 from storyrig.studio import studio_page
 
@@ -16,6 +20,7 @@ from storyrig.studio import studio_page
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     recover_and_schedule_render_jobs()
+    recover_and_schedule_dialogue_jobs()
     sweeper = asyncio.create_task(run_retention_sweeper())
     try:
         yield
@@ -35,6 +40,7 @@ app = FastAPI(
 )
 app.include_router(router)
 app.include_router(render_jobs_router)
+app.include_router(dialogue_jobs_router)
 
 
 @app.get("/health", tags=["system"])
