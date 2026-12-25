@@ -676,6 +676,22 @@ class DirectorDraftStore:
                 raise DirectorDraftConflict(
                     f"Story '{new_story_id}' already exists."
                 ) from exc
+            if source_version is None:
+                source_timeline = connection.execute(
+                    "SELECT timeline_json, version, updated_at FROM director_timelines "
+                    "WHERE story_id = ?", (story_id,)
+                ).fetchone()
+                if source_timeline is not None:
+                    connection.execute(
+                        "INSERT INTO director_timelines "
+                        "(story_id, timeline_json, version, updated_at) VALUES (?, ?, ?, ?)",
+                        (
+                            new_story_id,
+                            source_timeline["timeline_json"],
+                            source_timeline["version"],
+                            source_timeline["updated_at"],
+                        ),
+                    )
             self._snapshot(
                 connection,
                 story_id=new_story_id,
@@ -740,6 +756,7 @@ class DirectorDraftStore:
                 for row in rows
             ],
             "source_events": self.events(story_id),
+            "timeline": self.get_timeline(story_id),
         }
 
     def import_package(
@@ -774,6 +791,35 @@ class DirectorDraftStore:
         allowed = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"
         if len(target_id) > 64 or any(character not in allowed for character in target_id):
             raise DirectorStoreError("Imported story_id contains unsupported characters.")
+
+        timeline_package = package.get("timeline")
+        imported_timeline: tuple[str, int, str] | None = None
+        if timeline_package is not None:
+            if not isinstance(timeline_package, dict):
+                raise DirectorStoreError("Exported timeline state must be an object.")
+            timeline_version = timeline_package.get("version")
+            raw_timeline = timeline_package.get("timeline")
+            if (
+                not isinstance(timeline_version, int)
+                or isinstance(timeline_version, bool)
+                or timeline_version < 0
+            ):
+                raise DirectorStoreError("Exported timeline version must be a non-negative integer.")
+            if raw_timeline is None:
+                if timeline_version != 0:
+                    raise DirectorStoreError("An empty exported timeline must have version zero.")
+            else:
+                if timeline_version < 1:
+                    raise DirectorStoreError("A saved exported timeline must have a positive version.")
+                try:
+                    validated_timeline = AnimationTimeline.model_validate(raw_timeline)
+                except (TypeError, ValueError) as exc:
+                    raise DirectorStoreError(f"Invalid exported timeline: {exc}") from exc
+                imported_timeline = (
+                    validated_timeline.model_dump_json(),
+                    timeline_version,
+                    str(timeline_package.get("updated_at") or self._now()),
+                )
 
         imported: list[dict[str, Any]] = []
         versions: set[int] = set()
@@ -867,6 +913,17 @@ class DirectorDraftStore:
                     draft_json=item["draft_json"],
                     status="pending_approval",
                     created_at=item["created_at"],
+                )
+            if imported_timeline is not None:
+                connection.execute(
+                    "INSERT INTO director_timelines "
+                    "(story_id, timeline_json, version, updated_at) VALUES (?, ?, ?, ?)",
+                    (
+                        target_id,
+                        imported_timeline[0],
+                        imported_timeline[1],
+                        imported_timeline[2],
+                    ),
                 )
             source_events = package.get("source_events", [])
             self._event(
