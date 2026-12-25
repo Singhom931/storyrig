@@ -6,6 +6,7 @@ import re
 import zipfile
 from html import escape
 from pathlib import Path
+from collections.abc import Callable
 
 from storyrig.core.asset_registry import get_image_asset
 from storyrig.render.raster import rasterize_svg
@@ -35,6 +36,7 @@ def export_scene_zip(
     cache_root: str | Path,
     asset_root: str | Path,
     max_bytes: int = 256 * 1024 * 1024,
+    progress_callback: Callable[[int, int], None] | None = None,
 ) -> dict[str, object]:
     """Write a bounded, deterministic PNG frame archive and JSON manifest."""
     if max_bytes < 1:
@@ -58,6 +60,9 @@ def export_scene_zip(
         with zipfile.ZipFile(
             archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6
         ) as bundle:
+            total_frames = len(sequence["frames"])
+            if progress_callback is not None:
+                progress_callback(0, total_frames)
             for frame in sequence["frames"]:
                 index = int(frame["index"])
                 svg = _resolve_asset_urls(str(frame["svg"]), Path(asset_root))
@@ -80,6 +85,8 @@ def export_scene_zip(
                         "events": frame["events"],
                     }
                 )
+                if progress_callback is not None:
+                    progress_callback(index + 1, total_frames)
                 if archive.stat().st_size > max_bytes:
                     raise ValueError(f"PNG sequence export exceeds {max_bytes} bytes.")
             manifest["frames"] = frame_manifest
