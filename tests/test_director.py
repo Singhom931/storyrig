@@ -15,7 +15,7 @@ from storyrig.core.director import (
     generate_story_draft,
     validate_story_draft,
 )
-from storyrig.core.models import CharacterDefinition, SceneAction
+from storyrig.core.models import CharacterDefinition, SceneAction, Vec2
 from storyrig.core.rig import build_default_rig
 from storyrig.render.scene_svg import (
     SceneFrameRequest,
@@ -852,3 +852,73 @@ def test_compiled_action_clips_drive_only_the_target_character_rig():
     assert frame["channels_by_character"]["keeper"] == {}
     assert "data-character-id=\"courier\"" in frame["svg"]
     assert "data-character-id=\"keeper\"" in frame["svg"]
+
+
+def test_action_targets_compile_to_interpolated_scene_positions():
+    source = make_draft()
+    scene_draft = source.scenes[0].model_copy(
+        update={
+            "actions": [
+                SceneAction(
+                    actor_id="courier",
+                    motion="walk",
+                    duration_seconds=4,
+                    target=Vec2(x=640, y=520),
+                )
+            ]
+        }
+    )
+    approved = approve_story_draft(
+        make_draft(scenes=[scene_draft, source.scenes[1]]),
+        approved_by="story-editor",
+        confirmation=True,
+    )
+    timeline = compile_approved_timeline(approved)
+    position_clip = next(
+        clip for clip in timeline.clips
+        if clip.id == "path_village_departure_courier"
+    )
+    assert position_clip.clip.tracks[0].channel == "actor.courier.position.x"
+    assert sample_timeline(timeline, 2)["channels"]["actor.courier.position.x"] == pytest.approx(320)
+    assert sample_timeline(timeline, 4)["channels"]["actor.courier.position.x"] == pytest.approx(640)
+
+
+def test_scene_renderer_applies_actor_position_tracks_without_moving_other_characters():
+    source = make_draft()
+    scene_draft = source.scenes[0].model_copy(
+        update={
+            "actions": [
+                SceneAction(
+                    actor_id="courier",
+                    motion="walk",
+                    duration_seconds=2,
+                    target=Vec2(x=500, y=430),
+                )
+            ]
+        }
+    )
+    approved = approve_story_draft(
+        make_draft(scenes=[scene_draft, source.scenes[1]]),
+        approved_by="story-editor",
+        confirmation=True,
+    )
+    timeline = compile_approved_timeline(approved)
+    scene = ScenePreviewRequest(
+        id="movement_preview",
+        title="Movement preview",
+        characters=[
+            ScenePreviewCharacter(
+                definition=CharacterDefinition(id="courier", name="Courier"),
+                rig=build_default_rig("courier"),
+            ),
+            ScenePreviewCharacter(
+                definition=CharacterDefinition(id="keeper", name="Keeper"),
+                rig=build_default_rig("keeper"),
+            ),
+        ],
+    )
+    frame = render_scene_frame(
+        SceneFrameRequest(scene=scene, timeline=timeline, time_seconds=1)
+    )
+    assert frame["character_positions"]["courier"] == {"x": 250, "y": 215}
+    assert frame["character_positions"]["keeper"] == {"x": 0, "y": 0}

@@ -316,6 +316,10 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
         }
         merged_channels = {**shared, **actor_channels}
         mapped_pose = rig_pose_from_channels(merged_channels)
+        position = Vec2(
+            x=actor_channels.get("position.x", character.position.x),
+            y=actor_channels.get("position.y", character.position.y),
+        )
         pose = RigPose(
             root_position=Vec2(
                 x=character.pose.root_position.x + mapped_pose.root_position.x,
@@ -344,7 +348,11 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
             )
         characters.append(
             character.model_copy(
-                update={"pose": pose, "ik_constraints": animated_constraints}
+                update={
+                    "position": position,
+                    "pose": pose,
+                    "ik_constraints": animated_constraints,
+                }
             )
         )
         applied[character.definition.id] = merged_channels
@@ -360,6 +368,10 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
         "timeline_id": request.timeline.id,
         "time_seconds": request.time_seconds,
         "channels_by_character": applied,
+        "character_positions": {
+            character.definition.id: character.position.model_dump()
+            for character in frame_scene.characters
+        },
         "camera_x": frame_scene.camera_x,
         "events": sampled["events"],
         "svg": render_scene_svg(frame_scene),

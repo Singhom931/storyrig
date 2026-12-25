@@ -5,6 +5,7 @@ from typing import Any, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from storyrig.animation.clips import AnimationTrack, MotionKeyframe
 from storyrig.animation.motions import build_motion_clip
 from storyrig.animation.timeline import (
     AnimationTimeline,
@@ -12,7 +13,7 @@ from storyrig.animation.timeline import (
     TimelineEvent,
 )
 from storyrig.core.catalog import MOTIONS
-from storyrig.core.models import CharacterState, SceneAction, ScenePlan
+from storyrig.core.models import CharacterState, SceneAction, ScenePlan, Vec2
 
 
 class DraftApprovalStatus(StrEnum):
@@ -337,17 +338,19 @@ class DirectorProjectImportRequest(BaseModel):
 
 
 def compile_approved_timeline(draft: StoryDraft) -> AnimationTimeline:
-    """Compile approved actions into actor-scoped clips and ordered timeline events.
+    """Compile approved actions into actor-scoped pose and scene-position clips.
 
-    Actions for the same actor run sequentially within a scene; different actors
-    can animate concurrently. Each motion is converted to a real MotionClip and
-    its channels are namespaced for the existing multi-character scene renderer.
+    Actions for one actor are sequential; different actors can act concurrently.
+    A target is an absolute scene-space position in the renderer coordinate system.
+    Per-actor position tracks interpolate from the previous position to each action
+    target and hold the final position for the rest of the scene.
     """
     if draft.approval_status != DraftApprovalStatus.APPROVED:
         raise ValueError("Story draft must be approved before timeline compilation.")
 
     clips: list[TimelineClip] = []
     events: list[TimelineEvent] = []
+    actor_positions: dict[str, Vec2] = {}
     cursor = 0.0
     for scene in draft.scenes:
         events.append(
@@ -359,6 +362,7 @@ def compile_approved_timeline(draft: StoryDraft) -> AnimationTimeline:
             )
         )
         actor_offsets: dict[str, float] = {}
+        position_keys: dict[str, dict[float, Vec2]] = {}
         for index, action in enumerate(scene.actions, start=1):
             actor_offset = actor_offsets.get(action.actor_id, 0.0)
             if actor_offset + action.duration_seconds > scene.duration_seconds:
@@ -374,9 +378,7 @@ def compile_approved_timeline(draft: StoryDraft) -> AnimationTimeline:
             )
             scoped_tracks = [
                 track.model_copy(
-                    update={
-                        "channel": f"actor.{action.actor_id}.{track.channel}"
-                    }
+                    update={"channel": f"actor.{action.actor_id}.{track.channel}"}
                 )
                 for track in motion_clip.tracks
             ]
@@ -402,7 +404,41 @@ def compile_approved_timeline(draft: StoryDraft) -> AnimationTimeline:
                     },
                 )
             )
+
+            if action.target is not None:
+                current = actor_positions.setdefault(action.actor_id, Vec2())
+                keys = position_keys.setdefault(action.actor_id, {0.0: current})
+                keys[actor_offset] = current
+                end_offset = actor_offset + action.duration_seconds
+                keys[end_offset] = action.target
+                actor_positions[action.actor_id] = action.target
             actor_offsets[action.actor_id] = actor_offset + action.duration_seconds
+
+        for actor_id, keys in position_keys.items():
+            final_position = actor_positions[actor_id]
+            keys[float(scene.duration_seconds)] = final_position
+            position_tracks = [
+                AnimationTrack(
+                    channel=f"actor.{actor_id}.position.{axis}",
+                    keyframes=[
+                        MotionKeyframe(time_seconds=time, value=getattr(point, axis))
+                        for time, point in sorted(keys.items())
+                    ],
+                )
+                for axis in ("x", "y")
+            ]
+            position_clip = MotionClip(
+                id=f"path_{scene.scene_id}_{actor_id}",
+                duration_seconds=scene.duration_seconds,
+                tracks=position_tracks,
+            )
+            clips.append(
+                TimelineClip(
+                    id=f"path_{scene.scene_id}_{actor_id}",
+                    clip=position_clip,
+                    start_seconds=cursor,
+                )
+            )
         cursor += scene.duration_seconds
 
     return AnimationTimeline(
