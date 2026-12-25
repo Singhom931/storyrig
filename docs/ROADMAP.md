@@ -42,7 +42,8 @@
 - [ ] Draft preview and human approval gates
 
 ## M4 — Studio and production
-- [ ] TypeScript visual studio
+- [x] Browser-based director project studio with search, editing, revision restore, branching, import/export, and approval
+- [ ] TypeScript visual studio for character, scene, and timeline editing
 - [ ] Scene timeline and character editor
 - [x] Deterministic multi-frame SVG render orchestration and output metadata
 - [ ] Raster/video export adapters, audio, and FFmpeg export
