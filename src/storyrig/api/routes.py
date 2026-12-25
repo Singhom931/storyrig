@@ -111,7 +111,7 @@ class DialogueBatchSynthesisRequest(BaseModel):
     expected_version: int = Field(ge=0)
     cue_ids: list[str] | None = Field(default=None, max_length=25)
     voice_id: str | None = Field(default=None, min_length=1, max_length=128)
-    speaking_rate: float = Field(default=1.0, ge=0.5, le=2.0)
+    speaking_rate: float | None = Field(default=None, ge=0.5, le=2.0)
     synthesized_by: str = Field(min_length=1, max_length=120)
 
 
@@ -837,18 +837,28 @@ def synthesize_director_dialogue_cue(
         if cue_index is None:
             raise HTTPException(status_code=404, detail="Dialogue cue not found.")
         cue = track.cues[cue_index]
-        voice_id = request.voice_id or cue.voice_id
+        speaker = next((item for item in track.speakers if item.id == cue.speaker_id), None)
+        voice_id = request.voice_id or cue.voice_id or (speaker.voice_id if speaker else None)
         if not voice_id:
             raise HTTPException(
                 status_code=422,
-                detail="Set a voice_id on the cue or provide one in the synthesis request.",
+                detail="Set a voice_id on the cue, its speaker preset, or the synthesis request.",
             )
+        speaking_rate = (
+            request.speaking_rate
+            if request.speaking_rate is not None
+            else cue.speaking_rate
+            if cue.speaking_rate is not None
+            else speaker.speaking_rate
+            if speaker is not None
+            else 1.0
+        )
         provider = create_speech_provider_from_env()
         audio_bytes = provider.synthesize(
             SpeechSynthesisRequest(
                 text=cue.text,
                 voice_id=voice_id,
-                speaking_rate=request.speaking_rate,
+                speaking_rate=speaking_rate,
             )
         )
         try:
@@ -963,14 +973,24 @@ def synthesize_director_dialogue_batch(
         results: list[dict[str, object]] = []
         version = request.expected_version
         for cue in candidates:
-            voice_id = request.voice_id or cue.voice_id
+            speaker = next((item for item in track.speakers if item.id == cue.speaker_id), None)
+            voice_id = request.voice_id or cue.voice_id or (speaker.voice_id if speaker else None)
             if not voice_id:
                 results.append({"cue_id": cue.id, "status": "skipped", "reason": "missing_voice"})
                 continue
+            speaking_rate = (
+                request.speaking_rate
+                if request.speaking_rate is not None
+                else cue.speaking_rate
+                if cue.speaking_rate is not None
+                else speaker.speaking_rate
+                if speaker is not None
+                else 1.0
+            )
             try:
                 audio_bytes = provider.synthesize(
                     SpeechSynthesisRequest(
-                        text=cue.text, voice_id=voice_id, speaking_rate=request.speaking_rate
+                        text=cue.text, voice_id=voice_id, speaking_rate=speaking_rate
                     )
                 )
                 with wave.open(io.BytesIO(audio_bytes), "rb") as audio_file:
