@@ -8,7 +8,6 @@ from storyrig.core.outfits import MaterialDefinition, OutfitDefinition
 from storyrig.core.rig import build_default_rig
 from storyrig.render.rig_svg import render_rig_svg
 
-
 SVG = "{http://www.w3.org/2000/svg}"
 
 
