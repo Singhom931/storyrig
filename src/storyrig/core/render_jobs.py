@@ -11,7 +11,7 @@ from typing import Any, Literal
 from uuid import uuid4
 
 RenderJobKind = Literal["zip", "mp4"]
-RenderJobStatus = Literal["queued", "running", "completed", "failed"]
+RenderJobStatus = Literal["queued", "running", "completed", "failed", "cancelled"]
 
 
 class RenderJobError(ValueError):
@@ -40,6 +40,7 @@ class RenderJob:
     result_sha256: str | None
     result_size_bytes: int | None
     error: str | None
+    cancel_requested: bool
 
     @property
     def progress(self) -> float | None:
@@ -66,7 +67,7 @@ class RenderJobStore:
                     id TEXT PRIMARY KEY,
                     kind TEXT NOT NULL CHECK (kind IN ('zip', 'mp4')),
                     status TEXT NOT NULL CHECK (
-                        status IN ('queued', 'running', 'completed', 'failed')
+                        status IN ('queued', 'running', 'completed', 'failed', 'cancelled')
                     ),
                     request_json TEXT NOT NULL,
                     created_at TEXT NOT NULL,
@@ -78,10 +79,47 @@ class RenderJobStore:
                     result_size_bytes INTEGER CHECK (
                         result_size_bytes IS NULL OR result_size_bytes >= 0
                     ),
-                    error TEXT
+                    error TEXT,
+                    cancel_requested INTEGER NOT NULL DEFAULT 0 CHECK (cancel_requested IN (0, 1))
                 )
                 """
             )
+            schema = connection.execute(
+                "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'render_jobs'"
+            ).fetchone()["sql"]
+            if "'cancelled'" not in schema:
+                connection.execute("ALTER TABLE render_jobs RENAME TO render_jobs_legacy")
+                connection.execute("""
+                    CREATE TABLE render_jobs (
+                        id TEXT PRIMARY KEY,
+                        kind TEXT NOT NULL CHECK (kind IN ('zip', 'mp4')),
+                        status TEXT NOT NULL CHECK (
+                            status IN ('queued', 'running', 'completed', 'failed', 'cancelled')
+                        ),
+                        request_json TEXT NOT NULL,
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL,
+                        completed_units INTEGER NOT NULL DEFAULT 0 CHECK (completed_units >= 0),
+                        total_units INTEGER CHECK (total_units IS NULL OR total_units > 0),
+                        result_path TEXT,
+                        result_sha256 TEXT,
+                        result_size_bytes INTEGER CHECK (result_size_bytes IS NULL OR result_size_bytes >= 0),
+                        error TEXT,
+                        cancel_requested INTEGER NOT NULL DEFAULT 0 CHECK (cancel_requested IN (0, 1))
+                    )
+                """)
+                connection.execute("""
+                    INSERT INTO render_jobs (
+                        id, kind, status, request_json, created_at, updated_at,
+                        completed_units, total_units, result_path, result_sha256,
+                        result_size_bytes, error, cancel_requested
+                    )
+                    SELECT id, kind, status, request_json, created_at, updated_at,
+                        completed_units, total_units, result_path, result_sha256,
+                        result_size_bytes, error, 0
+                    FROM render_jobs_legacy
+                """)
+                connection.execute("DROP TABLE render_jobs_legacy")
             connection.execute(
                 "CREATE INDEX IF NOT EXISTS idx_render_jobs_created "
                 "ON render_jobs(created_at DESC)"
@@ -120,6 +158,7 @@ class RenderJobStore:
             result_sha256=row["result_sha256"],
             result_size_bytes=row["result_size_bytes"],
             error=row["error"],
+            cancel_requested=bool(row["cancel_requested"]),
         )
 
     def create(
@@ -321,6 +360,65 @@ class RenderJobStore:
         raise RenderJobConflict(
             f"Cannot {action} render job '{job_id}' from status '{row['status']}'."
         )
+
+    def request_cancel(self, job_id: str) -> RenderJob:
+        """Cancel queued work immediately or flag a running worker to stop cooperatively."""
+        now = self._now()
+        with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                "SELECT status FROM render_jobs WHERE id = ?", (job_id,)
+            ).fetchone()
+            if row is None:
+                raise RenderJobNotFound(f"Render job '{job_id}' was not found.")
+            if row["status"] == "queued":
+                connection.execute(
+                    "UPDATE render_jobs SET status = 'cancelled', "
+                    "error = 'Cancelled before execution.', updated_at = ? "
+                    "WHERE id = ? AND status = 'queued'",
+                    (now, job_id),
+                )
+            elif row["status"] == "running":
+                connection.execute(
+                    "UPDATE render_jobs SET cancel_requested = 1, updated_at = ? "
+                    "WHERE id = ? AND status = 'running'",
+                    (now, job_id),
+                )
+            else:
+                raise RenderJobConflict(
+                    f"Cannot cancel render job '{job_id}' from status '{row['status']}'."
+                )
+            updated = connection.execute(
+                "SELECT * FROM render_jobs WHERE id = ?", (job_id,)
+            ).fetchone()
+        return self._from_row(updated)
+
+    def cancellation_requested(self, job_id: str) -> bool:
+        with self._connection() as connection:
+            row = connection.execute(
+                "SELECT cancel_requested FROM render_jobs WHERE id = ?", (job_id,)
+            ).fetchone()
+        if row is None:
+            raise RenderJobNotFound(f"Render job '{job_id}' was not found.")
+        return bool(row["cancel_requested"])
+
+    def mark_cancelled(self, job_id: str) -> RenderJob:
+        now = self._now()
+        with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            cursor = connection.execute(
+                "UPDATE render_jobs SET status = 'cancelled', "
+                "error = 'Cancellation requested.', result_path = NULL, "
+                "result_sha256 = NULL, result_size_bytes = NULL, updated_at = ? "
+                "WHERE id = ? AND status = 'running' AND cancel_requested = 1",
+                (now, job_id),
+            )
+            if cursor.rowcount != 1:
+                self._raise_transition_error(connection, job_id, "cancel")
+            row = connection.execute(
+                "SELECT * FROM render_jobs WHERE id = ?", (job_id,)
+            ).fetchone()
+        return self._from_row(row)
 
     def recover_interrupted(self, *, reason: str = "Worker stopped before completion.") -> int:
         """Mark jobs left running by a prior process as failed during startup."""
