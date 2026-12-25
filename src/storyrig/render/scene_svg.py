@@ -265,9 +265,10 @@ def render_scene_svg(request: ScenePreviewRequest) -> str:
         )
         x = character.position.x - 160 - request.camera_x
         y = character.position.y - 180
+        character_asset_id = escape(character.definition.asset_id or "", quote=True)
         element = (
             f'<svg data-character-id="{escape(character.definition.id, quote=True)}" '
-            f'data-asset-id="{escape(character.definition.asset_id or \"\", quote=True)}" '
+            f'data-asset-id="{character_asset_id}" '
             f'x="{x:.3f}" y="{y:.3f}" width="320" height="360" viewBox="0 0 320 360">'
             f'{svg.split(">", 1)[1].rsplit("</svg>", 1)[0]}</svg>'
         )
