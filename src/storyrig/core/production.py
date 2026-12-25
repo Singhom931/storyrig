@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from storyrig.animation.timeline import AnimationTimeline
 from storyrig.core.director import (
@@ -24,6 +24,12 @@ class ProductionScene(BaseModel):
     character_ids: tuple[str, ...]
     location_id: str | None = None
 
+    @model_validator(mode="after")
+    def validate_character_ids(self) -> ProductionScene:
+        if len(self.character_ids) != len(set(self.character_ids)):
+            raise ValueError("Production scene character IDs must be unique.")
+        return self
+
 
 class ProductionManifest(BaseModel):
     """Deterministic, renderer-independent package for an approved story."""
@@ -35,6 +41,26 @@ class ProductionManifest(BaseModel):
     duration_seconds: float = Field(gt=0)
     scenes: tuple[ProductionScene, ...] = Field(min_length=1)
     timeline: AnimationTimeline
+
+    @model_validator(mode="after")
+    def validate_scene_sequence(self) -> ProductionManifest:
+        scene_ids = [scene.scene_id for scene in self.scenes]
+        if len(scene_ids) != len(set(scene_ids)):
+            raise ValueError("Production scene IDs must be unique.")
+
+        cursor = 0.0
+        for index, scene in enumerate(self.scenes):
+            if scene.sequence_index != index:
+                raise ValueError("Production scene sequence indexes must be contiguous.")
+            if abs(scene.start_seconds - cursor) > 1e-6:
+                raise ValueError("Production scene start times must be contiguous.")
+            cursor += scene.duration_seconds
+
+        if abs(cursor - self.duration_seconds) > 1e-6:
+            raise ValueError("Production duration must equal the sum of scene durations.")
+        if abs(self.timeline.duration_seconds - self.duration_seconds) > 1e-6:
+            raise ValueError("Production timeline duration must match the manifest.")
+        return self
 
 
 def compile_production_manifest(draft: StoryDraft) -> ProductionManifest:
@@ -63,9 +89,6 @@ def compile_production_manifest(draft: StoryDraft) -> ProductionManifest:
             )
         )
         cursor += source.duration_seconds
-
-    if abs(timeline.duration_seconds - cursor) > 1e-6:
-        raise ValueError("Compiled timeline duration does not match scene sequence.")
 
     return ProductionManifest(
         story_id=draft.story_id,
