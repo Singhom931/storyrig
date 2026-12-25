@@ -1,0 +1,82 @@
+# StoryRig Creator
+
+Start the local StoryRig server with `storyrig run` and open:
+
+- Creator: http://127.0.0.1:4310/create
+- Studio: http://127.0.0.1:4310/studio
+- Asset library: http://127.0.0.1:4310/assets
+- API reference: http://127.0.0.1:4310/docs
+
+The Creator is a prompt-first interface backed by the AI provider already configured in `.storyrig/config.json`.
+
+## Video story
+
+Choose **Video story**, describe the idea, select a target duration and scene count, then generate.
+
+The browser performs two bounded requests:
+
+1. `POST /api/v1/ai/generate` converts the natural-language prompt into a schema-constrained `StoryBrief`.
+2. `POST /api/v1/director/drafts/generate` asks the StoryRig director to create and persist a scene-by-scene draft.
+
+The resulting project remains `pending_approval`. Open Studio, refresh the project list, select the new story, review and edit it, then use the existing approval and production workflow. The Creator does not bypass approval or claim that a rendered video exists before the render job completes.
+
+## Asset library
+
+Open `/assets` from the Creator to import and browse image assets. The library accepts PNG, JPEG, WebP, and GIF files up to 50 MiB, records source provenance and license metadata, and provides searchable thumbnails and original-file links. Imported asset IDs can be referenced by StoryRig scene composition APIs. This workflow imports existing artwork; it does not generate images.
+
+## Image generation API
+
+StoryRig can generate and register raster images through a separately configured OpenAI Images-compatible provider. Configure these environment variables before starting the server:
+
+- `STORYRIG_IMAGE_API_KEY`: provider API key (required; never stored in the project config file).
+- `STORYRIG_IMAGE_MODEL`: image model name supported by the provider (required).
+- `STORYRIG_IMAGE_BASE_URL`: API base URL (defaults to `https://api.openai.com/v1`).
+- `STORYRIG_IMAGE_TIMEOUT_SECONDS`: request timeout (defaults to 180 seconds).
+
+Call `POST /api/v1/ai/images/generate` with a JSON body containing `prompt` and optional `name` and `tags`. The endpoint requests one image, accepts only a base64 image response, validates it through the existing image importer, and registers it in the asset library with `ai_generated` provenance and an explicit reminder to review provider terms. Generated files are subject to the existing image validation and size limits. Provider errors are not automatically retried because a timeout may occur after a paid request was accepted.
+
+The Asset Library exposes this endpoint through its **Generate with AI** form, so generated artwork appears in the library immediately after validation. Each asset card also has **Use as scene background** controls: enter a pending project's story ID and scene ID, and StoryRig attaches the image as an environment layer using optimistic composition versioning. The scene's existing characters and layers are preserved. The Creator Character and Scene modes still return text concepts and image prompts rather than invoking image generation automatically.
+
+## Other creative modes
+
+Character, Scene / world, Dialogue, and Anything use `POST /api/v1/ai/generate` in text mode with a mode-specific system prompt. Character and scene modes can produce visual descriptions and image-generation prompts.
+
+## Security and runtime
+
+The Creator is intended for the local StoryRig server. Keep the server bound to localhost and do not expose its unauthenticated generation endpoint to an untrusted network. Prompts and generated text are sent through the provider configured for StoryRig.
+
+
+### Attaching an image to a scene through the API
+
+The Asset Library uses `POST /api/v1/director/projects/{story_id}/scenes/{scene_id}/assets/background`. Supply `asset_id`, `expected_version`, and `updated_by`; optional placement fields are `x`, `y`, `width`, `height`, `layer_z_index`, `opacity`, and `parallax_factor`. The endpoint checks that the project is pending approval, the scene belongs to the draft, and the image exists in the asset registry. It creates a default scene composition if one does not yet exist, adds an image environment layer, and saves a new revision. A stale version returns HTTP 409; reload the composition before retrying.
+
+
+## Editing environment image layers in Studio
+
+The Studio scene composition editor includes an **Environment image layers** panel. It loads registered images from the Asset Library, adds an image layer to the selected project scene, and lets you select, reposition, resize, change depth order, opacity, and parallax, or remove the layer. Image markers can be dragged directly on the scene preview; numeric fields are available for exact placement and dimensions. Selected image layers also expose a corner resize handle that can be dragged on the preview. These edits are local to the current editor state until **Save project scenes** is used. Saving retains the existing optimistic version check and revision history; approved projects remain locked.
+
+## Reordering environment layers in Studio
+
+The **Environment layer order** panel lists the selected scene's image and vector environment layers with their current z-index. Select a layer and use **Move forward** or **Move backward** to exchange its order with the adjacent environment layer. Higher z-index values render in front. Equal-z layers retain deterministic ordering by their layer-list position. Reordering remains a local edit until **Save project scenes** is used.
+
+### Editing vector environment shapes in Studio
+
+Studio also provides an **Environment shapes** editor for rectangles and ellipses. Add a shape, select it, and edit its position, dimensions (or ellipse radii), fill, stroke, and stroke width. Drag its marker on the scene preview to reposition it. Select a shape to reveal a corner resize handle; dragging it updates rectangle dimensions or ellipse radii. Shapes are stored in the `environment-art` environment layer and rendered by the existing SVG scene renderer. Changes remain in the editor until **Save project scenes** is used; the normal composition version check and revision history still apply.
+
+## Animating environment layers
+
+Environment image and vector layers can now be animated by adding custom channels to a scene timeline. In the multi-clip editor, choose **New channel** and use the layer's exact ID in one of these channel names:
+
+- `environment.<layer_id>.x`: horizontal offset in scene units.
+- `environment.<layer_id>.y`: vertical offset in scene units.
+- `environment.<layer_id>.opacity`: absolute opacity from 0 to 1.
+- `environment.<layer_id>.scale`: uniform scale from 0.01 to 100.
+
+For example, `environment.backdrop.x` moves the layer whose ID is `backdrop`. Keyframes interpolate through the existing timeline sampler, so the same animation works in frame previews and rendered sequences. Position channels are offsets from the saved layer placement; camera parallax remains applied. Invalid opacity or scale values are rejected during frame rendering. Timeline edits are saved independently with **Save timeline to project**.
+
+
+## Recording environment animation in Studio
+
+The **Environment animation** panel adds direct controls for image and vector layers. Select a layer, choose horizontal offset, vertical offset, opacity, or uniform scale, and move the playhead. The value field follows the interpolated value at that time when keys already exist; otherwise it starts from the layer's saved opacity or the neutral offset/scale. Enter a value and choose **Record environment keyframe**. Studio writes the corresponding `environment.<layer_id>.<property>` channel into the active timeline. Opacity is limited to 0–1 and scale to 0.01–100.
+
+For a multi-clip timeline, the key is written in source time to the currently selected clip. For a single-clip timeline, it is recorded at the global playhead. The existing timeline save, revision history, undo/redo, and scene-frame preview paths are reused.

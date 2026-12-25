@@ -68,6 +68,8 @@ from storyrig.render.audio_waveform import generate_audio_waveform
 from storyrig.render.raster import rasterize_svg
 from storyrig.render.scene_svg import (
     AudioTrack,
+    EnvironmentLayer,
+    EnvironmentShape,
     SceneFrameRequest,
     ScenePreviewCharacter,
     ScenePreviewRequest,
@@ -93,6 +95,19 @@ def _production_audio_mix_store() -> ProductionAudioMixStore:
         "STORYRIG_DIRECTOR_DB", ".storyrig/director.sqlite3"
     )
     return ProductionAudioMixStore(database_path)
+
+
+class SceneAssetAttachRequest(BaseModel):
+    asset_id: str = Field(min_length=1, max_length=80, pattern=r"^[a-zA-Z0-9_-]+$")
+    expected_version: int = Field(ge=0)
+    updated_by: str = Field(min_length=1, max_length=120)
+    x: float = Field(default=0, ge=-7680, le=7680)
+    y: float = Field(default=0, ge=-4320, le=4320)
+    width: float | None = Field(default=None, gt=0, le=7680)
+    height: float | None = Field(default=None, gt=0, le=4320)
+    layer_z_index: int = Field(default=-100, ge=-1000, le=1000)
+    opacity: float = Field(default=1, ge=0, le=1)
+    parallax_factor: float = Field(default=1, ge=0, le=2)
 
 
 class SceneCompositionUpdateRequest(BaseModel):
@@ -726,6 +741,96 @@ def save_director_project_scene_compositions(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post(
+    "/director/projects/{story_id}/scenes/{scene_id}/assets/background",
+    tags=["director", "scenes", "assets"],
+)
+def attach_asset_to_director_scene_background(
+    story_id: str, scene_id: str, request: SceneAssetAttachRequest
+) -> dict[str, object]:
+    """Attach an existing library image as a reusable scene environment layer."""
+    try:
+        project = _director_store().get(story_id)
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    draft = StoryDraft.model_validate(project.draft)
+    scene = next((item for item in draft.scenes if item.scene_id == scene_id), None)
+    if scene is None:
+        raise HTTPException(status_code=404, detail="Scene not found in this project.")
+    if project.status != "pending_approval":
+        raise HTTPException(
+            status_code=409,
+            detail="Approved projects cannot change scene compositions.",
+        )
+    asset = get_image_asset(_asset_root(), request.asset_id)
+    if asset is None:
+        raise HTTPException(status_code=404, detail="Image asset not found.")
+
+    store = _scene_composition_store()
+    try:
+        current = store.get(story_id)
+        if current["version"] != request.expected_version:
+            raise DirectorDraftConflict(
+                f"Stale scene composition version; current version is {current['version']}."
+            )
+        compositions = current["scene_requests"]
+        if scene_id in compositions:
+            composition = ScenePreviewRequest.model_validate(compositions[scene_id])
+        else:
+            composition = ScenePreviewRequest(id=scene_id, title=scene.title)
+        layer_id = f"image_{request.asset_id}"
+        if any(layer.id == layer_id for layer in composition.environment_layers):
+            raise DirectorDraftConflict(
+                f"Asset '{request.asset_id}' is already attached to this scene."
+            )
+        width = request.width or float(composition.width)
+        height = request.height or float(composition.height)
+        image_layer = EnvironmentLayer(
+            id=layer_id,
+            z_index=request.layer_z_index,
+            opacity=request.opacity,
+            parallax_factor=request.parallax_factor,
+            shapes=[
+                EnvironmentShape(
+                    kind="image",
+                    x=request.x,
+                    y=request.y,
+                    width=width,
+                    height=height,
+                    asset_id=request.asset_id,
+                )
+            ],
+        )
+        updated = composition.model_copy(
+            update={
+                "environment_layers": [
+                    *composition.environment_layers,
+                    image_layer,
+                ]
+            }
+        )
+        compositions[scene_id] = updated.model_dump(mode="json")
+        saved = store.save(
+            story_id,
+            compositions,
+            expected_version=request.expected_version,
+            actor=request.updated_by,
+        )
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DirectorDraftConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    return {
+        **saved,
+        "attached_asset_id": request.asset_id,
+        "scene_id": scene_id,
+        "layer_id": layer_id,
+    }
 
 
 @router.get("/director/projects/{story_id}/scenes/revisions", tags=["director", "scenes"])

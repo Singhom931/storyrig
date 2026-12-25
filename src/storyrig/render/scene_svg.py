@@ -285,19 +285,46 @@ def _render_environment_shape(shape: EnvironmentShape) -> str:
     return f'<polygon points="{points}" {common}/>'
 
 
-def render_scene_svg(request: ScenePreviewRequest) -> str:
-    """Compose environment depth layers and character rigs into one SVG scene."""
+def render_scene_svg(
+    request: ScenePreviewRequest,
+    *,
+    environment_channels: dict[str, float] | None = None,
+) -> str:
+    """Compose environment depth layers and character rigs into one SVG scene.
+
+    Environment animation channels use ``environment.<layer_id>.x``, ``.y``,
+    ``.opacity``, and ``.scale``. Position values are offsets from the saved
+    layer placement; opacity is absolute and scale is uniform around its origin.
+    """
     elements = [
         f'<rect width="{request.width}" height="{request.height}" '
         f'fill="{request.background_color}"/>'
     ]
     drawables: list[tuple[int, int, str]] = []
+    environment_channels = environment_channels or {}
     for layer in request.environment_layers:
+        prefix = f"environment.{layer.id}."
+        offset_x = environment_channels.get(f"{prefix}x", 0.0)
+        offset_y = environment_channels.get(f"{prefix}y", 0.0)
+        opacity = environment_channels.get(f"{prefix}opacity", layer.opacity)
+        scale = environment_channels.get(f"{prefix}scale", 1.0)
+        if not 0 <= opacity <= 1:
+            raise ValueError(
+                f"Environment layer '{layer.id}' opacity must be between 0 and 1"
+            )
+        if not 0.01 <= scale <= 100:
+            raise ValueError(
+                f"Environment layer '{layer.id}' scale must be between 0.01 and 100"
+            )
+        camera_offset_x = offset_x - request.camera_x * layer.parallax_factor
+        offset_y_text = f"{offset_y:.3f}" if offset_y else "0"
+        transform = f"translate({camera_offset_x:.3f} {offset_y_text})"
+        if scale != 1:
+            transform += f" scale({scale:.3f})"
         shapes = "".join(_render_environment_shape(shape) for shape in layer.shapes)
         group = (
             f'<g data-environment-layer="{escape(layer.id, quote=True)}" '
-            f'opacity="{layer.opacity:.3f}" '
-            f'transform="translate({-request.camera_x * layer.parallax_factor:.3f} 0)">'
+            f'opacity="{opacity:.3f}" transform="{transform}">'
             f'{shapes}</g>'
         )
         drawables.append((layer.z_index, 0, group))
@@ -718,7 +745,7 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
         },
         "camera_x": frame_scene.camera_x,
         "events": sampled["events"],
-        "svg": render_scene_svg(frame_scene),
+        "svg": render_scene_svg(frame_scene, environment_channels=channels),
     }
 
 

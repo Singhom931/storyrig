@@ -13,6 +13,8 @@ from storyrig.api.render_jobs import (
 )
 from storyrig.api.render_jobs import router as render_jobs_router
 from storyrig.api.routes import router
+from storyrig.asset_library import asset_library_page
+from storyrig.creator import creator_page
 from storyrig.studio import studio_page
 
 
@@ -48,7 +50,19 @@ def health() -> dict[str, str]:
     return {"status": "ok", "version": __version__}
 
 
+@app.get("/create", include_in_schema=False)
+def creator_workspace():
+    """Serve the prompt-first creative generation workspace."""
+    return creator_page()
+
+
+@app.get("/assets", include_in_schema=False)
+def asset_library():
+    """Serve the browser-based image asset library."""
+    return asset_library_page()
+
+
 @app.get("/studio", include_in_schema=False)
 def director_studio():
-    """Serve the lightweight browser client for director project workflows."""
+    """Serve the project editing and production workspace."""
     return studio_page()

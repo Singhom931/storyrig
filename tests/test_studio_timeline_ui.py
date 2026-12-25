@@ -564,3 +564,85 @@ def test_studio_waveform_supports_keyboard_seeking():
     assert "e.key==='Home'?0:e.key==='End'?limit" in html
     assert "seekProductionAudioWaveform(target)" in html
     assert "function seekProductionAudioWaveform(time)" in html
+
+
+def test_studio_has_visual_environment_image_layer_editor():
+    html = studio_page().body.decode()
+    assert 'id="environmentEditor"' in html
+    assert 'id="environmentAssetSelect"' in html
+    assert 'id="environmentLayerAdd"' in html
+    assert 'id="environmentLayerApply"' in html
+    assert 'id="environmentLayerDelete"' in html
+    assert "function imageEnvironmentLayers()" in html
+    assert "function addEnvironmentImageLayer()" in html
+    assert "function applyEnvironmentLayerEdits()" in html
+    assert "function removeEnvironmentImageLayer()" in html
+    assert "environmentDragPointer" in html
+    assert "Drag an image marker on the stage" in html
+
+
+def test_studio_environment_image_and_vector_layers_have_direct_resize_handles():
+    html = studio_page().body.decode()
+    assert "function addEnvironmentResizeHandle(stage,shape,isImage)" in html
+    assert "environment-resize-handle" in html
+    assert "shape.width=width;shape.height=height" in html
+    assert "shape.radius_x=width;shape.radius_y=height" in html
+    assert "addEnvironmentResizeHandle(stage,shape,false)" in html
+    assert "addEnvironmentResizeHandle(stage,shape,true)" in html
+    assert "Resized image layer. Save project scenes to persist the change." in html
+    assert "Resized shape. Save project scenes to persist the change." in html
+
+
+def test_studio_has_visual_environment_layer_ordering_controls():
+    html = studio_page().body.decode()
+    assert 'id="environmentStackEditor"' in html
+    assert 'id="environmentStackSelect"' in html
+    assert 'id="environmentStackForward"' in html
+    assert 'id="environmentStackBackward"' in html
+    assert "function populateEnvironmentStackControls()" in html
+    assert "function moveEnvironmentStackLayer(direction)" in html
+    assert "current.layer.z_index=neighborZ;neighbor.layer.z_index=currentZ" in html
+    assert "if(currentZ===neighborZ)" in html
+    assert "Higher z-index renders in front" in html
+    assert "populateEnvironmentStackControls();" in html
+    assert "$('environmentStackForward').onclick=()=>moveEnvironmentStackLayer(1)" in html
+    assert "$('environmentStackBackward').onclick=()=>moveEnvironmentStackLayer(-1)" in html
+    assert (
+        "selectedEnvironmentLayerId=layer.id;selectedEnvironmentStackLayerId=layer.id;"
+        "selectedEnvironmentShapeIndex=null;populateEnvironmentShapeControls();"
+        "populateEnvironmentStackControls()"
+    ) in html
+    assert "selectedEnvironmentStackLayerId='environment-art'" in html
+    assert "selectedEnvironmentLayerId=null;populateEnvironmentLayerControls()" in html
+    assert "selectedEnvironmentShapeIndex=null;populateEnvironmentShapeControls()" in html
+
+
+def test_studio_has_environment_animation_keyframe_controls():
+    html = studio_page().body.decode()
+    assert 'id="environmentAnimationEditor"' in html
+    assert 'id="environmentAnimationLayer"' in html
+    assert 'id="environmentAnimationProperty"' in html
+    assert 'id="environmentAnimationValue"' in html
+    assert 'id="environmentAnimationRecord"' in html
+    assert "function populateEnvironmentAnimationControls()" in html
+    assert "function recordEnvironmentAnimationKeyframe()" in html
+    assert "function syncEnvironmentAnimationValue()" in html
+    assert "interpolateTimelineValue(frames,time)" in html
+    assert "environment.'+layerId+'.'+property" in html
+    assert "environmentAnimationRecord').onclick=recordEnvironmentAnimationKeyframe" in html
+    assert "refreshMultiClipKeyframes()" in html
+
+
+def test_studio_has_visual_environment_shape_editor():
+    html = studio_page().body.decode()
+    assert 'id="environmentShapeEditor"' in html
+    assert 'id="environmentShapeType"' in html
+    assert 'id="environmentShapeAdd"' in html
+    assert 'id="environmentShapeApply"' in html
+    assert 'id="environmentShapeDelete"' in html
+    assert "function environmentShapeLayer(create=false)" in html
+    assert "function addEnvironmentShape()" in html
+    assert "function applyEnvironmentShape()" in html
+    assert "function removeEnvironmentShape()" in html
+    assert "environmentShapeDrag" in html
+    assert "Drag its marker on the preview to reposition it." in html

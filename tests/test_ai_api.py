@@ -1,6 +1,8 @@
+from io import BytesIO
 from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from storyrig.api.app import app
 from storyrig.core.director_provider import ChatGPTWebDirectorProvider
@@ -110,3 +112,48 @@ def test_ai_generate_rejects_invalid_json_from_provider(monkeypatch):
         },
     )
     assert response.status_code == 502
+
+
+
+def test_ai_image_generation_registers_a_validated_asset(tmp_path, monkeypatch):
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
+    image = BytesIO()
+    Image.new("RGB", (32, 24), "purple").save(image, format="PNG")
+
+    class FakeImageProvider:
+        def generate(self, prompt):
+            assert prompt == "A purple mountain"
+            return image.getvalue()
+
+    monkeypatch.setattr(
+        "storyrig.api.ai.create_image_provider_from_env",
+        lambda: FakeImageProvider(),
+    )
+    response = TestClient(app).post(
+        "/api/v1/ai/images/generate",
+        json={
+            "prompt": "A purple mountain",
+            "name": "Purple Mountain",
+            "tags": ["background", "landscape"],
+        },
+    )
+
+    assert response.status_code == 201
+    asset = response.json()
+    assert asset["name"] == "Purple Mountain"
+    assert asset["provenance"]["source_kind"] == "ai_generated"
+    assert "ai-generated" in asset["tags"]
+    assert asset["width"] == 32
+    assert (tmp_path / "assets" / asset["id"] / "original.png").is_file()
+
+
+def test_ai_image_generation_requires_provider_configuration(monkeypatch):
+    def unavailable():
+        raise RuntimeError("Image generation is not configured.")
+
+    monkeypatch.setattr("storyrig.api.ai.create_image_provider_from_env", unavailable)
+    response = TestClient(app).post(
+        "/api/v1/ai/images/generate",
+        json={"prompt": "A character portrait"},
+    )
+    assert response.status_code == 503
