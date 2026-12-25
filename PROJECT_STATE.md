@@ -52,12 +52,13 @@ Last updated: 2026-12-25
 
 ## Autonomous story director (first milestone)
 - Added bounded, versioned Pydantic contracts for story briefs and scene drafts, with strict rejection of unknown fields and duplicate identifiers.
-- Added a provider-independent `DirectorProvider` protocol and an OpenAI-compatible chat-completions adapter that works with local Ollama-compatible servers and hosted gateways. It requests strict JSON-schema output and enforces timeout, output-token, and response-byte limits.
+- Added a provider-independent `DirectorProvider` protocol and an OpenAI-compatible chat-completions adapter that works with local Ollama-compatible servers and hosted gateways. It requests normalized strict JSON-schema output (all object keys required, no additional properties) and enforces timeout, output-token, and response-byte limits.
 - Semantic checks enforce story identity, requested scene count, cast membership, location membership, unique scene IDs, and bounded aggregate duration.
 - Provider-supplied approval state is ignored: generated drafts are always forced to `pending_approval`.
 - Added `POST /api/v1/director/drafts/generate`, `POST /api/v1/director/drafts/validate`, and `POST /api/v1/director/drafts/approve`. Generation is disabled until `STORYRIG_LLM_MODEL` is configured; approval requires explicit confirmation and compiles approved scenes into existing `ScenePlan` objects.
 - Unapproved drafts cannot be compiled. The initial workflow is stateless: draft persistence, approval history, and provider-specific schema capability fallbacks remain follow-on work.
 - Approval's `approved_by` value is an audit label, not authentication; secure deployment must add application authentication/authorization around approval routes.
+- Current branch head `3317c9626f8e854457ded3a8bca2a601dda8d46b` passed Actions run #170 (51753100898): Ruff clean, 173 passed, 1 skipped.
 
 ## Next tasks
 1. Persist story drafts and approval events so reviews survive API restarts and have an auditable history.
