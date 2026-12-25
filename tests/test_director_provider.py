@@ -313,7 +313,7 @@ def test_chatgpt_web_provider_accepts_fenced_json_with_preamble(monkeypatch):
 
         def send(self, *_args, **_kwargs):
             return SimpleNamespace(
-                text='Here is the JSON:\\n```json\\n{"story_id":"demo","scenes":[]}\\n```'
+                text='Here is the JSON:\n```json\n{"story_id":"demo","scenes":[]}\n```'
             )
 
     install_fake_chatgpt_adapter(monkeypatch, FakeClient)
