@@ -21,6 +21,7 @@ from storyrig.core.rig import build_default_rig
 from storyrig.render.scene_svg import (
     SceneFrameRequest,
     ScenePreviewCharacter,
+    ScenePreviewProp,
     ScenePreviewRequest,
     render_scene_frame,
 )
@@ -1179,7 +1180,7 @@ def test_throw_compiles_ballistic_prop_tracks_and_renders_free_prop():
         ],
     )
     frame = render_scene_frame(
-        SceneFrameRequest(scene=scene, timeline=timeline, time_seconds=3)
+        SceneFrameRequest(scene=scene, timeline=timeline, time_seconds=4)
     )
     assert frame["loose_prop_positions"]["lantern"]["x"] == pytest.approx(360)
     assert 'data-prop-id="lantern"' in frame["svg"]
