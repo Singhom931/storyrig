@@ -349,7 +349,12 @@ def test_video_export_rejects_audio_path_escape(tmp_path):
     audio_root.mkdir()
     outside = tmp_path / "outside.mp3"
     outside.write_bytes(b"audio")
-    (audio_root / "escape.mp3").symlink_to(outside)
+    try:
+        (audio_root / "escape.mp3").symlink_to(outside)
+    except OSError as exc:
+        if getattr(exc, "winerror", None) == 1314:
+            pytest.skip("Windows symlink creation requires Developer Mode or elevated privileges.")
+        raise
     request = make_request().model_copy(
         update={"audio_tracks": [AudioTrack(file="escape.mp3")]}
     )
