@@ -143,3 +143,20 @@ def compile_approved_scenes(draft: StoryDraft) -> list[ScenePlan]:
         )
         for scene in draft.scenes
     ]
+
+
+
+class DirectorDraftValidationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    brief: StoryBrief
+    draft: StoryDraft
+
+
+class DirectorDraftApprovalRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    brief: StoryBrief
+    draft: StoryDraft
+    approved_by: str = Field(min_length=1, max_length=120)
+    confirmation: bool
