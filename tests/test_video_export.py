@@ -191,3 +191,64 @@ def test_video_export_rejects_excessive_total_pixel_budget(tmp_path):
             ffmpeg_path="ffmpeg-test",
             max_total_pixels=100,
         )
+
+
+def test_video_export_stops_when_cancelled_before_frame_rendering(tmp_path):
+    from storyrig.render.cancellation import RenderCancelledError
+
+    output = tmp_path / "cancelled.mp4"
+    with pytest.raises(RenderCancelledError, match="cancellation requested"):
+        export_scene_video(
+            make_request(),
+            output,
+            cache_root=tmp_path / "cache",
+            asset_root=tmp_path / "assets",
+            ffmpeg_path="ffmpeg-test",
+            cancel_check=lambda: True,
+        )
+    assert not output.exists()
+
+
+def test_video_export_terminates_ffmpeg_when_cancelled(tmp_path, monkeypatch):
+    from storyrig.render.cancellation import RenderCancelledError
+
+    checks = 0
+
+    def cancel_after_frames():
+        nonlocal checks
+        checks += 1
+        return checks >= 7
+
+    class RunningProcess:
+        returncode = None
+        terminated = False
+
+        def __init__(self, command, **kwargs):
+            self.command = command
+
+        def poll(self):
+            return self.returncode
+
+        def terminate(self):
+            self.terminated = True
+            self.returncode = -15
+
+        def wait(self, timeout=None):
+            return self.returncode
+
+        def kill(self):
+            self.returncode = -9
+
+    process = RunningProcess
+    monkeypatch.setattr("storyrig.render.video.subprocess.Popen", process)
+    output = tmp_path / "cancelled-encode.mp4"
+    with pytest.raises(RenderCancelledError, match="cancellation requested"):
+        export_scene_video(
+            make_request(),
+            output,
+            cache_root=tmp_path / "cache",
+            asset_root=tmp_path / "assets",
+            ffmpeg_path="ffmpeg-test",
+            cancel_check=cancel_after_frames,
+        )
+    assert not output.exists()
