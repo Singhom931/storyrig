@@ -1,6 +1,6 @@
-import pytest
-from pydantic import ValidationError
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
+import pytest
 
 from storyrig.animation.clips import AnimationTrack, MotionClip, MotionKeyframe
 from storyrig.animation.timeline import (
