@@ -13,10 +13,12 @@ from pydantic import BaseModel
 from storyrig.api.routes import _asset_root, _render_cache_root, _validate_scene_assets
 from storyrig.core.render_jobs import (
     RenderJob,
+    RenderJobConflict,
     RenderJobNotFound,
     RenderJobStore,
 )
 from storyrig.render.archive import export_scene_zip
+from storyrig.render.cancellation import RenderCancelledError
 from storyrig.render.scene_svg import SceneRenderRequest
 from storyrig.render.video import export_scene_video
 
@@ -49,6 +51,7 @@ def _serialize_job(job: RenderJob) -> dict[str, object]:
         "id": job.id,
         "kind": job.kind,
         "status": job.status,
+        "cancel_requested": job.cancel_requested,
         "created_at": job.created_at,
         "updated_at": job.updated_at,
         "completed_units": job.completed_units,
@@ -82,6 +85,9 @@ def _execute_render_job(job_id: str) -> None:
                 job_id, completed_units=completed, total_units=total
             )
 
+        def cancel_check() -> bool:
+            return store.cancellation_requested(job_id)
+
         if job.kind == "zip":
             result = export_scene_zip(
                 request,
@@ -89,6 +95,7 @@ def _execute_render_job(job_id: str) -> None:
                 cache_root=_render_cache_root(),
                 asset_root=_asset_root(),
                 progress_callback=report_progress,
+                cancel_check=cancel_check,
             )
         else:
             result = export_scene_video(
@@ -108,7 +115,10 @@ def _execute_render_job(job_id: str) -> None:
         try:
             current = store.get(job_id)
             if current.status == "running":
-                store.fail(job_id, error=f"{type(exc).__name__}: {exc}")
+                if current.cancel_requested or isinstance(exc, RenderCancelledError):
+                    store.mark_cancelled(job_id)
+                else:
+                    store.fail(job_id, error=f"{type(exc).__name__}: {exc}")
         except Exception:
             # The original render failure must not escape the worker thread.
             pass
@@ -155,6 +165,17 @@ def submit_render_job(submission: RenderJobSubmission) -> dict[str, object]:
             detail="Render worker queue is full. Retry the submission shortly.",
         )
     return _serialize_job(job)
+
+
+@router.post("/{job_id}/cancel")
+def cancel_render_job(job_id: str) -> dict[str, object]:
+    try:
+        job = _store().request_cancel(job_id)
+        return _serialize_job(job)
+    except RenderJobNotFound as exc:
+        raise HTTPException(status_code=404, detail="Render job not found.") from exc
+    except RenderJobConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @router.get("/{job_id}")
