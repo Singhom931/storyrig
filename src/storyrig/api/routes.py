@@ -7,7 +7,8 @@ import uuid
 import wave
 from html import escape
 from pathlib import Path
-from typing import Annotated, Callable
+from collections.abc import Callable
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse
