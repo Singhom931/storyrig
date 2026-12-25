@@ -13,7 +13,9 @@ Character identity is stable. Outfit, accessories, equipped props, facial expres
 
 A rig is a parented hierarchy of local-space segments. Segment pivots are transformed by their parent's world rotation; named sockets are evaluated from their owning segment and can anchor props, equipment, hair, and other attachments. A rig definition is independent of a character's momentary pose.
 
-Props have reusable definitions and separate attachment instances. An attachment names a rig socket, a socket-local offset, and an orientation offset. A grip pose contributes wrist rotation and normalized finger-curl metadata. The SVG rig renderer now draws attached prop rectangles at their evaluated socket transforms and uses grip metadata to draw articulated finger strokes at hand sockets. These strokes are a lightweight preview representation; full finger joints remain a future rig refinement.
+Props have reusable definitions and separate attachment instances. An attachment names a rig socket, a socket-local offset, and an orientation offset. A grip pose contributes wrist rotation and normalized finger-curl metadata. The SVG rig renderer draws attached prop geometry at evaluated socket transforms and uses grip metadata to draw articulated finger strokes at hand sockets. These strokes are a lightweight preview representation; full finger joints remain a future rig refinement.
+
+Outfits are separate from character identity. An outfit assigns reusable material IDs to the torso and individual rig segments; material definitions hold color, outline color, and a bounded thickness scale. The renderer resolves these references at render time and rejects missing materials. This keeps character identity, outfit selection, and visual material palettes independently reusable.
 
 ## Animation model
 
