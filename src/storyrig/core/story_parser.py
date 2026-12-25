@@ -74,15 +74,15 @@ def _infer_motion(text: str) -> str:
     """Map explicit action words to the small, supported motion vocabulary."""
     lower = text.lower()
     patterns = (
-        ("jump", r"\\b(jump|jumps|jumped|leap|leaps|leapt)\\b"),
-        ("run", r"\\b(run|runs|ran|running|sprint|sprints|sprinted)\\b"),
-        ("walk", r"\\b(walk|walks|walked|walking|approach|approaches)\\b"),
-        ("wave", r"\\b(wave|waves|waved|waving|greet|greets)\\b"),
-        ("point", r"\\b(point|points|pointed|pointing)\\b"),
-        ("punch", r"\\b(punch|punches|punched|strike|strikes|struck)\\b"),
-        ("kick", r"\\b(kick|kicks|kicked)\\b"),
-        ("fall", r"\\b(fall|falls|fell|fallen|collapse|collapses)\\b"),
-        ("talk", r"\\b(say|says|said|speak|speaks|spoke|talk|talks|asked|asks)\\b"),
+        ("jump", r"\b(jump|jumps|jumped|leap|leaps|leapt)\b"),
+        ("run", r"\b(run|runs|ran|running|sprint|sprints|sprinted)\b"),
+        ("walk", r"\b(walk|walks|walked|walking|approach|approaches)\b"),
+        ("wave", r"\b(wave|waves|waved|waving|greet|greets)\b"),
+        ("point", r"\b(point|points|pointed|pointing)\b"),
+        ("punch", r"\b(punch|punches|punched|strike|strikes|struck)\b"),
+        ("kick", r"\b(kick|kicks|kicked)\b"),
+        ("fall", r"\b(fall|falls|fell|fallen|collapse|collapses)\b"),
+        ("talk", r"\b(say|says|said|speak|speaks|spoke|talk|talks|asked|asks)\b"),
     )
     for motion, pattern in patterns:
         if re.search(pattern, lower):
