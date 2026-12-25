@@ -1,17 +1,27 @@
 from contextlib import asynccontextmanager
+import asyncio
 
 from fastapi import FastAPI
 
 from storyrig import __version__
 from storyrig.api.render_jobs import recover_and_schedule_render_jobs
 from storyrig.api.render_jobs import router as render_jobs_router
+from storyrig.api.render_jobs import run_retention_sweeper
 from storyrig.api.routes import router
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     recover_and_schedule_render_jobs()
-    yield
+    sweeper = asyncio.create_task(run_retention_sweeper())
+    try:
+        yield
+    finally:
+        sweeper.cancel()
+        try:
+            await sweeper
+        except asyncio.CancelledError:
+            pass
 
 
 app = FastAPI(
