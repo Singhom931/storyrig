@@ -361,10 +361,18 @@ def submit_production_render_job(
         requests = build_production_render_requests(manifest, scene_requests)
         for request in requests:
             _validate_scene_assets(request.scene)
-        saved_mix = ProductionAudioMixStore(os.environ.get("STORYRIG_DIRECTOR_DB", ".storyrig/director.sqlite3")).get(submission.story_id)
-        authored_tracks = submission.audio_tracks if submission.audio_tracks is not None else [
-            AudioTrack.model_validate(value) for value in saved_mix["tracks"]
-        ]
+        audio_database = os.environ.get(
+            "STORYRIG_DIRECTOR_DB", ".storyrig/director.sqlite3"
+        )
+        saved_mix = ProductionAudioMixStore(audio_database).get(submission.story_id)
+        authored_tracks = (
+            submission.audio_tracks
+            if submission.audio_tracks is not None
+            else [
+                AudioTrack.model_validate(value)
+                for value in saved_mix["tracks"]
+            ]
+        )
         dialogue_record = _dialogue_store().get(submission.story_id)
         saved_dialogue = (
             DialogueTrack.model_validate(dialogue_record["track"])

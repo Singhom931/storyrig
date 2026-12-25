@@ -479,8 +479,8 @@ def test_production_render_job_uses_saved_scene_compositions(tmp_path, monkeypat
     )
     director_store = DirectorDraftStore(database)
     director_store.create(brief, draft, actor="test")
-    from storyrig.core.scene_compositions import SceneCompositionStore
     from storyrig.core.production_audio import ProductionAudioMixStore
+    from storyrig.core.scene_compositions import SceneCompositionStore
     from storyrig.render.scene_svg import AudioDucking, AudioTrack
 
     composition = ScenePreviewRequest(

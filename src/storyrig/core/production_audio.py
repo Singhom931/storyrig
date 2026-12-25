@@ -8,7 +8,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from storyrig.core.director_store import DirectorDraftConflict, DirectorDraftNotFound, DirectorDraftStore
+from storyrig.core.director_store import (
+    DirectorDraftConflict,
+    DirectorDraftNotFound,
+    DirectorDraftStore,
+)
 from storyrig.render.scene_svg import AudioTrack
 
 

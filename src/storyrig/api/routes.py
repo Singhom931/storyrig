@@ -55,8 +55,8 @@ from storyrig.core.director_store import (
 )
 from storyrig.core.ik import IKConstraint
 from storyrig.core.models import CharacterDefinition, ScenePlan, Vec2
-from storyrig.core.rig import build_default_rig
 from storyrig.core.production_audio import ProductionAudioMixStore
+from storyrig.core.rig import build_default_rig
 from storyrig.core.scene_compositions import SceneCompositionStore
 from storyrig.core.speech_provider import create_speech_provider_from_env
 from storyrig.core.story_parser import StoryTextParseRequest, parse_story_text
