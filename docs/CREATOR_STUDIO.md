@@ -73,3 +73,10 @@ Environment image and vector layers can now be animated by adding custom channel
 - `environment.<layer_id>.scale`: uniform scale from 0.01 to 100.
 
 For example, `environment.backdrop.x` moves the layer whose ID is `backdrop`. Keyframes interpolate through the existing timeline sampler, so the same animation works in frame previews and rendered sequences. Position channels are offsets from the saved layer placement; camera parallax remains applied. Invalid opacity or scale values are rejected during frame rendering. Timeline edits are saved independently with **Save timeline to project**.
+
+
+## Recording environment animation in Studio
+
+The **Environment animation** panel adds direct controls for image and vector layers. Select a layer, choose horizontal offset, vertical offset, opacity, or uniform scale, set a numeric value, move the playhead, and choose **Record environment keyframe**. Studio writes the corresponding `environment.<layer_id>.<property>` channel into the active timeline. Opacity is limited to 0–1 and scale to 0.01–100.
+
+For a multi-clip timeline, the key is written in source time to the currently selected clip. For a single-clip timeline, it is recorded at the global playhead. The existing timeline save, revision history, undo/redo, and scene-frame preview paths are reused.
