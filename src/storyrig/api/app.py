@@ -5,6 +5,7 @@ from fastapi import FastAPI
 
 from storyrig import __version__
 from storyrig.api.ai import router as ai_router
+from storyrig.asset_library import asset_library_page
 from storyrig.api.dialogue_jobs import recover_and_schedule_dialogue_jobs
 from storyrig.api.dialogue_jobs import router as dialogue_jobs_router
 from storyrig.api.render_jobs import (
@@ -53,6 +54,12 @@ def health() -> dict[str, str]:
 def creator_workspace():
     """Serve the prompt-first creative generation workspace."""
     return creator_page()
+
+
+@app.get("/assets", include_in_schema=False)
+def asset_library():
+    """Serve the browser-based image asset library."""
+    return asset_library_page()
 
 
 @app.get("/studio", include_in_schema=False)
