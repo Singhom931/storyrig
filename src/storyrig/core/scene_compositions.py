@@ -8,7 +8,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from storyrig.core.director_store import DirectorDraftConflict, DirectorDraftNotFound
+from storyrig.core.director_store import (
+    DirectorDraftConflict,
+    DirectorDraftNotFound,
+    DirectorDraftStore,
+)
 
 
 class SceneCompositionStore:
@@ -18,6 +22,7 @@ class SceneCompositionStore:
         self.database_path = str(database_path)
         if self.database_path != ":memory:":
             Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
+        DirectorDraftStore(self.database_path)
         with self._connection() as connection:
             connection.execute(
                 """
