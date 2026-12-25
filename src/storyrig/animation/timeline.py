@@ -6,8 +6,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from storyrig.animation.clips import (
     AnimationLayer,
-    BlendMode,
     AnimationTrack,
+    BlendMode,
     MotionClip,
     MotionKeyframe,
     blend_samples,
