@@ -163,7 +163,12 @@ def test_production_audio_waveform_api_rejects_paths_outside_audio_root(
     outside = tmp_path / "outside.wav"
     outside.write_bytes(b"wave")
     try:
+        try:
         (audio_root / "escape.wav").symlink_to(outside)
+    except OSError as exc:
+        if getattr(exc, "winerror", None) == 1314:
+            pytest.skip("Windows symlink creation requires Developer Mode or elevated privileges.")
+        raise
     except OSError as exc:
         if getattr(exc, "winerror", None) == 1314:
             pytest.skip("Windows symlink creation requires Developer Mode or elevated privileges.")
