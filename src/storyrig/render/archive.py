@@ -55,7 +55,9 @@ def export_scene_zip(
     }
     frame_manifest: list[dict[str, object]] = []
     try:
-        with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as bundle:
+        with zipfile.ZipFile(
+            archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6
+        ) as bundle:
             for frame in sequence["frames"]:
                 index = int(frame["index"])
                 svg = _resolve_asset_urls(str(frame["svg"]), Path(asset_root))
@@ -81,7 +83,9 @@ def export_scene_zip(
                 if archive.stat().st_size > max_bytes:
                     raise ValueError(f"PNG sequence export exceeds {max_bytes} bytes.")
             manifest["frames"] = frame_manifest
-            payload = json.dumps(manifest, ensure_ascii=False, sort_keys=True, indent=2).encode("utf-8")
+            payload = json.dumps(
+                manifest, ensure_ascii=False, sort_keys=True, indent=2
+            ).encode("utf-8")
             if archive.stat().st_size + len(payload) > max_bytes:
                 raise ValueError(f"PNG sequence export exceeds {max_bytes} bytes.")
             bundle.writestr("manifest.json", payload, compress_type=zipfile.ZIP_DEFLATED)
