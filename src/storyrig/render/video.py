@@ -20,11 +20,14 @@ def export_scene_video(
     asset_root: str | Path,
     ffmpeg_path: str | None = None,
     max_bytes: int = 512 * 1024 * 1024,
+    max_total_pixels: int = 120_000_000,
     timeout_seconds: int = 900,
 ) -> dict[str, object]:
     """Encode deterministic PNG frames as an H.264 MP4 using a local FFmpeg binary."""
     if max_bytes < 1:
         raise ValueError("Video byte limit must be positive.")
+    if max_total_pixels < 1:
+        raise ValueError("Video pixel budget must be positive.")
     if timeout_seconds < 1:
         raise ValueError("Video export timeout must be positive.")
     executable = ffmpeg_path or shutil.which("ffmpeg")
@@ -32,6 +35,12 @@ def export_scene_video(
         raise RuntimeError("FFmpeg is not installed or was not found on PATH.")
 
     sequence = render_scene_sequence(request)
+    total_pixels = request.scene.width * request.scene.height * int(sequence["frame_count"])
+    if total_pixels > max_total_pixels:
+        raise ValueError(
+            f"Video export requires {total_pixels} pixels, exceeding "
+            f"max_total_pixels={max_total_pixels}."
+        )
     destination = Path(output_path).resolve()
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary_output = destination.with_name(f".{destination.name}.tmp.mp4")
@@ -76,6 +85,8 @@ def export_scene_video(
                 "yuv420p",
                 "-movflags",
                 "+faststart",
+                "-fs",
+                str(max_bytes),
                 str(temporary_output),
             ]
             try:
@@ -98,7 +109,7 @@ def export_scene_video(
         if not temporary_output.is_file() or temporary_output.stat().st_size == 0:
             raise RuntimeError("FFmpeg completed without producing an MP4 file.")
         size = temporary_output.stat().st_size
-        if size > max_bytes:
+        if size >= max_bytes:
             raise ValueError(f"MP4 export exceeds {max_bytes} bytes.")
         os.replace(temporary_output, destination)
     finally:
