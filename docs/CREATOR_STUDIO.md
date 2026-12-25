@@ -35,7 +35,7 @@ StoryRig can generate and register raster images through a separately configured
 
 Call `POST /api/v1/ai/images/generate` with a JSON body containing `prompt` and optional `name` and `tags`. The endpoint requests one image, accepts only a base64 image response, validates it through the existing image importer, and registers it in the asset library with `ai_generated` provenance and an explicit reminder to review provider terms. Generated files are subject to the existing image validation and size limits. Provider errors are not automatically retried because a timeout may occur after a paid request was accepted.
 
-The image endpoint is an API capability; the current Creator Character and Scene modes still return text concepts and image prompts rather than invoking image generation automatically.
+The Asset Library now exposes this endpoint through its **Generate with AI** form, so generated artwork appears in the library immediately after validation. The Creator Character and Scene modes still return text concepts and image prompts rather than invoking image generation automatically.
 
 ## Other creative modes
 
