@@ -340,4 +340,7 @@ def test_background_dialogue_synthesis_job_persists_progress_and_result(
         assert job["progress"] == 1
         assert job["result"]["synthesized_count"] == 1
         assert job["result"]["track"]["cues"][0]["audio_file"].startswith("dialogue/")
+        listed = client.get(url)
+        assert listed.status_code == 200
+        assert listed.json()["jobs"][0]["id"] == job["id"]
         assert client.get(url + "/wrong-project").status_code == 404
