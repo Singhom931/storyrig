@@ -12,6 +12,7 @@ from storyrig.animation.timeline import (
     retime_timeline_clip,
     sample_timeline,
     trim_timeline_clip,
+    update_timeline_clip_blend,
 )
 from storyrig.api.app import app
 
@@ -255,3 +256,43 @@ def test_timeline_clip_transform_rejects_invalid_target_and_trim():
             trim_start_seconds=1,
             trim_end_seconds=1,
         )
+
+
+
+def test_timeline_clip_blend_settings_can_be_updated_and_sampled():
+    timeline = AnimationTimeline(
+        id="blend-settings",
+        duration_seconds=2,
+        clips=[
+            TimelineClip(
+                id="actor-a",
+                clip=clip("walk", "joint.arm", 0, 100),
+                start_seconds=0,
+            )
+        ],
+    )
+    updated = update_timeline_clip_blend(
+        timeline, "actor-a", weight=0.4, mode="additive"
+    )
+    assert updated.clips[0].weight == 0.4
+    assert updated.clips[0].mode.value == "additive"
+    assert updated.clips[0].clip == timeline.clips[0].clip
+    assert updated.clips[0].start_seconds == timeline.clips[0].start_seconds
+
+
+def test_timeline_clip_blend_update_rejects_invalid_values_and_ids():
+    timeline = AnimationTimeline(
+        id="blend-settings",
+        duration_seconds=2,
+        clips=[
+            TimelineClip(
+                id="actor-a",
+                clip=clip("walk", "joint.arm", 0, 100),
+                start_seconds=0,
+            )
+        ],
+    )
+    with pytest.raises(ValidationError):
+        update_timeline_clip_blend(timeline, "actor-a", weight=1.5)
+    with pytest.raises(ValueError, match="Unknown timeline clip"):
+        update_timeline_clip_blend(timeline, "missing", weight=0.5)
