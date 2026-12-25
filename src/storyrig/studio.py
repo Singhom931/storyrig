@@ -21,7 +21,7 @@ textarea{min-height:420px;font:12px/1.5 ui-monospace,monospace;resize:vertical}#
 .empty{text-align:center;padding:70px;color:#a9b6c8}[hidden]{display:none!important}
 @media(max-width:850px){.layout{grid-template-columns:1fr}aside{border:0;border-bottom:1px solid #344154}.projects{max-height:220px}.editors{grid-template-columns:1fr}textarea{min-height:280px}}
 </style>
-<header><b>StoryRig / Studio</b><span class="muted">Story director workspace</span></header>
+<header><b>StoryRig / Studio</b><span class="muted">Story director workspace · <a href="/create" style="color:#91baff;text-decoration:none">Open Creator ↗</a></span></header>
 <div class="layout"><aside class="stack"><h2>Projects</h2><input id="q" placeholder="Search story ID or title"><select id="status"><option value="">All statuses</option><option>pending_approval</option><option>approved</option></select>
 <div class="row"><button id="refresh">Refresh</button><button id="prev">←</button><button id="next">→</button></div><div id="count" class="muted"></div><div id="list" class="projects"></div>
 <div class="panel"><h2>Import package</h2><input id="file" type="file" accept="application/json"><button id="import">Import JSON</button></div></aside>
