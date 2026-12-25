@@ -55,35 +55,36 @@ Example production job body:
 
 Store audio files under the configured audio root. This milestone provides local-file mixing and per-cue local WAV speech generation. Installed eSpeak NG voices are discoverable through `GET /api/v1/dialogue/voices`; generated cue audio can be streamed for preview through `GET /api/v1/director/projects/{story_id}/dialogue/cues/{cue_id}/audio`. Studio now includes a project dialogue editor for timed cues, speaker IDs, installed voice selection, per-cue synthesis, saved-audio playback, and immutable dialogue revision restore. Asynchronous batch synthesis, per-scene audio editing, and ducking/side-chain controls remain future work.
 
-### Use your ChatGPT web account for story generation (optional)
+### Use your ChatGPT web account for story generation (guided setup)
 
-StoryRig can use your signed-in ChatGPT account for the autonomous story-director generation endpoint, without an OpenAI API key. This is an unofficial integration with the consumer ChatGPT web product, **not** the official OpenAI API; it relies on private web behavior that can change and may be subject to account/product restrictions. It is opt-in and does not replace the existing OpenAI-compatible provider or local Ollama setup.
+StoryRig includes a guided terminal wizard, so you do not need to set environment variables manually. This connects your existing ChatGPT web account; it does not use an OpenAI API key. This is an unofficial consumer-web integration, not the official OpenAI API, and its behavior may change.
 
-Install the optional integration (Python 3.10+):
-
-```powershell
-python -m pip install -e ".[chatgpt-web]"
-```
-
-The adapter requires Node.js 24+, `curl`, and a signed-in ChatGPT account. Create the local session file interactively:
+Install StoryRig with its development tools once:
 
 ```powershell
-chatgpt-web-adapter auth login --auth-file .storyrig/chatgpt_auth.json
-chatgpt-web-adapter auth status --auth-file .storyrig/chatgpt_auth.json
+python -m pip install -e ".[dev]"
 ```
 
-Then configure StoryRig before starting the API:
+Then run:
 
 ```powershell
-$env:STORYRIG_LLM_PROVIDER = "chatgpt-web"
-$env:STORYRIG_LLM_MODEL = "gpt-6"
-$env:STORYRIG_CHATGPT_REASONING_EFFORT = "high"
-uvicorn storyrig.api.app:app --reload --port 4310
+storyrig ai setup
 ```
 
-The auth file is stored under `.storyrig/`, which is git-ignored. Never commit or share it. The integration currently powers `POST /api/v1/director/drafts/generate`; it asks ChatGPT for a JSON draft, then StoryRig validates it against its own Pydantic contract and keeps it pending human approval. It does not give the model authority to approve or render a project. A request timeout can leave the remote send outcome uncertain, so StoryRig intentionally does not automatically retry it; inspect the ChatGPT conversation before submitting again.
+The wizard checks Node.js 24+ and `curl`, offers to install the optional ChatGPT connector, opens the interactive ChatGPT login, verifies the saved session, and asks for the model and reasoning-effort preferences. It stores non-secret settings in `.storyrig/config.json` and the reusable session in `.storyrig/chatgpt_auth.json`; both are local and git-ignored.
 
-To return to the default OpenAI-compatible/local provider, set `STORYRIG_LLM_PROVIDER=openai-compatible` and configure the existing `STORYRIG_LLM_MODEL`, `STORYRIG_LLM_BASE_URL`, and optional `STORYRIG_LLM_API_KEY` settings.
+Useful commands:
+
+```powershell
+storyrig ai status       # Check the saved ChatGPT connection
+storyrig ai setup        # Reconnect or change model/reasoning preferences
+storyrig ai disconnect  # Confirm before removing local settings and session
+storyrig run             # Start the API and browser Studio
+```
+
+Open the Studio at http://127.0.0.1:4310/studio. The ChatGPT provider currently powers `POST /api/v1/director/drafts/generate`; StoryRig validates the returned JSON against its Pydantic contract and leaves each draft pending human approval. A timeout can leave the remote send outcome uncertain, so StoryRig never automatically retries it; inspect the ChatGPT conversation before submitting again.
+
+The adapter requires Python 3.10+, Node.js 24+, `curl`, and an authenticated ChatGPT account. Keep the auth file private; never commit, share, or attach it to bug reports. To use the existing OpenAI-compatible/local provider instead, remove the ChatGPT setup with `storyrig ai disconnect` and configure the existing `STORYRIG_LLM_*` environment variables.
 
 ### Dialogue and text-to-speech
 
