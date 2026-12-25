@@ -222,7 +222,14 @@ def _asset_file(asset_id: str, relative_path: str, media_type: str) -> FileRespo
     path = (root / relative_path).resolve()
     if root not in path.parents or not path.is_file():
         raise HTTPException(status_code=404, detail="Asset file not found.")
-    return FileResponse(path, media_type=media_type)
+    return FileResponse(
+        path,
+        media_type=media_type,
+        headers={
+            "Cache-Control": "public, max-age=31536000, immutable",
+            "ETag": f'"{record.sha256}"',
+        },
+    )
 
 
 @router.get("/assets/{asset_id}/thumbnail", tags=["assets"])

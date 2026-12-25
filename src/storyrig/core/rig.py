@@ -6,6 +6,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from storyrig.core.models import Vec2
+from storyrig.core.sprites import SpriteMapping
 
 
 class RigSegment(BaseModel):
@@ -19,6 +20,7 @@ class RigSegment(BaseModel):
     thickness: Annotated[float, Field(gt=0, le=200)] = 8
     color: str = "#20242B"
     asset_id: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]+$")
+    sprite: SpriteMapping | None = None
 
     @field_validator("color")
     @classmethod
@@ -30,6 +32,12 @@ class RigSegment(BaseModel):
         except ValueError as exc:
             raise ValueError("Color must be a six-digit hex value") from exc
         return value.upper()
+
+    @model_validator(mode="after")
+    def validate_sprite_asset(self) -> RigSegment:
+        if self.sprite is not None and self.asset_id is None:
+            raise ValueError("Sprite mapping requires an asset_id")
+        return self
 
 
 class AttachmentSocket(BaseModel):

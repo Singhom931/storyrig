@@ -3,10 +3,11 @@ from __future__ import annotations
 from math import cos, radians, sin
 from typing import Annotated
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from storyrig.core.models import Vec2
 from storyrig.core.rig import CharacterRig, RigPose, evaluate_sockets
+from storyrig.core.sprites import SpriteMapping
 
 
 class PropDefinition(BaseModel):
@@ -18,6 +19,7 @@ class PropDefinition(BaseModel):
     height: Annotated[float, Field(gt=0, le=1000)] = 24
     color: str = "#A87942"
     asset_id: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]+$")
+    sprite: SpriteMapping | None = None
 
     @field_validator("color")
     @classmethod
@@ -29,6 +31,12 @@ class PropDefinition(BaseModel):
         except ValueError as exc:
             raise ValueError("Color must be a six-digit hex value") from exc
         return value.upper()
+
+    @model_validator(mode="after")
+    def validate_sprite_asset(self) -> PropDefinition:
+        if self.sprite is not None and self.asset_id is None:
+            raise ValueError("Sprite mapping requires an asset_id")
+        return self
 
 
 class GripPose(BaseModel):

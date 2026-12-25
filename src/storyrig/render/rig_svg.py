@@ -9,12 +9,46 @@ from storyrig.core.props import (
     PropDefinition,
     evaluate_prop_attachment,
 )
+from storyrig.core.sprites import SpriteMapping
 from storyrig.core.rig import (
     CharacterRig,
     RigPose,
     evaluate_rig,
     evaluate_sockets,
 )
+
+
+def _sprite_image(
+    asset_id: str,
+    sprite: SpriteMapping | None,
+    *,
+    x: float,
+    y: float,
+    width: float,
+    height: float,
+) -> str:
+    """Render a full image or atlas crop into a destination rectangle."""
+    pivot_x = sprite.pivot_x if sprite else 0
+    pivot_y = sprite.pivot_y if sprite else 0
+    image_x = x - pivot_x * width
+    image_y = y - pivot_y * height
+    href = f"/api/v1/assets/{escape(asset_id, quote=True)}/file"
+    if sprite and sprite.region:
+        region = sprite.region
+        return (
+            f'<svg x="{image_x:.3f}" y="{image_y:.3f}" '
+            f'width="{width:.3f}" height="{height:.3f}" '
+            f'viewBox="{region.x} {region.y} {region.width} {region.height}" '
+            'preserveAspectRatio="none">'
+            f'<image x="0" y="0" width="{region.source_width}" '
+            f'height="{region.source_height}" href="{href}"/>'
+            '</svg>'
+        )
+    return (
+        f'<image x="{image_x:.3f}" y="{image_y:.3f}" '
+        f'width="{width:.3f}" height="{height:.3f}" '
+        f'href="{href}" preserveAspectRatio="none"/>'
+    )
 
 
 def render_rig_svg(
@@ -118,11 +152,15 @@ def render_rig_svg(
             f'data-asset-id="{escape(torso_sprite_asset_id, quote=True)}" '
             f'transform="translate({torso_x:.3f} {torso_y:.3f}) '
             f'rotate({torso.angle_degrees:.3f})">'
-            f'<image x="0" y="{-torso.thickness / 2:.3f}" '
-            f'width="{torso_length:.3f}" height="{torso.thickness:.3f}" '
-            f'href="/api/v1/assets/{escape(torso_sprite_asset_id, quote=True)}/file" '
-            'preserveAspectRatio="none"/>'
-            '</g>'
+            + _sprite_image(
+                torso_sprite_asset_id,
+                rig_segments_by_id["torso"].sprite,
+                x=0,
+                y=0,
+                width=torso_length,
+                height=torso.thickness,
+            )
+            + '</g>'
         ]
     else:
         elements = [
@@ -153,12 +191,15 @@ def render_rig_svg(
                 f'data-asset-id="{escape(segment_definition.asset_id, quote=True)}" '
                 f'transform="translate({start_x:.3f} {start_y:.3f}) '
                 f'rotate({segment.angle_degrees:.3f})">'
-                f'<image x="0" y="{-segment.thickness / 2:.3f}" '
-                f'width="{sprite_length:.3f}" '
-                f'height="{segment.thickness:.3f}" '
-                f'href="/api/v1/assets/{escape(segment_definition.asset_id, quote=True)}/file" '
-                'preserveAspectRatio="xMidYMid meet"/>'
-                '</g>'
+                + _sprite_image(
+                    segment_definition.asset_id,
+                    segment_definition.sprite,
+                    x=0,
+                    y=0,
+                    width=sprite_length,
+                    height=segment.thickness,
+                )
+                + '</g>'
             )
         else:
             elements.append(
@@ -219,10 +260,14 @@ def render_rig_svg(
             f'rotate({transform.angle_degrees:.3f})">'
             f'<title>{escape(prop.name)}</title>'
             + (
-                f'<image x="{-prop.width / 2:.3f}" y="{-prop.height / 2:.3f}" '
-                f'width="{prop.width:.3f}" height="{prop.height:.3f}" '
-                f'href="/api/v1/assets/{escape(prop.asset_id, quote=True)}/file" '
-                'preserveAspectRatio="xMidYMid meet"/>'
+                _sprite_image(
+                    prop.asset_id,
+                    prop.sprite,
+                    x=0,
+                    y=0,
+                    width=prop.width,
+                    height=prop.height,
+                )
                 if prop.asset_id
                 else (
                     f'<rect x="{-prop.width / 2:.3f}" y="{-prop.height / 2:.3f}" '
