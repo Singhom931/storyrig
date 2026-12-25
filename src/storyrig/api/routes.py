@@ -751,10 +751,6 @@ def attach_asset_to_director_scene_background(
     story_id: str, scene_id: str, request: SceneAssetAttachRequest
 ) -> dict[str, object]:
     """Attach an existing library image as a reusable scene environment layer."""
-    asset = get_image_asset(_asset_root(), request.asset_id)
-    if asset is None:
-        raise HTTPException(status_code=404, detail="Image asset not found.")
-
     try:
         project = _director_store().get(story_id)
     except DirectorDraftNotFound as exc:
@@ -768,6 +764,9 @@ def attach_asset_to_director_scene_background(
             status_code=409,
             detail="Approved projects cannot change scene compositions.",
         )
+    asset = get_image_asset(_asset_root(), request.asset_id)
+    if asset is None:
+        raise HTTPException(status_code=404, detail="Image asset not found.")
 
     store = _scene_composition_store()
     try:
