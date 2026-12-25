@@ -54,7 +54,7 @@ _MOTION_CURVES: dict[str, dict[str, tuple[tuple[float, float], ...]]] = {
     "talk": {
         "joint.upper_arm_l": ((0, 0), (0.4, -12), (0.7, 5), (1, 0)),
         "joint.upper_arm_r": ((0, 0), (0.3, 10), (0.65, -8), (1, 0)),
-        "joint.head": ((0, 0), (0.35, 4), (0.7, -4), (1, 0)),
+        "joint.torso": ((0, 0), (0.35, 4), (0.7, -4), (1, 0)),
     },
     "fall": {
         "joint.torso": ((0, 0), (0.7, 65), (1, 90)),
