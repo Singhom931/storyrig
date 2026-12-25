@@ -60,7 +60,7 @@ Last updated: 2026-12-25
 - Added list/get/create/update/approve/event-history project APIs. Generated drafts are saved automatically; configure `STORYRIG_DIRECTOR_DB` (default `.storyrig/director.sqlite3`) on persistent storage.
 - Optimistic version checks prevent stale edits or approvals from overwriting newer revisions. Unapproved drafts cannot be compiled.
 - Approval's `approved_by` value is an audit label, not authentication; secure deployment must add application authentication/authorization around approval routes.
-- Current branch head `87f88093b168174935a8ec1b1bb96364e33ad90d` passed Actions run #182 (51753862386): Ruff clean, 183 passed, 1 skipped. This includes generated-draft auto-persistence and the persistent project API tests.
+- Code head `87f88093b168174935a8ec1b1bb96364e33ad90d` passed Actions run #182 (51753862386), and the latest director persistence/test cleanup head `a472ac40070e0b9a6034b18307640953daaaa6ac` passed run #183 (51753957941): Ruff clean, 183 passed, 1 skipped.
 
 ## Next tasks
 1. Add authenticated approval authorization before exposing the director beyond a trusted local environment; current actor labels are audit metadata, not authentication.
