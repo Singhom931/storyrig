@@ -150,3 +150,37 @@ def test_continuity_validator_flags_character_reentry_between_scenes():
     )
     report = validate_story_continuity(brief, draft)
     assert any(issue.code == "character_reentry" for issue in report.warnings)
+
+
+
+def test_story_text_parser_assigns_structured_actions_from_explicit_verbs():
+    request = make_request(
+        story_text=(
+            "Mira walks through village. Keeper waves at bridge. "
+            "Mira runs toward watchtower."
+        ),
+        cast_ids=["mira", "keeper"],
+        location_ids=["village", "bridge", "watchtower"],
+    )
+    _, draft, _ = parse_story_text(request)
+    assert [scene.actions[0].motion for scene in draft.scenes] == [
+        "walk", "wave", "run"
+    ]
+    assert [scene.actions[0].actor_id for scene in draft.scenes] == [
+        "mira", "keeper", "mira"
+    ]
+
+
+def test_story_draft_validation_rejects_actions_for_absent_actors_and_unknown_motion():
+    from storyrig.core.director import validate_story_draft
+
+    brief, draft = parse_story_text(make_request())
+    first = draft.scenes[0].model_copy(update={
+        "actions": [
+            {"actor_id": "not_in_scene", "motion": "teleport", "duration_seconds": 1}
+        ]
+    })
+    invalid = draft.model_copy(update={"scenes": [first, *draft.scenes[1:]]})
+    errors = validate_story_draft(brief, invalid)
+    assert any("not assigned to the scene" in error for error in errors)
+    assert any("unknown motion" in error for error in errors)

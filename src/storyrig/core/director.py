@@ -5,7 +5,8 @@ from typing import Any, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from storyrig.core.models import CharacterState, ScenePlan
+from storyrig.core.models import CharacterState, SceneAction, ScenePlan
+from storyrig.core.catalog import MOTIONS
 
 
 class DraftApprovalStatus(StrEnum):
@@ -49,6 +50,7 @@ class DirectorSceneDraft(BaseModel):
     duration_seconds: int = Field(ge=1, le=900)
     character_ids: list[str] = Field(min_length=1, max_length=20)
     location_id: str | None = None
+    actions: list[SceneAction] = Field(default_factory=list, max_length=40)
 
 
 class StoryDraft(BaseModel):
@@ -207,6 +209,21 @@ def validate_story_draft(brief: StoryBrief, draft: StoryDraft) -> list[str]:
                 f"Scene {index} references unknown location '{scene.location_id}'."
             )
         total_duration += scene.duration_seconds
+        for action_index, action in enumerate(scene.actions):
+            if action.actor_id not in scene.character_ids:
+                errors.append(
+                    f"Scene {index} action {action_index} references actor "
+                    f"'{action.actor_id}' who is not assigned to the scene."
+                )
+            if action.motion not in MOTIONS:
+                errors.append(
+                    f"Scene {index} action {action_index} uses unknown motion "
+                    f"'{action.motion}'."
+                )
+            if action.duration_seconds > scene.duration_seconds:
+                errors.append(
+                    f"Scene {index} action {action_index} exceeds the scene duration."
+                )
     if total_duration > brief.target_duration_seconds * 2:
         errors.append("Draft scene durations exceed twice the requested story duration.")
     return errors
