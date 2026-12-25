@@ -32,7 +32,7 @@ def export_scene_video(
         raise RuntimeError("FFmpeg is not installed or was not found on PATH.")
 
     sequence = render_scene_sequence(request)
-    destination = Path(output_path)
+    destination = Path(output_path).resolve()
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary_output = destination.with_name(f".{destination.name}.tmp.mp4")
     try:
