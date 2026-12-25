@@ -141,7 +141,9 @@ class WorldDefinition(BaseModel):
             self._require_ref(interactable.location_id, known["location"], "interactable location")
             if interactable.target_location_id:
                 self._require_ref(
-                    interactable.target_location_id, known["location"], "interactable target location"
+                    interactable.target_location_id,
+                    known["location"],
+                    "interactable target location",
                 )
             if interactable.quest_id:
                 self._require_ref(interactable.quest_id, known["quest"], "interactable quest")
