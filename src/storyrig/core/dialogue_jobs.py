@@ -5,10 +5,12 @@ import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal
 from uuid import uuid4
+
+from storyrig.core.compat import UTC
 
 DialogueJobStatus = Literal["queued", "running", "completed", "failed", "cancelled"]
 
