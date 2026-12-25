@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from storyrig.animation.clips import AnimationTrack, MotionClip, MotionKeyframe
-from storyrig.animation.timeline import AnimationTimeline, TimelineClip, TimelineEvent
+from storyrig.animation.timeline import AnimationTimeline, TimelineClip
 from storyrig.api.app import app
 from storyrig.core.models import CharacterDefinition, Vec2
 from storyrig.core.rig import build_default_rig
@@ -132,7 +132,11 @@ def test_environment_layers_render_in_depth_order_with_parallax():
                 id="near",
                 z_index=20,
                 parallax_factor=1,
-                shapes=[EnvironmentShape(kind="rect", x=300, y=0, width=20, height=20, fill="#112233")],
+                shapes=[
+                    EnvironmentShape(
+                        kind="rect", x=300, y=0, width=20, height=20, fill="#112233"
+                    )
+                ],
             ),
             EnvironmentLayer(
                 id="far",
@@ -215,5 +219,6 @@ def test_timeline_camera_channel_moves_camera_and_parallax():
     root = ET.fromstring(frame["svg"])
 
     assert frame["camera_x"] == 40
-    assert root.find(f".//{SVG}g[@data-environment-layer='distant']").attrib["transform"] == "translate(-20.000 0)"
+    layer = root.find(f".//{SVG}g[@data-environment-layer='distant']")
+    assert layer.attrib["transform"] == "translate(-20.000 0)"
     assert root.find(f".//{SVG}svg[@data-character-id='hero']").attrib["x"] == "100.000"
