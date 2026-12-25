@@ -608,3 +608,18 @@ def test_storyrig_studio_page_serves_project_workspace():
     assert "Import package" in response.text
     assert response.headers["x-content-type-options"] == "nosniff"
     assert "frame-ancestors 'none'" in response.headers["content-security-policy"]
+
+
+def test_studio_scene_starter_is_a_valid_preview_payload():
+    starter = client.get("/api/v1/studio/scenes/starter")
+    assert starter.status_code == 200
+    scene = starter.json()["scene"]
+    assert scene["id"] == "studio_scene"
+    assert [item["definition"]["id"] for item in scene["characters"]] == [
+        "hero",
+        "companion",
+    ]
+
+    preview = client.post("/api/v1/scenes/preview", json=scene)
+    assert preview.status_code == 200
+    assert "<svg" in preview.json()["svg"]
