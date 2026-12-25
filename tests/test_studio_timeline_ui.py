@@ -358,3 +358,10 @@ def test_studio_dialogue_renders_a_selectable_speaker_timeline():
     assert "clip.style.width=" in html
     assert "clip.onclick=()=>fillDialogueEditor(cue)" in html
     assert "clip.setAttribute('aria-label','Select dialogue cue '+cue.id+' by '+speaker)" in html
+
+
+def test_studio_dialogue_selection_refreshes_timeline_and_rejects_full_track_new_cues():
+    html = studio_page().body.decode()
+    assert "no generated audio yet.';renderDialogueCues()}" in html
+    assert "if(start>=dialogueTrack.duration_seconds)" in html
+    assert "The dialogue timeline is full. Increase its duration before adding another cue." in html
