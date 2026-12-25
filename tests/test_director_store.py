@@ -346,3 +346,50 @@ def test_store_search_treats_sql_wildcards_as_literal_text_and_validates_filters
         store.list(offset=-1)
     with pytest.raises(ValueError, match="120 characters"):
         store.count(query="x" * 121)
+
+
+def test_store_persists_project_timeline_with_optimistic_versions(tmp_path):
+    from storyrig.animation.timeline import AnimationTimeline, TimelineEvent
+
+    store = DirectorDraftStore(tmp_path / "director.sqlite3")
+    store.create(make_brief(), make_draft())
+    empty = store.get_timeline("lantern")
+    assert empty == {"timeline": None, "version": 0, "updated_at": None}
+
+    timeline = AnimationTimeline(
+        id="lantern_timeline",
+        duration_seconds=3,
+        events=[TimelineEvent(id="door", time_seconds=1, name="door.open")],
+    )
+    saved = store.save_timeline(
+        "lantern", timeline, expected_version=0, actor="studio"
+    )
+    assert saved["version"] == 1
+    assert saved["timeline"]["events"][0]["name"] == "door.open"
+    assert DirectorDraftStore(tmp_path / "director.sqlite3").get_timeline(
+        "lantern"
+    ) == saved
+
+    updated = store.save_timeline(
+        "lantern", timeline, expected_version=1, actor="studio"
+    )
+    assert updated["version"] == 2
+    with pytest.raises(DirectorDraftConflict, match="Stale timeline version"):
+        store.save_timeline(
+            "lantern", timeline, expected_version=1, actor="stale-tab"
+        )
+
+
+def test_store_rejects_timeline_edits_after_project_approval(tmp_path):
+    from storyrig.animation.timeline import AnimationTimeline
+
+    store = DirectorDraftStore(tmp_path / "director.sqlite3")
+    store.create(make_brief(), make_draft())
+    store.approve("lantern", expected_version=1, approved_by="reviewer")
+    with pytest.raises(DirectorDraftConflict, match="cannot change"):
+        store.save_timeline(
+            "lantern",
+            AnimationTimeline(id="locked", duration_seconds=1),
+            expected_version=0,
+            actor="studio",
+        )
