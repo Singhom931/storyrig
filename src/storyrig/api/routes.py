@@ -15,7 +15,6 @@ from storyrig.animation.timeline import TimelineSampleRequest, sample_timeline
 from storyrig.core.asset_registry import get_image_asset, list_image_assets
 from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_asset
 from storyrig.core.catalog import motion_catalog
-from storyrig.core.director_provider import create_director_provider_from_env
 from storyrig.core.director import (
     DirectorDraftApprovalRequest,
     DirectorDraftValidationRequest,
@@ -23,8 +22,10 @@ from storyrig.core.director import (
     StoryBrief,
     approve_story_draft,
     compile_approved_scenes,
+    generate_story_draft,
     validate_story_draft,
 )
+from storyrig.core.director_provider import create_director_provider_from_env
 from storyrig.core.models import ScenePlan
 from storyrig.core.validation import validate_scene, validate_world
 from storyrig.core.world import WorldDefinition
@@ -310,8 +311,6 @@ def generate_director_draft(brief: StoryBrief) -> dict[str, object]:
             status_code=503,
             detail="Configure STORYRIG_LLM_MODEL to enable story director generation.",
         )
-    from storyrig.core.director import generate_story_draft
-
     try:
         draft = generate_story_draft(brief, provider)
     except ValueError as exc:
