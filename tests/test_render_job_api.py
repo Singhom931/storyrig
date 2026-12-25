@@ -5,6 +5,8 @@ from fastapi.testclient import TestClient
 
 from storyrig.animation.timeline import AnimationTimeline
 from storyrig.api.app import app
+from storyrig.api.render_jobs import _execute_render_job
+from storyrig.core.render_jobs import RenderJobStore
 from storyrig.render.scene_svg import ScenePreviewRequest, SceneRenderRequest
 
 
@@ -136,3 +138,41 @@ def test_render_job_api_cancel_unknown_job_returns_404(tmp_path, monkeypatch):
     with TestClient(app) as client:
         response = client.post("/api/v1/render-jobs/missing/cancel")
         assert response.status_code == 404
+
+
+def test_cancellation_winning_after_export_removes_orphaned_artifact(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "jobs.sqlite3"
+    output_root = tmp_path / "outputs"
+    monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(database))
+    monkeypatch.setenv("STORYRIG_RENDER_OUTPUT_ROOT", str(output_root))
+    monkeypatch.setenv("STORYRIG_RENDER_CACHE_ROOT", str(tmp_path / "cache"))
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
+    store = RenderJobStore(database)
+    store.create(
+        "zip",
+        make_request().model_dump(mode="json"),
+        job_id="cancel-race",
+    )
+
+    def finish_then_cancel(request, output_path, **kwargs):
+        path = Path(output_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"finished-zip")
+        RenderJobStore(database).request_cancel("cancel-race")
+        return {
+            "path": path,
+            "sha256": "race-hash",
+            "size_bytes": path.stat().st_size,
+            "frame_count": 3,
+        }
+
+    monkeypatch.setattr(
+        "storyrig.api.render_jobs.export_scene_zip", finish_then_cancel
+    )
+    _execute_render_job("cancel-race")
+
+    job = store.get("cancel-race")
+    assert job.status == "cancelled"
+    assert not (output_root / "cancel-race.zip").exists()
