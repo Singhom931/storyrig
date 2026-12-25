@@ -597,3 +597,14 @@ def test_director_project_list_api_supports_search_status_and_pagination(
 
     invalid = client.get("/api/v1/director/projects?status=archived")
     assert invalid.status_code == 422
+
+
+def test_storyrig_studio_page_serves_project_workspace():
+    response = client.get("/studio")
+    assert response.status_code == 200
+    assert "StoryRig / Studio" in response.text
+    assert "Save new version" in response.text
+    assert "Revision history" in response.text
+    assert "Import package" in response.text
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert "frame-ancestors 'none'" in response.headers["content-security-policy"]
