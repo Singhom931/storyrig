@@ -24,7 +24,9 @@
 - [x] Reusable outfit and material definitions with SVG rendering
 - [x] Deterministic two-bone IK solver with reach clamping and bend-direction control
 - [x] Rig-pose integration for parent-child limb chains (usable for elbows and knees)
-- [ ] Timeline events and clip transitions
+- [x] Global timeline clip placement with playback speed and weighted layers
+- [x] Linear crossfades between overlapping clip placements
+- [x] Timestamped structured timeline events and timeline sampling API
 
 ## M2 — World and asset pipeline
 - [ ] World, region, location, interior, NPC, quest, and interactable schemas
