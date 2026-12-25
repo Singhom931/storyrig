@@ -12,7 +12,11 @@ from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 
 from storyrig.animation.clips import ClipSampleRequest, sample_clip
-from storyrig.animation.timeline import TimelineSampleRequest, sample_timeline
+from storyrig.animation.timeline import (
+    ProjectTimelineUpdateRequest,
+    TimelineSampleRequest,
+    sample_timeline,
+)
 from storyrig.core.asset_registry import get_image_asset, list_image_assets
 from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_asset
 from storyrig.core.catalog import motion_catalog
@@ -612,6 +616,34 @@ def approve_persisted_director_project(
         "project": _director_record_payload(approved),
         "scenes": [scene.model_dump(mode="json") for scene in scenes],
     }
+
+
+@router.get("/director/projects/{story_id}/timeline", tags=["director", "animation"])
+def get_director_project_timeline(story_id: str) -> dict[str, object]:
+    try:
+        return _director_store().get_timeline(story_id)
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.put("/director/projects/{story_id}/timeline", tags=["director", "animation"])
+def save_director_project_timeline(
+    story_id: str, request: ProjectTimelineUpdateRequest
+) -> dict[str, object]:
+    try:
+        saved = _director_store().save_timeline(
+            story_id,
+            request.timeline,
+            expected_version=request.expected_version,
+            actor=request.updated_by,
+        )
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DirectorDraftConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except DirectorStoreError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return saved
 
 
 @router.get("/director/projects/{story_id}/export", tags=["director"])
