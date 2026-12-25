@@ -2,6 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
+from storyrig.animation.timeline import sample_timeline
 from storyrig.api.app import app
 from storyrig.core.director import (
     DirectorSceneDraft,
@@ -747,3 +748,59 @@ def test_approved_draft_compiles_to_ordered_scene_and_action_timeline_events():
     assert [event.time_seconds for event in timeline.events] == [0, 0, 70, 70]
     assert timeline.events[1].payload["motion"] == "walk"
     assert timeline.events[3].payload["motion"] == "run"
+    assert [clip.start_seconds for clip in timeline.clips] == [0, 70]
+    assert all(clip.clip.duration_seconds in {2, 3} for clip in timeline.clips)
+    assert all(
+        track.channel.startswith("actor.courier.")
+        for clip in timeline.clips
+        for track in clip.clip.tracks
+    )
+    sample = sample_timeline(timeline, 0.5)
+    assert sample["channels"]["actor.courier.joint.thigh_l"] == pytest.approx(28)
+
+
+def test_approved_timeline_schedules_same_actor_actions_sequentially():
+    source = make_draft()
+    scene = source.scenes[0].model_copy(
+        update={
+            "actions": [
+                SceneAction(actor_id="courier", motion="walk", duration_seconds=2),
+                SceneAction(actor_id="courier", motion="jump", duration_seconds=1),
+                SceneAction(actor_id="keeper", motion="wave", duration_seconds=2),
+            ]
+        }
+    )
+    approved = approve_story_draft(
+        make_draft(scenes=[scene, source.scenes[1]]),
+        approved_by="story-editor",
+        confirmation=True,
+    )
+    timeline = compile_approved_timeline(approved)
+    assert [clip.start_seconds for clip in timeline.clips] == [0, 2, 0]
+    assert [clip.id for clip in timeline.clips] == [
+        "clip_village_departure_1",
+        "clip_village_departure_2",
+        "clip_village_departure_3",
+    ]
+    assert [event.time_seconds for event in timeline.events if event.name == "character.action"] == [
+        0, 2, 0
+    ]
+
+
+def test_approved_timeline_rejects_actor_actions_that_overrun_scene():
+    source = make_draft()
+    scene = source.scenes[0].model_copy(
+        update={
+            "actions": [
+                SceneAction(actor_id="courier", motion="walk", duration_seconds=40),
+                SceneAction(actor_id="courier", motion="run", duration_seconds=40),
+            ]
+        }
+    )
+    approved = approve_story_draft(
+        make_draft(scenes=[scene, source.scenes[1]]),
+        approved_by="story-editor",
+        confirmation=True,
+    )
+    with pytest.raises(ValueError, match="exceed the available duration"):
+        compile_approved_timeline(approved)

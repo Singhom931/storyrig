@@ -5,7 +5,12 @@ from typing import Any, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from storyrig.animation.timeline import AnimationTimeline, TimelineEvent
+from storyrig.animation.motions import build_motion_clip
+from storyrig.animation.timeline import (
+    AnimationTimeline,
+    TimelineClip,
+    TimelineEvent,
+)
 from storyrig.core.catalog import MOTIONS
 from storyrig.core.models import CharacterState, SceneAction, ScenePlan
 
@@ -332,15 +337,16 @@ class DirectorProjectImportRequest(BaseModel):
 
 
 def compile_approved_timeline(draft: StoryDraft) -> AnimationTimeline:
-    """Compile approved scene beats into a global timeline of scene/action events.
+    """Compile approved actions into actor-scoped clips and ordered timeline events.
 
-    Action events are emitted at their scene's start time. Character animation
-    remains driven by the existing motion-clip system; these markers provide
-    deterministic orchestration metadata for playback and render scheduling.
+    Actions for the same actor run sequentially within a scene; different actors
+    can animate concurrently. Each motion is converted to a real MotionClip and
+    its channels are namespaced for the existing multi-character scene renderer.
     """
     if draft.approval_status != DraftApprovalStatus.APPROVED:
         raise ValueError("Story draft must be approved before timeline compilation.")
 
+    clips: list[TimelineClip] = []
     events: list[TimelineEvent] = []
     cursor = 0.0
     for scene in draft.scenes:
@@ -352,11 +358,40 @@ def compile_approved_timeline(draft: StoryDraft) -> AnimationTimeline:
                 payload={"scene_id": scene.scene_id, "title": scene.title},
             )
         )
+        actor_offsets: dict[str, float] = {}
         for index, action in enumerate(scene.actions, start=1):
+            actor_offset = actor_offsets.get(action.actor_id, 0.0)
+            if actor_offset + action.duration_seconds > scene.duration_seconds:
+                raise ValueError(
+                    f"Scene '{scene.scene_id}' actions exceed the available "
+                    f"duration for actor '{action.actor_id}'."
+                )
+
+            action_start = cursor + actor_offset
+            motion_clip = build_motion_clip(
+                action.motion,
+                duration_seconds=action.duration_seconds,
+            )
+            scoped_tracks = [
+                track.model_copy(
+                    update={
+                        "channel": f"actor.{action.actor_id}.{track.channel}"
+                    }
+                )
+                for track in motion_clip.tracks
+            ]
+            motion_clip = motion_clip.model_copy(update={"tracks": scoped_tracks})
+            clips.append(
+                TimelineClip(
+                    id=f"clip_{scene.scene_id}_{index}",
+                    clip=motion_clip,
+                    start_seconds=action_start,
+                )
+            )
             events.append(
                 TimelineEvent(
                     id=f"action_{scene.scene_id}_{index}",
-                    time_seconds=cursor,
+                    time_seconds=action_start,
                     name="character.action",
                     payload={
                         "scene_id": scene.scene_id,
@@ -367,10 +402,12 @@ def compile_approved_timeline(draft: StoryDraft) -> AnimationTimeline:
                     },
                 )
             )
+            actor_offsets[action.actor_id] = actor_offset + action.duration_seconds
         cursor += scene.duration_seconds
 
     return AnimationTimeline(
         id=f"{draft.story_id}_timeline",
         duration_seconds=cursor,
+        clips=clips,
         events=events,
     )
