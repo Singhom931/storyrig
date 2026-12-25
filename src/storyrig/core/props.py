@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+from math import cos, radians, sin
 from typing import Annotated
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from storyrig.core.models import Vec2
-from storyrig.core.rig import CharacterRig, RigPose, evaluate_sockets, _rotate
+from storyrig.core.rig import CharacterRig, RigPose, evaluate_sockets
 
 
 class PropDefinition(BaseModel):
@@ -16,6 +17,17 @@ class PropDefinition(BaseModel):
     width: Annotated[float, Field(gt=0, le=1000)] = 24
     height: Annotated[float, Field(gt=0, le=1000)] = 24
     color: str = "#A87942"
+
+    @field_validator("color")
+    @classmethod
+    def validate_color(cls, value: str) -> str:
+        if len(value) != 7 or not value.startswith("#"):
+            raise ValueError("Color must be a six-digit hex value")
+        try:
+            int(value[1:], 16)
+        except ValueError as exc:
+            raise ValueError("Color must be a six-digit hex value") from exc
+        return value.upper()
 
 
 class GripPose(BaseModel):
@@ -41,6 +53,14 @@ class AttachedPropTransform(BaseModel):
     position: Vec2
     angle_degrees: float
     grip_pose_id: str | None = None
+
+
+def _rotate(point: Vec2, angle_degrees: float) -> Vec2:
+    angle = radians(angle_degrees)
+    return Vec2(
+        x=point.x * cos(angle) - point.y * sin(angle),
+        y=point.x * sin(angle) + point.y * cos(angle),
+    )
 
 
 def evaluate_prop_attachment(
