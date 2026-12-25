@@ -50,8 +50,8 @@
 - [x] Browser-based director project studio with search, editing, revision restore, branching, import/export, and approval
 - [x] Scene composition scratchpad with rigged starter characters, live SVG preview, draggable character placement, coordinate/layer controls, and per-segment angle offsets and draggable two-bone hand IK targets
 - [ ] TypeScript visual studio for character, scene, and timeline editing
-- [x] Visual timeline keyframe selection and drag-to-reposition editing\n- [x] Timeline track visibility toggles and draggable/editable event markers\n- [ ] Integrated character/scene editing and advanced multi-lane timeline operations (clip split/trim and transition authoring)
-- [x] Multi-clip lane editing for clip placement, speed, blend settings, and source keyframes
+- [x] Visual timeline keyframe selection and drag-to-reposition editing\n- [x] Timeline track visibility toggles and draggable/editable event markers\n- [ ] Integrated character/scene editing and advanced multi-lane timeline operations (clip splitting and transition authoring)
+- [x] Multi-clip lane editing for clip placement, speed, blend settings, source keyframes, and source-aware trimming
 - [x] Deterministic multi-frame SVG render orchestration and output metadata
 - [x] ZIP timeline export and H.264 MP4 export through FFmpeg, including bounded asynchronous render jobs, progress, cancellation, recovery, and artifact retention
 - [x] Approved-story production manifests, scene-local timeline extraction, and deterministic multi-scene MP4 assembly
