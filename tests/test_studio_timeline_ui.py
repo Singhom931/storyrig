@@ -171,3 +171,13 @@ def test_studio_supports_independent_project_scene_compositions():
     )
     assert "$('projectSceneSelect').onchange=e=>selectProjectScene(e.target.value)" in html
     assert "$('sceneReset').onclick=resetSelectedProjectScene" in html
+
+
+def test_studio_can_cancel_an_active_production_render():
+    html = studio_page().body.decode()
+    assert 'id="productionCancel"' in html
+    assert "let sceneCompositionVersion=0,savedSceneRequests={},selectedProjectSceneId=null,activeProductionJobId=null" in html
+    assert "async function cancelProductionRender()" in html
+    assert "'/cancel',{method:'POST'}" in html
+    assert "$('productionCancel').onclick=cancelProductionRender" in html
+    assert "$('productionCancel').disabled=false" in html
