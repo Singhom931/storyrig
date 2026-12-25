@@ -60,7 +60,7 @@
 - [x] Local audio-track mixing and final AAC muxing for single-scene and approved multi-scene MP4 exports
 - [x] Provider-neutral timed dialogue cue models, safe audio references, and TTS adapter contract
 - [x] Versioned dialogue-track persistence, revision restore, project API, and approval lock
-- [ ] Voice catalog and dialogue audio preview
+- [x] Local eSpeak NG voice catalog endpoint and project-scoped dialogue audio preview
 - [ ] Studio dialogue authoring and editing
 - [x] Mix saved dialogue cue audio assets into approved production MP4 exports at story-relative cue offsets
 - [x] Local eSpeak NG WAV synthesis adapter and versioned per-cue generation endpoint
