@@ -1120,8 +1120,10 @@ class DirectorDraftStore:
         actor = actor.strip()
         if not actor:
             raise DirectorStoreError("actor must not be empty.")
-        if source_version < 1 or expected_version < 1:
-            raise DirectorStoreError("Timeline versions must be positive integers.")
+        if source_version < 1 or expected_version < 0:
+            raise DirectorStoreError(
+                "Source version must be positive and expected version cannot be negative."
+            )
         now = self._now()
         with self._connection() as connection:
             project = connection.execute(
