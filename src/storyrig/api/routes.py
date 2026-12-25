@@ -2,6 +2,7 @@ import os
 import tempfile
 import uuid
 from pathlib import Path
+from typing import Annotated
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
@@ -113,12 +114,12 @@ def _asset_root() -> Path:
 
 @router.post("/assets", status_code=201, tags=["assets"])
 async def upload_asset(
-    file: UploadFile = File(...),
-    name: str = Form(...),
-    provenance: str = Form(...),
-    license: str = Form(...),
-    asset_id: str | None = Form(default=None),
-    tags: str = Form(default=""),
+    file: Annotated[UploadFile, File()],
+    name: Annotated[str, Form()],
+    provenance: Annotated[str, Form()],
+    license: Annotated[str, Form()],
+    asset_id: Annotated[str | None, Form()] = None,
+    tags: Annotated[str, Form()] = "",
 ) -> dict[str, object]:
     try:
         provenance_record = AssetProvenance.model_validate_json(provenance)
