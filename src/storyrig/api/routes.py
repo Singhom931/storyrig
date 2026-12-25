@@ -8,6 +8,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
+from starlette.background import BackgroundTask
 
 from storyrig.animation.clips import ClipSampleRequest, sample_clip
 from storyrig.animation.timeline import TimelineSampleRequest, sample_timeline
@@ -17,6 +18,7 @@ from storyrig.core.catalog import motion_catalog
 from storyrig.core.models import ScenePlan
 from storyrig.core.validation import validate_scene, validate_world
 from storyrig.core.world import WorldDefinition
+from storyrig.render.archive import export_scene_zip
 from storyrig.render.raster import rasterize_svg
 from storyrig.render.scene_svg import (
     SceneFrameRequest,
@@ -187,6 +189,52 @@ def render_animation_sequence(request: SceneRenderRequest) -> dict[str, object]:
         return render_scene_sequence(request)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+def _remove_export_file(path: str) -> None:
+    Path(path).unlink(missing_ok=True)
+
+
+@router.post("/scenes/render.zip", tags=["scenes", "render"])
+def export_scene_frames_zip(request: SceneRenderRequest) -> FileResponse:
+    """Export a bounded timeline as a ZIP of PNG frames and a JSON manifest."""
+    _validate_scene_assets(request.scene)
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            prefix="storyrig-export-", suffix=".zip", delete=False
+        ) as temporary:
+            temporary_path = Path(temporary.name)
+        exported = export_scene_zip(
+            request,
+            temporary_path,
+            cache_root=_render_cache_root(),
+            asset_root=_asset_root(),
+        )
+    except ValueError as exc:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+        raise
+    return FileResponse(
+        exported["path"],
+        media_type="application/zip",
+        filename=f"{request.scene.id}.zip",
+        background=BackgroundTask(_remove_export_file, str(exported["path"])),
+        headers={
+            "ETag": f'"{exported["sha256"]}"',
+            "Cache-Control": "private, no-store",
+            "X-StoryRig-Frame-Count": str(exported["frame_count"]),
+            "X-StoryRig-Export-Bytes": str(exported["size_bytes"]),
+        },
+    )
 
 
 @router.post("/scenes/validate", tags=["scenes"])
