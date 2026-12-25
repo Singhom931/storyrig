@@ -13,13 +13,7 @@ Last updated: 2026-12-25
 - PR #2 is open and intentionally unmerged: https://github.com/Singhom931/storyrig/pull/2
 - Character rig, animation, timeline, multi-character scene composition, SVG sequence rendering, world schemas, raster asset import, and weighted IK constraints with pole vectors are implemented on the feature branch.
 - The asset API supports multipart upload, list/search, metadata retrieval, thumbnail serving, and original-file download. Scene schemas accept asset references for characters, outfits, materials, props, and image environment shapes; scene APIs validate all referenced IDs against the registry.
-- GitHub Actions run 51725684324 passed install, Ruff lint, and pytest on commit e72a8631cc9a6a9580be8c7b2fada21ace109c40 (90 passed, 1 warning).
-- GitHub Actions run 51726176299 passed install, Ruff lint, and pytest on commit 3b48f6e71a06543329f697ca98bf861898250c1a (93 passed, 1 warning).
-- GitHub Actions run 51726962914 passed install, Ruff lint, and pytest on commit 86ca17cce93ec661a49b149e06ee73ebacb75efa (96 passed, 1 warning).
-- GitHub Actions run 51728363057 passed install, Ruff lint, and pytest on commit 10ff719fb9b5c594962bc83e07e63115b68bc716 (98 passed, 1 warning).
-- GitHub Actions run 51729284243 passed install, Ruff lint, and pytest on commit 0f44e2b5a6d51ab79a4ad202ded6918a7cca5de9 (101 passed, 1 warning).
-- GitHub Actions run 51729405305 passed install, Ruff lint, and pytest on commit 0796b2eeff74fc63e53dcfc64f04046bc209898b (101 passed, 1 warning).
-- GitHub Actions run 51730639617 passed install, Ruff lint, and pytest on commit 0562ac9b0c4392e97f90145e6f811ebe202c4940 (105 passed, 2 warnings).
+- Latest verified GitHub Actions run before this change: 51730760303 passed on PR #2 at commit ba6135c188470c6faa70deb50ecf7f46340d81c0.
 
 ## Completed on the current branch
 - Typed character, scene, and world models with cross-reference and quest-cycle validation.
@@ -34,11 +28,12 @@ Last updated: 2026-12-25
 - Environment primitives, depth-sorted parallax layers, and camera movement through scene state or timeline channels.
 - Raster image importer for PNG/JPEG/WebP/GIF with 50 MiB limit, originals, 256px WebP thumbnails, SHA-256, dimensions, tags, provenance, and license metadata.
 - Asset API: POST /api/v1/assets; GET /api/v1/assets; GET /api/v1/assets/{asset_id}; GET /api/v1/assets/{asset_id}/thumbnail; GET /api/v1/assets/{asset_id}/file.
-- Registry-backed asset references on characters, outfits, materials, props, and environment image shapes. Preview, frame, and sequence APIs reject unknown asset IDs. Material assets render as SVG image patterns clipped to torso polygons and rig-segment strokes; prop assets render as images inside socket-relative transforms. Rig segments now accept registered sprite assets rendered along evaluated bone transforms, including the torso. Segment sprite IDs are checked against the asset registry on scene API requests. Character-level assets remain metadata pending full character-sheet/atlas assignment. Rig segments and props now support validated atlas source regions and normalized pivots. Asset file and thumbnail responses use immutable caching with SHA-256 ETags.
+- Registry-backed asset references on characters, outfits, materials, props, and environment image shapes. Preview, frame, and sequence APIs reject unknown asset IDs. Material assets render as SVG image patterns clipped to torso polygons and rig-segment strokes; prop assets render as images inside socket-relative transforms. Rig segments support registered sprite assets along evaluated bone transforms. Segment sprite IDs are checked against the asset registry. Rig segments and props support validated atlas source regions and normalized pivots. Asset responses use immutable caching with SHA-256 ETags.
+- Cache-aware SVG-to-PNG rasterization with content-addressed keys, output-dimension isolation, atomic cache writes, and PNG validation.
 
 ## Next tasks
-1. Add cache-aware raster export from deterministic SVG frames.
-2. Add raster/video render export adapters after sequence output is stable.
+1. Add a bounded raster/video export API over deterministic SVG frame sequences, including registered-asset resolution and ZIP/manifest output.
+2. Add render-job persistence and progress/status events.
 3. Start the autonomous director: story brief parsing, scene decomposition, and provider-agnostic structured generation.
 
 ## Engineering rules
