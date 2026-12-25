@@ -17,7 +17,7 @@ Last updated: 2026-12-25
 - Deterministic SVG sequence rendering is available at POST /api/v1/scenes/render, with explicit timestamps, event delivery, output metadata, and a configurable frame budget.
 - Typed world schemas now cover characters, regions, locations, interiors, NPCs, quests, and interactables, with cross-reference and quest-cycle validation at POST /api/v1/worlds/validate.\n- A local raster asset importer now validates PNG/JPEG/WebP/GIF files, writes originals and 256px WebP thumbnails, and records SHA-256, dimensions, tags, provenance, and license metadata.
 - Actions run 51724155540 passed Ruff and pytest on commit d42d799b66e76967cf75e4ee6001f2752585618c.
-- Actions run 51724252038 passed install, Ruff lint, and pytest on documentation commit bb014942eab205bd20aa160f45e00778a58b9048.
+- Actions run 51724252038 passed install, Ruff lint, and pytest on documentation commit bb014942eab205bd20aa160f45e00778a58b9048.\n- Actions run 51724998757 passed install, Ruff lint, and all 87 pytest tests on asset-importer commit 7702070deb4c7ff2881519702a348a8a603a1661.
 
 ## Completed on the current branch
 - Typed character and scene models.
