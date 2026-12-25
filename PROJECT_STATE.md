@@ -174,3 +174,16 @@ Last updated: 2026-12-26
 - Single-cue and batch synthesis resolve voice/rate from request overrides, then cue overrides, then speaker defaults, and finally the neutral rate of 1.0. Existing dialogue JSON without a speakers list remains valid.
 - Studio can add/update speaker presets, displays the saved roster, pre-fills cue defaults when a speaker is selected, and retains cue-level overrides.
 - Regression coverage verifies model bounds, legacy-track compatibility, preset resolution, cue override precedence, and Studio controls.
+
+
+## Durable background dialogue synthesis
+- Added a separate SQLite-backed dialogue synthesis job store with queued/running/completed/failed states, persisted request/result payloads, per-cue progress, timestamps, and restart recovery.
+- Added project-scoped endpoints:
+  - `POST /api/v1/director/projects/{story_id}/dialogue/synthesis-jobs` returns 202 and a durable job ID.
+  - `GET /api/v1/director/projects/{story_id}/dialogue/synthesis-jobs` lists recent jobs for reconnecting after closing Studio.
+  - `GET /api/v1/director/projects/{story_id}/dialogue/synthesis-jobs/{job_id}` reports status, progress, result, and errors.
+- The worker reuses the existing version-safe batch synthesis path, so each generated cue remains its own immutable dialogue revision and partial failures do not discard successes.
+- Jobs run in a bounded two-worker executor. Queued work is resumed at application startup; jobs interrupted while running are marked failed with a recoverable message rather than silently replayed against a possibly changed dialogue version.
+- Studio now submits background jobs, polls progress, displays recent jobs, and can resume monitoring a queued/running job after reloading the project.
+- The synchronous batch endpoint remains available for direct API clients. The durable job endpoint is the preferred path for long-running Studio batches.
+- Cancellation is not yet supported for dialogue synthesis jobs; a running provider call is allowed to finish. A future enhancement can add cooperative per-cue cancellation.
