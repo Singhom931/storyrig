@@ -1,0 +1,101 @@
+import subprocess
+
+import pytest
+
+from storyrig.animation.timeline import AnimationTimeline
+from storyrig.render.scene_svg import ScenePreviewRequest, SceneRenderRequest
+from storyrig.render.video import export_scene_video
+
+
+def make_request() -> SceneRenderRequest:
+    return SceneRenderRequest(
+        scene=ScenePreviewRequest(
+            id="video_scene", title="Video scene", width=321, height=181
+        ),
+        timeline=AnimationTimeline(id="video_timeline", duration_seconds=1),
+        fps=2,
+    )
+
+
+def test_video_export_encodes_png_sequence_with_bounded_h264_settings(
+    tmp_path, monkeypatch
+):
+    captured = {}
+
+    def fake_run(command, **kwargs):
+        captured["command"] = command
+        captured["kwargs"] = kwargs
+        Path(command[-1]).write_bytes(b"fake-mp4")
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    from pathlib import Path
+
+    monkeypatch.setattr("storyrig.render.video.subprocess.run", fake_run)
+    output = tmp_path / "scene.mp4"
+    result = export_scene_video(
+        make_request(),
+        output,
+        cache_root=tmp_path / "cache",
+        asset_root=tmp_path / "assets",
+        ffmpeg_path="ffmpeg-test",
+    )
+
+    command = captured["command"]
+    assert result["frame_count"] == 3
+    assert result["fps"] == 2
+    assert result["size_bytes"] == len(b"fake-mp4")
+    assert output.read_bytes() == b"fake-mp4"
+    assert command[command.index("-framerate") + 1] == "2"
+    assert command[command.index("-c:v") + 1] == "libx264"
+    assert command[command.index("-pix_fmt") + 1] == "yuv420p"
+    assert command[command.index("-frames:v") + 1] == "3"
+    assert "pad=ceil(iw/2)*2:ceil(ih/2)*2" in command
+    assert captured["kwargs"]["timeout"] == 900
+
+
+def test_video_export_reports_missing_ffmpeg(tmp_path, monkeypatch):
+    monkeypatch.setattr("storyrig.render.video.shutil.which", lambda _: None)
+    with pytest.raises(RuntimeError, match="FFmpeg is not installed"):
+        export_scene_video(
+            make_request(),
+            tmp_path / "scene.mp4",
+            cache_root=tmp_path / "cache",
+            asset_root=tmp_path / "assets",
+        )
+
+
+def test_video_export_enforces_output_byte_budget(tmp_path, monkeypatch):
+    def fake_run(command, **kwargs):
+        from pathlib import Path
+
+        Path(command[-1]).write_bytes(b"larger-than-budget")
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr("storyrig.render.video.subprocess.run", fake_run)
+    output = tmp_path / "scene.mp4"
+    with pytest.raises(ValueError, match="exceeds"):
+        export_scene_video(
+            make_request(),
+            output,
+            cache_root=tmp_path / "cache",
+            asset_root=tmp_path / "assets",
+            ffmpeg_path="ffmpeg-test",
+            max_bytes=2,
+        )
+    assert not output.exists()
+
+
+def test_video_export_translates_ffmpeg_timeout(tmp_path, monkeypatch):
+    def fake_run(command, **kwargs):
+        raise subprocess.TimeoutExpired(command, kwargs["timeout"])
+
+    monkeypatch.setattr("storyrig.render.video.subprocess.run", fake_run)
+    with pytest.raises(RuntimeError, match="exceeded 5 seconds"):
+        export_scene_video(
+            make_request(),
+            tmp_path / "scene.mp4",
+            cache_root=tmp_path / "cache",
+            asset_root=tmp_path / "assets",
+            ffmpeg_path="ffmpeg-test",
+            timeout_seconds=5,
+        )
