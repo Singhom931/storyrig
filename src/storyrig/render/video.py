@@ -21,6 +21,7 @@ def export_scene_video(
     *,
     cache_root: str | Path,
     asset_root: str | Path,
+    audio_root: str | Path | None = None,
     ffmpeg_path: str | None = None,
     max_bytes: int = 512 * 1024 * 1024,
     max_total_pixels: int = 120_000_000,
@@ -38,6 +39,18 @@ def export_scene_video(
     executable = ffmpeg_path or shutil.which("ffmpeg")
     if not executable:
         raise RuntimeError("FFmpeg is not installed or was not found on PATH.")
+
+    audio_directory = Path(
+        audio_root or os.environ.get("STORYRIG_AUDIO_ROOT", ".storyrig/audio")
+    ).resolve()
+    audio_paths: list[Path] = []
+    for track in request.audio_tracks:
+        audio_path = (audio_directory / track.file).resolve()
+        if audio_directory not in audio_path.parents or not audio_path.is_file():
+            raise ValueError(
+                f"Audio file is missing or outside STORYRIG_AUDIO_ROOT: {track.file}"
+            )
+        audio_paths.append(audio_path)
 
     sequence = render_scene_sequence(request)
     total_pixels = request.scene.width * request.scene.height * int(sequence["frame_count"])
@@ -87,11 +100,41 @@ def export_scene_video(
                 "0",
                 "-i",
                 str(workdir / "frame_%06d.png"),
+            ]
+            for audio_path in audio_paths:
+                command.extend(["-i", str(audio_path)])
+            command.extend([
                 "-frames:v",
                 str(sequence["frame_count"]),
-                "-an",
                 "-vf",
                 "pad=ceil(iw/2)*2:ceil(ih/2)*2",
+            ])
+            if audio_paths:
+                filters = []
+                labels = []
+                for index, track in enumerate(request.audio_tracks, start=1):
+                    label = f"a{index - 1}"
+                    delay_ms = round(track.start_seconds * 1000)
+                    filters.append(
+                        f"[{index}:a]adelay={delay_ms}:all=1,"
+                        f"volume={track.volume:.4f}[{label}]"
+                    )
+                    labels.append(f"[{label}]")
+                filters.append(
+                    f"{''.join(labels)}amix=inputs={len(audio_paths)}:"
+                    "duration=longest:dropout_transition=0[aout]"
+                )
+                command.extend([
+                    "-filter_complex", ";".join(filters),
+                    "-map", "0:v:0",
+                    "-map", "[aout]",
+                    "-c:a", "aac",
+                    "-b:a", "192k",
+                    "-t", str(sequence["duration_seconds"]),
+                ])
+            else:
+                command.append("-an")
+            command.extend([
                 "-c:v",
                 "libx264",
                 "-pix_fmt",
@@ -101,7 +144,7 @@ def export_scene_video(
                 "-fs",
                 str(max_bytes),
                 str(temporary_output),
-            ]
+            ])
             started = time.monotonic()
             with tempfile.TemporaryFile(mode="w+t", encoding="utf-8") as error_log:
                 process = subprocess.Popen(
