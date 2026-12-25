@@ -190,7 +190,7 @@ def test_chatgpt_web_provider_uses_authenticated_client_and_parses_json(monkeypa
 
     monkeypatch.setitem(
         sys.modules,
-        "chatgpt_web_adapter",
+        "chatgpt_web_adapter.browserless_http",
         SimpleNamespace(BrowserlessHTTPClient=FakeClient),
     )
     provider = ChatGPTWebDirectorProvider(
@@ -227,7 +227,7 @@ def test_chatgpt_web_provider_does_not_retry_uncertain_sends(monkeypatch):
 
     monkeypatch.setitem(
         sys.modules,
-        "chatgpt_web_adapter",
+        "chatgpt_web_adapter.browserless_http",
         SimpleNamespace(BrowserlessHTTPClient=FakeClient),
     )
     provider = ChatGPTWebDirectorProvider(auth_file="auth.json")
@@ -247,7 +247,7 @@ def test_chatgpt_web_provider_factory_uses_local_auth_file(monkeypatch):
 
     monkeypatch.setitem(
         sys.modules,
-        "chatgpt_web_adapter",
+        "chatgpt_web_adapter.browserless_http",
         SimpleNamespace(BrowserlessHTTPClient=FakeClient),
     )
     monkeypatch.setenv("STORYRIG_LLM_PROVIDER", "chatgpt-web")
@@ -301,7 +301,7 @@ def test_provider_factory_reads_guided_local_chatgpt_config(tmp_path, monkeypatc
 
     monkeypatch.setitem(
         sys.modules,
-        "chatgpt_web_adapter",
+        "chatgpt_web_adapter.browserless_http",
         SimpleNamespace(BrowserlessHTTPClient=FakeClient),
     )
     provider = create_director_provider_from_env()
