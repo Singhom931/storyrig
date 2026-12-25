@@ -3,6 +3,7 @@
 """Browser-based asset library for StoryRig Creator."""
 
 from fastapi.responses import HTMLResponse
+
 HTML = r"""<!doctype html>
 <html lang="en">
 <head>
