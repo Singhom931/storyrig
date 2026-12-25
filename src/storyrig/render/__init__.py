@@ -1,1 +1,0 @@
-"""Deterministic scene rendering backends."""

@@ -1,4 +1,3 @@
-import json
 import os
 import tempfile
 import uuid
@@ -193,7 +192,10 @@ def _asset_file(asset_id: str, relative_path: str, media_type: str) -> FileRespo
 
 @router.get("/assets/{asset_id}/thumbnail", tags=["assets"])
 def read_asset_thumbnail(asset_id: str) -> FileResponse:
-    record = get_image_asset(_asset_root(), asset_id)
+    try:
+        record = get_image_asset(_asset_root(), asset_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="Asset not found.") from exc
     if record is None:
         raise HTTPException(status_code=404, detail="Asset not found.")
     return _asset_file(asset_id, record.thumbnail_path, "image/webp")
@@ -201,7 +203,10 @@ def read_asset_thumbnail(asset_id: str) -> FileResponse:
 
 @router.get("/assets/{asset_id}/file", tags=["assets"])
 def download_asset_file(asset_id: str) -> FileResponse:
-    record = get_image_asset(_asset_root(), asset_id)
+    try:
+        record = get_image_asset(_asset_root(), asset_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="Asset not found.") from exc
     if record is None:
         raise HTTPException(status_code=404, detail="Asset not found.")
     return _asset_file(asset_id, record.original_path, record.media_type)
