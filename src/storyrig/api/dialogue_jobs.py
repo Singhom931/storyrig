@@ -1,0 +1,162 @@
+from __future__ import annotations
+
+import os
+from concurrent.futures import ThreadPoolExecutor
+from threading import BoundedSemaphore
+
+from fastapi import APIRouter, HTTPException
+
+from storyrig.core.dialogue_jobs import (
+    DialogueJobConflict,
+    DialogueJobNotFound,
+    DialogueSynthesisJob,
+    DialogueSynthesisJobStore,
+)
+
+router = APIRouter(
+    prefix="/api/v1/director/projects/{story_id}/dialogue/synthesis-jobs",
+    tags=["director", "dialogue", "jobs"],
+)
+_executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="storyrig-dialogue")
+_capacity = BoundedSemaphore(2)
+
+
+def _store() -> DialogueSynthesisJobStore:
+    return DialogueSynthesisJobStore(
+        os.environ.get(
+            "STORYRIG_DIALOGUE_JOB_DB", ".storyrig/dialogue-jobs.sqlite3"
+        )
+    )
+
+
+def _serialize(job: DialogueSynthesisJob) -> dict[str, object]:
+    return {
+        "id": job.id,
+        "story_id": job.story_id,
+        "status": job.status,
+        "created_at": job.created_at,
+        "updated_at": job.updated_at,
+        "completed_units": job.completed_units,
+        "total_units": job.total_units,
+        "progress": job.progress,
+        "result": job.result,
+        "error": job.error,
+    }
+
+
+def _execute(job_id: str) -> None:
+    store = _store()
+    try:
+        job = store.claim(job_id)
+        # Import lazily so the API module can register this router without a cycle.
+        from storyrig.api.routes import (
+            DialogueBatchSynthesisRequest,
+            synthesize_director_dialogue_batch,
+        )
+
+        request = DialogueBatchSynthesisRequest.model_validate(job.request)
+
+        def report_progress(completed: int, total: int) -> None:
+            store.update_progress(
+                job_id, completed_units=completed, total_units=total
+            )
+
+        result = synthesize_director_dialogue_batch(
+            job.story_id, request, progress_callback=report_progress
+        )
+        store.complete(job_id, result)
+    except Exception as exc:
+        try:
+            current = store.get(job_id)
+            if current.status == "running":
+                detail = getattr(exc, "detail", str(exc))
+                store.fail(job_id, f"{type(exc).__name__}: {detail}")
+        except Exception:
+            pass
+
+
+def _schedule(job_id: str) -> bool:
+    if not _capacity.acquire(blocking=False):
+        return False
+
+    def run() -> None:
+        try:
+            _execute(job_id)
+        finally:
+            _capacity.release()
+
+    try:
+        _executor.submit(run)
+    except RuntimeError:
+        _capacity.release()
+        return False
+    return True
+
+
+def recover_and_schedule_dialogue_jobs() -> None:
+    """Fail interrupted in-flight work and resume durable queued jobs on startup."""
+    store = _store()
+    store.recover_interrupted()
+    for job in store.list_queued(limit=100):
+        if not _schedule(job.id):
+            break
+
+
+@router.post("", status_code=202)
+def submit_dialogue_synthesis_job(story_id: str, request: dict) -> dict[str, object]:
+    from storyrig.api.routes import (
+        DialogueBatchSynthesisRequest,
+        _dialogue_store,
+        _director_store,
+    )
+    from storyrig.core.director_store import DirectorDraftNotFound
+    from storyrig.core.dialogue import DialogueTrack
+
+    try:
+        validated = DialogueBatchSynthesisRequest.model_validate(request)
+        project = _director_store().get(story_id)
+        if project.status != "pending_approval":
+            raise HTTPException(
+                status_code=409, detail="Approved projects cannot synthesize dialogue."
+            )
+        current = _dialogue_store().get(story_id)
+        if current["version"] != validated.expected_version:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Stale dialogue version; current version is {current['version']}.",
+            )
+        if current["track"] is None:
+            raise HTTPException(
+                status_code=409, detail="Save a dialogue track before batch synthesis."
+            )
+        track = DialogueTrack.model_validate(current["track"])
+        if validated.cue_ids is not None:
+            if len(set(validated.cue_ids)) != len(validated.cue_ids):
+                raise HTTPException(status_code=422, detail="cue_ids must not contain duplicates.")
+            missing = sorted(set(validated.cue_ids) - {cue.id for cue in track.cues})
+            if missing:
+                raise HTTPException(status_code=404, detail={"missing_cue_ids": missing})
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    job = _store().create(story_id, validated.model_dump(mode="json"))
+    if not _schedule(job.id):
+        _store().delete_queued(job.id)
+        raise HTTPException(
+            status_code=503,
+            detail="Dialogue synthesis worker capacity is full. Retry shortly.",
+        )
+    return _serialize(job)
+
+
+@router.get("/{job_id}")
+def read_dialogue_synthesis_job(story_id: str, job_id: str) -> dict[str, object]:
+    try:
+        job = _store().get(job_id)
+    except DialogueJobNotFound as exc:
+        raise HTTPException(status_code=404, detail="Dialogue synthesis job not found.") from exc
+    if job.story_id != story_id:
+        raise HTTPException(status_code=404, detail="Dialogue synthesis job not found.")
+    return _serialize(job)
