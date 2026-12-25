@@ -20,7 +20,7 @@
 - [x] Animation sampling API
 - [x] Prop definitions and reusable grip-pose metadata
 - [x] Socket-relative prop attachment transforms
-- [ ] Render prop geometry and grip-driven finger articulation
+- [x] SVG prop geometry and grip-driven finger preview strokes
 - [ ] Outfit layers and palette/material definitions
 - [ ] IK constraints for elbows and knees
 - [ ] Timeline events and clip transitions
