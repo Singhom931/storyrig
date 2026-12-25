@@ -122,12 +122,23 @@ def export_production_video(
                 raise_if_cancelled(cancel_check)
                 segment = workdir / f"scene_{index:04d}.mp4"
 
-                def report_segment(completed: int, total: int) -> None:
+                def report_segment(
+                    completed: int,
+                    total: int,
+                    base: int = completed_before,
+                    limit: int = units,
+                    denominator: int = total_units,
+                ) -> None:
                     if progress_callback is not None:
                         progress_callback(
-                            completed_before + min(completed, units), total_units
+                            base + min(completed, limit), denominator
                         )
 
+                remaining_timeout = timeout_seconds - (time.monotonic() - started)
+                if remaining_timeout <= 0:
+                    raise RuntimeError(
+                        f"Production video export exceeded {timeout_seconds} seconds."
+                    )
                 export_scene_video(
                     request,
                     segment,
@@ -136,7 +147,7 @@ def export_production_video(
                     ffmpeg_path=str(executable),
                     max_bytes=max_bytes,
                     max_total_pixels=max_total_pixels,
-                    timeout_seconds=timeout_seconds,
+                    timeout_seconds=max(1, int(remaining_timeout)),
                     progress_callback=report_segment,
                     cancel_check=cancel_check,
                 )
@@ -209,7 +220,11 @@ def export_production_video(
     finally:
         temporary_output.unlink(missing_ok=True)
 
-    digest = hashlib.sha256(destination.read_bytes()).hexdigest()
+    digest_builder = hashlib.sha256()
+    with destination.open("rb") as video_file:
+        for chunk in iter(lambda: video_file.read(1024 * 1024), b""):
+            digest_builder.update(chunk)
+    digest = digest_builder.hexdigest()
     return {
         "path": destination,
         "sha256": digest,
