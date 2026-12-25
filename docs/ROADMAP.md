@@ -43,7 +43,7 @@
 
 ## M4 — Studio and production
 - [x] Browser-based director project studio with search, editing, revision restore, branching, import/export, and approval
-- [x] Scene composition scratchpad with rigged starter characters and live SVG preview
+- [x] Scene composition scratchpad with rigged starter characters, live SVG preview, draggable character placement, and coordinate/layer controls
 - [ ] TypeScript visual studio for character, scene, and timeline editing
 - [ ] Scene timeline and character editor
 - [x] Deterministic multi-frame SVG render orchestration and output metadata
