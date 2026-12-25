@@ -19,6 +19,7 @@ Requires Python 3.11+.
     uvicorn storyrig.api.app:app --reload --port 4310
 
 API docs: http://localhost:4310/docs
+Director workspace: http://localhost:4310/studio
 Run tests with: pytest
 
 ## Scene rendering API
@@ -52,7 +53,7 @@ Characters, outfits, materials, and props accept optional `asset_id` references.
 
 Uploads are capped at 50 MiB, validated by Pillow rather than trusting the supplied MIME type, and stored under `STORYRIG_ASSET_ROOT` (default `.storyrig/assets`). The API streams uploads to a temporary file before invoking the existing importer.
 
-Python owns planning, world state, validation, assets, and rendering jobs. The planned TypeScript studio will consume versioned JSON APIs. AI output is treated as untrusted structured data and is never executed as code.
+Python owns planning, world state, validation, assets, and rendering jobs. The browser-based director studio at `/studio` consumes the same versioned JSON APIs and supports project search, editing, revision restore, branching, import/export, and approval. The studio is intentionally a lightweight first UI milestone; a richer TypeScript scene/timeline editor remains planned. AI output is treated as untrusted structured data and is never executed as code.
 
 See docs/ARCHITECTURE.md and docs/ROADMAP.md.
 
