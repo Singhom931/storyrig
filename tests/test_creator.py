@@ -30,4 +30,5 @@ def test_asset_library_workspace_is_served():
     assert "StoryRig Asset Library" in response.text
     assert "/api/v1/assets" in response.text
     assert "Import asset" in response.text
+    assert "Copy asset ID" in response.text
     assert 'href="/create"' in response.text
