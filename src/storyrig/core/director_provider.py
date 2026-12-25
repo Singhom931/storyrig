@@ -161,7 +161,7 @@ class ChatGPTWebDirectorProvider:
         if reasoning_effort not in {"low", "medium", "high"}:
             raise ValueError("ChatGPT reasoning effort must be low, medium, or high.")
         try:
-            from chatgpt_web_adapter import BrowserlessHTTPClient
+            from chatgpt_web_adapter.browserless_http import BrowserlessHTTPClient
         except ImportError as exc:
             raise RuntimeError(
                 'ChatGPT web support is optional. Install with '
