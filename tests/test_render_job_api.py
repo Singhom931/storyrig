@@ -1,16 +1,15 @@
 import asyncio
 import time
-
-import pytest
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 from storyrig.animation.timeline import AnimationTimeline
-from storyrig.api.app import app
 from storyrig.api import render_jobs
+from storyrig.api.app import app
 from storyrig.api.render_jobs import _execute_render_job
-from storyrig.core.render_jobs import RenderJobStore
+from storyrig.core.render_jobs import RenderJobNotFound, RenderJobStore
 from storyrig.render.scene_svg import ScenePreviewRequest, SceneRenderRequest
 
 
@@ -218,7 +217,7 @@ def test_cleanup_preserves_active_download_then_removes_expired_artifact(
     assert "expired-download" not in render_jobs._active_downloads
     assert render_jobs._cleanup_expired_artifacts() == 1
     assert not artifact.exists()
-    with pytest.raises(Exception):
+    with pytest.raises(RenderJobNotFound):
         store.get("expired-download")
 
 
