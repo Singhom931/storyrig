@@ -237,6 +237,20 @@ class AnimationTimeline(BaseModel):
                 raise ValueError("Transition must fit inside both clips' overlap")
             if transition.end_seconds > self.duration_seconds:
                 raise ValueError("Transition exceeds timeline duration")
+        for index, transition in enumerate(self.transitions):
+            transition_clips = {transition.from_clip_id, transition.to_clip_id}
+            for other in self.transitions[index + 1 :]:
+                if not transition_clips.intersection(
+                    {other.from_clip_id, other.to_clip_id}
+                ):
+                    continue
+                overlaps = max(transition.start_seconds, other.start_seconds) < min(
+                    transition.end_seconds, other.end_seconds
+                )
+                if overlaps:
+                    raise ValueError(
+                        "Transitions sharing a clip cannot overlap in time"
+                    )
         if any(event.time_seconds > self.duration_seconds for event in self.events):
             raise ValueError("Timeline event exceeds timeline duration")
         return self
