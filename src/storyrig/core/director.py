@@ -160,3 +160,20 @@ class DirectorDraftApprovalRequest(BaseModel):
     draft: StoryDraft
     approved_by: str = Field(min_length=1, max_length=120)
     confirmation: bool
+
+
+class DirectorDraftUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    brief: StoryBrief
+    draft: StoryDraft
+    expected_version: int = Field(ge=1)
+    updated_by: str = Field(min_length=1, max_length=120)
+
+
+class DirectorStoredApprovalRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expected_version: int = Field(ge=1)
+    approved_by: str = Field(min_length=1, max_length=120)
+    confirmation: bool
