@@ -7,7 +7,9 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from storyrig.animation.clips import (
     AnimationLayer,
     BlendMode,
+    AnimationTrack,
     MotionClip,
+    MotionKeyframe,
     blend_samples,
     evaluate_layers,
     sample_clip,
@@ -27,6 +29,100 @@ class TimelineClip(BaseModel):
     @property
     def end_seconds(self) -> float:
         return self.start_seconds + self.clip.duration_seconds / self.speed
+
+
+def _replace_timeline_clip(
+    timeline: AnimationTimeline, clip_id: str, replacement: TimelineClip
+) -> AnimationTimeline:
+    clips = [
+        replacement if item.id == clip_id else item for item in timeline.clips
+    ]
+    if len(clips) == len(timeline.clips):
+        raise ValueError(f"Unknown timeline clip: {clip_id}")
+    return AnimationTimeline.model_validate(
+        {**timeline.model_dump(), "clips": [item.model_dump() for item in clips]}
+    )
+
+
+def move_timeline_clip(
+    timeline: AnimationTimeline, clip_id: str, start_seconds: float
+) -> AnimationTimeline:
+    """Move a clip instance while preserving its source animation and settings."""
+    if start_seconds < 0:
+        raise ValueError("Clip start cannot be negative")
+    placement = next((item for item in timeline.clips if item.id == clip_id), None)
+    if placement is None:
+        raise ValueError(f"Unknown timeline clip: {clip_id}")
+    return _replace_timeline_clip(
+        timeline, clip_id, placement.model_copy(update={"start_seconds": start_seconds})
+    )
+
+
+def retime_timeline_clip(
+    timeline: AnimationTimeline, clip_id: str, speed: float
+) -> AnimationTimeline:
+    """Change playback speed without modifying source keyframes."""
+    if not 0 < speed <= 8:
+        raise ValueError("Clip speed must be greater than zero and at most eight")
+    placement = next((item for item in timeline.clips if item.id == clip_id), None)
+    if placement is None:
+        raise ValueError(f"Unknown timeline clip: {clip_id}")
+    return _replace_timeline_clip(
+        timeline, clip_id, placement.model_copy(update={"speed": speed})
+    )
+
+
+def trim_timeline_clip(
+    timeline: AnimationTimeline,
+    clip_id: str,
+    *,
+    trim_start_seconds: float = 0,
+    trim_end_seconds: float = 0,
+) -> AnimationTimeline:
+    """Trim source-time from either edge, preserving interpolated boundary poses."""
+    placement = next((item for item in timeline.clips if item.id == clip_id), None)
+    if placement is None:
+        raise ValueError(f"Unknown timeline clip: {clip_id}")
+    source = placement.clip
+    if trim_start_seconds < 0 or trim_end_seconds < 0:
+        raise ValueError("Trim amounts cannot be negative")
+    window_end = source.duration_seconds - trim_end_seconds
+    if trim_start_seconds >= window_end:
+        raise ValueError("Trim must leave a positive clip duration")
+    window_duration = window_end - trim_start_seconds
+    tracks: list[AnimationTrack] = []
+    for track in source.tracks:
+        times = {
+            trim_start_seconds,
+            window_end,
+            *(
+                frame.time_seconds
+                for frame in track.keyframes
+                if trim_start_seconds < frame.time_seconds < window_end
+            ),
+        }
+        frames = [
+            MotionKeyframe(
+                time_seconds=round(time - trim_start_seconds, 9),
+                value=sample_clip(source, time)[track.channel],
+            )
+            for time in sorted(times)
+        ]
+        tracks.append(AnimationTrack(channel=track.channel, keyframes=frames))
+    trimmed = MotionClip(
+        id=source.id,
+        duration_seconds=window_duration,
+        tracks=tracks,
+        loop=source.loop,
+    )
+    replacement = placement.model_copy(
+        update={
+            "clip": trimmed,
+            "start_seconds": placement.start_seconds
+            + trim_start_seconds / placement.speed,
+        }
+    )
+    return _replace_timeline_clip(timeline, clip_id, replacement)
 
 
 class TimelineTransition(BaseModel):
