@@ -12,7 +12,7 @@ from storyrig.api.render_jobs import _execute_render_job
 from storyrig.core.director import DirectorSceneDraft, StoryBrief, StoryDraft
 from storyrig.core.director_store import DirectorDraftStore
 from storyrig.core.render_jobs import RenderJobNotFound, RenderJobStore
-from storyrig.render.scene_svg import ScenePreviewRequest, SceneRenderRequest
+from storyrig.render.scene_svg import AudioTrack, ScenePreviewRequest, SceneRenderRequest
 
 
 def make_request() -> SceneRenderRequest:
@@ -540,3 +540,34 @@ def test_production_render_job_rejects_missing_audio_before_queueing(
 
     assert response.status_code == 422
     assert "Audio file is missing or outside STORYRIG_AUDIO_ROOT" in response.text
+
+
+def test_single_scene_render_job_rejects_missing_audio_before_queueing(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(tmp_path / "jobs.sqlite3"))
+    monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(tmp_path / "audio"))
+    request = make_request().model_copy(
+        update={"audio_tracks": [AudioTrack(file="missing-score.wav")]}
+    )
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/render-jobs",
+            json={"kind": "mp4", "request": request.model_dump(mode="json")},
+        )
+
+    assert response.status_code == 422
+    assert "Audio file is missing or outside STORYRIG_AUDIO_ROOT" in response.text
+
+
+def test_zip_render_job_rejects_audio_tracks():
+    from pydantic import ValidationError
+
+    from storyrig.api.render_jobs import RenderJobSubmission
+
+    request = make_request().model_copy(
+        update={"audio_tracks": [AudioTrack(file="score.wav")]}
+    )
+    with pytest.raises(ValidationError, match="only supported for MP4"):
+        RenderJobSubmission(kind="zip", request=request)
