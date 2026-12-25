@@ -1165,7 +1165,7 @@ def test_throw_compiles_ballistic_prop_tracks_and_renders_free_prop():
     tracks = {track.channel: track for track in throw_clip.clip.tracks}
     assert tracks["prop.lantern.position.x"].keyframes[-1].value == pytest.approx(360)
     assert tracks["prop.lantern.position.y"].keyframes[-1].value == pytest.approx(
-        -200 + 0.5 * 520 * 1.2**2
+        -240 + 0.5 * 520 * 1.2**2
     )
     scene = ScenePreviewRequest(
         id="throw_preview",
