@@ -146,3 +146,14 @@ Last updated: 2026-12-26
 - Added \`GET /api/v1/director/projects/{story_id}/dialogue/cues/{cue_id}/audio\` to stream only audio attached to a cue in that project. It checks project, track, cue, and audio existence; resolves paths beneath \`STORYRIG_AUDIO_ROOT\` (including symlink escape protection); selects a media type from the validated extension; and disables caching.
 - Added tests for voice parsing, CLI errors, API catalog response, cue audio streaming, and missing audio.
 - Remaining: Studio dialogue authoring/editing, asynchronous batch synthesis, additional TTS providers, and audio ducking/side-chain controls.
+
+
+
+## Studio dialogue editor
+- Added a browser Studio dialogue panel connected to the versioned project dialogue API.
+- Users can create, edit, and delete timed dialogue cues with stable cue/speaker IDs, text, start/end timing, and voice IDs; duration and cue windows are validated client-side before persistence.
+- The editor loads the local voice catalog into a voice-ID datalist while allowing manual voice IDs when the catalog is unavailable.
+- Per-cue synthesis saves the current dialogue track first, uses the returned optimistic version, then stores generated WAV as a new immutable revision. Generated audio can be auditioned directly in Studio using the project/cue preview endpoint.
+- Dialogue revision history is visible in Studio and can be restored as a new version. Approved projects keep editing/synthesis controls disabled.
+- Added UI regression tests for cue controls, voice catalog, synthesis, preview, and revision restore.
+- Remaining: asynchronous batch synthesis, per-scene audio editing, additional TTS providers, and audio ducking/side-chain controls.
