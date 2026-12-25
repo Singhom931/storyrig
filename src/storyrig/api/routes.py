@@ -127,6 +127,8 @@ def _dialogue_store() -> DialogueTrackStore:
     database_path = os.environ.get(
         "STORYRIG_DIRECTOR_DB", ".storyrig/director.sqlite3"
     )
+    # Ensure the parent project tables exist before dialogue-store foreign keys are used.
+    _director_store()
     return DialogueTrackStore(database_path)
 
 
