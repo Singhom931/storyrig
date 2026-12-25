@@ -190,3 +190,95 @@ def test_rig_svg_renders_torso_sprite_instead_of_geometric_polygon():
         "/api/v1/assets/torso_sprite/file"
     )
     assert root.find(f".//{SVG}polygon") is None
+
+
+def test_rig_sprite_uses_atlas_crop_and_normalized_pivot():
+    rig = build_default_rig("hero")
+    rig = rig.model_copy(
+        update={
+            "segments": [
+                segment.model_copy(
+                    update={
+                        "asset_id": "hero_atlas",
+                        "sprite": {
+                            "region": {
+                                "source_width": 512,
+                                "source_height": 256,
+                                "x": 128,
+                                "y": 32,
+                                "width": 64,
+                                "height": 96,
+                            },
+                            "pivot_x": 0.25,
+                            "pivot_y": 0.75,
+                        },
+                    },
+                ) if segment.id == "upper_arm_l" else segment
+                for segment in rig.segments
+            ]
+        }
+    )
+    root = ET.fromstring(
+        render_rig_svg(CharacterDefinition(id="hero", name="Hero"), rig)
+    )
+    crop = root.find(f".//{SVG}g[@data-rig-segment='upper_arm_l']/{SVG}svg")
+    assert crop is not None
+    assert crop.attrib["viewBox"] == "128 32 64 96"
+    assert crop.attrib["x"] == "-7.500"
+    assert crop.attrib["y"] == "-22.500"
+    source_image = crop.find(f"{SVG}image")
+    assert source_image.attrib["width"] == "512"
+    assert source_image.attrib["height"] == "256"
+
+
+def test_sprite_region_rejects_crop_outside_source_image():
+    from pydantic import ValidationError
+    from storyrig.core.sprites import SpriteRegion
+
+    with pytest.raises(ValidationError, match="exceeds source image width"):
+        SpriteRegion(
+            source_width=64,
+            source_height=64,
+            x=48,
+            y=0,
+            width=32,
+            height=32,
+        )
+
+
+def test_prop_sprite_supports_atlas_crop_and_custom_pivot():
+    root = ET.fromstring(
+        render_rig_svg(
+            CharacterDefinition(id="hero", name="Hero"),
+            build_default_rig("hero"),
+            prop_attachments=[PropAttachment(prop_id="badge", socket_id="right_hand")],
+            prop_definitions={
+                "badge": PropDefinition(
+                    id="badge",
+                    name="Badge",
+                    width=20,
+                    height=30,
+                    asset_id="props_atlas",
+                    sprite={
+                        "region": {
+                            "source_width": 256,
+                            "source_height": 128,
+                            "x": 16,
+                            "y": 24,
+                            "width": 40,
+                            "height": 60,
+                        },
+                        "pivot_x": 0.25,
+                        "pivot_y": 0.5,
+                    },
+                )
+            },
+        )
+    )
+    crop = root.find(f".//{SVG}g[@data-prop-id='badge']/{SVG}svg")
+    assert crop is not None
+    assert crop.attrib["viewBox"] == "16 24 40 60"
+    assert crop.attrib["width"] == "20.000"
+    assert crop.attrib["height"] == "30.000"
+    assert crop.attrib["x"] == "-5.000"
+    assert crop.attrib["y"] == "-15.000"

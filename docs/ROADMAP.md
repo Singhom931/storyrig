@@ -30,6 +30,8 @@
 - [x] Registry-backed asset references for characters, outfits, materials, props, and image environment shapes
 - [x] SVG material textures clipped to rig geometry and socket-transformed prop image sprites
 - [x] Rig-segment sprite mapping that follows evaluated bone transforms
+- [x] Atlas source-region crops and normalized sprite pivots for rig segments and props
+- [x] Immutable asset response caching with SHA-256 ETags
 
 ## M3 — Autonomous director
 - [ ] Story brief parser and scene decomposition
