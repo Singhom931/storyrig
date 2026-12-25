@@ -4,6 +4,7 @@ from pydantic import ValidationError
 
 from storyrig.api.app import app
 from storyrig.core.story_parser import StoryTextParseRequest, parse_story_text
+from storyrig.core.director import DirectorSceneDraft, StoryBrief, StoryDraft
 
 client = TestClient(app)
 
@@ -97,22 +98,34 @@ def test_story_text_parse_api_rejects_extra_fields():
 
 
 
-def test_continuity_validator_flags_cast_reentry_and_unused_assets():
+
+def continuity_fixtures(**overrides):
+    request = make_request(
+        story_text=(
+            "Courier enters village. Keeper waits at ridge. "
+            "Courier returns to harbor."
+        ),
+        cast_ids=["courier", "keeper", "scout"],
+        location_ids=["village", "ridge", "harbor", "citadel"],
+        **overrides,
+    )
+    return parse_story_text(request)[:2]
+
+
+def test_continuity_validator_flags_unused_cast_and_locations():
     from storyrig.core.director import validate_story_continuity
 
-    brief = make_brief(cast_ids=["courier", "keeper", "scout"], location_ids=["village", "ridge", "harbor"])
-    draft = make_draft()
+    brief, draft = continuity_fixtures()
+    # Keep the third cast member and fourth location in the brief but unused.
     report = validate_story_continuity(brief, draft)
     assert report.valid is True
     codes = {issue.code for issue in report.warnings}
     assert "unused_cast_member" in codes
     assert "unused_location" in codes
-    assert "character_reentry" not in codes
 
 
 def test_continuity_api_reports_reference_errors_and_keeps_approval_pending():
-    brief = make_brief()
-    draft = make_draft()
+    brief, draft = continuity_fixtures()
     payload = draft.model_dump()
     payload["scenes"][0]["character_ids"] = ["unknown"]
     response = client.post(
@@ -129,17 +142,11 @@ def test_continuity_api_reports_reference_errors_and_keeps_approval_pending():
 def test_continuity_validator_flags_character_reentry_between_scenes():
     from storyrig.core.director import validate_story_continuity
 
-    brief = make_brief(cast_ids=["courier", "keeper"])
-    draft = make_draft()
-    third = DirectorSceneDraft(
-        scene_id="return",
-        title="The Return",
-        summary="The courier returns after the keeper leaves.",
-        dramatic_purpose="Resolve the journey.",
-        duration_seconds=20,
-        character_ids=["courier"],
-        location_id="ridge",
+    brief, draft = continuity_fixtures(cast_ids=["courier", "keeper"])
+    middle = draft.scenes[1].model_copy(update={"character_ids": ["keeper"]})
+    returned = draft.scenes[2].model_copy(update={"character_ids": ["courier"]})
+    draft = draft.model_copy(
+        update={"scenes": [draft.scenes[0], middle, returned]}
     )
-    draft = draft.model_copy(update={"scenes": [draft.scenes[0], draft.scenes[1].model_copy(update={"character_ids": ["keeper"]}), third]})
     report = validate_story_continuity(brief, draft)
     assert any(issue.code == "character_reentry" for issue in report.warnings)

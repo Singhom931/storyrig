@@ -130,7 +130,7 @@ def validate_story_continuity(
                 )
             )
         elif len(indexes) > 1 and any(
-            right - left > 1 for left, right in zip(indexes, indexes[1:])
+            right - left > 1 for left, right in zip(indexes, indexes[1:], strict=False)
         ):
             issues.append(
                 ContinuityIssue(
