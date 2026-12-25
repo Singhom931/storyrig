@@ -87,10 +87,11 @@ Last updated: 2026-12-26
 - The timeline backend can split a non-looping clip at source time into two independently placed clips, preserving interpolated boundary poses, playback speed, blend settings, and global timing. Splits are rejected when a transition references the clip; transitions must be removed and rebuilt against the new clip IDs. Studio exposes this operation and visual crossfade create/update/remove controls.
 
 ## Latest repository verification (2026-12-26)
-- PR #2 is merged. PR #5 remains open and intentionally unmerged.
-- Push CI run #643 (`51831711225`) passed Ruff and pytest on the multi-clip source-trimming implementation: 304 passed, 1 skipped.
-- PR validation run #644 (`51831721022`) was still running at the time of this update. Verify the exact PR head before merging.
-- Studio multi-clip lane editing now supports placement, speed, blend settings, source keyframes, and source-aware trimming; clip splitting and transition authoring remain outstanding.
+- PR #2 is merged. PR #3, #4, and #5 remain open; PR #5 is intentionally unmerged pending review.
+- PR #5 head `5c4f60d6844e2f01171c2b424a96d5c5c50beb7c` passed both push CI run #661 (`51832367799`) and pull-request CI run #662 (`51832369738`). Both runs completed Ruff and pytest successfully: 307 passed, 1 skipped.
+- Studio multi-clip editing now supports placement, speed, blend settings, source keyframes, source-aware trimming, source-time splitting, and visual crossfade create/update/remove. These operations participate in local undo/redo.
+- Studio also supports independently persisted project-scene compositions and approval-gated production MP4 jobs with progress, cancellation, and download.
+- CI still emits 73 Pydantic serializer warnings across director approval-state, sprite mapping, and timeline blend serialization tests; these are known cleanup candidates, not test failures.
 
 ## Next tasks
 1. Replace or complement the shared approval key with per-user identity and role-based authorization if StoryRig becomes a multi-user service.
