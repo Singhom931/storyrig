@@ -60,7 +60,9 @@ def render_rig_svg(
     segments = evaluate_rig(rig, active_pose)
     sockets = {socket.id: socket for socket in evaluate_sockets(rig, active_pose)}
     by_id = {segment.id: segment for segment in segments}
+    rig_segments_by_id = {segment.id: segment for segment in rig.segments}
     torso = by_id["torso"]
+    torso_sprite_asset_id = rig_segments_by_id["torso"].asset_id
     angle = radians(torso.angle_degrees)
     half_width = definition.torso_width / 2
     perpendicular = Vec2(x=-sin(angle) * half_width, y=cos(angle) * half_width)
@@ -105,15 +107,15 @@ def render_rig_svg(
     )
     if torso_asset_id:
         torso_fill = f"url(#asset-{torso_asset_id})"
-    if torso.asset_id:
+    if torso_sprite_asset_id:
         torso_x, torso_y = point(torso.start.x, torso.start.y)
         elements = [
-            f'<g data-rig-segment="torso" data-asset-id="{escape(torso.asset_id, quote=True)}" '
+            f'<g data-rig-segment="torso" data-asset-id="{escape(torso_sprite_asset_id, quote=True)}" '
             f'transform="translate({torso_x:.3f} {torso_y:.3f}) '
             f'rotate({torso.angle_degrees:.3f})">'
             f'<image x="0" y="{-torso.thickness / 2:.3f}" '
             f'width="{torso.length:.3f}" height="{torso.thickness:.3f}" '
-            f'href="/api/v1/assets/{escape(torso.asset_id, quote=True)}/file" '
+            f'href="/api/v1/assets/{escape(torso_sprite_asset_id, quote=True)}/file" '
             'preserveAspectRatio="none"/>'
             '</g>'
         ]
@@ -128,6 +130,7 @@ def render_rig_svg(
     for segment in segments:
         if segment.id == "torso":
             continue
+        segment_definition = rig_segments_by_id[segment.id]
         start_x, start_y = point(segment.start.x, segment.start.y)
         end_x, end_y = point(segment.end.x, segment.end.y)
         material = segment_materials.get(segment.id)
@@ -135,20 +138,20 @@ def render_rig_svg(
         if material and material.asset_id:
             stroke = f"url(#asset-{material.asset_id})"
         thickness = segment.thickness * material.thickness_scale if material else segment.thickness
-        if segment.asset_id:
+        if segment_definition.asset_id:
             sprite_length = hypot(
                 segment.end.x - segment.start.x,
                 segment.end.y - segment.start.y,
             )
             elements.append(
                 f'<g data-rig-segment="{escape(segment.id, quote=True)}" '
-                f'data-asset-id="{escape(segment.asset_id, quote=True)}" '
+                f'data-asset-id="{escape(segment_definition.asset_id, quote=True)}" '
                 f'transform="translate({start_x:.3f} {start_y:.3f}) '
                 f'rotate({segment.angle_degrees:.3f})">'
                 f'<image x="0" y="{-segment.thickness / 2:.3f}" '
                 f'width="{sprite_length:.3f}" '
                 f'height="{segment.thickness:.3f}" '
-                f'href="/api/v1/assets/{escape(segment.asset_id, quote=True)}/file" '
+                f'href="/api/v1/assets/{escape(segment_definition.asset_id, quote=True)}/file" '
                 'preserveAspectRatio="xMidYMid meet"/>'
                 '</g>'
             )
