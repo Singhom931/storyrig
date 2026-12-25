@@ -208,12 +208,18 @@ def test_cleanup_preserves_active_download_then_removes_expired_artifact(
             ("2020-01-01T00:00:00+00:00", "expired-download"),
         )
 
-    response = render_jobs.download_render_job("expired-download")
+    first_download = render_jobs.download_render_job("expired-download")
+    second_download = render_jobs.download_render_job("expired-download")
+    assert render_jobs._active_downloads["expired-download"] == 2
+    assert render_jobs._cleanup_expired_artifacts() == 0
+    assert artifact.exists()
+
+    asyncio.run(first_download.background())
     assert render_jobs._active_downloads["expired-download"] == 1
     assert render_jobs._cleanup_expired_artifacts() == 0
     assert artifact.exists()
 
-    asyncio.run(response.background())
+    asyncio.run(second_download.background())
     assert "expired-download" not in render_jobs._active_downloads
     assert render_jobs._cleanup_expired_artifacts() == 1
     assert not artifact.exists()
