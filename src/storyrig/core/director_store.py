@@ -804,13 +804,17 @@ class DirectorDraftStore:
                 or isinstance(timeline_version, bool)
                 or timeline_version < 0
             ):
-                raise DirectorStoreError("Exported timeline version must be a non-negative integer.")
+                raise DirectorStoreError(
+                    "Exported timeline version must be a non-negative integer."
+                )
             if raw_timeline is None:
                 if timeline_version != 0:
                     raise DirectorStoreError("An empty exported timeline must have version zero.")
             else:
                 if timeline_version < 1:
-                    raise DirectorStoreError("A saved exported timeline must have a positive version.")
+                    raise DirectorStoreError(
+                        "A saved exported timeline must have a positive version."
+                    )
                 try:
                     validated_timeline = AnimationTimeline.model_validate(raw_timeline)
                 except (TypeError, ValueError) as exc:
