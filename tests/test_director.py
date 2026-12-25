@@ -1012,10 +1012,15 @@ def test_character_facing_is_preserved_until_a_later_target_reverses_it():
             "actions": [
                 SceneAction(
                     actor_id="courier",
+                    motion="idle",
+                    duration_seconds=1,
+                ),
+                SceneAction(
+                    actor_id="courier",
                     motion="walk",
                     duration_seconds=2,
                     target=Vec2(x=300, y=0),
-                )
+                ),
             ]
         }
     )
@@ -1025,7 +1030,7 @@ def test_character_facing_is_preserved_until_a_later_target_reverses_it():
         confirmation=True,
     )
     timeline = compile_approved_timeline(approved)
-    before_reverse = sample_timeline(timeline, 71)["channels"]
-    after_reverse = sample_timeline(timeline, 74)["channels"]
+    before_reverse = sample_timeline(timeline, 70.5)["channels"]
+    after_reverse = sample_timeline(timeline, 71)["channels"]
     assert before_reverse["actor.courier.facing"] == pytest.approx(-1)
     assert after_reverse["actor.courier.facing"] == pytest.approx(1)
