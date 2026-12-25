@@ -20,6 +20,7 @@ from storyrig.core.director import (
     DirectorDraftApprovalRequest,
     DirectorDraftBranchRequest,
     DirectorDraftRestoreRequest,
+    DirectorProjectImportRequest,
     DirectorDraftUpdateRequest,
     DirectorDraftValidationRequest,
     DirectorStoredApprovalRequest,
@@ -380,6 +381,46 @@ def list_director_projects(limit: int = 50) -> dict[str, object]:
     return {"projects": [_director_record_payload(record) for record in records]}
 
 
+@router.post("/director/projects/import", tags=["director"], status_code=201)
+def import_director_project(request: DirectorProjectImportRequest) -> dict[str, object]:
+    try:
+        project = request.package.get("project", {})
+        revisions = request.package.get("revisions", [])
+        if isinstance(project, dict):
+            brief = StoryBrief.model_validate(project.get("brief"))
+            draft = StoryDraft.model_validate(project.get("draft")).model_copy(
+                update={"approval_status": DraftApprovalStatus.PENDING_APPROVAL}
+            )
+            errors = validate_story_draft(brief, draft)
+            if errors:
+                raise DirectorStoreError("Invalid project draft: " + " ".join(errors))
+        if isinstance(revisions, list):
+            for revision in revisions:
+                if not isinstance(revision, dict):
+                    continue
+                brief = StoryBrief.model_validate(revision.get("brief"))
+                draft = StoryDraft.model_validate(revision.get("draft")).model_copy(
+                    update={"approval_status": DraftApprovalStatus.PENDING_APPROVAL}
+                )
+                errors = validate_story_draft(brief, draft)
+                if errors:
+                    raise DirectorStoreError(
+                        f"Invalid revision {revision.get('version')}: " + " ".join(errors)
+                    )
+        record = _director_store().import_package(
+            request.package,
+            actor=request.imported_by,
+            new_story_id=request.new_story_id,
+        )
+    except DirectorDraftConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except DirectorStoreError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=f"Invalid project export: {exc}") from exc
+    return {"project": _director_record_payload(record)}
+
+
 @router.get("/director/projects/{story_id}", tags=["director"])
 def get_director_project(story_id: str) -> dict[str, object]:
     try:
@@ -463,6 +504,16 @@ def approve_persisted_director_project(
         "project": _director_record_payload(approved),
         "scenes": [scene.model_dump(mode="json") for scene in scenes],
     }
+
+
+@router.get("/director/projects/{story_id}/export", tags=["director"])
+def export_director_project(story_id: str) -> dict[str, object]:
+    try:
+        return _director_store().export_package(story_id)
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DirectorStoreError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @router.get("/director/projects/{story_id}/revisions", tags=["director"])
