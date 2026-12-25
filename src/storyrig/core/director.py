@@ -5,7 +5,7 @@ from typing import Any, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from storyrig.animation.clips import AnimationTrack, MotionKeyframe
+from storyrig.animation.clips import AnimationTrack, MotionClip, MotionKeyframe
 from storyrig.animation.motions import build_motion_clip
 from storyrig.animation.timeline import (
     AnimationTimeline,
