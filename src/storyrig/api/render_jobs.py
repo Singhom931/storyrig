@@ -21,6 +21,7 @@ from storyrig.api.routes import (
     _validate_scene_assets,
 )
 from storyrig.core.director import StoryDraft
+from storyrig.core.director_store import DirectorDraftNotFound
 from storyrig.core.production import ProductionManifest, compile_production_manifest
 from storyrig.core.render_jobs import (
     RenderJob,
@@ -298,12 +299,8 @@ def submit_production_render_job(
     """Queue an approved-story production manifest for multi-scene MP4 export."""
     try:
         project = _director_store().get(submission.story_id)
-    except Exception as exc:
-        from storyrig.core.director_store import DirectorDraftNotFound
-
-        if isinstance(exc, DirectorDraftNotFound):
-            raise HTTPException(status_code=404, detail="Director project not found.") from exc
-        raise
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail="Director project not found.") from exc
     if project.status != "approved":
         raise HTTPException(
             status_code=409,
