@@ -13,13 +13,12 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_asset
-from storyrig.core.image_provider import create_image_provider_from_env
-
 from storyrig.core.director_provider import (
     ChatGPTWebDirectorProvider,
     _strict_json_schema,
     create_director_provider_from_env,
 )
+from storyrig.core.image_provider import create_image_provider_from_env
 
 router = APIRouter(prefix="/api/v1/ai", tags=["ai"])
 
@@ -172,7 +171,9 @@ def generate_ai_image(request: AIImageGenerationRequest) -> dict[str, object]:
             ),
             license=AssetLicense(
                 license_name="Provider terms apply",
-                usage_notes="Confirm the image provider's terms and usage rights before distribution.",
+                usage_notes=(
+                    "Confirm the image provider's terms and usage rights before distribution."
+                ),
             ),
         )
     except (ValueError, OSError) as exc:
