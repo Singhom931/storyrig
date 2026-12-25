@@ -14,7 +14,7 @@ input,select,textarea{width:100%}button{cursor:pointer}button:hover{border-color
 .project{text-align:left}.project small{display:block;color:#a9b6c8}.project.active{border-color:#91baff;background:#22344b}
 .toolbar,.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.toolbar{margin:15px 0}
 .editors{display:grid;grid-template-columns:1fr 1fr;gap:12px}.panel{background:#192230;border:1px solid #344154;border-radius:10px;padding:14px;margin:12px 0}
-textarea{min-height:420px;font:12px/1.5 ui-monospace,monospace;resize:vertical}h1{font-size:24px;margin:0}h2{font-size:15px;margin:0 0 10px}.muted{color:#a9b6c8}
+textarea{min-height:420px;font:12px/1.5 ui-monospace,monospace;resize:vertical}#sceneJson{min-height:340px}#scenePreview{min-height:260px;background:#111a27;border:1px dashed #43546c;border-radius:8px;padding:10px;display:grid;place-items:center;overflow:auto}#scenePreview img{max-width:100%;height:auto;max-height:620px;object-fit:contain}h1{font-size:24px;margin:0}h2{font-size:15px;margin:0 0 10px}.muted{color:#a9b6c8}
 .revision{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #344154}
 #notice{padding:10px;background:#22344b;border-radius:7px;white-space:pre-wrap}.error{color:#ffaaaa}.good{color:#8ce0ac}
 .empty{text-align:center;padding:70px;color:#a9b6c8}[hidden]{display:none!important}
@@ -31,7 +31,7 @@ textarea{min-height:420px;font:12px/1.5 ui-monospace,monospace;resize:vertical}h
 <div class="editors"><div class="panel"><h2>Story brief JSON</h2><textarea id="brief" spellcheck="false"></textarea></div><div class="panel"><h2>Story draft JSON</h2><textarea id="draft" spellcheck="false"></textarea></div></div>
 <div class="panel"><h2>Revision history</h2><div id="revisions" class="muted">Loading…</div></div>
 <div class="panel stack"><h2>Approval</h2><label>Approval API key<input id="key" type="password" autocomplete="off"></label><label>Approver label<input id="approver" value="studio-reviewer"></label><span class="muted">Key remains in this tab's memory only. Approval is immutable.</span></div>
-</section></main></div>
+</section><section id="sceneLab" class="panel"><div class="row" style="justify-content:space-between"><div><h2>Scene composition preview</h2><div class="muted">Start with two rigged characters, edit the scene payload, then render a live SVG preview.</div></div><button id="sceneReset">Load starter scene</button></div><div class="editors"><div><textarea id="sceneJson" spellcheck="false" aria-label="Scene composition JSON"></textarea><div class="toolbar"><button id="scenePreviewButton">Render scene preview</button></div></div><div id="scenePreview" aria-live="polite"><span class="muted">Scene preview will appear here.</span></div></div></section></main></div>
 <script>
 (()=>{const $=id=>document.getElementById(id),api='/api/v1/director/projects',s={p:null,offset:0,limit:30,count:0,busy:false};
 const say=(m,k='')=>{$('notice').textContent=m;$('notice').className=k};
@@ -46,12 +46,16 @@ async function branch(){const id=prompt('New story ID:',s.p.story_id+'-branch');
 async function approve(){if(!confirm('Approve this exact version? It cannot be edited afterward.'))return;if(!$('key').value){say('Enter the approval API key.','error');return}try{const d=await call(api+'/'+encodeURIComponent(s.p.story_id)+'/approve',{method:'POST',headers:{'X-StoryRig-Approval-Key':$('key').value},body:JSON.stringify({expected_version:s.p.version,approved_by:$('approver').value,confirmation:true})});s.p=d.project;render();await history();await list();say('Approved; '+d.scenes.length+' scenes compiled.','good')}catch(e){say(e.message,'error')}}
 async function exportPkg(){try{const d=await call(api+'/'+encodeURIComponent(s.p.story_id)+'/export'),u=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download=s.p.story_id+'.storyrig.json';a.click();URL.revokeObjectURL(u);say('Export ready.','good')}catch(e){say(e.message,'error')}}
 async function importPkg(){const f=$('file').files[0];if(!f){say('Choose a JSON file first.','error');return}try{if(f.size>10*1024*1024)throw Error('Package exceeds 10 MiB.');const d=await call(api+'/import',{method:'POST',body:JSON.stringify({package:JSON.parse(await f.text()),imported_by:'studio-import'})});$('file').value='';s.offset=0;await list();await open(d.project.story_id);say('Imported as pending approval.','good')}catch(e){say(e.message,'error')}}
+let scenePreviewUrl=null;
+async function loadSceneStarter(){try{const d=await call('/api/v1/studio/scenes/starter');$('sceneJson').value=JSON.stringify(d.scene,null,2);$('scenePreview').textContent='Starter scene loaded. Render to preview.'}catch(e){$('scenePreview').textContent=e.message}}
+async function renderScenePreview(){try{const scene=JSON.parse($('sceneJson').value);const d=await call('/api/v1/scenes/preview',{method:'POST',body:JSON.stringify(scene)});if(scenePreviewUrl)URL.revokeObjectURL(scenePreviewUrl);scenePreviewUrl=URL.createObjectURL(new Blob([d.svg],{type:'image/svg+xml'}));const img=document.createElement('img');img.alt='Rendered scene preview';img.src=scenePreviewUrl;$('scenePreview').replaceChildren(img)}catch(e){$('scenePreview').textContent=e.message}}
+$('sceneReset').onclick=loadSceneStarter;$('scenePreviewButton').onclick=renderScenePreview;
 let timer;$('q').oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>{s.offset=0;list()},250)};$('status').onchange=()=>{s.offset=0;list()};$('refresh').onclick=list;$('prev').onclick=()=>{s.offset=Math.max(0,s.offset-s.limit);list()};$('next').onclick=()=>{if(s.offset+s.limit<s.count){s.offset+=s.limit;list()}};$('save').onclick=save;$('history').onclick=history;$('branch').onclick=branch;$('approve').onclick=approve;$('export').onclick=exportPkg;$('import').onclick=importPkg;list()})();
 </script></html>"""
 
 def studio_page() -> HTMLResponse:
     return HTMLResponse(HTML, headers={
-        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'",
+        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src blob: data:; base-uri 'none'; frame-ancestors 'none'",
         "X-Content-Type-Options": "nosniff",
         "Referrer-Policy": "same-origin",
     })
