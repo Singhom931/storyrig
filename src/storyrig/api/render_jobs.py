@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from starlette.background import BackgroundTask
 
 from storyrig.api.routes import _asset_root, _render_cache_root, _validate_scene_assets
+from storyrig.core.production import ProductionManifest
 from storyrig.core.render_jobs import (
     RenderJob,
     RenderJobConflict,
@@ -23,7 +24,8 @@ from storyrig.core.render_jobs import (
 )
 from storyrig.render.archive import export_scene_zip
 from storyrig.render.cancellation import RenderCancelledError
-from storyrig.render.scene_svg import SceneRenderRequest
+from storyrig.render.production import build_production_render_requests, export_production_video
+from storyrig.render.scene_svg import ScenePreviewRequest, SceneRenderRequest
 from storyrig.render.video import export_scene_video
 
 router = APIRouter(prefix="/api/v1/render-jobs", tags=["render-jobs"])
@@ -37,6 +39,11 @@ _active_downloads: dict[str, int] = {}
 class RenderJobSubmission(BaseModel):
     kind: Literal["zip", "mp4"]
     request: SceneRenderRequest
+
+
+class ProductionRenderJobSubmission(BaseModel):
+    manifest: ProductionManifest
+    scene_requests: dict[str, ScenePreviewRequest]
 
 
 
@@ -154,13 +161,23 @@ def _execute_render_job(job_id: str) -> None:
     output: Path | None = None
     try:
         job = store.claim(job_id)
-        request = SceneRenderRequest.model_validate(job.request)
-        _validate_scene_assets(request.scene)
-        total_frames = len(request.frame_times)
-        total_units = total_frames + (1 if job.kind == "mp4" else 0)
-        store.update_progress(
-            job_id, completed_units=0, total_units=total_units
-        )
+        production_payload = "production_manifest" in job.request
+        if production_payload:
+            manifest = ProductionManifest.model_validate(job.request["production_manifest"])
+            scene_requests = {
+                scene_id: ScenePreviewRequest.model_validate(value)
+                for scene_id, value in job.request["scene_requests"].items()
+            }
+            requests = build_production_render_requests(manifest, scene_requests)
+            for request in requests:
+                _validate_scene_assets(request.scene)
+            total_units = sum(len(request.frame_times) + 1 for request in requests) + 1
+        else:
+            request = SceneRenderRequest.model_validate(job.request)
+            _validate_scene_assets(request.scene)
+            total_frames = len(request.frame_times)
+            total_units = total_frames + (1 if job.kind == "mp4" else 0)
+        store.update_progress(job_id, completed_units=0, total_units=total_units)
         output = _output_root() / f"{job_id}.{job.kind}"
 
         def report_progress(completed: int, total: int) -> None:
@@ -171,7 +188,17 @@ def _execute_render_job(job_id: str) -> None:
         def cancel_check() -> bool:
             return store.cancellation_requested(job_id)
 
-        if job.kind == "zip":
+        if production_payload:
+            result = export_production_video(
+                manifest,
+                scene_requests,
+                str(output),
+                cache_root=str(_render_cache_root()),
+                asset_root=str(_asset_root()),
+                progress_callback=report_progress,
+                cancel_check=cancel_check,
+            )
+        elif job.kind == "zip":
             result = export_scene_zip(
                 request,
                 output,
@@ -246,6 +273,38 @@ def submit_render_job(submission: RenderJobSubmission) -> dict[str, object]:
         submission.kind,
         submission.request.model_dump(mode="json"),
     )
+    if not _schedule_render_job(job.id):
+        _store().delete_queued(job.id)
+        raise HTTPException(
+            status_code=503,
+            detail="Render worker queue is full. Retry the submission shortly.",
+        )
+    return _serialize_job(job)
+
+
+@router.post("/production", status_code=202)
+def submit_production_render_job(
+    submission: ProductionRenderJobSubmission,
+) -> dict[str, object]:
+    """Queue an approved-story production manifest for multi-scene MP4 export."""
+    try:
+        requests = build_production_render_requests(
+            submission.manifest, submission.scene_requests
+        )
+        for request in requests:
+            _validate_scene_assets(request.scene)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    _cleanup_expired_artifacts()
+    payload = {
+        "production_manifest": submission.manifest.model_dump(mode="json"),
+        "scene_requests": {
+            scene_id: scene.model_dump(mode="json")
+            for scene_id, scene in submission.scene_requests.items()
+        },
+    }
+    job = _store().create("mp4", payload)
     if not _schedule_render_job(job.id):
         _store().delete_queued(job.id)
         raise HTTPException(
