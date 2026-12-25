@@ -341,6 +341,7 @@ def test_persistent_director_project_approval_and_event_history(tmp_path, monkey
 
     repeat = client.post(
         "/api/v1/director/projects/lantern-quest/approve",
+        headers={"X-StoryRig-Approval-Key": "test-approval-secret"},
         json={
             "expected_version": 2,
             "approved_by": "human-editor",
@@ -358,6 +359,7 @@ def test_persistent_director_approval_requires_explicit_confirmation(tmp_path, m
 
     response = client.post(
         "/api/v1/director/projects/lantern-quest/approve",
+        headers={"X-StoryRig-Approval-Key": "test-approval-secret"},
         json={
             "expected_version": 1,
             "approved_by": "human-editor",
@@ -367,3 +369,44 @@ def test_persistent_director_approval_requires_explicit_confirmation(tmp_path, m
     assert response.status_code == 409
     current = client.get("/api/v1/director/projects/lantern-quest").json()["project"]
     assert current["status"] == "pending_approval"
+
+
+def test_persistent_director_approval_fails_closed_without_configured_key(tmp_path, monkeypatch):
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
+    monkeypatch.delenv("STORYRIG_DIRECTOR_APPROVAL_API_KEY", raising=False)
+    payload = {"brief": make_brief().model_dump(), "draft": make_draft().model_dump()}
+    assert client.post("/api/v1/director/projects", json=payload).status_code == 201
+
+    response = client.post(
+        "/api/v1/director/projects/lantern-quest/approve",
+        headers={"X-StoryRig-Approval-Key": "anything"},
+        json={
+            "expected_version": 1,
+            "approved_by": "human-editor",
+            "confirmation": True,
+        },
+    )
+    assert response.status_code == 503
+    assert "approval is disabled" in response.json()["detail"]
+
+
+def test_persistent_director_approval_rejects_missing_and_invalid_keys(tmp_path, monkeypatch):
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
+    monkeypatch.setenv("STORYRIG_DIRECTOR_APPROVAL_API_KEY", "test-approval-secret")
+    payload = {"brief": make_brief().model_dump(), "draft": make_draft().model_dump()}
+    assert client.post("/api/v1/director/projects", json=payload).status_code == 201
+    body = {
+        "expected_version": 1,
+        "approved_by": "human-editor",
+        "confirmation": True,
+    }
+
+    missing = client.post("/api/v1/director/projects/lantern-quest/approve", json=body)
+    invalid = client.post(
+        "/api/v1/director/projects/lantern-quest/approve",
+        headers={"X-StoryRig-Approval-Key": "wrong-key"},
+        json=body,
+    )
+    assert missing.status_code == 401
+    assert invalid.status_code == 401
+    assert client.get("/api/v1/director/projects/lantern-quest").status_code == 200
