@@ -10,6 +10,30 @@ from urllib.request import Request, urlopen
 from storyrig.core.director import DirectorProvider, StoryBrief
 
 
+def _strict_json_schema(schema: dict[str, object]) -> dict[str, object]:
+    """Normalize Pydantic JSON Schema for strict providers that require all keys."""
+    def normalize(value: object) -> object:
+        if isinstance(value, list):
+            return [normalize(item) for item in value]
+        if not isinstance(value, dict):
+            return value
+        result = {
+            key: normalize(item)
+            for key, item in value.items()
+            if key != "default"
+        }
+        properties = result.get("properties")
+        if isinstance(properties, dict):
+            result["required"] = list(properties)
+            result["additionalProperties"] = False
+        return result
+
+    normalized = normalize(schema)
+    if not isinstance(normalized, dict):
+        raise ValueError("Story director output schema must be an object.")
+    return normalized
+
+
 class OpenAICompatibleDirectorProvider:
     """Small standard-library adapter for OpenAI-compatible chat-completions APIs."""
 
@@ -54,7 +78,7 @@ class OpenAICompatibleDirectorProvider:
                 "json_schema": {
                     "name": "story_draft",
                     "strict": True,
-                    "schema": output_schema,
+                    "schema": _strict_json_schema(output_schema),
                 },
             },
             "messages": [
