@@ -35,6 +35,26 @@ Run tests with: pytest
 
 Scene compositions are persisted in the director database with independent optimistic versions and immutable revision records. Production jobs validate that every manifest scene has exactly one matching composition and that all referenced image assets exist before entering the queue. They share the existing bounded worker pool, persistent SQLite job store, cancellation, progress, download protection, and artifact-retention lifecycle. The endpoint accepts only an already-approved production manifest; it does not bypass the director's approval gate or invent scene compositions. Configure `STORYRIG_RENDER_JOB_DB` and `STORYRIG_RENDER_OUTPUT_ROOT` on persistent storage when job state and completed videos must survive restarts.
 
+### MP4 audio tracks
+
+Single-scene MP4 render requests accept an optional `audio_tracks` array (maximum 16 entries). Each track has a safe relative `file` path, `start_seconds` offset, and `volume` multiplier (0–2). Supported extensions are AAC, FLAC, M4A, MP3, OGG, OPUS, and WAV. Files are resolved only beneath `STORYRIG_AUDIO_ROOT` (default `.storyrig/audio`); missing files, symlinks/path escapes, and unsupported extensions are rejected. MP4 exports mix tracks with FFmpeg and encode the result as AAC; silent exports retain the no-audio path. ZIP jobs reject audio tracks.
+
+Approved production render-job requests accept the same top-level `audio_tracks` field. The soundtrack is mixed once after the ordered scene segments are concatenated, so a track's offset is relative to the complete story rather than restarting at each scene. Audio files are validated before a job enters the queue.
+
+Example production job body:
+
+```json
+{
+  "story_id": "my_approved_story",
+  "audio_tracks": [
+    {"file": "music/main-theme.mp3", "start_seconds": 0, "volume": 0.65},
+    {"file": "effects/ending.wav", "start_seconds": 24.5, "volume": 0.9}
+  ]
+}
+```
+
+Store audio files under the configured audio root. This milestone provides local-file mixing; dialogue authoring, TTS generation, per-scene audio editing in Studio, and ducking/side-chain controls remain future work.
+
 ## Scene rendering API
 
 - `POST /api/v1/scenes/preview` renders a static scene to SVG.
