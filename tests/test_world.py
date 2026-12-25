@@ -63,7 +63,7 @@ def test_world_rejects_duplicate_ids_within_collection():
         ({"starting_location_id": "missing"}, "Unknown starting location"),
         ({"regions": [WorldRegion(id="north", name="North", location_ids=["ghost"])]},
          "Unknown region location reference"),
-        ({"locations": [WorldLocation(id="village", name="Village", region_id="ghost")]},
+        ({"regions": [], "locations": [WorldLocation(id="village", name="Village", region_id="ghost")]},
          "unknown region"),
         ({"interiors": [InteriorDefinition(id="inn", name="Inn", location_id="ghost")]},
          "Unknown interior location"),
