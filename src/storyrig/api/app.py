@@ -65,24 +65,31 @@ def route_directory() -> HTMLResponse:
         for path, label, description in workspaces
     )
 
-    route_rows = []
+    route_entries: set[tuple[str, str, str]] = set()
+    # OpenAPI includes routes held by FastAPI's deferred router wrappers.
+    for path, path_item in app.openapi().get("paths", {}).items():
+        for method, operation in path_item.items():
+            if method.upper() in {"GET", "POST", "PUT", "PATCH", "DELETE"}:
+                name = operation.get("operationId") or operation.get("summary") or ""
+                route_entries.add((method.upper(), path, name))
+
+    # Also include browser routes and other endpoints excluded from OpenAPI.
     for route in app.routes:
         path = getattr(route, "path", None)
         methods = getattr(route, "methods", None)
         if not path or not methods or path == "/":
             continue
-        visible_methods = sorted(
-            method for method in methods if method not in {"HEAD", "OPTIONS"}
-        )
-        endpoint_methods = ", ".join(visible_methods)
-        if not endpoint_methods:
-            continue
-        route_rows.append(
-            f"<tr><td><code>{escape(endpoint_methods)}</code></td>"
-            f"<td><code>{escape(path)}</code></td>"
-            f"<td>{escape(getattr(route, 'name', '') or '')}</td></tr>"
-        )
-    route_rows.sort(key=lambda row: row.lower())
+        for method in methods:
+            if method not in {"HEAD", "OPTIONS"}:
+                name = getattr(route, "name", "") or ""
+                route_entries.add((method, path, name))
+
+    route_rows = [
+        f"<tr><td><code>{escape(method)}</code></td>"
+        f"<td><code>{escape(path)}</code></td>"
+        f"<td>{escape(name)}</td></tr>"
+        for method, path, name in sorted(route_entries)
+    ]
     directory_table = "".join(route_rows) or (
         '<tr><td colspan="3">No routes registered.</td></tr>'
     )
