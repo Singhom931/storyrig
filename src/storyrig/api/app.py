@@ -3,8 +3,6 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from storyrig.studio import studio_page
-
 from storyrig import __version__
 from storyrig.api.render_jobs import (
     recover_and_schedule_render_jobs,
@@ -12,6 +10,7 @@ from storyrig.api.render_jobs import (
 )
 from storyrig.api.render_jobs import router as render_jobs_router
 from storyrig.api.routes import router
+from storyrig.studio import studio_page
 
 
 @asynccontextmanager
