@@ -114,7 +114,8 @@ def render_rig_svg(
             torso.end.y - torso.start.y,
         )
         elements = [
-            f'<g data-rig-segment="torso" data-asset-id="{escape(torso_sprite_asset_id, quote=True)}" '
+            f'<g data-rig-segment="torso" '
+            f'data-asset-id="{escape(torso_sprite_asset_id, quote=True)}" '
             f'transform="translate({torso_x:.3f} {torso_y:.3f}) '
             f'rotate({torso.angle_degrees:.3f})">'
             f'<image x="0" y="{-torso.thickness / 2:.3f}" '
