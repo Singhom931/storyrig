@@ -207,3 +207,95 @@ def test_production_export_enforces_aggregate_pixel_budget(tmp_path):
             ffmpeg_path="ffmpeg-test",
             max_total_pixels=100,
         )
+
+
+def test_production_export_mixes_project_audio_once_after_scene_concatenation(
+    tmp_path, monkeypatch
+):
+    import subprocess
+    from pathlib import Path
+
+    from storyrig.render.production import export_production_video
+    from storyrig.render.scene_svg import AudioTrack
+
+    audio_root = tmp_path / "audio"
+    audio_root.mkdir()
+    music = audio_root / "score.wav"
+    music.write_bytes(b"audio")
+    captured = {}
+
+    def fake_export(request, output_path, **kwargs):
+        output = Path(output_path)
+        output.write_bytes(b"silent-segment")
+        return {"path": output, "sha256": "segment", "size_bytes": output.stat().st_size}
+
+    class FakeProcess:
+        returncode = 0
+
+        def __init__(self, command, **kwargs):
+            captured["command"] = command
+            Path(command[-1]).write_bytes(b"joined-with-audio")
+
+        def poll(self):
+            return self.returncode
+
+        def wait(self, timeout=None):
+            return self.returncode
+
+        def kill(self):
+            self.returncode = -9
+
+        def terminate(self):
+            self.returncode = -15
+
+    monkeypatch.setattr("storyrig.render.video.export_scene_video", fake_export)
+    monkeypatch.setattr(subprocess, "Popen", FakeProcess)
+    output = tmp_path / "story-with-audio.mp4"
+    result = export_production_video(
+        make_manifest(),
+        compositions(),
+        str(output),
+        cache_root=str(tmp_path / "cache"),
+        asset_root=str(tmp_path / "assets"),
+        audio_root=str(audio_root),
+        audio_tracks=[AudioTrack(file="score.wav", start_seconds=1.25, volume=0.8)],
+        ffmpeg_path="ffmpeg-test",
+    )
+
+    command = captured["command"]
+    assert result["scene_count"] == 2
+    assert command[command.index("-filter_complex") + 1] == (
+        "[1:a]adelay=1250:all=1,volume=0.8000[a0];"
+        "[a0]amix=inputs=1:duration=longest:dropout_transition=0[aout]"
+    )
+    assert command[command.index("-map") + 1] == "0:v:0"
+    assert command[command.index("-map") + 2] == "[aout]"
+    assert command[command.index("-c:v") + 1] == "copy"
+    assert command[command.index("-c:a") + 1] == "aac"
+    assert command[command.index("-t") + 1] == "10.0"
+    assert output.read_bytes() == b"joined-with-audio"
+
+
+def test_production_export_rejects_audio_path_escape_before_rendering(
+    tmp_path, monkeypatch
+):
+    from storyrig.render.production import export_production_video
+    from storyrig.render.scene_svg import AudioTrack
+
+    audio_root = tmp_path / "audio"
+    audio_root.mkdir()
+    outside = tmp_path / "outside.wav"
+    outside.write_bytes(b"audio")
+    (audio_root / "escape.wav").symlink_to(outside)
+
+    with pytest.raises(ValueError, match="missing or outside STORYRIG_AUDIO_ROOT"):
+        export_production_video(
+            make_manifest(),
+            compositions(),
+            str(tmp_path / "story.mp4"),
+            cache_root=str(tmp_path / "cache"),
+            asset_root=str(tmp_path / "assets"),
+            audio_root=str(audio_root),
+            audio_tracks=[AudioTrack(file="escape.wav")],
+            ffmpeg_path="ffmpeg-test",
+        )
