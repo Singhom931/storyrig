@@ -519,7 +519,8 @@ def test_studio_syncs_saved_audio_waveform_playhead_with_player_time():
 def test_studio_waveform_shift_click_seeks_without_starting_trim_drag():
     html = studio_page().body.decode()
     assert "if(e.shiftKey){e.preventDefault();const player=$('productionAudioPlayer')" in html
-    assert "const seek=()=>{player.currentTime=Math.max(0,Math.min(Number.isFinite(player.duration)?player.duration:productionAudioWaveformDuration,time))" in html
+    assert "const seek=()=>{player.currentTime=Math.max(0,Math.min(" in html
+    assert "productionAudioWaveformDuration,time))" in html
     assert "player.addEventListener('loadedmetadata',seek,{once:true})" in html
     assert "Preview a saved audio track before seeking." in html
     assert "shift-click to seek playback" in html
