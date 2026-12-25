@@ -81,6 +81,7 @@ class ScenePreviewCharacter(BaseModel):
     definition: CharacterDefinition
     rig: CharacterRig
     position: Vec2 = Field(default_factory=Vec2)
+    facing: Literal["left", "right"] = "right"
     pose: RigPose = Field(default_factory=RigPose)
     ik_constraints: list[IKConstraint] = Field(default_factory=list)
     prop_attachments: list[PropAttachment] = Field(default_factory=list)
@@ -266,11 +267,17 @@ def render_scene_svg(request: ScenePreviewRequest) -> str:
         x = character.position.x - 160 - request.camera_x
         y = character.position.y - 180
         character_asset_id = escape(character.definition.asset_id or "", quote=True)
+        rig_contents = svg.split(">", 1)[1].rsplit("</svg>", 1)[0]
+        if character.facing == "left":
+            rig_contents = (
+                '<g transform="translate(320 0) scale(-1 1)">'
+                f"{rig_contents}</g>"
+            )
         element = (
             f'<svg data-character-id="{escape(character.definition.id, quote=True)}" '
-            f'data-asset-id="{character_asset_id}" '
+            f'data-facing="{character.facing}" data-asset-id="{character_asset_id}" '
             f'x="{x:.3f}" y="{y:.3f}" width="320" height="360" viewBox="0 0 320 360">'
-            f'{svg.split(">", 1)[1].rsplit("</svg>", 1)[0]}</svg>'
+            f'{rig_contents}</svg>'
         )
         drawables.append((character.z_index, 1, element))
 
@@ -320,6 +327,12 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
             x=actor_channels.get("position.x", character.position.x),
             y=actor_channels.get("position.y", character.position.y),
         )
+        facing_value = actor_channels.get("facing")
+        facing = (
+            ("left" if facing_value < 0 else "right")
+            if facing_value is not None
+            else character.facing
+        )
         pose = RigPose(
             root_position=Vec2(
                 x=character.pose.root_position.x + mapped_pose.root_position.x,
@@ -350,6 +363,7 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
             character.model_copy(
                 update={
                     "position": position,
+                    "facing": facing,
                     "pose": pose,
                     "ik_constraints": animated_constraints,
                 }
