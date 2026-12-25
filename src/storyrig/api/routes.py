@@ -365,8 +365,20 @@ def get_studio_scene_starter() -> dict[str, object]:
             definition=CharacterDefinition(id="hero", name="Hero"),
             rig=build_default_rig("hero"),
             ik_constraints=[
-                IKConstraint(id="left_hand", root_segment_id="upper_arm_l", mid_segment_id="forearm_l", target=Vec2(x=-52, y=-28), bend_direction=1),
-                IKConstraint(id="right_hand", root_segment_id="upper_arm_r", mid_segment_id="forearm_r", target=Vec2(x=52, y=-28), bend_direction=-1),
+                IKConstraint(
+                    id="left_hand",
+                    root_segment_id="upper_arm_l",
+                    mid_segment_id="forearm_l",
+                    target=Vec2(x=-52, y=-28),
+                    bend_direction=1,
+                ),
+                IKConstraint(
+                    id="right_hand",
+                    root_segment_id="upper_arm_r",
+                    mid_segment_id="forearm_r",
+                    target=Vec2(x=52, y=-28),
+                    bend_direction=-1,
+                ),
             ],
             position=Vec2(x=420, y=560),
             z_index=10,
