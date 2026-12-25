@@ -163,6 +163,8 @@ def test_director_validate_api_always_returns_pending_approval():
     assert response.status_code == 200
     assert response.json()["approval_required"] is True
     assert response.json()["draft"]["approval_status"] == "pending_approval"
+    assert response.json()["continuity"]["valid"] is True
+    assert isinstance(response.json()["continuity"]["warnings"], list)
 
 
 def test_director_validate_api_rejects_unknown_character_reference():
