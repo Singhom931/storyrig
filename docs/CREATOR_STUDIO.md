@@ -55,6 +55,10 @@ The Asset Library uses `POST /api/v1/director/projects/{story_id}/scenes/{scene_
 
 The Studio scene composition editor includes an **Environment image layers** panel. It loads registered images from the Asset Library, adds an image layer to the selected project scene, and lets you select, reposition, resize, change depth order, opacity, and parallax, or remove the layer. Image markers can be dragged directly on the scene preview; numeric fields are available for exact placement and dimensions. Selected image layers also expose a corner resize handle that can be dragged on the preview. These edits are local to the current editor state until **Save project scenes** is used. Saving retains the existing optimistic version check and revision history; approved projects remain locked.
 
+## Reordering environment layers in Studio
+
+The **Environment layer order** panel lists the selected scene's image and vector environment layers with their current z-index. Select a layer and use **Move forward** or **Move backward** to exchange its order with the adjacent environment layer. Higher z-index values render in front. Equal-z layers retain deterministic ordering by their layer-list position. Reordering remains a local edit until **Save project scenes** is used.
+
 ### Editing vector environment shapes in Studio
 
 Studio also provides an **Environment shapes** editor for rectangles and ellipses. Add a shape, select it, and edit its position, dimensions (or ellipse radii), fill, stroke, and stroke width. Drag its marker on the scene preview to reposition it. Select a shape to reveal a corner resize handle; dragging it updates rectangle dimensions or ellipse radii. Shapes are stored in the `environment-art` environment layer and rendered by the existing SVG scene renderer. Changes remain in the editor until **Save project scenes** is used; the normal composition version check and revision history still apply.
