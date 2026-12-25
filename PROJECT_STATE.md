@@ -52,17 +52,17 @@ Last updated: 2026-12-25
 
 ## Autonomous story director (first milestone)
 - Added bounded, versioned Pydantic contracts for story briefs and scene drafts, with strict rejection of unknown fields and duplicate identifiers.
-- Added a provider-independent `DirectorProvider` protocol that receives the story brief and JSON schema; provider output is parsed and semantically validated before use.
+- Added a provider-independent `DirectorProvider` protocol and an OpenAI-compatible chat-completions adapter that works with local Ollama-compatible servers and hosted gateways. It requests strict JSON-schema output and enforces timeout, output-token, and response-byte limits.
 - Semantic checks enforce story identity, requested scene count, cast membership, location membership, unique scene IDs, and bounded aggregate duration.
 - Provider-supplied approval state is ignored: generated drafts are always forced to `pending_approval`.
-- Added `POST /api/v1/director/drafts/validate` and `POST /api/v1/director/drafts/approve`. The latter requires an explicit confirmation and compiles approved scenes into existing `ScenePlan` objects.
-- Unapproved drafts cannot be compiled. This initial workflow is stateless and does not yet configure a concrete hosted/local provider or persist drafts.
+- Added `POST /api/v1/director/drafts/generate`, `POST /api/v1/director/drafts/validate`, and `POST /api/v1/director/drafts/approve`. Generation is disabled until `STORYRIG_LLM_MODEL` is configured; approval requires explicit confirmation and compiles approved scenes into existing `ScenePlan` objects.
+- Unapproved drafts cannot be compiled. The initial workflow is stateless: draft persistence, approval history, and provider-specific schema capability fallbacks remain follow-on work.
 - Approval's `approved_by` value is an audit label, not authentication; secure deployment must add application authentication/authorization around approval routes.
 
 ## Next tasks
-1. Add a concrete local/hosted provider adapter and generation endpoint, with bounded timeouts, token/output limits, and provider-specific schema capability handling.
-2. Persist story drafts and approval events so reviews survive API restarts and have an auditable history.
-3. Add authenticated approval authorization before exposing the director beyond a trusted local environment.
+1. Persist story drafts and approval events so reviews survive API restarts and have an auditable history.
+2. Add authenticated approval authorization before exposing the director beyond a trusted local environment.
+3. Add provider-specific JSON-schema capability negotiation/fallbacks and structured generation evaluation.
 4. Add a durable multi-process queue/worker option for deployments that need more than one application process, plus retention observability.
 
 ## Engineering rules
