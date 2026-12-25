@@ -35,6 +35,30 @@ World payloads use typed region, location, interior, NPC, quest, interactable, a
 
 The Python asset importer accepts PNG, JPEG, WebP, and GIF images up to 50 MiB. It stores an original, a 256-pixel WebP thumbnail, and JSON metadata containing SHA-256, dimensions, normalized tags, provenance, and license/attribution fields. The importer is also exposed through a local upload and registry API.
 
+## MP4 audio tracks
+
+MP4 render requests can include up to 16 audio tracks. Each track has a relative
+`file` path under `STORYRIG_AUDIO_ROOT` (default: `.storyrig/audio`), an optional
+`start_seconds` offset, and a `volume` multiplier from 0 to 2. Supported formats
+include AAC, FLAC, M4A, MP3, OGG, Opus, and WAV. StoryRig validates that each resolved
+file remains inside the configured audio directory before passing it to FFmpeg.
+The exporter mixes tracks to AAC audio and keeps the video duration bounded by the
+scene timeline. ZIP frame exports remain silent image-sequence archives.
+
+Example request fragment:
+
+```json
+{
+  "audio_tracks": [
+    {"file": "music/theme.mp3", "start_seconds": 0, "volume": 0.7},
+    {"file": "dialogue/scene-01.wav", "start_seconds": 2.4, "volume": 1.0}
+  ]
+}
+```
+
+Place those files under the configured audio root, then submit the normal
+`/api/v1/scenes/render.mp4` or `/api/v1/render-jobs` request.
+
 ## Inverse kinematics
 
 Scene character entries can include ordered `ik_constraints`. Each constraint names a direct parent-child rig segment pair, a world-space target, an optional world-space `pole_vector`, a bend-direction fallback, and a weight from 0 to 1. Constraints are applied after the sampled/base pose, blending the affected local joint angles along the shortest angular path. This allows hand and foot targets to influence an animated pose without replacing it abruptly.
