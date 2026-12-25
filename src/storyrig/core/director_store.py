@@ -146,6 +146,9 @@ class DirectorDraftStore:
     ) -> StoredDirectorDraft:
         if brief.story_id != draft.story_id:
             raise DirectorStoreError("Brief and draft story IDs must match.")
+        actor = actor.strip()
+        if not actor:
+            raise DirectorStoreError("actor must not be empty.")
         now = self._now()
         pending = draft.model_copy(update={"approval_status": "pending_approval"})
         with self._connection() as connection:
@@ -215,6 +218,9 @@ class DirectorDraftStore:
     ) -> StoredDirectorDraft:
         if brief.story_id != story_id or draft.story_id != story_id:
             raise DirectorStoreError("Path, brief, and draft story IDs must match.")
+        actor = actor.strip()
+        if not actor:
+            raise DirectorStoreError("actor must not be empty.")
         if expected_version < 1:
             raise DirectorStoreError("expected_version must be at least 1.")
         now = self._now()
