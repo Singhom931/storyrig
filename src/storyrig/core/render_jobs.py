@@ -103,9 +103,13 @@ class RenderJobStore:
                         total_units INTEGER CHECK (total_units IS NULL OR total_units > 0),
                         result_path TEXT,
                         result_sha256 TEXT,
-                        result_size_bytes INTEGER CHECK (result_size_bytes IS NULL OR result_size_bytes >= 0),
+                        result_size_bytes INTEGER CHECK (
+                            result_size_bytes IS NULL OR result_size_bytes >= 0
+                        ),
                         error TEXT,
-                        cancel_requested INTEGER NOT NULL DEFAULT 0 CHECK (cancel_requested IN (0, 1))
+                        cancel_requested INTEGER NOT NULL DEFAULT 0 CHECK (
+                            cancel_requested IN (0, 1)
+                        )
                     )
                 """)
                 connection.execute("""
