@@ -516,6 +516,20 @@ def test_studio_syncs_saved_audio_waveform_playhead_with_player_time():
     assert "line.setAttribute('visibility'" in html
 
 
+def test_studio_volume_automation_points_support_keyboard_editing():
+    html = studio_page().body.decode()
+    assert "point.setAttribute('role','slider')" in html
+    assert "point.setAttribute('aria-valuemin','0')" in html
+    assert "point.setAttribute('aria-valuemax','2')" in html
+    assert "point.setAttribute('aria-valuenow',String(frame.value))" in html
+    assert "event.key==='ArrowUp'" in html
+    assert "event.key==='ArrowLeft'" in html
+    assert "event.key==='Home'" in html
+    assert "event.key==='End'" in html
+    assert "event.shiftKey?0.5:0.1" in html
+    assert "event.shiftKey?0.1:0.05" in html
+
+
 def test_studio_waveform_shift_click_seeks_without_starting_trim_drag():
     html = studio_page().body.decode()
     assert "if(e.shiftKey){e.preventDefault();const player=$('productionAudioPlayer')" in html
