@@ -8,9 +8,9 @@ from storyrig.api.dialogue_jobs import recover_and_schedule_dialogue_jobs
 from storyrig.api.dialogue_jobs import router as dialogue_jobs_router
 from storyrig.api.render_jobs import (
     recover_and_schedule_render_jobs,
-    router as render_jobs_router,
     run_retention_sweeper,
 )
+from storyrig.api.render_jobs import router as render_jobs_router
 from storyrig.api.routes import router
 from storyrig.studio import studio_page
 
