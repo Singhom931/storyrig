@@ -1,0 +1,158 @@
+import json
+
+import pytest
+
+from storyrig.core.director import StoryBrief
+from storyrig.core.director_provider import (
+    OpenAICompatibleDirectorProvider,
+    create_director_provider_from_env,
+)
+
+
+class FakeResponse:
+    def __init__(self, payload):
+        self.payload = payload
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args):
+        return False
+
+    def read(self, limit=-1):
+        return self.payload[:limit]
+
+
+def make_brief():
+    return StoryBrief(
+        story_id="demo",
+        title="Demo",
+        premise="A courier crosses a dangerous valley to deliver a vital message.",
+        genre="adventure",
+        tone="hopeful",
+        cast_ids=["courier"],
+    )
+
+
+def response_payload(content, *, finish_reason="stop"):
+    return json.dumps(
+        {
+            "choices": [
+                {
+                    "finish_reason": finish_reason,
+                    "message": {"content": content},
+                }
+            ]
+        }
+    ).encode()
+
+
+def test_provider_sends_json_schema_and_parses_structured_content(monkeypatch):
+    captured = {}
+
+    def fake_urlopen(request, timeout):
+        captured["url"] = request.full_url
+        captured["headers"] = request.headers
+        captured["timeout"] = timeout
+        captured["payload"] = json.loads(request.data)
+        return FakeResponse(response_payload('{"story_id":"demo","scenes":[]}'))
+
+    monkeypatch.setattr("storyrig.core.director_provider.urlopen", fake_urlopen)
+    provider = OpenAICompatibleDirectorProvider(
+        base_url="http://localhost:11434/v1/",
+        model="local-story-model",
+        api_key="local-key",
+        timeout_seconds=12,
+        max_output_tokens=900,
+    )
+    result = provider.generate(make_brief(), output_schema={"type": "object"})
+
+    assert result == {"story_id": "demo", "scenes": []}
+    assert captured["url"] == "http://localhost:11434/v1/chat/completions"
+    assert captured["headers"]["Authorization"] == "Bearer local-key"
+    assert captured["timeout"] == 12
+    assert captured["payload"]["max_tokens"] == 900
+    assert captured["payload"]["response_format"]["type"] == "json_schema"
+    assert captured["payload"]["response_format"]["json_schema"]["strict"] is True
+
+
+def test_provider_accepts_json_object_content_from_compatible_gateway(monkeypatch):
+    payload = {"story_id": "demo", "scenes": []}
+    envelope = {"choices": [{"finish_reason": "stop", "message": {"content": payload}}]}
+    monkeypatch.setattr(
+        "storyrig.core.director_provider.urlopen",
+        lambda *_args, **_kwargs: FakeResponse(json.dumps(envelope).encode()),
+    )
+    provider = OpenAICompatibleDirectorProvider(
+        base_url="https://api.example.test/v1", model="model"
+    )
+    assert provider.generate(make_brief(), output_schema={}) == payload
+
+
+def test_provider_rejects_truncated_generation(monkeypatch):
+    monkeypatch.setattr(
+        "storyrig.core.director_provider.urlopen",
+        lambda *_args, **_kwargs: FakeResponse(
+            response_payload('{"partial":', finish_reason="length")
+        ),
+    )
+    provider = OpenAICompatibleDirectorProvider(
+        base_url="https://api.example.test/v1", model="model"
+    )
+    with pytest.raises(RuntimeError, match="truncated"):
+        provider.generate(make_brief(), output_schema={})
+
+
+def test_provider_rejects_oversized_response(monkeypatch):
+    monkeypatch.setattr(
+        "storyrig.core.director_provider.urlopen",
+        lambda *_args, **_kwargs: FakeResponse(b"x" * 40),
+    )
+    provider = OpenAICompatibleDirectorProvider(
+        base_url="https://api.example.test/v1",
+        model="model",
+        max_response_bytes=20,
+    )
+    with pytest.raises(RuntimeError, match="size limit"):
+        provider.generate(make_brief(), output_schema={})
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "file:///etc/passwd",
+        "https://user:password@example.test/v1",
+        "https://example.test/v1?token=secret",
+        "https://example.test/v1#fragment",
+    ],
+)
+def test_provider_rejects_unsafe_or_invalid_base_urls(url):
+    with pytest.raises(ValueError, match="HTTP"):
+        OpenAICompatibleDirectorProvider(base_url=url, model="model")
+
+
+def test_provider_requires_positive_resource_limits():
+    with pytest.raises(ValueError, match="limits must be positive"):
+        OpenAICompatibleDirectorProvider(
+            base_url="http://localhost:11434/v1",
+            model="model",
+            timeout_seconds=0,
+        )
+
+
+def test_provider_factory_requires_model_and_uses_local_defaults(monkeypatch):
+    monkeypatch.delenv("STORYRIG_LLM_MODEL", raising=False)
+    assert create_director_provider_from_env() is None
+
+    monkeypatch.setenv("STORYRIG_LLM_MODEL", "qwen2.5")
+    monkeypatch.delenv("STORYRIG_LLM_BASE_URL", raising=False)
+    provider = create_director_provider_from_env()
+    assert isinstance(provider, OpenAICompatibleDirectorProvider)
+    assert provider.endpoint == "http://127.0.0.1:11434/v1/chat/completions"
+
+
+def test_provider_factory_rejects_non_integer_limits(monkeypatch):
+    monkeypatch.setenv("STORYRIG_LLM_MODEL", "qwen2.5")
+    monkeypatch.setenv("STORYRIG_LLM_TIMEOUT_SECONDS", "not-a-number")
+    with pytest.raises(RuntimeError, match="must be integers"):
+        create_director_provider_from_env()
