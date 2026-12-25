@@ -108,6 +108,27 @@ def test_scene_preview_api_returns_svg():
     assert ET.fromstring(response.json()["svg"]).tag == f"{SVG}svg"
 
 
+def test_scene_preview_png_api_rasterizes_and_caches(tmp_path, monkeypatch):
+    monkeypatch.setenv("STORYRIG_RENDER_CACHE_ROOT", str(tmp_path / "render-cache"))
+    scene = ScenePreviewRequest(
+        id="raster_scene",
+        title="Raster scene",
+        width=64,
+        height=32,
+    ).model_dump(mode="json")
+
+    first = client.post("/api/v1/scenes/preview.png", json=scene)
+    second = client.post("/api/v1/scenes/preview.png", json=scene)
+
+    assert first.status_code == 200
+    assert first.headers["content-type"] == "image/png"
+    assert first.content.startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+    assert first.headers["x-storyrig-cache"] == "miss"
+    assert second.status_code == 200
+    assert second.headers["x-storyrig-cache"] == "hit"
+    assert first.headers["etag"] == second.headers["etag"]
+
+
 def test_scene_preview_api_rejects_duplicate_character_ids():
     character = make_character("hero").model_dump(mode="json")
     response = client.post(
@@ -290,6 +311,12 @@ def test_scene_asset_references_are_checked_against_registry(tmp_path, monkeypat
     assert image.attrib["href"] == "/api/v1/assets/scene_asset/file"
     character_svg = root.find(f".//{SVG}svg[@data-character-id='hero']")
     assert character_svg.attrib["data-asset-id"] == "scene_asset"
+    monkeypatch.setenv("STORYRIG_RENDER_CACHE_ROOT", str(tmp_path / "render-cache"))
+    png_response = client.post(
+        "/api/v1/scenes/preview.png", json=scene.model_dump(mode="json")
+    )
+    assert png_response.status_code == 200
+    assert png_response.content.startswith(b"\\x89PNG\\r\\n\\x1a\\n")
 
 
 def test_scene_preview_rejects_unknown_asset_references(tmp_path, monkeypatch):
