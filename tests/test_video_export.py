@@ -111,8 +111,10 @@ def test_video_export_mixes_audio_tracks_from_configured_root(tmp_path, monkeypa
     )
 
     command = captured["command"]
-    assert command[command.index("-i", command.index("-i") + 1) + 1] == str(audio_root / "music.mp3")
-    assert "[1:a]adelay=500:all=1,volume=0.7500[a0]" in command[command.index("-filter_complex") + 1]
+    audio_input = command.index("-i", command.index("-i") + 1) + 1
+    assert command[audio_input] == str(audio_root / "music.mp3")
+    audio_filter = command[command.index("-filter_complex") + 1]
+    assert "[1:a]adelay=500:all=1,volume=0.7500[a0]" in audio_filter
     assert command[command.index("-map") + 1] == "0:v:0"
     assert "[aout]" in command
     assert command[command.index("-c:a") + 1] == "aac"
