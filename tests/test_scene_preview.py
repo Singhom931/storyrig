@@ -41,7 +41,7 @@ def test_scene_preview_composes_multiple_characters_and_background():
 
     assert root.tag == f"{SVG}svg"
     assert len(root.findall(f".//{SVG}svg[@data-character-id]")) == 2
-    assert len(root.findall(f".//{SVG}line")) == 1
+    assert len(root.findall(f".//{SVG}line[@data-ground='true']")) == 1
     assert root.find(f"{SVG}title").text == "Market scene"
 
 

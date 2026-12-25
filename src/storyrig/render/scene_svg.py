@@ -71,7 +71,7 @@ def render_scene_svg(request: ScenePreviewRequest) -> str:
     ]
     if request.ground_y is not None:
         elements.append(
-            f'<line x1="0" y1="{request.ground_y:.3f}" '
+            f'<line data-ground="true" x1="0" y1="{request.ground_y:.3f}" '
             f'x2="{request.width}" y2="{request.ground_y:.3f}" '
             f'stroke="{request.ground_color}" stroke-width="3"/>'
         )

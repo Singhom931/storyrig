@@ -11,10 +11,9 @@ Last updated: 2026-12-25
 - M0 foundation is merged.
 - PR #1 fixed the initial Ruff lint failure and added SVG XML/input validation; CI passed.
 - PR #2 is open on feat/character-rig-system and remains intentionally unmerged.
-- Latest verified CI before the scene-preview change: run 51721267086 passed Ruff and pytest on commit 600171b127383a0e33e3c02224da6ec30523ece6.
-- The scene-preview implementation is now committed; its Actions run must be checked before treating it as verified.
-- SVG previews render socket-attached prop geometry and grip-driven finger strokes.
-- Reusable outfit/material definitions and SVG styling are implemented.
+- Scene preview is implemented: multiple rigged characters can be positioned and layered in a shared SVG scene, with a background and optional ground line.
+- Actions run 51722960802 failed on commit e85785b4538ad76827e76a742a7b75097e31aed7: Ruff passed; pytest had one assertion failure because the test counted character limb lines along with the ground line. This is a test-selector issue, not a renderer failure; a targeted marker and corrected assertion are now pushed for re-verification.
+- Last fully green run before scene preview: 51721267086 on commit 600171b127383a0e33e3c02224da6ec30523ece6.
 
 ## Completed on the current branch
 - Typed character and scene models.
@@ -30,12 +29,11 @@ Last updated: 2026-12-25
 - Global timeline clip placement with playback speed, crossfades, structured timestamped events, and a sampling API.
 - Multi-character SVG scene composition with validated per-character rigs, outfits, props, positions, and z-order.
 - Scene preview API at POST /api/v1/scenes/preview.
-- Tests for rig hierarchy, animation, props, grip previews, outfit validation, SVG materials, and scene composition/API behavior.
 
 ## Next tasks
-1. Add scene layers, parallax backgrounds, and reusable environment primitives.
-2. Add IK-aware animation blending and pole-vector controls.
-3. Connect timeline samples directly to scene character poses for frame rendering.
+1. Connect timeline samples directly to scene character poses for frame rendering.
+2. Add scene layers, parallax backgrounds, and reusable environment primitives.
+3. Add IK-aware animation blending and pole-vector controls.
 4. Begin world and asset pipeline schemas.
 
 ## Engineering rules
