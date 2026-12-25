@@ -6,6 +6,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from storyrig.animation.timeline import AnimationTimeline
+from storyrig.core.director import DirectorSceneDraft, StoryDraft, approve_story_draft
+from storyrig.core.production import compile_production_manifest
 from storyrig.api import render_jobs
 from storyrig.api.app import app
 from storyrig.api.render_jobs import _execute_render_job
@@ -21,6 +23,33 @@ def make_request() -> SceneRenderRequest:
         timeline=AnimationTimeline(id="job_timeline", duration_seconds=1),
         fps=2,
     )
+
+
+def make_production_submission():
+    draft = StoryDraft(
+        story_id="job_production",
+        title="Job production",
+        scenes=[
+            DirectorSceneDraft(
+                scene_id="opening",
+                title="Opening",
+                summary="A short opening.",
+                dramatic_purpose="Introduce the scene.",
+                duration_seconds=1,
+                character_ids=["hero"],
+            )
+        ],
+    )
+    manifest = compile_production_manifest(
+        approve_story_draft(draft, approved_by="test-editor", confirmation=True)
+    )
+    scene = ScenePreviewRequest(
+        id="opening", title="Opening", width=320, height=180
+    )
+    return {
+        "manifest": manifest.model_dump(mode="json"),
+        "scene_requests": {"opening": scene.model_dump(mode="json")},
+    }
 
 
 def wait_for_status(client: TestClient, job_id: str, status: str) -> dict:
@@ -285,3 +314,61 @@ def test_periodic_retention_sweeper_repeats_and_cancels_cleanly(monkeypatch):
 def test_periodic_retention_sweeper_can_be_disabled(monkeypatch):
     monkeypatch.setenv("STORYRIG_RENDER_CLEANUP_INTERVAL_SECONDS", "0")
     asyncio.run(render_jobs.run_retention_sweeper())
+
+
+def test_production_render_job_api_queues_multiscene_mp4_and_downloads(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(tmp_path / "jobs.sqlite3"))
+    monkeypatch.setenv("STORYRIG_RENDER_OUTPUT_ROOT", str(tmp_path / "outputs"))
+    monkeypatch.setenv("STORYRIG_RENDER_CACHE_ROOT", str(tmp_path / "cache"))
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
+
+    def fake_export(manifest, scene_requests, output_path, **kwargs):
+        path = Path(output_path)
+        path.write_bytes(b"production-mp4")
+        callback = kwargs["progress_callback"]
+        callback(2, 3)
+        callback(3, 3)
+        return {
+            "path": path,
+            "sha256": "production-hash",
+            "size_bytes": path.stat().st_size,
+            "scene_count": len(scene_requests),
+            "frame_count": 2,
+        }
+
+    monkeypatch.setattr(
+        "storyrig.api.render_jobs.export_production_video", fake_export
+    )
+    with TestClient(app) as client:
+        submitted = client.post(
+            "/api/v1/render-jobs/production", json=make_production_submission()
+        )
+        assert submitted.status_code == 202
+        initial = submitted.json()
+        completed = wait_for_status(client, initial["id"], "completed")
+
+        assert completed["kind"] == "mp4"
+        assert completed["progress"] == 1
+        download = client.get(completed["download_url"])
+        assert download.status_code == 200
+        assert download.headers["content-type"] == "video/mp4"
+        assert download.headers["etag"] == '"production-hash"'
+        assert download.content == b"production-mp4"
+
+
+def test_production_render_job_rejects_missing_scene_compositions(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(tmp_path / "jobs.sqlite3"))
+    submission = make_production_submission()
+    submission["scene_requests"] = {}
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/render-jobs/production", json=submission
+        )
+
+    assert response.status_code == 422
+    assert "Missing scene compositions" in response.text
