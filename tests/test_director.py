@@ -617,6 +617,10 @@ def test_storyrig_studio_page_serves_project_workspace():
     assert "angle_overrides" in response.text
     assert "drawIKHandles" in response.text
     assert "ik-handle" in response.text
+    assert "sceneIKSelect" in response.text
+    assert "sceneIKX" in response.text
+    assert "sceneIKY" in response.text
+    assert "function setIKTarget" in response.text
     assert response.headers["x-content-type-options"] == "nosniff"
     assert "frame-ancestors 'none'" in response.headers["content-security-policy"]
 
