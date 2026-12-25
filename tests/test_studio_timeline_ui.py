@@ -36,3 +36,20 @@ def test_studio_timeline_has_selectable_draggable_visual_keyframes():
     assert 'marker.onpointermove' in html
     assert 'function selectTimelineKeyframe(frame,redraw=true)' in html
     assert 'selectedTimelineKeyframe=frame' in html
+
+
+def test_studio_timeline_supports_track_visibility_and_draggable_events():
+    html = studio_page().body.decode()
+    assert "let hiddenTimelineTracks=new Set()" in html
+    assert "toggle.setAttribute('aria-label','Show '+channel)" in html
+    assert "marker.className='timeline-marker event'" in html
+    assert "marker.onpointermove" in html
+    assert "Moved event " in html
+
+
+def test_studio_timeline_event_markers_are_editable():
+    html = studio_page().body.decode()
+    assert "time.setAttribute('aria-label','Event time for '+event.name)" in html
+    assert "name.setAttribute('aria-label','Event name for '+event.id)" in html
+    assert "event.time_seconds=value" in html
+    assert "event.name=value" in html
