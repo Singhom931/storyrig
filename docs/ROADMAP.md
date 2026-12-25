@@ -69,6 +69,7 @@
 - [x] Version-safe batch synthesis of up to 25 missing dialogue cues, with per-cue success/failure/skip results and partial revision persistence
 - [x] Durable SQLite-backed background dialogue synthesis jobs with per-cue progress, restart recovery, job history, Studio monitoring/resume, and cooperative cancellation
 - [x] Dialogue-aware music ducking with configurable side-chain threshold, ratio, attack, and release in single-scene and approved production MP4 exports
-- [ ] Visual Studio audio editing controls for track roles and ducking settings
+- [x] Visual Studio production audio editor for track roles and configurable music ducking; per-track volume and story-relative placement
+- [ ] Waveform display/editing and richer per-track automation
 - [x] Render-job submission, status, progress, cancellation, and artifact download API
 - [ ] Public automation API and push/event-based job status notifications

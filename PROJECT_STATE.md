@@ -197,3 +197,11 @@ Last updated: 2026-12-26
 - Dialogue cue audio is tagged as dialogue during production-track compilation. Existing audio tracks without roles or ducking settings remain unchanged.
 - Regression tests cover filter graph construction, invalid role/config combinations, and production-level side-chain wiring.
 - Remaining: visual Studio controls for authoring track roles and ducking settings, audio waveform editing, and richer per-track automation.
+
+
+## Studio production audio controls
+- Added a session-local production audio mixer to Studio for authored full-story soundtrack tracks.
+- Users can add, edit, remove, and assign dialogue/music/effects roles; set project-relative file path, story start offset, and volume; and configure music side-chain threshold, ratio, attack, and release.
+- Production render submission now sends the authored audio track list to the existing approval-gated job API. Generated dialogue audio continues to be compiled automatically and shares the 16-track limit.
+- The editor validates safe relative paths and numeric bounds client-side; the API remains authoritative for file existence, audio-root confinement, model validation, and the combined track limit.
+- Audio track edits are session-local until a production render is submitted; waveform editing and persistent per-project audio mix manifests remain future work.

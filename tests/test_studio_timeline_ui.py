@@ -397,3 +397,27 @@ def test_studio_uses_durable_dialogue_jobs_and_can_resume_monitoring():
     assert "async function watchDialogueJob(jobId)" in html
     assert "dialogueProjectUrl('/synthesis-jobs/'+encodeURIComponent(jobId))" in html
     assert "Background batch complete" in html
+
+
+def test_studio_exposes_production_audio_track_and_ducking_controls():
+    html = studio_page().body.decode()
+    assert 'id="productionAudioEditor"' in html
+    assert 'id="productionAudioFile"' in html
+    assert 'id="productionAudioRole"' in html
+    assert 'id="productionAudioDucking"' in html
+    assert 'id="productionAudioThreshold"' in html
+    assert 'id="productionAudioRatio"' in html
+    assert 'id="productionAudioAttack"' in html
+    assert 'id="productionAudioRelease"' in html
+    assert "function saveProductionAudioTrack()" in html
+    assert "function renderProductionAudioTracks()" in html
+    assert "track.ducking={threshold,ratio,attack_ms:attack,release_ms:release}" in html
+
+
+def test_studio_submits_authored_audio_tracks_with_production_render():
+    html = studio_page().body.decode()
+    assert "audio_tracks:productionAudioTracks" in html
+    assert "function editProductionAudioTrack(index)" in html
+    assert "function clearProductionAudioEditor()" in html
+    assert "productionAudioTracks.splice(index,1)" in html
+    assert "A maximum of 16 custom audio tracks" in html
