@@ -18,7 +18,7 @@ p,.muted{color:#aebbd0}.layout{display:grid;grid-template-columns:340px 1fr;gap:
 label{display:block;color:#b8c6d9;font-size:12px;margin:12px 0 6px}input,button{font:inherit;border-radius:8px;padding:10px;border:1px solid #35465f;background:#0d1520;color:#edf2fa;width:100%}
 button{background:#3978c8;border:0;font-weight:700;cursor:pointer;margin-top:14px}button.secondary{background:#25364d}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}.asset{background:#0e1723;border:1px solid #2b3a50;border-radius:12px;overflow:hidden}
-.asset img{width:100%;aspect-ratio:16/10;object-fit:cover;background:#202c3c}.asset div{padding:10px}.asset strong{display:block}.asset small{color:#9aabc2;overflow-wrap:anywhere}
+.asset img{width:100%;aspect-ratio:16/10;object-fit:cover;background:#202c3c}.asset div{padding:10px}.asset button{width:auto;padding:6px 9px;margin:8px 0 0;font-size:12px}.asset strong{display:block}.asset small{color:#9aabc2;overflow-wrap:anywhere}
 #status{min-height:24px;color:#a9caff}.toolbar{display:flex;gap:10px}.toolbar input{flex:1}.toolbar button{width:auto;margin:0}
 @media(max-width:760px){.layout{grid-template-columns:1fr}header{padding:0 18px}main{padding-top:24px}}
 </style></head>
@@ -58,7 +58,8 @@ async function loadAssets(){
    const id=document.createElement('small');id.textContent=asset.id+' · '+asset.width+'×'+asset.height;
    const tags=document.createElement('small');tags.textContent=(asset.tags||[]).join(', ');
    const link=document.createElement('a');link.href='/api/v1/assets/'+encodeURIComponent(asset.id)+'/file';link.textContent='Open original';link.target='_blank';link.rel='noopener';
-   body.append(title,id,document.createElement('br'),tags,document.createElement('br'),link);card.append(img,body);$('assets').append(card);
+   const copy=document.createElement('button');copy.type='button';copy.className='secondary';copy.textContent='Copy asset ID';copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(asset.id);showStatus('Copied asset ID: '+asset.id)}catch(error){showStatus('Clipboard unavailable; asset ID: '+asset.id,true)}});
+   body.append(title,id,document.createElement('br'),tags,document.createElement('br'),link,document.createElement('br'),copy);card.append(img,body);$('assets').append(card);
   }
  }catch(error){$('count').textContent='Could not load assets';showStatus(error.message,true)}
 }
