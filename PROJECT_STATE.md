@@ -56,14 +56,16 @@ Last updated: 2026-12-25
 - Semantic checks enforce story identity, requested scene count, cast membership, location membership, unique scene IDs, and bounded aggregate duration.
 - Provider-supplied approval state is ignored: generated drafts are always forced to `pending_approval`.
 - Added `POST /api/v1/director/drafts/generate`, `POST /api/v1/director/drafts/validate`, and `POST /api/v1/director/drafts/approve`. Generation is disabled until `STORYRIG_LLM_MODEL` is configured; approval requires explicit confirmation and compiles approved scenes into existing `ScenePlan` objects.
-- Unapproved drafts cannot be compiled. The initial workflow is stateless: draft persistence, approval history, and provider-specific schema capability fallbacks remain follow-on work.
+- Added a SQLite-backed project store with persistent briefs/drafts, versioned updates, immutable approved records, and an append-only event history for creation, revision, and approval.
+- Added list/get/create/update/approve/event-history project APIs. Generated drafts are saved automatically; configure `STORYRIG_DIRECTOR_DB` (default `.storyrig/director.sqlite3`) on persistent storage.
+- Optimistic version checks prevent stale edits or approvals from overwriting newer revisions. Unapproved drafts cannot be compiled.
 - Approval's `approved_by` value is an audit label, not authentication; secure deployment must add application authentication/authorization around approval routes.
-- Current branch head `3317c9626f8e854457ded3a8bca2a601dda8d46b` passed Actions run #170 (51753100898): Ruff clean, 173 passed, 1 skipped.
+- Current branch head `308ccb8a9a71be5193c63e6f0b1390c07ec1e4ad` passed Actions run #178 (51753669492): Ruff clean; persistent draft-store/API tests included. Subsequent generated-draft auto-persistence changes are awaiting CI.
 
 ## Next tasks
-1. Persist story drafts and approval events so reviews survive API restarts and have an auditable history.
-2. Add authenticated approval authorization before exposing the director beyond a trusted local environment.
-3. Add provider-specific JSON-schema capability negotiation/fallbacks and structured generation evaluation.
+1. Add authenticated approval authorization before exposing the director beyond a trusted local environment; current actor labels are audit metadata, not authentication.
+2. Add provider-specific JSON-schema capability negotiation/fallbacks and structured generation evaluation.
+3. Add draft branching/restore and export/import for portable story projects.
 4. Add a durable multi-process queue/worker option for deployments that need more than one application process, plus retention observability.
 
 ## Engineering rules
