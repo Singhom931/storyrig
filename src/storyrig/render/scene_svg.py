@@ -197,8 +197,6 @@ class AudioTrack(BaseModel):
     file: str = Field(min_length=1, max_length=240)
     start_seconds: Annotated[float, Field(ge=0, le=86_400)] = 0
     volume: Annotated[float, Field(ge=0, le=2)] = 1
-    source_start_seconds: Annotated[float, Field(ge=0, le=86_400)] = 0
-    source_end_seconds: Annotated[float, Field(gt=0, le=86_400)] | None = None
     volume_automation: list[AudioVolumeKeyframe] = Field(default_factory=list, max_length=64)
     role: Literal["dialogue", "music", "effects"] = "effects"
     ducking: AudioDucking | None = None
@@ -207,11 +205,6 @@ class AudioTrack(BaseModel):
     def validate_audio_settings(self) -> AudioTrack:
         if self.ducking is not None and self.role != "music":
             raise ValueError("Ducking settings are only valid for music tracks")
-        if (
-            self.source_end_seconds is not None
-            and self.source_end_seconds <= self.source_start_seconds
-        ):
-            raise ValueError("Audio source end must be greater than source start")
         times = [frame.time_seconds for frame in self.volume_automation]
         if any(right <= left for left, right in zip(times, times[1:], strict=False)):
             raise ValueError("Volume automation keyframe times must be strictly increasing")

@@ -471,3 +471,22 @@ def test_studio_exposes_waveform_source_trim_controls_and_drag_selection():
     assert "source_start_seconds,source_end_seconds" in html
     assert "svg.addEventListener('pointerdown'" in html
     assert "renderProductionAudioTrimSelection()" in html
+
+
+def test_studio_waveform_renders_draggable_volume_automation_curve():
+    html = studio_page().body.decode()
+    assert "function renderProductionAudioAutomationCurve(svg)" in html
+    assert "id='productionAudioAutomationCurve'" in html
+    assert "point.setAttribute('role','slider')" in html
+    assert "point.addEventListener('pointerdown'" in html
+    assert "point.addEventListener('pointermove'" in html
+    assert "productionAudioAutomation[dragging]={time_seconds:Number(time.toFixed(2)),value:Number(value.toFixed(3))}" in html
+    assert "renderProductionAudioKeyframes()}" in html
+
+
+def test_studio_waveform_automation_drag_preserves_order_and_bounds():
+    html = studio_page().body.decode()
+    assert "previous?previous.time_seconds+0.01:0" in html
+    assert "next?next.time_seconds-0.01:productionAudioWaveformDuration" in html
+    assert "Math.max(0,Math.min(2,2*(88-y)/76))" in html
+    assert "A volume keyframe already exists at that time." in html
