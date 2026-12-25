@@ -18,6 +18,8 @@ from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_ass
 from storyrig.core.catalog import motion_catalog
 from storyrig.core.director import (
     DirectorDraftApprovalRequest,
+    DirectorDraftBranchRequest,
+    DirectorDraftRestoreRequest,
     DirectorDraftUpdateRequest,
     DirectorDraftValidationRequest,
     DirectorStoredApprovalRequest,
@@ -461,6 +463,55 @@ def approve_persisted_director_project(
         "project": _director_record_payload(approved),
         "scenes": [scene.model_dump(mode="json") for scene in scenes],
     }
+
+
+@router.get("/director/projects/{story_id}/revisions", tags=["director"])
+def get_director_project_revisions(story_id: str) -> dict[str, object]:
+    try:
+        revisions = _director_store().revisions(story_id)
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {"revisions": revisions}
+
+
+@router.post("/director/projects/{story_id}/restore", tags=["director"])
+def restore_director_project_revision(
+    story_id: str, request: DirectorDraftRestoreRequest
+) -> dict[str, object]:
+    try:
+        record = _director_store().restore(
+            story_id,
+            source_version=request.source_version,
+            expected_version=request.expected_version,
+            actor=request.restored_by,
+        )
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DirectorDraftConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except DirectorStoreError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"project": _director_record_payload(record)}
+
+
+@router.post("/director/projects/{story_id}/branches", tags=["director"], status_code=201)
+def branch_director_project(
+    story_id: str, request: DirectorDraftBranchRequest
+) -> dict[str, object]:
+    try:
+        record = _director_store().branch(
+            story_id,
+            new_story_id=request.new_story_id,
+            source_version=request.source_version,
+            actor=request.branched_by,
+        )
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DirectorDraftConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except DirectorStoreError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"project": _director_record_payload(record)}
 
 
 @router.get("/director/projects/{story_id}/events", tags=["director"])
