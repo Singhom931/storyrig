@@ -12,7 +12,7 @@ def _project(store: DirectorDraftStore) -> None:
     brief = StoryBrief(
         story_id="scene-save",
         title="Scene save",
-        premise="A small story.",
+        premise="A small story prepared for scene composition tests.",
         genre="adventure",
         tone="hopeful",
         desired_scene_count=1,

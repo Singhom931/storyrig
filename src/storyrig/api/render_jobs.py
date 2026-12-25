@@ -321,7 +321,7 @@ def submit_production_render_job(
             }
         if not scene_requests:
             raise ValueError(
-                "No saved scene compositions found; save compositions before rendering."
+                "Missing scene compositions: save the scene layouts before rendering."
             )
         requests = build_production_render_requests(manifest, scene_requests)
         for request in requests:
