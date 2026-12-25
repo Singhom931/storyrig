@@ -57,6 +57,8 @@ class TimelineEvent(BaseModel):
 
 
 class AnimationTimeline(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     id: str = Field(min_length=1, pattern=r"^[a-zA-Z0-9_-]+$")
     duration_seconds: Annotated[float, Field(gt=0, le=3600)]
     clips: list[TimelineClip] = Field(default_factory=list)
