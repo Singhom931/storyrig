@@ -11,7 +11,7 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from starlette.background import BackgroundTask
 
 from storyrig.api.routes import (
@@ -50,6 +50,12 @@ _active_downloads: dict[str, int] = {}
 class RenderJobSubmission(BaseModel):
     kind: Literal["zip", "mp4"]
     request: SceneRenderRequest
+
+    @model_validator(mode="after")
+    def validate_audio_export_kind(self) -> RenderJobSubmission:
+        if self.kind == "zip" and self.request.audio_tracks:
+            raise ValueError("Audio tracks are only supported for MP4 exports.")
+        return self
 
 
 class ProductionRenderJobSubmission(BaseModel):
@@ -145,6 +151,18 @@ def _output_root() -> Path:
     )
     root.mkdir(parents=True, exist_ok=True)
     return root.resolve()
+
+
+def _validate_audio_track_files(tracks: list[AudioTrack]) -> None:
+    audio_root = Path(
+        os.environ.get("STORYRIG_AUDIO_ROOT", ".storyrig/audio")
+    ).resolve()
+    for track in tracks:
+        audio_path = (audio_root / track.file).resolve()
+        if audio_root not in audio_path.parents or not audio_path.is_file():
+            raise ValueError(
+                f"Audio file is missing or outside STORYRIG_AUDIO_ROOT: {track.file}"
+            )
 
 
 def _serialize_job(job: RenderJob) -> dict[str, object]:
@@ -288,6 +306,11 @@ def recover_and_schedule_render_jobs() -> None:
 def submit_render_job(submission: RenderJobSubmission) -> dict[str, object]:
     _cleanup_expired_artifacts()
     _validate_scene_assets(submission.request.scene)
+    if submission.kind == "mp4":
+        try:
+            _validate_audio_track_files(submission.request.audio_tracks)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     job = _store().create(
         submission.kind,
         submission.request.model_dump(mode="json"),
@@ -334,13 +357,7 @@ def submit_production_render_job(
         requests = build_production_render_requests(manifest, scene_requests)
         for request in requests:
             _validate_scene_assets(request.scene)
-        audio_root = Path(os.environ.get("STORYRIG_AUDIO_ROOT", ".storyrig/audio")).resolve()
-        for track in submission.audio_tracks:
-            audio_path = (audio_root / track.file).resolve()
-            if audio_root not in audio_path.parents or not audio_path.is_file():
-                raise ValueError(
-                    f"Audio file is missing or outside STORYRIG_AUDIO_ROOT: {track.file}"
-                )
+        _validate_audio_track_files(submission.audio_tracks)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
