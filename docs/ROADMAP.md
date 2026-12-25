@@ -21,6 +21,7 @@
 - [x] Timeline-to-scene pose application and single-frame SVG rendering
 - [x] Story-director action compilation into actor-scoped timeline clips, with per-actor sequential scheduling and multi-character frame rendering
 - [x] Absolute action-target travel, per-actor position continuity across scenes, and automatic facing direction in the SVG renderer
+- [x] Director prop pickup/release/throw state events with actor ownership checks and frame-time hand attachment for held props
 
 ## M2 — World and asset pipeline (current)
 - [x] World, region, location, interior, NPC, quest, and interactable schemas with cross-reference and quest-cycle validation

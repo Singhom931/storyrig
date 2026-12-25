@@ -313,6 +313,23 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
     }
     applied: dict[str, dict[str, float]] = {}
     characters: list[ScenePreviewCharacter] = []
+    held_props: dict[str, tuple[str, str]] = {}
+    for event in sorted(request.timeline.events, key=lambda item: item.time_seconds):
+        if event.time_seconds > request.time_seconds:
+            break
+        if event.name not in {"prop.picked_up", "prop.released", "prop.thrown"}:
+            continue
+        actor_id = str(event.payload.get("actor_id", ""))
+        prop_id = str(event.payload.get("prop_id", ""))
+        socket_id = str(event.payload.get("socket_id", "hand_r"))
+        if event.name == "prop.picked_up":
+            held_props[prop_id] = (actor_id, socket_id)
+        else:
+            held_props.pop(prop_id, None)
+
+    held_props_by_actor: dict[str, list[str]] = {}
+    for prop_id, (actor_id, _) in held_props.items():
+        held_props_by_actor.setdefault(actor_id, []).append(prop_id)
 
     for character in request.scene.characters:
         prefix = f"actor.{character.definition.id}."
@@ -359,9 +376,17 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
                     }
                 )
             )
+        dynamic_attachments = [
+            PropAttachment(prop_id=prop_id, socket_id=socket_id)
+            for prop_id, (owner_id, socket_id) in held_props.items()
+            if owner_id == character.definition.id
+            and prop_id in character.prop_definitions
+            and prop_id not in {item.prop_id for item in character.prop_attachments}
+        ]
         characters.append(
             character.model_copy(
                 update={
+                    "prop_attachments": [*character.prop_attachments, *dynamic_attachments],
                     "position": position,
                     "facing": facing,
                     "pose": pose,
@@ -386,6 +411,7 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
             character.definition.id: character.position.model_dump()
             for character in frame_scene.characters
         },
+        "held_props_by_actor": held_props_by_actor,
         "camera_x": frame_scene.camera_x,
         "events": sampled["events"],
         "svg": render_scene_svg(frame_scene),

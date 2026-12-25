@@ -352,6 +352,7 @@ def compile_approved_timeline(draft: StoryDraft) -> AnimationTimeline:
     events: list[TimelineEvent] = []
     actor_positions: dict[str, Vec2] = {}
     actor_facings: dict[str, float] = {}
+    held_props: dict[str, tuple[str, str]] = {}
     cursor = 0.0
     for scene in draft.scenes:
         events.append(
@@ -409,9 +410,52 @@ def compile_approved_timeline(draft: StoryDraft) -> AnimationTimeline:
                         "motion": action.motion,
                         "duration_seconds": action.duration_seconds,
                         "prop_id": action.prop_id or "",
+                        "prop_action": action.prop_action or "",
+                        "prop_socket_id": action.prop_socket_id,
                     },
                 )
             )
+
+            if action.prop_action is not None:
+                assert action.prop_id is not None
+                held_by = held_props.get(action.prop_id)
+                if action.prop_action == "pickup":
+                    if held_by is not None:
+                        raise ValueError(
+                            f"Prop '{action.prop_id}' is already held by actor '{held_by[0]}'."
+                        )
+                    held_props[action.prop_id] = (
+                        action.actor_id,
+                        action.prop_socket_id,
+                    )
+                    prop_event_name = "prop.picked_up"
+                    prop_event_time = action_start
+                    socket_id = action.prop_socket_id
+                else:
+                    if held_by is None or held_by[0] != action.actor_id:
+                        raise ValueError(
+                            f"Actor '{action.actor_id}' cannot {action.prop_action} "
+                            f"prop '{action.prop_id}' because they do not hold it."
+                        )
+                    socket_id = held_by[1]
+                    held_props.pop(action.prop_id)
+                    prop_event_name = (
+                        "prop.released" if action.prop_action == "release" else "prop.thrown"
+                    )
+                    prop_event_time = action_start + action.duration_seconds
+                events.append(
+                    TimelineEvent(
+                        id=f"prop_{scene.scene_id}_{index}",
+                        time_seconds=prop_event_time,
+                        name=prop_event_name,
+                        payload={
+                            "scene_id": scene.scene_id,
+                            "actor_id": action.actor_id,
+                            "prop_id": action.prop_id,
+                            "socket_id": socket_id,
+                        },
+                    )
+                )
 
             if action.target is not None:
                 current = actor_positions.setdefault(action.actor_id, Vec2())

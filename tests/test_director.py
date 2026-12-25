@@ -16,6 +16,7 @@ from storyrig.core.director import (
     validate_story_draft,
 )
 from storyrig.core.models import CharacterDefinition, SceneAction, Vec2
+from storyrig.core.props import PropDefinition
 from storyrig.core.rig import build_default_rig
 from storyrig.render.scene_svg import (
     SceneFrameRequest,
@@ -1034,3 +1035,94 @@ def test_character_facing_is_preserved_until_a_later_target_reverses_it():
     after_reverse = sample_timeline(timeline, 71)["channels"]
     assert before_reverse["actor.courier.facing"] == pytest.approx(-1)
     assert after_reverse["actor.courier.facing"] == pytest.approx(1)
+
+
+
+def test_director_prop_pickup_and_release_update_rendered_hand_attachments():
+    source = make_draft()
+    first_scene = source.scenes[0].model_copy(
+        update={
+            "actions": [
+                SceneAction(
+                    actor_id="courier",
+                    motion="point",
+                    duration_seconds=2,
+                    prop_id="lantern",
+                    prop_action="pickup",
+                ),
+                SceneAction(
+                    actor_id="courier",
+                    motion="idle",
+                    duration_seconds=2,
+                ),
+                SceneAction(
+                    actor_id="courier",
+                    motion="idle",
+                    duration_seconds=1,
+                    prop_id="lantern",
+                    prop_action="release",
+                ),
+            ]
+        }
+    )
+    approved = approve_story_draft(
+        make_draft(scenes=[first_scene, source.scenes[1]]),
+        approved_by="story-editor",
+        confirmation=True,
+    )
+    timeline = compile_approved_timeline(approved)
+    prop_events = [event for event in timeline.events if event.name.startswith("prop.")]
+    assert [(event.name, event.time_seconds) for event in prop_events] == [
+        ("prop.picked_up", 0),
+        ("prop.released", 5),
+    ]
+
+    character = ScenePreviewCharacter(
+        definition=CharacterDefinition(id="courier", name="Courier"),
+        rig=build_default_rig("courier"),
+        prop_definitions={
+            "lantern": PropDefinition(id="lantern", name="Lantern", width=18, height=28)
+        },
+    )
+    scene = ScenePreviewRequest(
+        id="prop_scene",
+        title="Prop interaction",
+        characters=[character],
+    )
+    held_frame = render_scene_frame(
+        SceneFrameRequest(scene=scene, timeline=timeline, time_seconds=2)
+    )
+    released_frame = render_scene_frame(
+        SceneFrameRequest(scene=scene, timeline=timeline, time_seconds=6)
+    )
+    assert held_frame["held_props_by_actor"] == {"courier": ["lantern"]}
+    assert released_frame["held_props_by_actor"] == {}
+
+
+def test_director_rejects_release_of_a_prop_not_held_by_actor():
+    source = make_draft()
+    first_scene = source.scenes[0].model_copy(
+        update={
+            "actions": [
+                SceneAction(
+                    actor_id="courier",
+                    motion="idle",
+                    duration_seconds=1,
+                    prop_id="lantern",
+                    prop_action="release",
+                )
+            ]
+        }
+    )
+    approved = approve_story_draft(
+        make_draft(scenes=[first_scene, source.scenes[1]]),
+        approved_by="story-editor",
+        confirmation=True,
+    )
+    with pytest.raises(ValueError, match="do not hold it"):
+        compile_approved_timeline(approved)
+
+
+def test_scene_action_requires_prop_id_for_interaction():
+    with pytest.raises(ValidationError, match="prop_id is required"):
+        SceneAction(actor_id="courier", motion="idle", prop_action="pickup")

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -55,6 +55,15 @@ class SceneAction(BaseModel):
     duration_seconds: Annotated[float, Field(gt=0, le=120)] = 1
     target: Vec2 | None = None
     prop_id: str | None = None
+    prop_action: Literal["pickup", "release", "throw"] | None = None
+    prop_socket_id: str = Field(default="hand_r", min_length=1, pattern=r"^[a-zA-Z0-9_-]+$")
+
+    @field_validator("prop_action")
+    @classmethod
+    def validate_prop_action_requires_prop(cls, value, info):
+        if value is not None and not info.data.get("prop_id"):
+            raise ValueError("prop_id is required when prop_action is set")
+        return value
 
 
 class ScenePlan(BaseModel):
