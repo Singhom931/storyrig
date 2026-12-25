@@ -339,7 +339,7 @@ def test_video_export_mixes_audio_tracks_with_delay_and_volume(tmp_path, monkeyp
         "[a0]amix=inputs=1:duration=longest:dropout_transition=0[aout]"
     )
     assert command[command.index("-map") + 1] == "0:v:0"
-    assert command[command.index("-map") + 2] == "[aout]"
+    assert command[command.index("-map", command.index("-map") + 1) + 1] == "[aout]"
     assert command[command.index("-c:a") + 1] == "aac"
     assert "-an" not in command
 
