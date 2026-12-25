@@ -104,3 +104,35 @@ def test_render_job_api_rejects_when_worker_queue_is_full(tmp_path, monkeypatch)
             },
         )
         assert response.status_code == 503
+
+
+def test_render_job_api_cancels_queued_job(tmp_path, monkeypatch):
+    monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(tmp_path / "jobs.sqlite3"))
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
+    monkeypatch.setattr(
+        "storyrig.api.render_jobs._schedule_render_job", lambda _: True
+    )
+    with TestClient(app) as client:
+        submitted = client.post(
+            "/api/v1/render-jobs",
+            json={
+                "kind": "zip",
+                "request": make_request().model_dump(mode="json"),
+            },
+        )
+        assert submitted.status_code == 202
+        job_id = submitted.json()["id"]
+
+        cancelled = client.post(f"/api/v1/render-jobs/{job_id}/cancel")
+        assert cancelled.status_code == 200
+        assert cancelled.json()["status"] == "cancelled"
+
+        repeated = client.post(f"/api/v1/render-jobs/{job_id}/cancel")
+        assert repeated.status_code == 409
+
+
+def test_render_job_api_cancel_unknown_job_returns_404(tmp_path, monkeypatch):
+    monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(tmp_path / "jobs.sqlite3"))
+    with TestClient(app) as client:
+        response = client.post("/api/v1/render-jobs/missing/cancel")
+        assert response.status_code == 404
