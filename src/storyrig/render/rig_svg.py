@@ -83,6 +83,28 @@ def render_rig_svg(
     torso_asset_id = (
         torso_material.asset_id if torso_material else None
     ) or (outfit.asset_id if outfit else None)
+    texture_ids = {
+        material.asset_id
+        for material in segment_materials.values()
+        if material.asset_id
+    }
+    if torso_asset_id:
+        texture_ids.add(torso_asset_id)
+    texture_ids.update(
+        definitions[item.prop_id].asset_id
+        for item in attachments
+        if item.prop_id in definitions and definitions[item.prop_id].asset_id
+    )
+    definitions_svg = "".join(
+        f'<pattern id="asset-{escape(asset_id, quote=True)}" '
+        'patternUnits="userSpaceOnUse" width="64" height="64">'
+        f'<image href="/api/v1/assets/{escape(asset_id, quote=True)}/file" '
+        'width="64" height="64" preserveAspectRatio="xMidYMid slice"/>'
+        '</pattern>'
+        for asset_id in sorted(texture_ids)
+    )
+    if torso_asset_id:
+        torso_fill = f"url(#asset-{torso_asset_id})"
     elements = [
         f'<polygon data-asset-id="{escape(torso_asset_id or "", quote=True)}" '
         f'points="{polygon}" fill="{torso_fill}" '
@@ -97,6 +119,8 @@ def render_rig_svg(
         end_x, end_y = point(segment.end.x, segment.end.y)
         material = segment_materials.get(segment.id)
         stroke = material.color if material else segment.color
+        if material and material.asset_id:
+            stroke = f"url(#asset-{material.asset_id})"
         thickness = segment.thickness * material.thickness_scale if material else segment.thickness
         elements.append(
             f'<line x1="{start_x:.3f}" y1="{start_y:.3f}" '
@@ -155,11 +179,20 @@ def render_rig_svg(
             f'transform="translate({x:.3f} {y:.3f}) '
             f'rotate({transform.angle_degrees:.3f})">'
             f'<title>{escape(prop.name)}</title>'
-            f'<rect x="{-prop.width / 2:.3f}" y="{-prop.height / 2:.3f}" '
-            f'width="{prop.width:.3f}" height="{prop.height:.3f}" '
-            f'rx="2" fill="{prop.color}" '
-            f'stroke="{definition.outline_color}" stroke-width="2"/>'
-            '</g>'
+            + (
+                f'<image x="{-prop.width / 2:.3f}" y="{-prop.height / 2:.3f}" '
+                f'width="{prop.width:.3f}" height="{prop.height:.3f}" '
+                f'href="/api/v1/assets/{escape(prop.asset_id, quote=True)}/file" '
+                'preserveAspectRatio="xMidYMid meet"/>'
+                if prop.asset_id
+                else (
+                    f'<rect x="{-prop.width / 2:.3f}" y="{-prop.height / 2:.3f}" '
+                    f'width="{prop.width:.3f}" height="{prop.height:.3f}" '
+                    f'rx="2" fill="{prop.color}" '
+                    f'stroke="{definition.outline_color}" stroke-width="2"/>'
+                )
+            )
+            + '</g>'
         )
 
     head = sockets["head"].position
@@ -177,6 +210,7 @@ def render_rig_svg(
         f'data-asset-id="{escape(definition.asset_id or "", quote=True)}" '
         f'viewBox="0 0 {canvas_width} {canvas_height}">\n'
         f'  <title>{title}</title>\n'
+        f'  <defs>{definitions_svg}</defs>\n'
         f'  {"".join(elements)}\n'
         '</svg>'
     )

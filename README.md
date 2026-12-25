@@ -40,7 +40,7 @@ Scene character entries can include ordered `ik_constraints`. Each constraint na
 
 ## Registry-backed scene assets
 
-Characters, outfits, materials, and props accept optional `asset_id` references. Environment layers can contain `kind: "image"` shapes with a registered `asset_id`, width, and height; the SVG renderer emits an asset-file URL for these images. Scene preview, frame, and sequence APIs validate every referenced ID against the configured asset registry and reject missing assets with HTTP 422. The existing geometric character and prop renderers remain available while full sprite and texture rendering is developed.
+Characters, outfits, materials, and props accept optional `asset_id` references. Environment layers can contain `kind: "image"` shapes with a registered `asset_id`, width, and height; the SVG renderer emits an asset-file URL for these images. Scene preview, frame, and sequence APIs validate every referenced ID against the configured asset registry and reject missing assets with HTTP 422. Material and outfit assets render as SVG image patterns clipped to torso polygons or rig-segment strokes. Prop assets render as images inside socket-relative transforms, so they follow animated hands and other attachment sockets. Materials and props without image assets retain geometric fallbacks. Character-level assets remain metadata until a rig-aware sprite/atlas mapping is defined; static images do not silently replace animated rigs.
 
 ## Asset API
 
