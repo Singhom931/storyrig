@@ -257,13 +257,52 @@ class DirectorDraftStore:
                 raise DirectorDraftNotFound(f"Story '{story_id}' was not found.")
             return self._record(row)
 
-    def list(self, *, limit: int = 50) -> list[StoredDirectorDraft]:
+    def list(
+        self,
+        *,
+        limit: int = 50,
+        offset: int = 0,
+        status: str | None = None,
+        query: str | None = None,
+    ) -> list[StoredDirectorDraft]:
         if not 1 <= limit <= 200:
             raise DirectorStoreError("List limit must be between 1 and 200.")
+        if offset < 0:
+            raise DirectorStoreError("List offset must not be negative.")
+        if status not in (None, "pending_approval", "approved"):
+            raise DirectorStoreError("Status must be pending_approval or approved.")
+        normalized_query = (query or "").strip()
+        if len(normalized_query) > 120:
+            raise DirectorStoreError("Search query must be 120 characters or fewer.")
+
+        clauses: list[str] = []
+        parameters: list[Any] = []
+        if status is not None:
+            clauses.append("status = ?")
+            parameters.append(status)
+        if normalized_query:
+            escaped = (
+                normalized_query.replace("\\\\", "\\\\\\\\")
+                .replace("%", "\\\\%")
+                .replace("_", "\\\\_")
+            )
+            pattern = f"%{escaped}%"
+            clauses.append(
+                "(story_id LIKE ? ESCAPE '\\\\' OR brief_json LIKE ? ESCAPE '\\\\' "
+                "OR draft_json LIKE ? ESCAPE '\\\\')"
+            )
+            parameters.extend([pattern, pattern, pattern])
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        parameters.extend([limit, offset])
         with self._connection() as connection:
             rows = connection.execute(
-                "SELECT * FROM director_drafts ORDER BY updated_at DESC, story_id LIMIT ?",
-                (limit,),
+                f"""
+                SELECT * FROM director_drafts
+                {where}
+                ORDER BY updated_at DESC, story_id
+                LIMIT ? OFFSET ?
+                """,
+                parameters,
             ).fetchall()
             return [self._record(row) for row in rows]
 
