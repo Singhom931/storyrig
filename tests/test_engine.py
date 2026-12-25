@@ -16,8 +16,8 @@ from storyrig.core.rig import (
     evaluate_rig,
     evaluate_sockets,
 )
-from storyrig.render.rig_svg import render_rig_svg
 from storyrig.core.validation import validate_scene
+from storyrig.render.rig_svg import render_rig_svg
 from storyrig.render.svg import render_character_svg
 
 client = TestClient(app)
