@@ -17,7 +17,7 @@ from storyrig.core.director import (
 )
 from storyrig.core.models import CharacterDefinition, SceneAction, Vec2
 from storyrig.core.props import PropDefinition
-from storyrig.core.rig import build_default_rig
+from storyrig.core.rig import build_default_rig, evaluate_sockets
 from storyrig.render.scene_svg import (
     SceneFrameRequest,
     ScenePreviewCharacter,
@@ -1130,7 +1130,8 @@ def test_scene_action_requires_prop_id_for_interaction():
 
 
 
-def test_throw_compiles_ballistic_prop_tracks_and_renders_free_prop():
+@pytest.mark.parametrize("facing, direction", [("right", 1), ("left", -1)])
+def test_throw_compiles_ballistic_prop_tracks_and_renders_free_prop(facing, direction):
     source = make_draft()
     first_scene = source.scenes[0].model_copy(
         update={
@@ -1167,14 +1168,22 @@ def test_throw_compiles_ballistic_prop_tracks_and_renders_free_prop():
     assert tracks["prop.lantern.position.y"].keyframes[-1].value == pytest.approx(
         -240 + 0.5 * 520 * 1.2**2
     )
+    lantern = PropDefinition(id="lantern", name="Lantern", width=18, height=28)
+    courier_rig = build_default_rig("courier")
     scene = ScenePreviewRequest(
         id="throw_preview",
         title="Throw preview",
+        characters=[
+            ScenePreviewCharacter(
+                definition=CharacterDefinition(id="courier", name="Courier"),
+                rig=courier_rig,
+                facing=facing,
+                prop_definitions={"lantern": lantern},
+            )
+        ],
         loose_props=[
             ScenePreviewProp(
-                definition=PropDefinition(
-                    id="lantern", name="Lantern", width=18, height=28
-                ),
+                definition=lantern,
                 position=Vec2(x=10, y=20),
             )
         ],
@@ -1182,5 +1191,13 @@ def test_throw_compiles_ballistic_prop_tracks_and_renders_free_prop():
     frame = render_scene_frame(
         SceneFrameRequest(scene=scene, timeline=timeline, time_seconds=4)
     )
-    assert frame["loose_prop_positions"]["lantern"]["x"] == pytest.approx(360)
+    socket = next(
+        item for item in evaluate_sockets(courier_rig) if item.id == "right_hand"
+    )
+    assert frame["loose_prop_positions"]["lantern"]["x"] == pytest.approx(
+        360 + direction * socket.position.x
+    )
+    assert frame["loose_prop_positions"]["lantern"]["y"] == pytest.approx(
+        -240 + 0.5 * 520 * 1.2**2 + socket.position.y
+    )
     assert 'data-prop-id="lantern"' in frame["svg"]
