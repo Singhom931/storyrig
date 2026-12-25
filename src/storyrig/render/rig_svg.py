@@ -1,5 +1,5 @@
 from html import escape
-from math import cos, radians, sin
+from math import cos, hypot, radians, sin
 
 from storyrig.core.models import CharacterDefinition, Vec2
 from storyrig.core.outfits import MaterialDefinition, OutfitDefinition
@@ -114,7 +114,7 @@ def render_rig_svg(
             f'<image x="0" y="{-torso.thickness / 2:.3f}" '
             f'width="{torso.length:.3f}" height="{torso.thickness:.3f}" '
             f'href="/api/v1/assets/{escape(torso.asset_id, quote=True)}/file" '
-            'preserveAspectRatio="xMidYMid meet"/>'
+            'preserveAspectRatio="none"/>'
             '</g>'
         ]
     else:
@@ -142,7 +142,7 @@ def render_rig_svg(
                 f'transform="translate({start_x:.3f} {start_y:.3f}) '
                 f'rotate({segment.angle_degrees:.3f})">'
                 f'<image x="0" y="{-segment.thickness / 2:.3f}" '
-                f'width="{segment.end.x - segment.start.x if segment.angle_degrees == 0 else segment.length:.3f}" '
+                f'width="{hypot(segment.end.x - segment.start.x, segment.end.y - segment.start.y):.3f}" '
                 f'height="{segment.thickness:.3f}" '
                 f'href="/api/v1/assets/{escape(segment.asset_id, quote=True)}/file" '
                 'preserveAspectRatio="xMidYMid meet"/>'
