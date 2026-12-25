@@ -75,6 +75,7 @@ Last updated: 2026-12-25
 - Studio now loads a project's timeline when opening it and exposes explicit save/load controls. Timeline data is included in project JSON exports/imports; current-project branches copy the timeline, while historical-revision branches do not copy a potentially mismatched current timeline.
 - Project animation timelines now retain immutable, actor-attributed revision snapshots. Added timeline revision listing and restore-as-new-version APIs with optimistic concurrency, approved-project protection, and migration backfill for existing saved timelines.
 - Studio now displays timeline revision history with actor/time metadata and supports restoring an earlier timeline as a new version; restores refresh keyframes/events and preserve the manual approval lock.
+- Studio timeline edits now support bounded (100-step) local undo/redo for keyframe recording, value edits, deletion, drag moves, event creation/edits/deletion, and duration changes. Loading or restoring a saved project timeline clears the local edit stacks; persisted revision history remains the durable recovery mechanism.
 
 ## Next tasks
 1. Replace or complement the shared approval key with per-user identity and role-based authorization if StoryRig becomes a multi-user service.
