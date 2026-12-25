@@ -1,5 +1,16 @@
 from __future__ import annotations
 
+def _create_symlink_or_skip(link, target):
+    try:
+        link.symlink_to(target)
+    except OSError as exc:
+        if getattr(exc, "winerror", None) == 1314:
+            pytest.skip(
+                "Windows symlink creation requires Developer Mode or elevated privileges."
+            )
+        raise
+
+
 import pytest
 
 from storyrig.core.director import (
@@ -286,12 +297,7 @@ def test_production_export_rejects_audio_path_escape_before_rendering(
     audio_root.mkdir()
     outside = tmp_path / "outside.wav"
     outside.write_bytes(b"audio")
-    try:
-        (audio_root / "escape.wav").symlink_to(outside)
-    except OSError as exc:
-        if getattr(exc, "winerror", None) == 1314:
-            pytest.skip("Windows symlink creation requires Developer Mode or elevated privileges.")
-        raise
+    _create_symlink_or_skip(audio_root / "escape.wav", outside)
 
     with pytest.raises(ValueError, match="missing or outside STORYRIG_AUDIO_ROOT"):
         export_production_video(
