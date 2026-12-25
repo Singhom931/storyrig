@@ -18,7 +18,9 @@ Last updated: 2026-12-25
 - FastAPI health, catalog, and scene-validation endpoints.
 - Geometric SVG preview with XML escaping and positive canvas-dimension validation.
 - GitHub Actions CI with Ruff and pytest.
-- Hierarchical rig models, deterministic joint transforms, default humanoid rig, attachment sockets, and SVG preview are implemented on the current feature branch; awaiting CI verification.
+- Hierarchical rig models, deterministic joint transforms, default humanoid rig, attachment sockets, and SVG preview are implemented on the current feature branch.
+- PR #2 CI run 51718395326 passed: Ruff and pytest both succeeded after correcting one import-order issue.
+- PR #2 remains open for review; it has not been merged.
 
 ## Next tasks
 1. Add pose-channel animation and blendable motion clips.
