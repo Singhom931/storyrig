@@ -37,8 +37,6 @@
 - [x] Rig-segment sprite mapping that follows evaluated bone transforms
 - [x] Atlas source-region crops and normalized sprite pivots for rig segments and props
 - [x] Immutable asset response caching with SHA-256 ETags
-- [x] Atlas source-region crops and normalized sprite pivots for rig segments and props
-- [x] Immutable asset response caching with SHA-256 ETags
 
 ## M3 — Autonomous director
 - [x] Deterministic story-text parsing into editable scene beats with character/location hints and review notes
@@ -50,7 +48,9 @@
 - [x] Browser-based director project studio with search, editing, revision restore, branching, import/export, and approval
 - [x] Scene composition scratchpad with rigged starter characters, live SVG preview, draggable character placement, coordinate/layer controls, and per-segment angle offsets and draggable two-bone hand IK targets
 - [ ] TypeScript visual studio for character, scene, and timeline editing
-- [x] Visual timeline keyframe selection and drag-to-reposition editing\n- [x] Timeline track visibility toggles and draggable/editable event markers\n- [ ] Multi-clip, multi-lane timeline editor and integrated character/scene editing
+- [x] Visual timeline keyframe selection and drag-to-reposition editing
+- [x] Timeline track visibility toggles and draggable/editable event markers
+- [ ] Multi-clip, multi-lane timeline editor and integrated character/scene editing
 - [x] Deterministic multi-frame SVG render orchestration and output metadata
 - [x] ZIP timeline export and H.264 MP4 export through FFmpeg, including bounded asynchronous render jobs, progress, cancellation, recovery, and artifact retention
 - [ ] Audio tracks, dialogue/TTS integration, and final muxing with rendered video
