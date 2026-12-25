@@ -101,3 +101,104 @@ def test_render_frame_limit_is_validated_per_scene():
         build_production_render_requests(
             manifest, compositions(), fps=24, max_frames_per_scene=2
         )
+
+
+def test_exports_scene_segments_and_concatenates_one_production_mp4(
+    tmp_path, monkeypatch
+):
+    import subprocess
+    from pathlib import Path
+
+    captured = {}
+
+    def fake_export(request, output_path, **kwargs):
+        output = Path(output_path)
+        output.write_bytes(b"segment-" + request.scene.id.encode())
+        kwargs["progress_callback"](len(request.frame_times) + 1, len(request.frame_times) + 1)
+        return {"path": output, "sha256": "segment", "size_bytes": output.stat().st_size}
+
+    class FakeProcess:
+        returncode = 0
+
+        def __init__(self, command, **kwargs):
+            captured["command"] = command
+            captured["cwd"] = kwargs["cwd"]
+            concat_path = Path(kwargs["cwd"]) / command[command.index("-i") + 1]
+            captured["concat"] = concat_path.read_text()
+            Path(command[-1]).write_bytes(b"joined-production-video")
+
+        def poll(self):
+            return self.returncode
+
+        def wait(self, timeout=None):
+            return self.returncode
+
+        def kill(self):
+            self.returncode = -9
+
+        def terminate(self):
+            self.returncode = -15
+
+    monkeypatch.setattr(
+        "storyrig.render.video.export_scene_video", fake_export
+    )
+    monkeypatch.setattr(subprocess, "Popen", FakeProcess)
+    from storyrig.render.production import export_production_video
+
+    progress = []
+    output = tmp_path / "story.mp4"
+    result = export_production_video(
+        make_manifest(),
+        compositions(),
+        str(output),
+        cache_root=str(tmp_path / "cache"),
+        asset_root=str(tmp_path / "assets"),
+        ffmpeg_path="ffmpeg-test",
+        progress_callback=lambda completed, total: progress.append((completed, total)),
+    )
+
+    assert result["scene_count"] == 2
+    assert result["frame_count"] == sum(
+        len(request.frame_times)
+        for request in build_production_render_requests(make_manifest(), compositions())
+    )
+    assert result["duration_seconds"] == 10
+    assert output.read_bytes() == b"joined-production-video"
+    assert "file scene_0000.mp4" in captured["concat"]
+    assert "file scene_0001.mp4" in captured["concat"]
+    assert captured["command"][captured["command"].index("-c") + 1] == "copy"
+    assert progress[-1][0] == progress[-1][1]
+
+
+def test_production_export_requires_matching_scene_dimensions(tmp_path):
+    from storyrig.render.production import export_production_video
+
+    supplied = compositions()
+    supplied["ending"] = ScenePreviewRequest(
+        id="ending", title="Ending", width=640, height=360
+    )
+
+    with pytest.raises(ValueError, match="same width, height, and fps"):
+        export_production_video(
+            make_manifest(),
+            supplied,
+            str(tmp_path / "story.mp4"),
+            cache_root=str(tmp_path / "cache"),
+            asset_root=str(tmp_path / "assets"),
+            ffmpeg_path="ffmpeg-test",
+        )
+
+
+def test_production_export_enforces_aggregate_pixel_budget(tmp_path):
+    from storyrig.render.production import export_production_video
+
+    with pytest.raises(ValueError, match="Production export requires"):
+        export_production_video(
+            make_manifest(),
+            compositions(),
+            str(tmp_path / "story.mp4"),
+            cache_root=str(tmp_path / "cache"),
+            asset_root=str(tmp_path / "assets"),
+            ffmpeg_path="ffmpeg-test",
+            max_total_pixels=100,
+        )
