@@ -560,7 +560,7 @@ def compile_approved_timeline(draft: StoryDraft) -> AnimationTimeline:
         gravity = 520.0
         flight_clip = MotionClip(
             id=f"throw_{prop_id}_{len(clips)}",
-            duration_seconds=flight_duration,
+            duration_seconds=cursor - release_time,
             tracks=[
                 AnimationTrack(
                     channel=f"prop.{prop_id}.position.x",
