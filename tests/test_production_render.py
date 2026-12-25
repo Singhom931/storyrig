@@ -1,15 +1,5 @@
 from __future__ import annotations
 
-def _create_symlink_or_skip(link, target):
-    try:
-        link.symlink_to(target)
-    except OSError as exc:
-        if getattr(exc, "winerror", None) == 1314:
-            pytest.skip(
-                "Windows symlink creation requires Developer Mode or elevated privileges."
-            )
-        raise
-
 
 import pytest
 
@@ -22,6 +12,16 @@ from storyrig.core.production import compile_production_manifest
 from storyrig.render.production import build_production_render_requests
 from storyrig.render.scene_svg import ScenePreviewRequest
 
+
+def _create_symlink_or_skip(link, target):
+    try:
+        link.symlink_to(target)
+    except OSError as exc:
+        if getattr(exc, "winerror", None) == 1314:
+            pytest.skip(
+                "Windows symlink creation requires Developer Mode or elevated privileges."
+            )
+        raise
 
 def make_manifest():
     draft = StoryDraft(
