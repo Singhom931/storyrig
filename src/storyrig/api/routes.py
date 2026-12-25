@@ -13,6 +13,7 @@ from starlette.background import BackgroundTask
 
 from storyrig.animation.clips import ClipSampleRequest, sample_clip
 from storyrig.animation.timeline import (
+    ProjectTimelineRestoreRequest,
     ProjectTimelineUpdateRequest,
     TimelineSampleRequest,
     sample_timeline,
@@ -649,6 +650,39 @@ def save_director_project_timeline(
     except DirectorStoreError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return saved
+
+
+@router.get(
+    "/director/projects/{story_id}/timeline/revisions",
+    tags=["director", "animation"],
+)
+def get_director_project_timeline_revisions(story_id: str) -> dict[str, object]:
+    try:
+        return {"revisions": _director_store().timeline_revisions(story_id)}
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post(
+    "/director/projects/{story_id}/timeline/restore",
+    tags=["director", "animation"],
+)
+def restore_director_project_timeline(
+    story_id: str, request: ProjectTimelineRestoreRequest
+) -> dict[str, object]:
+    try:
+        return _director_store().restore_timeline(
+            story_id,
+            source_version=request.source_version,
+            expected_version=request.expected_version,
+            actor=request.restored_by,
+        )
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DirectorDraftConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except DirectorStoreError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.get("/director/projects/{story_id}/export", tags=["director"])
