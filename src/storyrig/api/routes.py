@@ -13,6 +13,8 @@ from starlette.background import BackgroundTask
 from storyrig.animation.clips import ClipSampleRequest, sample_clip
 from storyrig.animation.timeline import TimelineSampleRequest, sample_timeline
 from storyrig.core.asset_registry import get_image_asset, list_image_assets
+from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_asset
+from storyrig.core.catalog import motion_catalog
 from storyrig.core.director import (
     DirectorDraftApprovalRequest,
     DirectorDraftValidationRequest,
@@ -21,8 +23,6 @@ from storyrig.core.director import (
     compile_approved_scenes,
     validate_story_draft,
 )
-from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_asset
-from storyrig.core.catalog import motion_catalog
 from storyrig.core.models import ScenePlan
 from storyrig.core.validation import validate_scene, validate_world
 from storyrig.core.world import WorldDefinition
