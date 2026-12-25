@@ -62,7 +62,8 @@
 - [x] Versioned dialogue-track persistence, revision restore, project API, and approval lock
 - [ ] Voice catalog, TTS generation, and dialogue audio preview
 - [ ] Studio dialogue authoring and editing
-- [ ] Implement TTS providers, generate voice assets, and integrate dialogue audio into production rendering
+- [x] Mix saved dialogue cue audio assets into approved production MP4 exports at story-relative cue offsets
+- [ ] Implement TTS providers and generate voice assets
 - [ ] Audio editing and ducking/side-chain controls
 - [x] Render-job submission, status, progress, cancellation, and artifact download API
 - [ ] Public automation API and push/event-based job status notifications
