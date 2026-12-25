@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
+from collections.abc import Callable
 
 from storyrig.render.archive import _resolve_asset_urls
 from storyrig.render.raster import rasterize_svg
@@ -22,6 +23,7 @@ def export_scene_video(
     max_bytes: int = 512 * 1024 * 1024,
     max_total_pixels: int = 120_000_000,
     timeout_seconds: int = 900,
+    progress_callback: Callable[[int, int], None] | None = None,
 ) -> dict[str, object]:
     """Encode deterministic PNG frames as an H.264 MP4 using a local FFmpeg binary."""
     if max_bytes < 1:
@@ -47,6 +49,9 @@ def export_scene_video(
     try:
         with tempfile.TemporaryDirectory(prefix="storyrig-video-") as working:
             workdir = Path(working)
+            total_frames = len(sequence["frames"])
+            if progress_callback is not None:
+                progress_callback(0, total_frames)
             for frame in sequence["frames"]:
                 index = int(frame["index"])
                 svg = _resolve_asset_urls(str(frame["svg"]), Path(asset_root))
@@ -59,6 +64,8 @@ def export_scene_video(
                 (workdir / f"frame_{index:06d}.png").write_bytes(
                     rendered.path.read_bytes()
                 )
+                if progress_callback is not None:
+                    progress_callback(index + 1, total_frames)
 
             command = [
                 str(executable),
