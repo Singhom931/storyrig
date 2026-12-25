@@ -655,3 +655,58 @@ def test_studio_scene_starter_is_a_valid_preview_payload():
     preview = client.post("/api/v1/scenes/preview", json=scene)
     assert preview.status_code == 200
     assert "<svg" in preview.json()["svg"]
+
+
+def test_project_timeline_api_saves_loads_and_rejects_stale_versions(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
+    payload = {"brief": make_brief().model_dump(), "draft": make_draft().model_dump()}
+    assert client.post("/api/v1/director/projects", json=payload).status_code == 201
+
+    initial = client.get("/api/v1/director/projects/lantern-quest/timeline")
+    assert initial.status_code == 200
+    assert initial.json()["version"] == 0
+    assert initial.json()["timeline"] is None
+
+    timeline = {
+        "id": "lantern_timeline",
+        "duration_seconds": 3,
+        "events": [{"id": "door", "time_seconds": 1, "name": "door.open"}],
+    }
+    saved = client.put(
+        "/api/v1/director/projects/lantern-quest/timeline",
+        json={"timeline": timeline, "expected_version": 0, "updated_by": "studio"},
+    )
+    assert saved.status_code == 200
+    assert saved.json()["version"] == 1
+    assert saved.json()["timeline"]["events"][0]["name"] == "door.open"
+
+    loaded = client.get("/api/v1/director/projects/lantern-quest/timeline")
+    assert loaded.json() == saved.json()
+
+    stale = client.put(
+        "/api/v1/director/projects/lantern-quest/timeline",
+        json={"timeline": timeline, "expected_version": 0, "updated_by": "stale-tab"},
+    )
+    assert stale.status_code == 409
+
+
+def test_project_timeline_api_rejects_invalid_timeline_and_unknown_project(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
+    missing = client.get("/api/v1/director/projects/missing/timeline")
+    assert missing.status_code == 404
+
+    payload = {"brief": make_brief().model_dump(), "draft": make_draft().model_dump()}
+    assert client.post("/api/v1/director/projects", json=payload).status_code == 201
+    invalid = client.put(
+        "/api/v1/director/projects/lantern-quest/timeline",
+        json={
+            "timeline": {"id": "bad", "duration_seconds": 1, "unexpected": True},
+            "expected_version": 0,
+            "updated_by": "studio",
+        },
+    )
+    assert invalid.status_code == 422
