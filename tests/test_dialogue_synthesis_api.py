@@ -303,6 +303,31 @@ def test_dialogue_synthesis_uses_speaker_defaults_and_cue_overrides(
         assert provider.requests[1].speaking_rate == 0.8
 
 
+def test_background_dialogue_synthesis_job_can_be_cancelled_before_worker_claim(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
+    monkeypatch.setenv("STORYRIG_DIALOGUE_JOB_DB", str(tmp_path / "dialogue-jobs.sqlite3"))
+    monkeypatch.setattr("storyrig.api.dialogue_jobs._schedule", lambda job_id: True)
+    with TestClient(app) as client:
+        assert save_track(client).status_code == 200
+        url = (
+            "/api/v1/director/projects/dialogue-synthesis-story/dialogue/"
+            "synthesis-jobs"
+        )
+        submitted = client.post(
+            url, json={"expected_version": 1, "synthesized_by": "studio"}
+        )
+        assert submitted.status_code == 202
+        job_id = submitted.json()["id"]
+        cancelled = client.post(url + "/" + job_id + "/cancel")
+        assert cancelled.status_code == 200
+        assert cancelled.json()["status"] == "cancelled"
+        assert cancelled.json()["cancel_requested"] is True
+        assert client.get(url + "/" + job_id).json()["status"] == "cancelled"
+        assert client.post(url + "/" + job_id + "/cancel").json()["status"] == "cancelled"
+
+
 def test_background_dialogue_synthesis_job_persists_progress_and_result(
     tmp_path, monkeypatch
 ):

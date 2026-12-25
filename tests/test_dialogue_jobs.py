@@ -52,6 +52,17 @@ def test_dialogue_synthesis_job_cancellation_is_durable_and_cooperative(tmp_path
     assert requested.status == "running"
     assert requested.cancel_requested is True
     assert store.is_cancel_requested(running.id) is True
+    try:
+        store.complete(running.id, {"synthesized_count": 0})
+    except Exception as exc:
+        assert exc.__class__.__name__ == "DialogueJobCancelled"
+    else:
+        raise AssertionError("A cancellation-requested job must not complete.")
+    assert store.mark_cancelled(running.id).status == "cancelled"
+
+    interrupted = store.create("story-e", {"expected_version": 1})
+    store.claim(interrupted.id)
+    store.cancel(interrupted.id)
     completed = DialogueSynthesisJobStore(path)
     assert completed.recover_interrupted() == 1
-    assert completed.get(running.id).status == "cancelled"
+    assert completed.get(interrupted.id).status == "cancelled"
