@@ -62,3 +62,14 @@ The **Environment layer order** panel lists the selected scene's image and vecto
 ### Editing vector environment shapes in Studio
 
 Studio also provides an **Environment shapes** editor for rectangles and ellipses. Add a shape, select it, and edit its position, dimensions (or ellipse radii), fill, stroke, and stroke width. Drag its marker on the scene preview to reposition it. Select a shape to reveal a corner resize handle; dragging it updates rectangle dimensions or ellipse radii. Shapes are stored in the `environment-art` environment layer and rendered by the existing SVG scene renderer. Changes remain in the editor until **Save project scenes** is used; the normal composition version check and revision history still apply.
+
+## Animating environment layers
+
+Environment image and vector layers can now be animated by adding custom channels to a scene timeline. In the multi-clip editor, choose **New channel** and use the layer's exact ID in one of these channel names:
+
+- `environment.<layer_id>.x`: horizontal offset in scene units.
+- `environment.<layer_id>.y`: vertical offset in scene units.
+- `environment.<layer_id>.opacity`: absolute opacity from 0 to 1.
+- `environment.<layer_id>.scale`: uniform scale from 0.01 to 100.
+
+For example, `environment.backdrop.x` moves the layer whose ID is `backdrop`. Keyframes interpolate through the existing timeline sampler, so the same animation works in frame previews and rendered sequences. Position channels are offsets from the saved layer placement; camera parallax remains applied. Invalid opacity or scale values are rejected during frame rendering. Timeline edits are saved independently with **Save timeline to project**.
