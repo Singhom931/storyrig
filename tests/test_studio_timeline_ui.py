@@ -15,3 +15,14 @@ def test_studio_timeline_exposes_event_marker_controls():
 def test_studio_timeline_supports_event_only_playback():
     html = studio_page().body.decode()
     assert "!studioKeyframes.length&&!studioEvents.length" in html
+
+
+def test_studio_timeline_is_connected_to_project_save_and_load():
+    html = studio_page().body.decode()
+    assert 'id="timelineSave"' in html
+    assert 'id="timelineLoad"' in html
+    assert 'id="timelineVersion"' in html
+    assert "function saveProjectTimeline()" in html
+    assert "function loadProjectTimeline(notify=true)" in html
+    assert "/timeline" in html
+    assert "expected_version:studioTimelineVersion" in html
