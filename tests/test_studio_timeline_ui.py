@@ -26,3 +26,13 @@ def test_studio_timeline_is_connected_to_project_save_and_load():
     assert "function loadProjectTimeline(notify=true)" in html
     assert "/timeline" in html
     assert "expected_version:studioTimelineVersion" in html
+
+
+def test_studio_timeline_has_selectable_draggable_visual_keyframes():
+    html = studio_page().body.decode()
+    assert 'id="timelineVisual"' in html
+    assert 'class="timeline-marker' in html
+    assert 'marker.onpointerdown' in html
+    assert 'marker.onpointermove' in html
+    assert 'function selectTimelineKeyframe(frame,redraw=true)' in html
+    assert 'selectedTimelineKeyframe=frame' in html
