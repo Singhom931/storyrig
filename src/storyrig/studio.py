@@ -367,6 +367,7 @@ function recordEnvironmentAnimationKeyframe(){
   const clip=studioMultiClipTimeline.clips.find(item=>item.id===selectedMultiClipId);
   if(!clip){$('environmentAnimationStatus').textContent='Select a timeline clip first.';return}
   const sourceTime=Math.max(0,Number($('timelineMultiClipKeyTime').value)||0),tracks=clip.clip.tracks||(clip.clip.tracks=[]);
+  if(sourceTime>clip.clip.duration_seconds){$('environmentAnimationStatus').textContent='Source time must be within the selected clip.';return}
   let track=tracks.find(item=>item.channel===channel);
   if(!track){track={channel,keyframes:[]};tracks.push(track)}
   if(!track.keyframes.some(frame=>frame.time_seconds===0))track.keyframes.push({time_seconds:0,value:property==='opacity'?((sceneState.environment_layers.find(item=>item.id===$('environmentAnimationLayer').value)?.opacity)??1):(property==='scale'?1:0)});
@@ -384,8 +385,8 @@ function recordEnvironmentAnimationKeyframe(){
  const duration=Math.max(0.1,Math.min(60,Number($('timelineDuration').value)||3)),time=Math.min(duration,Math.max(0,Number($('timelineTime').value)||0));
  if(time+0.000001<studioClipStart){$('environmentAnimationStatus').textContent='Move the playhead to the clip start or later.';return}
  const layer=sceneState.environment_layers.find(item=>item.id===$('environmentAnimationLayer').value);
- const initial=property==='opacity'?(layer?.opacity??1):(property==='scale'?1:0);
- if(!studioKeyframes.some(frame=>frame.channel===channel&&frame.time_seconds===0))studioKeyframes.push({channel,time_seconds:0,value:time===0?value:initial});
+ const initial=property==='opacity'?(layer?.opacity??1):(property==='scale'?1:0),baseTime=studioClipStart;
+ if(!studioKeyframes.some(frame=>frame.channel===channel&&Math.abs(frame.time_seconds-baseTime)<0.000001))studioKeyframes.push({channel,time_seconds:baseTime,value:Math.abs(time-baseTime)<0.000001?value:initial});
  studioKeyframes=studioKeyframes.filter(frame=>!(frame.channel===channel&&Math.abs(frame.time_seconds-time)<0.000001));
  studioKeyframes.push({channel,time_seconds:time,value});selectedTimelineKeyframe=studioKeyframes.find(frame=>frame.channel===channel&&frame.time_seconds===time);
  refreshTimelineList();renderTimelineFrame(time);
