@@ -234,3 +234,64 @@ def test_store_revision_history_backfills_existing_projects(tmp_path):
 
     migrated = DirectorDraftStore(database)
     assert [item["version"] for item in migrated.revisions("lantern")] == [1]
+
+
+def test_store_exports_and_imports_revision_history_without_transferring_approval(tmp_path):
+    source = DirectorDraftStore(tmp_path / "source.sqlite3")
+    source.create(make_brief(), make_draft(), actor="creator")
+    source.update(
+        "lantern",
+        make_brief(),
+        make_draft(title="Revised lantern"),
+        expected_version=1,
+        actor="editor",
+    )
+    source.approve("lantern", expected_version=2, approved_by="approver")
+    package = source.export_package("lantern")
+
+    destination = DirectorDraftStore(tmp_path / "destination.sqlite3")
+    imported = destination.import_package(
+        package, actor="importer", new_story_id="lantern-copy"
+    )
+
+    assert imported.story_id == "lantern-copy"
+    assert imported.version == 3
+    assert imported.status == "pending_approval"
+    assert imported.approved_by is None
+    assert imported.draft["approval_status"] == "pending_approval"
+    revisions = destination.export_package("lantern-copy")["revisions"]
+    assert [item["version"] for item in revisions] == [1, 2, 3]
+    assert {item["status"] for item in revisions} == {"pending_approval"}
+    assert all(
+        item["draft"]["approval_status"] == "pending_approval"
+        for item in revisions
+    )
+    events = destination.events("lantern-copy")
+    assert len(events) == 1
+    assert events[0]["actor"] == "importer"
+    assert events[0]["details"]["approval_reset"] is True
+    assert events[0]["details"]["source_event_count"] == 3
+
+
+def test_store_rejects_duplicate_and_inconsistent_project_exports(tmp_path):
+    source = DirectorDraftStore(tmp_path / "source.sqlite3")
+    source.create(make_brief(), make_draft())
+    package = source.export_package("lantern")
+
+    destination = DirectorDraftStore(tmp_path / "destination.sqlite3")
+    destination.import_package(package, actor="importer")
+    with pytest.raises(DirectorDraftConflict, match="already exists"):
+        destination.import_package(package, actor="importer")
+
+    malformed = source.export_package("lantern")
+    malformed["revisions"][0]["version"] = 2
+    with pytest.raises(ValueError, match="contiguous"):
+        DirectorDraftStore(tmp_path / "malformed.sqlite3").import_package(
+            malformed, actor="importer"
+        )
+
+
+def test_store_export_unknown_project_raises_not_found(tmp_path):
+    store = DirectorDraftStore(tmp_path / "director.sqlite3")
+    with pytest.raises(DirectorDraftNotFound):
+        store.export_package("missing")
