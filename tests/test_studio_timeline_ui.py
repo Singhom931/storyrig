@@ -593,6 +593,22 @@ def test_studio_environment_image_and_vector_layers_have_direct_resize_handles()
     assert "Resized shape. Save project scenes to persist the change." in html
 
 
+def test_studio_has_visual_environment_layer_ordering_controls():
+    html = studio_page().body.decode()
+    assert 'id="environmentStackEditor"' in html
+    assert 'id="environmentStackSelect"' in html
+    assert 'id="environmentStackForward"' in html
+    assert 'id="environmentStackBackward"' in html
+    assert "function populateEnvironmentStackControls()" in html
+    assert "function moveEnvironmentStackLayer(direction)" in html
+    assert "current.layer.z_index=neighborZ;neighbor.layer.z_index=currentZ" in html
+    assert "if(currentZ===neighborZ)" in html
+    assert "Higher z-index renders in front" in html
+    assert "populateEnvironmentStackControls();" in html
+    assert "$('environmentStackForward').onclick=()=>moveEnvironmentStackLayer(1)" in html
+    assert "$('environmentStackBackward').onclick=()=>moveEnvironmentStackLayer(-1)" in html
+
+
 def test_studio_has_visual_environment_shape_editor():
     html = studio_page().body.decode()
     assert 'id="environmentShapeEditor"' in html
