@@ -184,7 +184,9 @@ def test_dialogue_batch_synthesis_saves_successes_and_reports_skips_and_failures
 
     monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
     monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(tmp_path / "audio"))
-    monkeypatch.setattr("storyrig.api.routes.create_speech_provider_from_env", lambda: BatchProvider())
+    monkeypatch.setattr(
+        "storyrig.api.routes.create_speech_provider_from_env", lambda: BatchProvider()
+    )
     with TestClient(app) as client:
         assert client.post("/api/v1/director/projects", json=project_payload()).status_code == 201
         track = {
@@ -223,7 +225,9 @@ def test_dialogue_batch_synthesis_rejects_stale_versions_and_duplicate_ids(
     tmp_path, monkeypatch
 ):
     monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
-    monkeypatch.setattr("storyrig.api.routes.create_speech_provider_from_env", lambda: FakeSpeechProvider())
+    monkeypatch.setattr(
+        "storyrig.api.routes.create_speech_provider_from_env", lambda: FakeSpeechProvider()
+    )
     with TestClient(app) as client:
         save_track(client)
         url = "/api/v1/director/projects/dialogue-synthesis-story/dialogue/synthesize-batch"
