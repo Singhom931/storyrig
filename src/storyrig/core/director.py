@@ -177,3 +177,19 @@ class DirectorStoredApprovalRequest(BaseModel):
     expected_version: int = Field(ge=1)
     approved_by: str = Field(min_length=1, max_length=120)
     confirmation: bool
+
+
+class DirectorDraftRestoreRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    source_version: int = Field(ge=1)
+    expected_version: int = Field(ge=1)
+    restored_by: str = Field(min_length=1, max_length=120)
+
+
+class DirectorDraftBranchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    new_story_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    source_version: int | None = Field(default=None, ge=1)
+    branched_by: str = Field(min_length=1, max_length=120)
