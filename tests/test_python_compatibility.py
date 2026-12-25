@@ -34,12 +34,20 @@ def test_source_avoids_python311_only_imports():
             if isinstance(node, ast.ImportFrom):
                 forbidden = forbidden_imports.get(node.module or "", set())
                 if "*" in forbidden or any(alias.name in forbidden for alias in node.names):
-                    names = ", ".join(alias.name for alias in node.names if "*" in forbidden or alias.name in forbidden)
-                    violations.append(f"{path}:{node.lineno}: unsupported import from {node.module}: {names}")
+                    names = ", ".join(
+                        alias.name
+                        for alias in node.names
+                        if "*" in forbidden or alias.name in forbidden
+                    )
+                    violations.append(
+                        f"{path}:{node.lineno}: unsupported import from {node.module}: {names}"
+                    )
             elif isinstance(node, ast.Import):
                 if any(alias.name == "tomllib" for alias in node.names):
                     violations.append(f"{path}:{node.lineno}: import tomllib")
             elif isinstance(node, ast.Attribute) and node.attr in {"UTC", "StrEnum"}:
                 if isinstance(node.value, ast.Name) and node.value.id in {"datetime", "enum"}:
-                    violations.append(f"{path}:{node.lineno}: unsupported {node.value.id}.{node.attr}")
+                    violations.append(
+                        f"{path}:{node.lineno}: unsupported {node.value.id}.{node.attr}"
+                    )
     assert not violations, "\\n".join(violations)
