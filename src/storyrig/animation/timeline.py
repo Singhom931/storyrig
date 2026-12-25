@@ -125,6 +125,82 @@ def trim_timeline_clip(
     return _replace_timeline_clip(timeline, clip_id, replacement)
 
 
+
+def _slice_motion_clip(
+    source: MotionClip, start_seconds: float, end_seconds: float, suffix: str
+) -> MotionClip:
+    duration = end_seconds - start_seconds
+    tracks: list[AnimationTrack] = []
+    for track in source.tracks:
+        times = {
+            start_seconds,
+            end_seconds,
+            *(
+                frame.time_seconds
+                for frame in track.keyframes
+                if start_seconds < frame.time_seconds < end_seconds
+            ),
+        }
+        frames = [
+            MotionKeyframe(
+                time_seconds=round(time - start_seconds, 9),
+                value=sample_clip(source, time)[track.channel],
+            )
+            for time in sorted(times)
+        ]
+        tracks.append(AnimationTrack(channel=track.channel, keyframes=frames))
+    return MotionClip(
+        id=f"{source.id}-{suffix}",
+        duration_seconds=duration,
+        tracks=tracks,
+        loop=False,
+    )
+
+
+def split_timeline_clip(
+    timeline: AnimationTimeline,
+    clip_id: str,
+    split_at_seconds: float,
+    second_clip_id: str,
+) -> AnimationTimeline:
+    """Split a placed clip at source time, preserving its global playback timing."""
+    placement = next((item for item in timeline.clips if item.id == clip_id), None)
+    if placement is None:
+        raise ValueError(f"Unknown timeline clip: {clip_id}")
+    source = placement.clip
+    if source.loop:
+        raise ValueError("Looping clips must be made non-looping before splitting")
+    if not 0 < split_at_seconds < source.duration_seconds:
+        raise ValueError("Split point must be inside the source clip")
+    if any(item.id == second_clip_id for item in timeline.clips):
+        raise ValueError(f"Timeline clip ID already exists: {second_clip_id}")
+    if any(
+        clip_id in (item.from_clip_id, item.to_clip_id)
+        for item in timeline.transitions
+    ):
+        raise ValueError("Remove transitions referencing the clip before splitting")
+
+    first_clip = _slice_motion_clip(source, 0, split_at_seconds, "part1")
+    second_clip = _slice_motion_clip(
+        source, split_at_seconds, source.duration_seconds, "part2"
+    )
+    first_placement = placement.model_copy(update={"clip": first_clip})
+    second_placement = TimelineClip(
+        id=second_clip_id,
+        clip=second_clip,
+        start_seconds=placement.start_seconds + split_at_seconds / placement.speed,
+        speed=placement.speed,
+        weight=placement.weight,
+        mode=placement.mode,
+    )
+    clips = [
+        first_placement if item.id == clip_id else item for item in timeline.clips
+    ]
+    clips.append(second_placement)
+    return AnimationTimeline.model_validate(
+        {**timeline.model_dump(), "clips": [item.model_dump() for item in clips]}
+    )
+
 def update_timeline_clip_blend(
     timeline: AnimationTimeline,
     clip_id: str,
