@@ -1,0 +1,111 @@
+import pytest
+
+from storyrig.core.render_jobs import (
+    RenderJobConflict,
+    RenderJobError,
+    RenderJobNotFound,
+    RenderJobStore,
+)
+
+
+def make_store(tmp_path):
+    return RenderJobStore(tmp_path / "render-jobs.sqlite3")
+
+
+def test_render_job_persists_request_and_state_across_store_instances(tmp_path):
+    store = make_store(tmp_path)
+    created = store.create("zip", {"scene_id": "forest", "fps": 24}, job_id="job-1")
+
+    reopened = make_store(tmp_path)
+    restored = reopened.get("job-1")
+
+    assert created.status == "queued"
+    assert restored.request == {"scene_id": "forest", "fps": 24}
+    assert restored.created_at == created.created_at
+    assert restored.progress is None
+
+
+def test_render_job_claim_progress_and_complete(tmp_path):
+    store = make_store(tmp_path)
+    store.create("mp4", {"scene_id": "intro"}, job_id="job-2")
+
+    running = store.claim("job-2")
+    progress = store.update_progress(
+        "job-2", completed_units=3, total_units=10
+    )
+    completed = store.complete(
+        "job-2",
+        result_path="/renders/job-2.mp4",
+        result_sha256="abc123",
+        result_size_bytes=2048,
+    )
+
+    assert running.status == "running"
+    assert progress.progress == pytest.approx(0.3)
+    assert completed.status == "completed"
+    assert completed.result_path == "/renders/job-2.mp4"
+    assert completed.result_sha256 == "abc123"
+    assert completed.result_size_bytes == 2048
+
+
+def test_render_job_progress_is_monotonic_and_total_is_stable(tmp_path):
+    store = make_store(tmp_path)
+    store.create("zip", {}, job_id="job-3")
+    store.claim("job-3")
+    store.update_progress("job-3", completed_units=4, total_units=8)
+
+    with pytest.raises(RenderJobConflict, match="backwards"):
+        store.update_progress("job-3", completed_units=2, total_units=8)
+    with pytest.raises(RenderJobConflict, match="cannot change"):
+        store.update_progress("job-3", completed_units=5, total_units=9)
+    with pytest.raises(RenderJobError, match="0 <= completed_units"):
+        store.update_progress("job-3", completed_units=9, total_units=8)
+
+
+def test_render_job_rejects_invalid_state_transitions(tmp_path):
+    store = make_store(tmp_path)
+    store.create("zip", {}, job_id="job-4")
+
+    with pytest.raises(RenderJobConflict, match="queued"):
+        store.complete(
+            "job-4",
+            result_path="/tmp/result.zip",
+            result_sha256="abc",
+            result_size_bytes=1,
+        )
+    store.claim("job-4")
+    store.fail("job-4", error="FFmpeg unavailable")
+    with pytest.raises(RenderJobConflict, match="failed"):
+        store.claim("job-4")
+
+
+def test_render_job_recovers_running_jobs_after_restart(tmp_path):
+    store = make_store(tmp_path)
+    store.create("mp4", {}, job_id="job-5")
+    store.claim("job-5")
+
+    assert store.recover_interrupted(reason="Server restarted.") == 1
+    recovered = make_store(tmp_path).get("job-5")
+    assert recovered.status == "failed"
+    assert recovered.error == "Server restarted."
+    assert store.recover_interrupted() == 0
+
+
+def test_render_job_duplicate_ids_and_missing_ids_are_reported(tmp_path):
+    store = make_store(tmp_path)
+    store.create("zip", {}, job_id="job-6")
+    with pytest.raises(RenderJobConflict, match="already exists"):
+        store.create("zip", {}, job_id="job-6")
+    with pytest.raises(RenderJobNotFound, match="not found"):
+        store.get("missing")
+
+
+def test_render_job_validates_kind_request_and_list_limit(tmp_path):
+    store = make_store(tmp_path)
+    with pytest.raises(RenderJobError, match="kind"):
+        store.create("gif", {})
+    with pytest.raises(RenderJobError, match="JSON serializable"):
+        store.create("zip", {"invalid": object()})
+    with pytest.raises(RenderJobError, match="limit"):
+        store.list_recent(limit=101)
+    assert store.list_recent() == []
