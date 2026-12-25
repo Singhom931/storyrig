@@ -5,15 +5,18 @@ Last updated: 2026-12-25
 ## Repository
 - GitHub: https://github.com/Singhom931/storyrig
 - Default branch: main
-- Active branch: feat/character-rig-system
+- Active development branch: feat/production-manifest
 - Architecture: Python-first engine; TypeScript is reserved for the future browser studio.
 
 ## Current status
 - M0 foundation is merged.
-- PR #2 is open and intentionally unmerged: https://github.com/Singhom931/storyrig/pull/2
-- Character rig, animation, timeline, multi-character scene composition, SVG sequence rendering, world schemas, raster asset import, and weighted IK constraints with pole vectors are implemented on the feature branch.
+- PR #2 (character rig and SVG preview) was squash-merged into main: https://github.com/Singhom931/storyrig/pull/2
+- PR #3 (roadmap formatting), PR #4 (audio track mixing), and PR #5 (approved-story production manifests and multi-scene MP4 export) are open and intentionally unmerged.
+- The production branch includes deterministic approved-story manifests, scene-local timeline extraction, ordered render request planning, and multi-scene MP4 assembly.
+- Asynchronous render jobs now accept a stored director project ID, verify that the project is approved, compile its authoritative production manifest, validate every supplied scene composition and registered asset, then queue a multi-scene MP4 through the existing progress/cancellation/download lifecycle.
+- Character rig, animation, timeline, multi-character scene composition, SVG sequence rendering, world schemas, raster asset import, and weighted IK constraints with pole vectors are implemented.
 - The asset API supports multipart upload, list/search, metadata retrieval, thumbnail serving, and original-file download. Scene schemas accept asset references for characters, outfits, materials, props, and image environment shapes; scene APIs validate all referenced IDs against the registry.
-- Cancellation, restart-recovery, artifact retention, periodic cleanup, and optional real-FFmpeg integration coverage are implemented. Actions run #157 passed documentation updates; the prior code head passed Ruff and pytest (147 passed, 1 skipped).
+- Cancellation, restart-recovery, artifact retention, periodic cleanup, and optional real-FFmpeg integration coverage are implemented. Earlier Actions runs passed the production planner and FFmpeg segment-assembly changes; the latest approval-gated production-job integration is undergoing CI validation.
 
 ## Completed on the current branch
 - Typed character, scene, and world models with cross-reference and quest-cycle validation.
