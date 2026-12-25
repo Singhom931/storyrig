@@ -109,12 +109,16 @@ def render_rig_svg(
         torso_fill = f"url(#asset-{torso_asset_id})"
     if torso_sprite_asset_id:
         torso_x, torso_y = point(torso.start.x, torso.start.y)
+        torso_length = hypot(
+            torso.end.x - torso.start.x,
+            torso.end.y - torso.start.y,
+        )
         elements = [
             f'<g data-rig-segment="torso" data-asset-id="{escape(torso_sprite_asset_id, quote=True)}" '
             f'transform="translate({torso_x:.3f} {torso_y:.3f}) '
             f'rotate({torso.angle_degrees:.3f})">'
             f'<image x="0" y="{-torso.thickness / 2:.3f}" '
-            f'width="{torso.length:.3f}" height="{torso.thickness:.3f}" '
+            f'width="{torso_length:.3f}" height="{torso.thickness:.3f}" '
             f'href="/api/v1/assets/{escape(torso_sprite_asset_id, quote=True)}/file" '
             'preserveAspectRatio="none"/>'
             '</g>'
