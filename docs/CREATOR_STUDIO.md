@@ -35,7 +35,7 @@ StoryRig can generate and register raster images through a separately configured
 
 Call `POST /api/v1/ai/images/generate` with a JSON body containing `prompt` and optional `name` and `tags`. The endpoint requests one image, accepts only a base64 image response, validates it through the existing image importer, and registers it in the asset library with `ai_generated` provenance and an explicit reminder to review provider terms. Generated files are subject to the existing image validation and size limits. Provider errors are not automatically retried because a timeout may occur after a paid request was accepted.
 
-The Asset Library now exposes this endpoint through its **Generate with AI** form, so generated artwork appears in the library immediately after validation. The Creator Character and Scene modes still return text concepts and image prompts rather than invoking image generation automatically.
+The Asset Library exposes this endpoint through its **Generate with AI** form, so generated artwork appears in the library immediately after validation. Each asset card also has **Use as scene background** controls: enter a pending project's story ID and scene ID, and StoryRig attaches the image as an environment layer using optimistic composition versioning. The scene's existing characters and layers are preserved. The Creator Character and Scene modes still return text concepts and image prompts rather than invoking image generation automatically.
 
 ## Other creative modes
 
@@ -44,3 +44,8 @@ Character, Scene / world, Dialogue, and Anything use `POST /api/v1/ai/generate` 
 ## Security and runtime
 
 The Creator is intended for the local StoryRig server. Keep the server bound to localhost and do not expose its unauthenticated generation endpoint to an untrusted network. Prompts and generated text are sent through the provider configured for StoryRig.
+
+
+### Attaching an image to a scene through the API
+
+The Asset Library uses `POST /api/v1/director/projects/{story_id}/scenes/{scene_id}/assets/background`. Supply `asset_id`, `expected_version`, and `updated_by`; optional placement fields are `x`, `y`, `width`, `height`, `layer_z_index`, `opacity`, and `parallax_factor`. The endpoint checks that the project is pending approval, the scene belongs to the draft, and the image exists in the asset registry. It creates a default scene composition if one does not yet exist, adds an image environment layer, and saves a new revision. A stale version returns HTTP 409; reload the composition before retrying.
