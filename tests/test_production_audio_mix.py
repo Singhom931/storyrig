@@ -1,6 +1,5 @@
-import pytest
 from fastapi.testclient import TestClient
-
+import pytest
 
 from storyrig.api.app import app
 from storyrig.core.director import DirectorSceneDraft, StoryBrief, StoryDraft
@@ -18,6 +17,7 @@ def _create_symlink_or_skip(link, target):
                 "Windows symlink creation requires Developer Mode or elevated privileges."
             )
         raise
+
 
 def make_project(database):
     brief = StoryBrief(
