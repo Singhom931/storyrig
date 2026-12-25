@@ -31,7 +31,7 @@ def test_studio_timeline_is_connected_to_project_save_and_load():
 def test_studio_timeline_has_selectable_draggable_visual_keyframes():
     html = studio_page().body.decode()
     assert 'id="timelineVisual"' in html
-    assert 'class="timeline-marker' in html
+    assert "marker.className='timeline-marker'" in html
     assert 'marker.onpointerdown' in html
     assert 'marker.onpointermove' in html
     assert 'function selectTimelineKeyframe(frame,redraw=true)' in html
