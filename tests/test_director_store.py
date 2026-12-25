@@ -439,3 +439,92 @@ def test_historical_project_branch_does_not_copy_current_timeline(tmp_path):
     assert store.get_timeline("lantern-old") == {
         "timeline": None, "version": 0, "updated_at": None
     }
+
+
+
+def test_store_preserves_timeline_revisions_and_restores_as_new_version(tmp_path):
+    from storyrig.animation.timeline import AnimationTimeline, TimelineEvent
+
+    store = DirectorDraftStore(tmp_path / "director.sqlite3")
+    store.create(make_brief(), make_draft())
+    first = AnimationTimeline(
+        id="timeline_one",
+        duration_seconds=3,
+        events=[TimelineEvent(id="start", time_seconds=1, name="scene.start")],
+    )
+    second = AnimationTimeline(
+        id="timeline_two",
+        duration_seconds=4,
+        events=[TimelineEvent(id="impact", time_seconds=2, name="impact")],
+    )
+    store.save_timeline("lantern", first, expected_version=0, actor="animator")
+    store.save_timeline("lantern", second, expected_version=1, actor="animator")
+
+    revisions = store.timeline_revisions("lantern")
+    assert [item["version"] for item in revisions] == [2, 1]
+    assert [item["actor"] for item in revisions] == ["animator", "animator"]
+
+    restored = store.restore_timeline(
+        "lantern", source_version=1, expected_version=2, actor="reviewer"
+    )
+    assert restored["version"] == 3
+    assert restored["timeline"]["id"] == "timeline_one"
+    assert [item["version"] for item in store.timeline_revisions("lantern")] == [
+        3, 2, 1
+    ]
+    assert store.get_timeline("lantern")["timeline"]["id"] == "timeline_one"
+
+
+def test_store_rejects_stale_or_missing_timeline_restore(tmp_path):
+    from storyrig.animation.timeline import AnimationTimeline
+
+    store = DirectorDraftStore(tmp_path / "director.sqlite3")
+    store.create(make_brief(), make_draft())
+    store.save_timeline(
+        "lantern", AnimationTimeline(id="timeline", duration_seconds=2),
+        expected_version=0, actor="animator",
+    )
+    with pytest.raises(DirectorDraftConflict, match="Stale timeline version"):
+        store.restore_timeline(
+            "lantern", source_version=1, expected_version=0, actor="reviewer"
+        )
+    with pytest.raises(DirectorDraftNotFound, match="revision 9"):
+        store.restore_timeline(
+            "lantern", source_version=9, expected_version=1, actor="reviewer"
+        )
+
+
+def test_timeline_revision_migration_backfills_existing_saved_timeline(tmp_path):
+    from storyrig.animation.timeline import AnimationTimeline
+
+    database = tmp_path / "director.sqlite3"
+    store = DirectorDraftStore(database)
+    store.create(make_brief(), make_draft())
+    store.save_timeline(
+        "lantern", AnimationTimeline(id="legacy", duration_seconds=2),
+        expected_version=0, actor="studio",
+    )
+    with store._connection() as connection:
+        connection.execute("DELETE FROM director_timeline_revisions")
+
+    migrated = DirectorDraftStore(database)
+    revisions = migrated.timeline_revisions("lantern")
+    assert len(revisions) == 1
+    assert revisions[0]["version"] == 1
+    assert revisions[0]["actor"] == "migration"
+
+
+def test_store_prevents_timeline_restore_after_project_approval(tmp_path):
+    from storyrig.animation.timeline import AnimationTimeline
+
+    store = DirectorDraftStore(tmp_path / "director.sqlite3")
+    store.create(make_brief(), make_draft())
+    store.save_timeline(
+        "lantern", AnimationTimeline(id="locked", duration_seconds=1),
+        expected_version=0, actor="studio",
+    )
+    store.approve("lantern", expected_version=1, approved_by="reviewer")
+    with pytest.raises(DirectorDraftConflict, match="cannot change"):
+        store.restore_timeline(
+            "lantern", source_version=1, expected_version=1, actor="editor"
+        )
