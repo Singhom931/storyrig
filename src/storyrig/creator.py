@@ -38,7 +38,7 @@ footer{margin-top:22px;color:#7f91aa;font-size:11px;line-height:1.6}
 </style>
 </head>
 <body>
-<header><div class="brand">STORY<span>RIG</span> <span style="color:#91a2ba;font-weight:450">/ Creator</span></div><nav><a href="/studio">Studio workspace ↗</a><a href="/docs">API</a></nav></header>
+<header><div class="brand">STORY<span>RIG</span> <span style="color:#91a2ba;font-weight:450">/ Creator</span></div><nav><a href="/assets">Asset library ↗</a><a href="/studio">Studio workspace ↗</a><a href="/docs">API</a></nav></header>
 <main>
 <div class="eyebrow">Prompt-first creative workspace</div>
 <h1>Make something<br>worth watching.</h1>
