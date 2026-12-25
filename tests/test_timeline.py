@@ -346,6 +346,36 @@ def test_timeline_transition_can_be_created_updated_and_removed():
     assert removed.transitions == []
 
 
+def test_timeline_rejects_overlapping_transitions_that_share_a_clip():
+    placements = [
+        TimelineClip(id="a", clip=clip("a", "joint.arm", 0, 10), start_seconds=0),
+        TimelineClip(id="b", clip=clip("b", "joint.arm", 20, 30), start_seconds=0),
+        TimelineClip(id="c", clip=clip("c", "joint.arm", 40, 50), start_seconds=0),
+    ]
+    with pytest.raises(ValidationError, match="sharing a clip cannot overlap"):
+        AnimationTimeline(
+            id="overlapping-fades",
+            duration_seconds=2,
+            clips=placements,
+            transitions=[
+                TimelineTransition(
+                    id="fade-a-b",
+                    from_clip_id="a",
+                    to_clip_id="b",
+                    start_seconds=0,
+                    end_seconds=1.5,
+                ),
+                TimelineTransition(
+                    id="fade-b-c",
+                    from_clip_id="b",
+                    to_clip_id="c",
+                    start_seconds=0.5,
+                    end_seconds=2,
+                ),
+            ],
+        )
+
+
 def test_timeline_transition_edit_rejects_invalid_overlap_and_unknown_id():
     timeline = AnimationTimeline(
         id="transition-edit",
