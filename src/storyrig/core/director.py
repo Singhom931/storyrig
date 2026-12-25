@@ -422,14 +422,14 @@ def compile_approved_timeline(draft: StoryDraft) -> AnimationTimeline:
                 actor_positions[action.actor_id] = action.target
 
                 facing = actor_facings.setdefault(action.actor_id, 1.0)
-                direction_keys = facing_keys.setdefault(
-                    action.actor_id, {0.0: facing}
-                )
-                direction_keys[actor_offset] = facing
                 if action.target.x < current.x:
                     facing = -1.0
                 elif action.target.x > current.x:
                     facing = 1.0
+                direction_keys = facing_keys.setdefault(
+                    action.actor_id, {0.0: facing}
+                )
+                direction_keys[actor_offset] = facing
                 direction_keys[end_offset] = facing
                 actor_facings[action.actor_id] = facing
             actor_offsets[action.actor_id] = actor_offset + action.duration_seconds

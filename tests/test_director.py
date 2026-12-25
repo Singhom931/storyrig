@@ -971,6 +971,8 @@ def test_action_target_sets_facing_direction_and_renderer_mirrors_character():
         confirmation=True,
     )
     timeline = compile_approved_timeline(approved)
+    sample = sample_timeline(timeline, 0)
+    assert sample["channels"]["actor.courier.facing"] == pytest.approx(-1)
     sample = sample_timeline(timeline, 2)
     assert sample["channels"]["actor.courier.facing"] == pytest.approx(-1)
 
