@@ -19,6 +19,7 @@
 - [x] Global timeline placement, playback speed, crossfades, and structured events
 - [x] Multi-character SVG scene composition and preview API
 - [x] Timeline-to-scene pose application and single-frame SVG rendering
+- [x] Story-director action compilation into actor-scoped timeline clips, with per-actor sequential scheduling and multi-character frame rendering
 
 ## M2 — World and asset pipeline (current)
 - [x] World, region, location, interior, NPC, quest, and interactable schemas with cross-reference and quest-cycle validation
@@ -37,9 +38,9 @@
 
 ## M3 — Autonomous director
 - [x] Deterministic story-text parsing into editable scene beats with character/location hints and review notes
-- [ ] Provider-agnostic structured generation interface
+- [x] Provider-agnostic structured generation interface
 - [x] Deterministic continuity reports for invalid references, unused cast/locations, and character re-entry gaps
-- [ ] Draft preview and human approval gates
+- [x] Draft preview and human approval gates
 
 ## M4 — Studio and production
 - [x] Browser-based director project studio with search, editing, revision restore, branching, import/export, and approval
