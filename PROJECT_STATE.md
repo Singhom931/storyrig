@@ -13,7 +13,7 @@ Last updated: 2026-12-25
 - PR #2 is open and intentionally unmerged: https://github.com/Singhom931/storyrig/pull/2
 - Character rig, animation, timeline, multi-character scene composition, SVG sequence rendering, world schemas, raster asset import, and weighted IK constraints with pole vectors are implemented on the feature branch.
 - The asset API supports multipart upload, list/search, metadata retrieval, thumbnail serving, and original-file download. Scene schemas accept asset references for characters, outfits, materials, props, and image environment shapes; scene APIs validate all referenced IDs against the registry.
-- Cancellation, restart-recovery, artifact retention, periodic cleanup, and optional real-FFmpeg integration coverage are implemented. Current head `524876d0c28d10fc8571ffe059825ec1b7e44ed8` passed Actions run #156 (51752364320): Ruff passed; pytest reported 147 passed and 1 skipped.
+- Cancellation, restart-recovery, artifact retention, periodic cleanup, and optional real-FFmpeg integration coverage are implemented. Actions run #157 passed documentation updates; the prior code head passed Ruff and pytest (147 passed, 1 skipped).
 
 ## Completed on the current branch
 - Typed character, scene, and world models with cross-reference and quest-cycle validation.
@@ -50,10 +50,20 @@ Last updated: 2026-12-25
 - A lifespan-managed periodic retention sweeper runs every hour by default using `STORYRIG_RENDER_CLEANUP_INTERVAL_SECONDS`; set it to `0` to disable periodic sweeps. Cleanup runs off the event loop, logs failures, and is cancelled cleanly during application shutdown.
 - Added an optional real-FFmpeg integration test: it runs when FFmpeg with `libx264` is available and otherwise skips cleanly.
 
+## Autonomous story director (first milestone)
+- Added bounded, versioned Pydantic contracts for story briefs and scene drafts, with strict rejection of unknown fields and duplicate identifiers.
+- Added a provider-independent `DirectorProvider` protocol that receives the story brief and JSON schema; provider output is parsed and semantically validated before use.
+- Semantic checks enforce story identity, requested scene count, cast membership, location membership, unique scene IDs, and bounded aggregate duration.
+- Provider-supplied approval state is ignored: generated drafts are always forced to `pending_approval`.
+- Added `POST /api/v1/director/drafts/validate` and `POST /api/v1/director/drafts/approve`. The latter requires an explicit confirmation and compiles approved scenes into existing `ScenePlan` objects.
+- Unapproved drafts cannot be compiled. This initial workflow is stateless and does not yet configure a concrete hosted/local provider or persist drafts.
+- Approval's `approved_by` value is an audit label, not authentication; secure deployment must add application authentication/authorization around approval routes.
+
 ## Next tasks
-1. Start the autonomous director: story brief parsing, scene decomposition, provider-agnostic structured generation, and explicit human approval before committing generated scene plans.
-2. Add a durable multi-process queue/worker option for deployments that need more than one application process.
-3. Add retention observability (last sweep time, removed artifact count, and cleanup error metrics).
+1. Add a concrete local/hosted provider adapter and generation endpoint, with bounded timeouts, token/output limits, and provider-specific schema capability handling.
+2. Persist story drafts and approval events so reviews survive API restarts and have an auditable history.
+3. Add authenticated approval authorization before exposing the director beyond a trusted local environment.
+4. Add a durable multi-process queue/worker option for deployments that need more than one application process, plus retention observability.
 
 ## Engineering rules
 - Read the current repository before changing files.
