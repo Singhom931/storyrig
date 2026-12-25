@@ -3,7 +3,7 @@ from __future__ import annotations
 from math import cos, radians, sin
 from typing import Annotated
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from storyrig.core.models import Vec2
 
@@ -18,6 +18,17 @@ class RigSegment(BaseModel):
     angle_degrees: float = 0
     thickness: Annotated[float, Field(gt=0, le=200)] = 8
     color: str = "#20242B"
+
+    @field_validator("color")
+    @classmethod
+    def validate_color(cls, value: str) -> str:
+        if len(value) != 7 or not value.startswith("#"):
+            raise ValueError("Color must be a six-digit hex value")
+        try:
+            int(value[1:], 16)
+        except ValueError as exc:
+            raise ValueError("Color must be a six-digit hex value") from exc
+        return value.upper()
 
 
 class AttachmentSocket(BaseModel):
@@ -42,10 +53,6 @@ class CharacterRig(BaseModel):
             raise ValueError("Rig segment IDs must be unique")
 
         by_id = {segment.id: segment for segment in self.segments}
-        roots = [segment for segment in self.segments if segment.parent_id is None]
-        if len(roots) != 1:
-            raise ValueError("A character rig must have exactly one root segment")
-
         for segment in self.segments:
             if segment.parent_id is not None and segment.parent_id not in by_id:
                 raise ValueError(
@@ -60,6 +67,10 @@ class CharacterRig(BaseModel):
                     raise ValueError("Rig hierarchy cannot contain cycles")
                 visited.add(current.id)
                 current = by_id[current.parent_id]
+
+        roots = [segment for segment in self.segments if segment.parent_id is None]
+        if len(roots) != 1:
+            raise ValueError("A character rig must have exactly one root segment")
 
         socket_ids = [socket.id for socket in self.sockets]
         if len(socket_ids) != len(set(socket_ids)):
@@ -105,6 +116,9 @@ def evaluate_rig(rig: CharacterRig, pose: RigPose | None = None) -> list[Evaluat
     """Resolve local segment transforms into deterministic world-space endpoints."""
     active_pose = pose or RigPose()
     by_id = {segment.id: segment for segment in rig.segments}
+    unknown_overrides = set(active_pose.angle_overrides) - set(by_id)
+    if unknown_overrides:
+        raise ValueError(f"Pose references unknown rig segments: {sorted(unknown_overrides)}")
     resolved: dict[str, EvaluatedSegment] = {}
 
     def resolve(segment_id: str) -> EvaluatedSegment:
