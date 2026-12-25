@@ -424,6 +424,30 @@ class RenderJobStore:
             ).fetchone()
         return self._from_row(row)
 
+
+    def list_expired_completed(
+        self, *, before: str, limit: int = 1000
+    ) -> list[RenderJob]:
+        """List completed jobs whose artifacts have passed the retention cutoff."""
+        if not 1 <= limit <= 10000:
+            raise RenderJobError("Expired render job limit must be between 1 and 10000.")
+        with self._connection() as connection:
+            rows = connection.execute(
+                "SELECT * FROM render_jobs WHERE status = 'completed' "
+                "AND updated_at < ? ORDER BY updated_at, id LIMIT ?",
+                (before, limit),
+            ).fetchall()
+        return [self._from_row(row) for row in rows]
+
+    def delete_completed(self, job_id: str) -> bool:
+        """Delete a completed job record after its artifact has been removed."""
+        with self._connection() as connection:
+            cursor = connection.execute(
+                "DELETE FROM render_jobs WHERE id = ? AND status = 'completed'",
+                (job_id,),
+            )
+        return cursor.rowcount == 1
+
     def recover_interrupted(self, *, reason: str = "Worker stopped before completion.") -> int:
         """Mark jobs left running by a prior process as failed during startup."""
         with self._connection() as connection:
