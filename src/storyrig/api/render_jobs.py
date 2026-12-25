@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import os
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from threading import BoundedSemaphore
+from threading import BoundedSemaphore, Lock
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
+from starlette.background import BackgroundTask
 from pydantic import BaseModel
 
 from storyrig.api.routes import _asset_root, _render_cache_root, _validate_scene_assets
@@ -25,11 +27,59 @@ from storyrig.render.video import export_scene_video
 router = APIRouter(prefix="/api/v1/render-jobs", tags=["render-jobs"])
 _executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="storyrig-render")
 _capacity = BoundedSemaphore(10)
+_download_lock = Lock()
+_active_downloads: dict[str, int] = {}
 
 
 class RenderJobSubmission(BaseModel):
     kind: Literal["zip", "mp4"]
     request: SceneRenderRequest
+
+
+
+def _retention_seconds() -> int:
+    try:
+        seconds = int(os.environ.get("STORYRIG_RENDER_RETENTION_SECONDS", "604800"))
+    except ValueError as exc:
+        raise RuntimeError("STORYRIG_RENDER_RETENTION_SECONDS must be an integer.") from exc
+    if seconds < 0:
+        raise RuntimeError("STORYRIG_RENDER_RETENTION_SECONDS cannot be negative.")
+    return seconds
+
+
+def _release_download(job_id: str) -> None:
+    with _download_lock:
+        active = _active_downloads.get(job_id, 0)
+        if active <= 1:
+            _active_downloads.pop(job_id, None)
+        else:
+            _active_downloads[job_id] = active - 1
+
+
+def _cleanup_expired_artifacts() -> int:
+    retention = _retention_seconds()
+    if retention == 0:
+        return 0
+    cutoff = (datetime.now(UTC) - timedelta(seconds=retention)).isoformat()
+    store = _store()
+    root = _output_root()
+    removed = 0
+    # The lock makes download registration and deletion mutually exclusive in
+    # this single-process worker model.
+    with _download_lock:
+        for job in store.list_expired_completed(before=cutoff):
+            if _active_downloads.get(job.id, 0):
+                continue
+            path = Path(job.result_path or "").resolve()
+            if root not in path.parents:
+                continue
+            try:
+                path.unlink(missing_ok=True)
+            except OSError:
+                continue
+            if store.delete_completed(job.id):
+                removed += 1
+    return removed
 
 
 def _store() -> RenderJobStore:
@@ -148,6 +198,7 @@ def _schedule_render_job(job_id: str) -> bool:
 
 def recover_and_schedule_render_jobs() -> None:
     """Recover interrupted jobs and resume queued work on single-process startup."""
+    _cleanup_expired_artifacts()
     store = _store()
     store.recover_interrupted()
     for job in store.list_queued(limit=100):
@@ -157,6 +208,7 @@ def recover_and_schedule_render_jobs() -> None:
 
 @router.post("", status_code=202)
 def submit_render_job(submission: RenderJobSubmission) -> dict[str, object]:
+    _cleanup_expired_artifacts()
     _validate_scene_assets(submission.request.scene)
     job = _store().create(
         submission.kind,
@@ -192,24 +244,34 @@ def read_render_job(job_id: str) -> dict[str, object]:
 
 @router.get("/{job_id}/download")
 def download_render_job(job_id: str) -> FileResponse:
-    try:
-        job = _store().get(job_id)
-    except RenderJobNotFound as exc:
-        raise HTTPException(status_code=404, detail="Render job not found.") from exc
-    if job.status != "completed" or not job.result_path:
-        raise HTTPException(status_code=409, detail="Render job is not completed.")
-    root = _output_root()
-    path = Path(job.result_path).resolve()
-    if root not in path.parents or not path.is_file():
-        raise HTTPException(status_code=404, detail="Render output is no longer available.")
-    media_type = "application/zip" if job.kind == "zip" else "video/mp4"
-    return FileResponse(
-        path,
-        media_type=media_type,
-        filename=f"{job.id}.{job.kind}",
-        headers={
-            "ETag": f'"{job.result_sha256}"',
-            "Cache-Control": "private, no-store",
-            "X-StoryRig-Export-Bytes": str(job.result_size_bytes),
-        },
-    )
+    # Re-read the job while holding the same lock used by cleanup. This closes
+    # the race where cleanup removes an artifact between lookup and registration.
+    with _download_lock:
+        try:
+            job = _store().get(job_id)
+        except RenderJobNotFound as exc:
+            raise HTTPException(status_code=404, detail="Render job not found.") from exc
+        if job.status != "completed" or not job.result_path:
+            raise HTTPException(status_code=409, detail="Render job is not completed.")
+        root = _output_root()
+        path = Path(job.result_path).resolve()
+        if root not in path.parents or not path.is_file():
+            raise HTTPException(
+                status_code=404, detail="Render output is no longer available."
+            )
+        _active_downloads[job_id] = _active_downloads.get(job_id, 0) + 1
+        try:
+            return FileResponse(
+                path,
+                media_type="application/zip" if job.kind == "zip" else "video/mp4",
+                filename=f"{job.id}.{job.kind}",
+                headers={
+                    "ETag": f'"{job.result_sha256}"',
+                    "Cache-Control": "private, no-store",
+                    "X-StoryRig-Export-Bytes": str(job.result_size_bytes),
+                },
+                background=BackgroundTask(_release_download, job_id),
+            )
+        except Exception:
+            _release_download(job_id)
+            raise
