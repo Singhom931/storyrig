@@ -607,7 +607,7 @@ def test_studio_has_visual_environment_layer_ordering_controls():
     assert "populateEnvironmentStackControls();" in html
     assert "$('environmentStackForward').onclick=()=>moveEnvironmentStackLayer(1)" in html
     assert "$('environmentStackBackward').onclick=()=>moveEnvironmentStackLayer(-1)" in html
-    assert "selectedEnvironmentStackLayerId=layer.id;populateEnvironmentStackControls()" in html
+    assert "selectedEnvironmentLayerId=layer.id;selectedEnvironmentStackLayerId=layer.id;selectedEnvironmentShapeIndex=null;populateEnvironmentShapeControls();populateEnvironmentStackControls()" in html
     assert "selectedEnvironmentStackLayerId='environment-art'" in html
     assert "selectedEnvironmentLayerId=null;populateEnvironmentLayerControls()" in html
     assert "selectedEnvironmentShapeIndex=null;populateEnvironmentShapeControls()" in html
