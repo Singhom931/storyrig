@@ -5,49 +5,38 @@ Last updated: 2026-12-25
 ## Repository
 - GitHub: https://github.com/Singhom931/storyrig
 - Default branch: main
+- Active branch: feat/character-rig-system
 - Architecture: Python-first engine; TypeScript is reserved for the future browser studio.
 
 ## Current status
 - M0 foundation is merged.
-- PR #1 fixed the initial Ruff lint failure and added SVG XML/input validation; CI passed.
-- PR #2 is open on feat/character-rig-system and remains intentionally unmerged.
-- Multi-character scene preview is implemented and the corrected scene-preview suite passed in Actions run 51723161696.
-- Timeline-to-scene frame rendering is implemented at POST /api/v1/scenes/frame, including actor-scoped animation channels and timeline events.
-- Environment primitives and depth-sorted parallax layers are implemented in the scene renderer. The camera can be set with scene.camera_x or animated through the camera.x timeline channel.
-- Deterministic SVG sequence rendering is available at POST /api/v1/scenes/render, with explicit timestamps, event delivery, output metadata, and a configurable frame budget.
-- Typed world schemas now cover characters, regions, locations, interiors, NPCs, quests, and interactables, with cross-reference and quest-cycle validation at POST /api/v1/worlds/validate.\n- A local raster asset importer and FastAPI asset registry now support multipart uploads, listing/search by name or tags, metadata inspection, thumbnail serving, and original downloads.
-- Actions run 51724155540 passed Ruff and pytest on commit d42d799b66e76967cf75e4ee6001f2752585618c.
-- Actions run 51724252038 passed install, Ruff lint, and pytest on documentation commit bb014942eab205bd20aa160f45e00778a58b9048.\n- Actions run 51724998757 passed install, Ruff lint, and all 87 pytest tests on asset-importer commit 7702070deb4c7ff2881519702a348a8a603a1661.
+- PR #2 is open and intentionally unmerged: https://github.com/Singhom931/storyrig/pull/2
+- Character rig, animation, timeline, multi-character scene composition, SVG sequence rendering, world schemas, and raster asset import are implemented on the feature branch.
+- The asset API supports multipart upload, list/search, metadata retrieval, thumbnail serving, and original-file download.
+- GitHub Actions run 51725684324 passed install, Ruff lint, and pytest on commit e72a8631cc9a6a9580be8c7b2fada21ace109c40 (90 passed, 1 warning).
 
 ## Completed on the current branch
-- Typed character and scene models.
-- Motion catalog and deterministic walk/jump primitives.
-- Hierarchical rig models, deterministic joint transforms, default humanoid rig, attachment sockets, and SVG preview.
-- Time-based motion clips with validated keyframe tracks and linear interpolation.
-- Looping clips, normalized weighted sample blending, and ordered additive/override layers.
-- Animation-channel to rig-pose mapping and animation sampling API.
-- Prop definitions, grip-pose metadata, socket-relative transforms, and SVG rendering.
-- Reusable material definitions and outfit-to-rig material assignments.
-- Deterministic two-bone inverse kinematics with reachable-range clamping and mirrored bend direction.
-- IK-to-rig-pose integration for parent-child limb chains, enabling elbow and knee targeting.
-- Global timeline clip placement with playback speed, crossfades, structured timestamped events, and a sampling API.
-- Multi-character SVG scene composition with validated character, rig, outfit, props, positions, and z-order.
-- Scene preview API at POST /api/v1/scenes/preview.
-- Scene frame rendering from timeline samples at POST /api/v1/scenes/frame.
-- Reusable environment shape primitives (rectangles, circles, ellipses, lines, polygons).
-- Environment layers with opacity, z-order, and parallax factors.
-- Camera movement through the scene camera_x field and animated camera.x timeline channel.
-- Deterministic multi-frame SVG sequence rendering with frame timestamps, per-frame events, output dimensions, FPS, and a bounded frame budget.
+- Typed character, scene, and world models with cross-reference and quest-cycle validation.
+- Motion catalog, deterministic motion clips, interpolation, looping, weighted blending, and override/additive animation layers.
+- Hierarchical character rigs, deterministic transforms, humanoid rig, attachment sockets, and SVG preview.
+- Prop definitions, grip-pose metadata, socket-relative attachments, outfit definitions, and reusable materials.
+- Deterministic two-bone inverse kinematics with reach clamping and rig-pose integration.
+- Global timeline placement, playback speed, crossfades, structured events, and sampling API.
+- Multi-character SVG scene composition and preview API.
+- Timeline-to-scene frame rendering and deterministic multi-frame SVG sequence rendering.
+- Environment primitives, depth-sorted parallax layers, and camera movement through scene state or timeline channels.
+- Raster image importer for PNG/JPEG/WebP/GIF with 50 MiB limit, originals, 256px WebP thumbnails, SHA-256, dimensions, tags, provenance, and license metadata.
+- Asset API: POST /api/v1/assets; GET /api/v1/assets; GET /api/v1/assets/{asset_id}; GET /api/v1/assets/{asset_id}/thumbnail; GET /api/v1/assets/{asset_id}/file.
 
 ## Next tasks
-1. Add IK-aware animation blending and pole-vector controls.
-2. Add asset importer with thumbnails, tags, hashes, provenance, and license records.
-3. Add render export adapters for raster/video formats after sequence output is stable.
+1. Add asset references to character, outfit, prop, and scene schemas, including validation and stable asset IDs.
+2. Add IK-aware animation blending and pole-vector controls.
+3. Add raster/video render export adapters after sequence output is stable.
+4. Start the autonomous director: story brief parsing, scene decomposition, and provider-agnostic structured generation.
 
 ## Engineering rules
 - Read the current repository before changing files.
-- Run Ruff and pytest for every change.
-- Use GitHub Actions as the verification gate; never claim checks passed without inspecting the run.
-- Keep AI-generated scene plans structured, validated, and untrusted; never execute model-generated code.
+- Run Ruff and pytest for every change; verify the exact commit through GitHub Actions.
+- Treat AI-generated scene plans as untrusted structured data; never execute model-generated code.
 - Preserve manual approval gates.
-- Use a feature branch and PR for uncertain, architectural, or breaking changes.
+- Keep PR #2 open unless explicitly asked to merge it.
