@@ -284,3 +284,29 @@ def test_studio_multi_clip_editor_supports_source_time_splitting():
     assert "placement.start_seconds+splitAt/placement.speed" in html
     assert "Remove transitions referencing this clip before splitting." in html
     assert "$('timelineMultiClipSplitApply').onclick=splitMultiClip" in html
+
+
+def test_studio_multi_clip_editor_supports_visual_crossfade_authoring():
+    html = studio_page().body.decode()
+    assert 'id="timelineTransitionFrom"' in html
+    assert 'id="timelineTransitionTo"' in html
+    assert 'id="timelineTransitionId"' in html
+    assert 'id="timelineTransitionStart"' in html
+    assert 'id="timelineTransitionEnd"' in html
+    assert 'id="timelineTransitionSave"' in html
+    assert 'id="timelineTransitionRemove"' in html
+    assert 'id="timelineTransitionSelect"' in html
+    assert "function refreshTimelineTransitionControls(timeline)" in html
+    assert "function saveTimelineTransition()" in html
+    assert "function removeTimelineTransition()" in html
+    assert "Crossfade must fit completely inside both clips" in html
+    assert "Crossfades sharing a clip cannot overlap in time." in html
+    assert "captureTimelineEdit();timeline.transitions=" in html
+    assert "$('timelineTransitionSave').onclick=saveTimelineTransition" in html
+    assert "$('timelineTransitionRemove').onclick=removeTimelineTransition" in html
+
+
+def test_studio_clip_split_assigns_unique_source_clip_ids():
+    html = studio_page().body.decode()
+    assert "id:source.id+'_part1'" in html
+    assert "id:secondId,duration_seconds:secondDuration" in html
