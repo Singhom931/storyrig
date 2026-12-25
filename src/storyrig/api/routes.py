@@ -1,6 +1,7 @@
 from fastapi import APIRouter, HTTPException
 
 from storyrig.animation.clips import ClipSampleRequest, sample_clip
+from storyrig.animation.timeline import TimelineSampleRequest, sample_timeline
 from storyrig.core.catalog import motion_catalog
 from storyrig.core.models import ScenePlan
 from storyrig.core.validation import validate_scene
@@ -24,6 +25,16 @@ def sample_animation(request: ClipSampleRequest) -> dict[str, object]:
         "time_seconds": request.time_seconds,
         "channels": channels,
     }
+
+
+@router.post("/animation/timeline/sample", tags=["animation"])
+def sample_animation_timeline(request: TimelineSampleRequest) -> dict[str, object]:
+    try:
+        return sample_timeline(
+            request.timeline, request.time_seconds, request.previous_time_seconds
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.post("/scenes/validate", tags=["scenes"])
