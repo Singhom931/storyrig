@@ -1,0 +1,143 @@
+import pytest
+
+from storyrig.core.director import DirectorSceneDraft, StoryBrief, StoryDraft
+from storyrig.core.director_store import (
+    DirectorDraftConflict,
+    DirectorDraftNotFound,
+    DirectorDraftStore,
+)
+
+
+def make_brief(story_id="lantern"):
+    return StoryBrief(
+        story_id=story_id,
+        title="The Lantern",
+        premise="A courier carries a fading lantern across a stormy valley.",
+        genre="fantasy",
+        tone="hopeful",
+        desired_scene_count=1,
+        cast_ids=["courier"],
+        location_ids=["village"],
+    )
+
+
+def make_draft(story_id="lantern", *, title="The Lantern"):
+    return StoryDraft(
+        story_id=story_id,
+        title=title,
+        scenes=[
+            DirectorSceneDraft(
+                scene_id="opening",
+                title="The Departure",
+                summary="A courier accepts a lantern before the storm.",
+                dramatic_purpose="Introduce the mission.",
+                duration_seconds=60,
+                character_ids=["courier"],
+                location_id="village",
+            )
+        ],
+    )
+
+
+def test_store_persists_draft_across_store_instances(tmp_path):
+    database = tmp_path / "director.sqlite3"
+    first = DirectorDraftStore(database)
+    created = first.create(make_brief(), make_draft(), actor="editor")
+
+    second = DirectorDraftStore(database)
+    restored = second.get("lantern")
+
+    assert created.version == 1
+    assert restored.draft["title"] == "The Lantern"
+    assert restored.status == "pending_approval"
+    assert restored.draft["approval_status"] == "pending_approval"
+
+
+def test_store_records_create_update_and_approval_events(tmp_path):
+    store = DirectorDraftStore(tmp_path / "director.sqlite3")
+    store.create(make_brief(), make_draft(), actor="creator")
+    updated = store.update(
+        "lantern",
+        make_brief(),
+        make_draft(title="The Lantern - Revised"),
+        expected_version=1,
+        actor="editor",
+    )
+    approved = store.approve(
+        "lantern", expected_version=2, approved_by="reviewer"
+    )
+
+    assert updated.version == 2
+    assert approved.version == 3
+    assert approved.status == "approved"
+    assert approved.approved_by == "reviewer"
+    assert approved.draft["approval_status"] == "approved"
+    assert [event["event_type"] for event in store.events("lantern")] == [
+        "created",
+        "updated",
+        "approved",
+    ]
+    assert [event["version"] for event in store.events("lantern")] == [1, 2, 3]
+
+
+def test_store_rejects_stale_revision_without_overwriting_newer_data(tmp_path):
+    store = DirectorDraftStore(tmp_path / "director.sqlite3")
+    store.create(make_brief(), make_draft())
+    store.update(
+        "lantern",
+        make_brief(),
+        make_draft(title="Revision two"),
+        expected_version=1,
+        actor="editor",
+    )
+
+    with pytest.raises(DirectorDraftConflict, match="Stale draft version"):
+        store.update(
+            "lantern",
+            make_brief(),
+            make_draft(title="Stale overwrite"),
+            expected_version=1,
+            actor="editor",
+        )
+
+    assert store.get("lantern").draft["title"] == "Revision two"
+    assert len(store.events("lantern")) == 2
+
+
+def test_store_prevents_updates_and_repeat_approval_after_approval(tmp_path):
+    store = DirectorDraftStore(tmp_path / "director.sqlite3")
+    store.create(make_brief(), make_draft())
+    store.approve("lantern", expected_version=1, approved_by="reviewer")
+
+    with pytest.raises(DirectorDraftConflict, match="immutable"):
+        store.update(
+            "lantern",
+            make_brief(),
+            make_draft(title="Mutated after approval"),
+            expected_version=2,
+            actor="editor",
+        )
+    with pytest.raises(DirectorDraftConflict, match="Only pending"):
+        store.approve("lantern", expected_version=2, approved_by="reviewer")
+
+
+def test_store_rejects_duplicate_story_and_unknown_story(tmp_path):
+    store = DirectorDraftStore(tmp_path / "director.sqlite3")
+    store.create(make_brief(), make_draft())
+
+    with pytest.raises(DirectorDraftConflict, match="already exists"):
+        store.create(make_brief(), make_draft())
+    with pytest.raises(DirectorDraftNotFound):
+        store.get("missing")
+    with pytest.raises(DirectorDraftNotFound):
+        store.events("missing")
+
+
+def test_store_lists_recent_projects_with_bounded_limit(tmp_path):
+    store = DirectorDraftStore(tmp_path / "director.sqlite3")
+    store.create(make_brief("one"), make_draft("one"))
+    store.create(make_brief("two"), make_draft("two"))
+
+    assert {item.story_id for item in store.list(limit=1)} <= {"one", "two"}
+    with pytest.raises(ValueError, match="between 1 and 200"):
+        store.list(limit=201)
