@@ -50,7 +50,7 @@ def _execute(job_id: str) -> None:
         # Import lazily so the API module can register this router without a cycle.
         from storyrig.api.routes import (
             DialogueBatchSynthesisRequest,
-            synthesize_director_dialogue_batch,
+            _synthesize_director_dialogue_batch_impl,
         )
 
         request = DialogueBatchSynthesisRequest.model_validate(job.request)
@@ -60,7 +60,7 @@ def _execute(job_id: str) -> None:
                 job_id, completed_units=completed, total_units=total
             )
 
-        result = synthesize_director_dialogue_batch(
+        result = _synthesize_director_dialogue_batch_impl(
             job.story_id, request, progress_callback=report_progress
         )
         store.complete(job_id, result)
