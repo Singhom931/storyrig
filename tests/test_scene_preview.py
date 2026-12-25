@@ -113,8 +113,8 @@ def test_scene_preview_png_api_rasterizes_and_caches(tmp_path, monkeypatch):
     scene = ScenePreviewRequest(
         id="raster_scene",
         title="Raster scene",
-        width=64,
-        height=32,
+        width=320,
+        height=180,
     ).model_dump(mode="json")
 
     first = client.post("/api/v1/scenes/preview.png", json=scene)
