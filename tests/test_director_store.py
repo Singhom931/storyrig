@@ -8,10 +8,10 @@ from storyrig.core.director_store import (
 )
 
 
-def make_brief(story_id="lantern"):
+def make_brief(story_id="lantern", *, title="The Lantern"):
     return StoryBrief(
         story_id=story_id,
-        title="The Lantern",
+        title=title,
         premise="A courier carries a fading lantern across a stormy valley.",
         genre="fantasy",
         tone="hopeful",
@@ -312,7 +312,10 @@ def test_store_rejects_oversized_revision_import_before_processing(tmp_path):
 def test_store_lists_projects_with_status_search_and_offset(tmp_path):
     store = DirectorDraftStore(tmp_path / "director.sqlite3")
     store.create(make_brief("lantern-one"), make_draft("lantern-one"), actor="creator")
-    store.create(make_brief("castle-two"), make_draft("castle-two", title="Castle rescue"))
+    store.create(
+        make_brief("castle-two", title="Castle rescue"),
+        make_draft("castle-two", title="Castle rescue"),
+    )
     store.create(make_brief("lantern-three"), make_draft("lantern-three", title="Lantern sequel"))
     store.approve("castle-two", expected_version=1, approved_by="reviewer")
 
