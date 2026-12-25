@@ -58,7 +58,6 @@ def response_payload(content, *, finish_reason="stop"):
         }
     ).encode()
 
-
 def test_provider_sends_json_schema_and_parses_structured_content(monkeypatch):
     captured = {}
 
@@ -87,7 +86,6 @@ def test_provider_sends_json_schema_and_parses_structured_content(monkeypatch):
     assert captured["payload"]["response_format"]["type"] == "json_schema"
     assert captured["payload"]["response_format"]["json_schema"]["strict"] is True
 
-
 def test_provider_accepts_json_object_content_from_compatible_gateway(monkeypatch):
     payload = {"story_id": "demo", "scenes": []}
     envelope = {"choices": [{"finish_reason": "stop", "message": {"content": payload}}]}
@@ -99,7 +97,6 @@ def test_provider_accepts_json_object_content_from_compatible_gateway(monkeypatc
         base_url="https://api.example.test/v1", model="model"
     )
     assert provider.generate(make_brief(), output_schema={}) == payload
-
 
 def test_provider_rejects_truncated_generation(monkeypatch):
     monkeypatch.setattr(
@@ -113,7 +110,6 @@ def test_provider_rejects_truncated_generation(monkeypatch):
     )
     with pytest.raises(RuntimeError, match="truncated"):
         provider.generate(make_brief(), output_schema={})
-
 
 def test_provider_rejects_oversized_response(monkeypatch):
     monkeypatch.setattr(
@@ -142,7 +138,6 @@ def test_provider_rejects_unsafe_or_invalid_base_urls(url):
     with pytest.raises(ValueError, match="HTTP"):
         OpenAICompatibleDirectorProvider(base_url=url, model="model")
 
-
 def test_provider_requires_positive_resource_limits():
     with pytest.raises(ValueError, match="limits must be positive"):
         OpenAICompatibleDirectorProvider(
@@ -150,7 +145,6 @@ def test_provider_requires_positive_resource_limits():
             model="model",
             timeout_seconds=0,
         )
-
 
 def test_provider_factory_requires_model_and_uses_local_defaults(monkeypatch):
     monkeypatch.delenv("STORYRIG_LLM_MODEL", raising=False)
@@ -162,13 +156,11 @@ def test_provider_factory_requires_model_and_uses_local_defaults(monkeypatch):
     assert isinstance(provider, OpenAICompatibleDirectorProvider)
     assert provider.endpoint == "http://127.0.0.1:11434/v1/chat/completions"
 
-
 def test_provider_factory_rejects_non_integer_limits(monkeypatch):
     monkeypatch.setenv("STORYRIG_LLM_MODEL", "qwen2.5")
     monkeypatch.setenv("STORYRIG_LLM_TIMEOUT_SECONDS", "not-a-number")
     with pytest.raises(RuntimeError, match="must be integers"):
         create_director_provider_from_env()
-
 
 def test_provider_schema_normalization_marks_all_fields_required():
     from storyrig.core.director_provider import _strict_json_schema
@@ -182,7 +174,6 @@ def test_provider_schema_normalization_marks_all_fields_required():
         if "properties" in definition:
             assert set(definition["required"]) == set(definition["properties"])
             assert definition["additionalProperties"] is False
-
 
 def test_chatgpt_web_provider_uses_authenticated_client_and_parses_json(monkeypatch):
     captured = {}
@@ -218,7 +209,6 @@ def test_chatgpt_web_provider_uses_authenticated_client_and_parses_json(monkeypa
     assert "JSON Schema:" in captured["prompt"]
     assert "Story brief:" in captured["prompt"]
 
-
 def test_chatgpt_web_provider_does_not_retry_uncertain_sends(monkeypatch):
     calls = []
 
@@ -237,7 +227,6 @@ def test_chatgpt_web_provider_does_not_retry_uncertain_sends(monkeypatch):
         provider.generate(make_brief(), output_schema={})
 
     assert calls == ["send"]
-
 
 def test_chatgpt_web_provider_factory_uses_local_auth_file(monkeypatch):
     captured = {}
@@ -259,14 +248,12 @@ def test_chatgpt_web_provider_factory_uses_local_auth_file(monkeypatch):
     assert provider.reasoning_effort == "high"
     assert captured["auth_file"] == ".storyrig/chatgpt_auth.json"
 
-
 def test_chatgpt_web_provider_rejects_invalid_reasoning_effort(monkeypatch):
     with pytest.raises(ValueError, match="reasoning effort"):
         ChatGPTWebDirectorProvider(
             auth_file="auth.json",
             reasoning_effort="maximum",
         )
-
 
 def test_provider_factory_reads_guided_local_chatgpt_config(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
@@ -303,8 +290,6 @@ def test_provider_factory_reads_guided_local_chatgpt_config(tmp_path, monkeypatc
     assert provider.model == "gpt-6"
     assert provider.reasoning_effort == "medium"
     assert captured["auth_file"] == ".storyrig/chatgpt_auth.json"
-
-
 
 def test_chatgpt_web_provider_accepts_fenced_json_with_preamble(monkeypatch):
     class FakeClient:
