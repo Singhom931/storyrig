@@ -22,8 +22,8 @@ from storyrig.api.routes import (
     _scene_composition_store,
     _validate_scene_assets,
 )
-from storyrig.core.director import StoryDraft
 from storyrig.core.dialogue import DialogueTrack
+from storyrig.core.director import StoryDraft
 from storyrig.core.director_store import DirectorDraftNotFound
 from storyrig.core.production import ProductionManifest, compile_production_manifest
 from storyrig.core.render_jobs import (
@@ -34,11 +34,11 @@ from storyrig.core.render_jobs import (
 )
 from storyrig.render.archive import export_scene_zip
 from storyrig.render.cancellation import RenderCancelledError
+from storyrig.render.dialogue import compile_dialogue_audio_tracks
 from storyrig.render.production import (
     build_production_render_requests,
     export_production_video,
 )
-from storyrig.render.dialogue import compile_dialogue_audio_tracks
 from storyrig.render.scene_svg import AudioTrack, ScenePreviewRequest, SceneRenderRequest
 from storyrig.render.video import export_scene_video
 
