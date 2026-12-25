@@ -339,6 +339,7 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
     applied: dict[str, dict[str, float]] = {}
     characters: list[ScenePreviewCharacter] = []
     held_props: dict[str, tuple[str, str]] = {}
+    held_prop_grips: dict[str, str] = {}
     for event in sorted(request.timeline.events, key=lambda item: item.time_seconds):
         if event.time_seconds > request.time_seconds:
             break
@@ -349,8 +350,12 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
         socket_id = str(event.payload.get("socket_id", "hand_r"))
         if event.name == "prop.picked_up":
             held_props[prop_id] = (actor_id, socket_id)
+            grip_pose_id = str(event.payload.get("grip_pose_id", ""))
+            if grip_pose_id:
+                held_prop_grips[prop_id] = grip_pose_id
         else:
             held_props.pop(prop_id, None)
+            held_prop_grips.pop(prop_id, None)
 
     held_props_by_actor: dict[str, list[str]] = {}
     for prop_id, (actor_id, _) in held_props.items():
@@ -442,10 +447,28 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
             and prop_id in character.prop_definitions
             and prop_id not in {item.prop_id for item in character.prop_attachments}
         ]
+        active_grips = dict(character.grip_poses)
+        for prop_id, (owner_id, socket_id) in held_props.items():
+            grip_pose_id = held_prop_grips.get(prop_id)
+            if owner_id != character.definition.id or not grip_pose_id:
+                continue
+            selected_grip = next(
+                (
+                    grip for grip in character.grip_poses.values()
+                    if grip.id == grip_pose_id
+                ),
+                None,
+            )
+            if selected_grip is None:
+                raise ValueError(
+                    f"Character '{owner_id}' has no grip pose '{grip_pose_id}'"
+                )
+            active_grips[socket_id] = selected_grip
         characters.append(
             character.model_copy(
                 update={
                     "prop_attachments": [*character.prop_attachments, *dynamic_attachments],
+                    "grip_poses": active_grips,
                     "position": position,
                     "facing": facing,
                     "pose": pose,

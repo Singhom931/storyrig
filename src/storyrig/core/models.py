@@ -57,6 +57,7 @@ class SceneAction(BaseModel):
     prop_id: str | None = None
     prop_action: Literal["pickup", "release", "throw"] | None = None
     reach_target: Vec2 | None = None
+    prop_grip_pose_id: str | None = Field(default=None, min_length=1, pattern=r"^[a-zA-Z0-9_-]+$")
     prop_socket_id: str = Field(default="right_hand", min_length=1, pattern=r"^[a-zA-Z0-9_-]+$")
     throw_velocity: Vec2 = Field(default_factory=lambda: Vec2(x=260, y=-240))
 
@@ -72,6 +73,13 @@ class SceneAction(BaseModel):
     def validate_reach_target_requires_pickup(cls, value, info):
         if value is not None and info.data.get("prop_action") != "pickup":
             raise ValueError("reach_target is only valid for pickup actions")
+        return value
+
+    @field_validator("prop_grip_pose_id")
+    @classmethod
+    def validate_grip_pose_requires_pickup(cls, value, info):
+        if value is not None and info.data.get("prop_action") != "pickup":
+            raise ValueError("prop_grip_pose_id is only valid for pickup actions")
         return value
 
 

@@ -469,6 +469,7 @@ def compile_approved_timeline(draft: StoryDraft) -> AnimationTimeline:
                             "actor_id": action.actor_id,
                             "prop_id": action.prop_id,
                             "socket_id": action.prop_socket_id,
+                            "grip_pose_id": action.prop_grip_pose_id or "",
                             "pickup_start_time": (
                                 action_start
                                 if action.prop_action == "pickup"

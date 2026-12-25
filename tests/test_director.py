@@ -1283,3 +1283,101 @@ def test_reach_target_is_rejected_for_non_pickup_actions():
             duration_seconds=1,
             reach_target=Vec2(x=30, y=-10),
         )
+
+def test_director_pickup_selects_named_grip_pose_until_release():
+    source = make_draft()
+    first_scene = source.scenes[0].model_copy(
+        update={
+            "actions": [
+                SceneAction(
+                    actor_id="courier",
+                    motion="idle",
+                    duration_seconds=1,
+                    prop_id="lantern",
+                    prop_action="pickup",
+                    prop_grip_pose_id="lantern_grip",
+                ),
+                SceneAction(
+                    actor_id="courier",
+                    motion="idle",
+                    duration_seconds=1,
+                    prop_id="lantern",
+                    prop_action="release",
+                ),
+            ]
+        }
+    )
+    approved = approve_story_draft(
+        make_draft(scenes=[first_scene, source.scenes[1]]),
+        approved_by="story-editor",
+        confirmation=True,
+    )
+    timeline = compile_approved_timeline(approved)
+    character = ScenePreviewCharacter(
+        definition=CharacterDefinition(id="courier", name="Courier"),
+        rig=build_default_rig("courier"),
+        prop_definitions={
+            "lantern": PropDefinition(id="lantern", name="Lantern", width=18, height=28)
+        },
+        grip_poses={
+            "relaxed": GripPose(id="relaxed", wrist_angle_degrees=0),
+            "lantern": GripPose(id="lantern_grip", wrist_angle_degrees=35),
+        },
+    )
+    scene = ScenePreviewRequest(
+        id="grip_scene",
+        title="Named grip pose",
+        characters=[character],
+    )
+    held = render_scene_frame(
+        SceneFrameRequest(scene=scene, timeline=timeline, time_seconds=1.5)
+    )
+    released = render_scene_frame(
+        SceneFrameRequest(scene=scene, timeline=timeline, time_seconds=2)
+    )
+    assert held["held_props_by_actor"] == {"courier": ["lantern"]}
+    assert 'rotate(35.000)' in held["svg"]
+    assert 'rotate(35.000)' not in released["svg"]
+
+
+def test_director_rejects_unknown_grip_pose_on_pickup():
+    source = make_draft()
+    first_scene = source.scenes[0].model_copy(
+        update={
+            "actions": [
+                SceneAction(
+                    actor_id="courier",
+                    motion="idle",
+                    duration_seconds=1,
+                    prop_id="lantern",
+                    prop_action="pickup",
+                    prop_grip_pose_id="missing_grip",
+                )
+            ]
+        }
+    )
+    approved = approve_story_draft(
+        make_draft(scenes=[first_scene, source.scenes[1]]),
+        approved_by="story-editor",
+        confirmation=True,
+    )
+    timeline = compile_approved_timeline(approved)
+    scene = ScenePreviewRequest(
+        id="missing_grip_scene",
+        title="Unknown grip",
+        characters=[
+            ScenePreviewCharacter(
+                definition=CharacterDefinition(id="courier", name="Courier"),
+                rig=build_default_rig("courier"),
+                prop_definitions={
+                    "lantern": PropDefinition(
+                        id="lantern", name="Lantern", width=18, height=28
+                    )
+                },
+            )
+        ],
+    )
+    with pytest.raises(ValueError, match="no grip pose 'missing_grip'"):
+        render_scene_frame(
+            SceneFrameRequest(scene=scene, timeline=timeline, time_seconds=0.5)
+        )
