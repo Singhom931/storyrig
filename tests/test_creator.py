@@ -20,3 +20,14 @@ def test_existing_studio_workspace_remains_available():
     assert response.status_code == 200
     assert "StoryRig" in response.text
     assert "dialogueLab" in response.text
+
+
+
+def test_asset_library_workspace_is_served():
+    response = TestClient(app).get("/assets")
+
+    assert response.status_code == 200
+    assert "StoryRig Asset Library" in response.text
+    assert "/api/v1/assets" in response.text
+    assert "Import asset" in response.text
+    assert 'href="/create"' in response.text
