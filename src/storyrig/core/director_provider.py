@@ -221,10 +221,10 @@ class ChatGPTWebDirectorProvider:
         if not isinstance(response_text, str) or not response_text.strip():
             raise RuntimeError("ChatGPT web returned no final text response.")
         try:
-            return json.loads(response_text)
-        except json.JSONDecodeError as exc:
+            return _parse_json_response(response_text)
+        except ValueError as exc:
             raise RuntimeError(
-                "ChatGPT web response was not a single valid JSON object."
+                "ChatGPT web response did not contain valid JSON."
             ) from exc
 
 
