@@ -37,6 +37,7 @@ from storyrig.core.director import (
     validate_story_draft,
 )
 from storyrig.core.director_provider import create_director_provider_from_env
+from storyrig.core.story_parser import StoryTextParseRequest, parse_story_text
 from storyrig.core.director_store import (
     DirectorDraftConflict,
     DirectorDraftNotFound,
@@ -712,6 +713,21 @@ def get_director_project_events(story_id: str) -> dict[str, object]:
     except DirectorDraftNotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     return {"events": events}
+
+
+@router.post("/director/brief/parse", tags=["director"])
+def parse_director_story_brief(request: StoryTextParseRequest) -> dict[str, object]:
+    """Turn raw story text into an editable, unapproved scene outline."""
+    try:
+        brief, draft, notes = parse_story_text(request)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {
+        "parser": {"mode": "deterministic_heuristic", "notes": notes},
+        "approval_required": True,
+        "brief": brief.model_dump(mode="json"),
+        "draft": draft.model_dump(mode="json"),
+    }
 
 
 @router.post("/director/drafts/generate", tags=["director"])

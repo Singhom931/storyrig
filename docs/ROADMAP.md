@@ -36,7 +36,7 @@
 - [x] Immutable asset response caching with SHA-256 ETags
 
 ## M3 — Autonomous director
-- [ ] Story brief parser and scene decomposition
+- [x] Deterministic story-text parsing into editable scene beats with character/location hints and review notes
 - [ ] Provider-agnostic structured generation interface
 - [ ] Continuity checks across scenes
 - [ ] Draft preview and human approval gates

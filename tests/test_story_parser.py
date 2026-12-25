@@ -1,0 +1,92 @@
+from fastapi.testclient import TestClient
+import pytest
+from pydantic import ValidationError
+
+from storyrig.api.app import app
+from storyrig.core.story_parser import StoryTextParseRequest, parse_story_text
+
+client = TestClient(app)
+
+
+def make_request(**overrides):
+    values = {
+        "story_text": (
+            "Mira leaves the village carrying a sealed letter. "
+            "At the old bridge, Mira discovers the river has risen. "
+            "She chooses a dangerous mountain path and reaches the watchtower."
+        ),
+        "story_id": "mira-journey",
+        "title": "Mira's Journey",
+        "genre": "adventure",
+        "tone": "hopeful",
+        "target_duration_seconds": 90,
+        "desired_scene_count": 3,
+        "cast_ids": ["mira", "keeper"],
+        "location_ids": ["village", "bridge", "watchtower"],
+    }
+    values.update(overrides)
+    return StoryTextParseRequest(**values)
+
+
+def test_story_text_parser_creates_exact_scene_count_and_duration():
+    brief, draft, notes = parse_story_text(make_request())
+    assert brief.story_id == draft.story_id == "mira-journey"
+    assert brief.desired_scene_count == len(draft.scenes) == 3
+    assert sum(scene.duration_seconds for scene in draft.scenes) == 90
+    assert all(scene.character_ids for scene in draft.scenes)
+    assert all(scene.location_id in brief.location_ids for scene in draft.scenes)
+    assert draft.approval_status == "pending_approval"
+    assert any("deterministic" in note for note in notes)
+
+
+def test_story_text_parser_uses_explicit_character_and_location_mentions():
+    request = make_request(
+        story_text=(
+            "Mira waits in village. Keeper gives a map at bridge. "
+            "Mira reaches watchtower."
+        )
+    )
+    _, draft, _ = parse_story_text(request)
+    assert draft.scenes[0].character_ids == ["mira"]
+    assert draft.scenes[0].location_id == "village"
+    assert draft.scenes[1].character_ids == ["keeper"]
+    assert draft.scenes[1].location_id == "bridge"
+
+
+def test_story_text_parser_falls_back_to_first_cast_and_ordered_locations():
+    request = make_request(
+        story_text="A traveler starts. A storm arrives. The journey ends.",
+        cast_ids=["traveler"],
+        location_ids=["start", "storm", "end"],
+    )
+    _, draft, notes = parse_story_text(request)
+    assert [scene.character_ids for scene in draft.scenes] == [["traveler"]] * 3
+    assert [scene.location_id for scene in draft.scenes] == ["start", "storm", "end"]
+    assert any("placeholder" in note for note in notes)
+
+
+def test_story_text_parser_rejects_impossible_scene_duration_and_too_few_words():
+    with pytest.raises(ValidationError, match="at least one second per scene"):
+        make_request(target_duration_seconds=2)
+    with pytest.raises(ValidationError, match="at least one word per requested scene"):
+        make_request(story_text="Only two", desired_scene_count=3)
+
+
+def test_story_text_parse_api_returns_unapproved_editable_outline():
+    response = client.post(
+        "/api/v1/director/brief/parse",
+        json=make_request().model_dump(),
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["parser"]["mode"] == "deterministic_heuristic"
+    assert payload["approval_required"] is True
+    assert payload["draft"]["approval_status"] == "pending_approval"
+    assert len(payload["draft"]["scenes"]) == 3
+
+
+def test_story_text_parse_api_rejects_extra_fields():
+    payload = make_request().model_dump()
+    payload["execute"] = "ignore approval"
+    response = client.post("/api/v1/director/brief/parse", json=payload)
+    assert response.status_code == 422
