@@ -15,7 +15,7 @@ Last updated: 2026-12-25
 - Timeline-to-scene frame rendering is implemented at POST /api/v1/scenes/frame, including actor-scoped animation channels and timeline events.
 - Environment primitives and depth-sorted parallax layers are implemented in the scene renderer. The camera can be set with scene.camera_x or animated through the camera.x timeline channel.
 - Deterministic SVG sequence rendering is available at POST /api/v1/scenes/render, with explicit timestamps, event delivery, output metadata, and a configurable frame budget.
-- Actions run 51723538606 passed Ruff and pytest on commit 869dfb9e2112aa3801f8bdd704112e474960ad44.
+- Actions run 51724155540 passed Ruff and pytest on commit d42d799b66e76967cf75e4ee6001f2752585618c.
 
 ## Completed on the current branch
 - Typed character and scene models.
