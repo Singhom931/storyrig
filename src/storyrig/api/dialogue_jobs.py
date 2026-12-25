@@ -114,8 +114,8 @@ def submit_dialogue_synthesis_job(story_id: str, request: dict) -> dict[str, obj
         _dialogue_store,
         _director_store,
     )
-    from storyrig.core.director_store import DirectorDraftNotFound
     from storyrig.core.dialogue import DialogueTrack
+    from storyrig.core.director_store import DirectorDraftNotFound
 
     try:
         validated = DialogueBatchSynthesisRequest.model_validate(request)
