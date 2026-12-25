@@ -238,3 +238,58 @@ def test_dialogue_batch_synthesis_rejects_stale_versions_and_duplicate_ids(
         )
         assert stale.status_code == 409
         assert duplicate.status_code == 422
+
+
+def test_dialogue_synthesis_uses_speaker_defaults_and_cue_overrides(tmp_path, monkeypatch):
+    class PresetProvider:
+        def __init__(self):
+            self.requests = []
+
+        def synthesize(self, request):
+            self.requests.append(request)
+            return make_wav(0.5)
+
+    provider = PresetProvider()
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
+    monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(tmp_path / "audio"))
+    monkeypatch.setattr(
+        "storyrig.api.routes.create_speech_provider_from_env", lambda: provider
+    )
+    with TestClient(app) as client:
+        assert client.post(
+            "/api/v1/director/projects", json=project_payload()
+        ).status_code == 201
+        track = {
+            "id": "main-dialogue",
+            "duration_seconds": 20,
+            "speakers": [
+                {"id": "courier", "name": "Courier", "voice_id": "en-preset",
+                 "speaking_rate": 1.2}
+            ],
+            "cues": [
+                {"id": "line-1", "speaker_id": "courier", "text": "The lantern is fading.",
+                 "start_seconds": 1, "end_seconds": 4},
+                {"id": "line-2", "speaker_id": "courier", "text": "The lantern is fading.",
+                 "start_seconds": 5, "end_seconds": 8, "voice_id": "en-cue",
+                 "speaking_rate": 0.8},
+            ],
+        }
+        saved = client.put(
+            "/api/v1/director/projects/dialogue-synthesis-story/dialogue",
+            json={"track": track, "expected_version": 0, "updated_by": "writer"},
+        )
+        assert saved.status_code == 200
+        url = "/api/v1/director/projects/dialogue-synthesis-story/dialogue/cues"
+        first = client.post(
+            url + "/line-1/synthesize",
+            json={"expected_version": 1, "synthesized_by": "editor"},
+        )
+        second = client.post(
+            url + "/line-2/synthesize",
+            json={"expected_version": 2, "synthesized_by": "editor"},
+        )
+        assert first.status_code == second.status_code == 200
+        assert provider.requests[0].voice_id == "en-preset"
+        assert provider.requests[0].speaking_rate == 1.2
+        assert provider.requests[1].voice_id == "en-cue"
+        assert provider.requests[1].speaking_rate == 0.8
