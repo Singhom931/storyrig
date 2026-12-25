@@ -67,11 +67,12 @@ Last updated: 2026-12-25
 - Project listing supports case-insensitive search across story IDs and titles, approval-status filtering, bounded limit/offset pagination, and total matching counts. SQL wildcard characters are treated literally. Portable imports validate project/revision schemas, contiguous version numbering, matching story IDs, and semantic scene references; imported approval state is reset to pending and source audit events remain provenance only.
 
 - Added `/studio`, a browser-based director workspace with searchable/filterable projects, JSON brief/draft editing, optimistic version saves, revision history and restore, branching, package import/export, and approval using the configured shared API key. Approval key is held in page memory only; the page sets a restrictive CSP and anti-framing/nosniff headers.
+- Extended the Studio scene scratchpad with an initial keyframe timeline: capture selected rig-segment angle offsets, automatically seed tracks at time zero, inspect/remove keyframes, scrub the playhead, and play/pause interpolated frames through the production `/api/v1/scenes/frame` renderer. This first milestone is angle-track focused; persistence and broader multi-channel timeline editing remain future work.
 
 ## Next tasks
 1. Replace or complement the shared approval key with per-user identity and role-based authorization if StoryRig becomes a multi-user service.
 2. Add provider-specific JSON-schema capability negotiation/fallbacks and structured generation evaluation.
-3. Expand the studio into the TypeScript character/scene/timeline editor with visual previews.
+3. Expand the Studio timeline beyond angle keyframes to root motion, IK targets, event markers, track selection, and project-persisted animation clips; then move the richer editor into the planned TypeScript frontend.
 4. Add a durable multi-process queue/worker option for deployments that need more than one application process, plus retention observability.
 
 ## Engineering rules
