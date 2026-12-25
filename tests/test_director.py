@@ -606,6 +606,10 @@ def test_storyrig_studio_page_serves_project_workspace():
     assert "Save new version" in response.text
     assert "Revision history" in response.text
     assert "Import package" in response.text
+    assert "Interactive scene stage" in response.text
+    assert "sceneCharacterSelect" in response.text
+    assert "sceneX" in response.text
+    assert "pointermove" in response.text
     assert response.headers["x-content-type-options"] == "nosniff"
     assert "frame-ancestors 'none'" in response.headers["content-security-policy"]
 
