@@ -1,12 +1,13 @@
 import os
 import re
+import secrets
 import tempfile
 import uuid
 from html import escape
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 
@@ -52,6 +53,26 @@ from storyrig.render.scene_svg import (
 from storyrig.render.video import export_scene_video
 
 router = APIRouter(prefix="/api/v1")
+
+
+def _require_director_approval_key(
+    approval_key: Annotated[str | None, Header(alias="X-StoryRig-Approval-Key")] = None,
+) -> None:
+    """Fail closed unless the configured approval secret matches the request."""
+    expected = os.environ.get("STORYRIG_DIRECTOR_APPROVAL_API_KEY", "")
+    if not expected:
+        raise HTTPException(
+            status_code=503,
+            detail="Director approval is disabled; configure STORYRIG_DIRECTOR_APPROVAL_API_KEY.",
+        )
+    if approval_key is None or not secrets.compare_digest(
+        approval_key.encode("utf-8"), expected.encode("utf-8")
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="A valid director approval key is required.",
+            headers={"WWW-Authenticate": "APIKey"},
+        )
 
 
 def _director_store() -> DirectorDraftStore:
@@ -395,7 +416,9 @@ def update_director_project(
 
 @router.post("/director/projects/{story_id}/approve", tags=["director"])
 def approve_persisted_director_project(
-    story_id: str, request: DirectorStoredApprovalRequest
+    story_id: str,
+    request: DirectorStoredApprovalRequest,
+    _: Annotated[None, Depends(_require_director_approval_key)],
 ) -> dict[str, object]:
     if request.confirmation is not True:
         raise HTTPException(status_code=409, detail="Explicit approval confirmation is required.")
@@ -495,7 +518,10 @@ def validate_director_draft(request: DirectorDraftValidationRequest) -> dict[str
 
 
 @router.post("/director/drafts/approve", tags=["director"])
-def approve_director_draft(request: DirectorDraftApprovalRequest) -> dict[str, object]:
+def approve_director_draft(
+    request: DirectorDraftApprovalRequest,
+    _: Annotated[None, Depends(_require_director_approval_key)],
+) -> dict[str, object]:
     """Approve a validated draft through an explicit human-triggered API action."""
     pending = request.draft.model_copy(
         update={"approval_status": DraftApprovalStatus.PENDING_APPROVAL}
