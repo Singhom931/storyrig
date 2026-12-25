@@ -49,3 +49,8 @@ The Creator is intended for the local StoryRig server. Keep the server bound to 
 ### Attaching an image to a scene through the API
 
 The Asset Library uses `POST /api/v1/director/projects/{story_id}/scenes/{scene_id}/assets/background`. Supply `asset_id`, `expected_version`, and `updated_by`; optional placement fields are `x`, `y`, `width`, `height`, `layer_z_index`, `opacity`, and `parallax_factor`. The endpoint checks that the project is pending approval, the scene belongs to the draft, and the image exists in the asset registry. It creates a default scene composition if one does not yet exist, adds an image environment layer, and saves a new revision. A stale version returns HTTP 409; reload the composition before retrying.
+
+
+## Editing environment image layers in Studio
+
+The Studio scene composition editor includes an **Environment image layers** panel. It loads registered images from the Asset Library, adds an image layer to the selected project scene, and lets you select, reposition, resize, change depth order, opacity, and parallax, or remove the layer. Image markers can be dragged directly on the scene preview; numeric fields are available for exact placement and dimensions. These edits are local to the current editor state until **Save project scenes** is used. Saving retains the existing optimistic version check and revision history; approved projects remain locked.
