@@ -163,6 +163,9 @@ def test_director_validate_api_always_returns_pending_approval():
     assert response.status_code == 200
     assert response.json()["approval_required"] is True
     assert response.json()["draft"]["approval_status"] == "pending_approval"
+    assert response.json()["project"]["status"] == "pending_approval"
+    assert response.json()["project"]["version"] == 1
+    assert client.get("/api/v1/director/projects/lantern-quest").status_code == 200
 
 
 def test_director_validate_api_rejects_unknown_character_reference():
@@ -223,7 +226,9 @@ def test_director_generate_api_requires_provider_configuration(monkeypatch):
     assert "STORYRIG_LLM_MODEL" in response.json()["detail"]
 
 
-def test_director_generate_api_returns_pending_draft(monkeypatch):
+def test_director_generate_api_returns_pending_draft(monkeypatch, tmp_path):
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
+
     class StubProvider:
         def generate(self, _brief, *, output_schema):
             assert output_schema["type"] == "object"
