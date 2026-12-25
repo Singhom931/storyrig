@@ -246,6 +246,58 @@ def test_timeline_camera_channel_moves_camera_and_parallax():
 
 
 
+
+def test_actor_scoped_root_motion_channels_are_applied_to_one_character():
+    timeline = AnimationTimeline(
+        id="root_motion_timeline",
+        duration_seconds=1,
+        clips=[
+            TimelineClip(
+                id="root_motion",
+                clip=MotionClip(
+                    id="root_motion_clip",
+                    duration_seconds=1,
+                    tracks=[
+                        AnimationTrack(
+                            channel="actor.hero.root.x",
+                            keyframes=[
+                                MotionKeyframe(time_seconds=0, value=0),
+                                MotionKeyframe(time_seconds=1, value=80),
+                            ],
+                        ),
+                        AnimationTrack(
+                            channel="actor.hero.root.y",
+                            keyframes=[
+                                MotionKeyframe(time_seconds=0, value=0),
+                                MotionKeyframe(time_seconds=1, value=-24),
+                            ],
+                        ),
+                    ],
+                ),
+                start_seconds=0,
+            )
+        ],
+    )
+    request = SceneFrameRequest(
+        scene=ScenePreviewRequest(
+            id="root_motion_scene",
+            title="Root motion scene",
+            characters=[make_character("hero"), make_character("vendor", x=500)],
+        ),
+        timeline=timeline,
+        time_seconds=0.5,
+    )
+
+    frame = render_scene_frame(request)
+
+    assert frame["channels_by_character"]["hero"] == {
+        "root.x": 40,
+        "root.y": -12,
+    }
+    assert frame["channels_by_character"]["vendor"] == {}
+
+
+
 def test_scene_asset_references_are_checked_against_registry(tmp_path, monkeypatch):
     from PIL import Image
 
