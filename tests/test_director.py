@@ -1,0 +1,213 @@
+import pytest
+from fastapi.testclient import TestClient
+from pydantic import ValidationError
+
+from storyrig.api.app import app
+from storyrig.core.director import (
+    DirectorSceneDraft,
+    DraftApprovalStatus,
+    StoryBrief,
+    StoryDraft,
+    approve_story_draft,
+    compile_approved_scenes,
+    generate_story_draft,
+    validate_story_draft,
+)
+
+client = TestClient(app)
+
+
+def make_brief(**overrides):
+    values = {
+        "story_id": "lantern-quest",
+        "title": "The Last Lantern",
+        "premise": (
+            "A young courier must carry a fading lantern across a storm-bound valley "
+            "before the village loses its only safe path home."
+        ),
+        "genre": "fantasy adventure",
+        "tone": "hopeful",
+        "target_duration_seconds": 180,
+        "desired_scene_count": 2,
+        "cast_ids": ["courier", "keeper"],
+        "location_ids": ["village", "ridge"],
+    }
+    values.update(overrides)
+    return StoryBrief(**values)
+
+
+def make_draft(**overrides):
+    values = {
+        "story_id": "lantern-quest",
+        "title": "The Last Lantern",
+        "scenes": [
+            DirectorSceneDraft(
+                scene_id="village_departure",
+                title="The Fading Light",
+                summary="The courier receives the lantern as the storm gathers.",
+                dramatic_purpose="Establish the deadline and the courier's commitment.",
+                duration_seconds=70,
+                character_ids=["courier", "keeper"],
+                location_id="village",
+            ),
+            DirectorSceneDraft(
+                scene_id="ridge_crossing",
+                title="Across the Ridge",
+                summary="The courier protects the lantern while crossing the exposed ridge.",
+                dramatic_purpose="Test the courier's resolve before the final arrival.",
+                duration_seconds=90,
+                character_ids=["courier"],
+                location_id="ridge",
+            ),
+        ],
+    }
+    values.update(overrides)
+    return StoryDraft(**values)
+
+
+class FakeProvider:
+    def __init__(self, output):
+        self.output = output
+        self.schema = None
+
+    def generate(self, brief, *, output_schema):
+        self.schema = output_schema
+        return self.output
+
+
+def test_story_brief_rejects_duplicate_cast_and_extra_fields():
+    with pytest.raises(ValidationError, match="cast IDs must be unique"):
+        make_brief(cast_ids=["courier", "courier"])
+    with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
+        make_brief(untrusted_instruction="run arbitrary code")
+
+
+def test_draft_validation_checks_scene_count_and_references():
+    brief = make_brief()
+    draft = make_draft()
+    assert validate_story_draft(brief, draft) == []
+
+    invalid = draft.model_copy(
+        update={
+            "scenes": [
+                draft.scenes[0].model_copy(
+                    update={"character_ids": ["unknown"], "location_id": "moon"}
+                )
+            ]
+        }
+    )
+    errors = validate_story_draft(brief, invalid)
+    assert any("exactly 2 scenes" in error for error in errors)
+    assert any("unknown cast IDs" in error for error in errors)
+    assert any("unknown location" in error for error in errors)
+
+
+def test_provider_output_is_schema_validated_and_forced_pending_approval():
+    brief = make_brief()
+    provider = FakeProvider(make_draft(approval_status="approved").model_dump())
+    draft = generate_story_draft(brief, provider)
+
+    assert provider.schema["type"] == "object"
+    assert draft.approval_status == DraftApprovalStatus.PENDING_APPROVAL
+
+
+def test_provider_output_with_unknown_fields_is_rejected():
+    brief = make_brief()
+    payload = make_draft().model_dump()
+    payload["execute"] = "import os"
+    with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
+        generate_story_draft(brief, FakeProvider(payload))
+
+
+def test_provider_output_with_invalid_references_is_rejected():
+    brief = make_brief()
+    payload = make_draft().model_dump()
+    payload["scenes"][0]["character_ids"] = ["invented_character"]
+    with pytest.raises(ValueError, match="unknown cast IDs"):
+        generate_story_draft(brief, FakeProvider(payload))
+
+
+def test_unapproved_draft_cannot_compile_to_engine_scenes():
+    with pytest.raises(ValueError, match="must be approved"):
+        compile_approved_scenes(make_draft())
+
+
+def test_approval_requires_explicit_human_confirmation():
+    draft = make_draft()
+    with pytest.raises(ValueError, match="confirmation is required"):
+        approve_story_draft(draft, approved_by="director", confirmation=False)
+    with pytest.raises(ValueError, match="identify the human approver"):
+        approve_story_draft(draft, approved_by=" ", confirmation=True)
+
+
+def test_approved_draft_compiles_to_scene_plans():
+    approved = approve_story_draft(
+        make_draft(), approved_by="story-editor", confirmation=True
+    )
+    scenes = compile_approved_scenes(approved)
+
+    assert approved.approval_status == DraftApprovalStatus.APPROVED
+    assert [scene.id for scene in scenes] == ["village_departure", "ridge_crossing"]
+    assert scenes[0].approval_status == "approved"
+    assert [item.character_id for item in scenes[0].characters] == ["courier", "keeper"]
+
+
+def test_director_validate_api_always_returns_pending_approval():
+    brief = make_brief()
+    draft = make_draft(approval_status="approved")
+    response = client.post(
+        "/api/v1/director/drafts/validate",
+        json={"brief": brief.model_dump(), "draft": draft.model_dump()},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["approval_required"] is True
+    assert response.json()["draft"]["approval_status"] == "pending_approval"
+
+
+def test_director_validate_api_rejects_unknown_character_reference():
+    brief = make_brief()
+    draft = make_draft()
+    payload = draft.model_dump()
+    payload["scenes"][0]["character_ids"] = ["unknown"]
+    response = client.post(
+        "/api/v1/director/drafts/validate",
+        json={"brief": brief.model_dump(), "draft": payload},
+    )
+
+    assert response.status_code == 422
+    assert "unknown cast IDs" in str(response.json()["detail"])
+
+
+def test_director_approval_api_requires_confirmation_and_returns_scene_plans():
+    brief = make_brief()
+    draft = make_draft()
+    payload = {
+        "brief": brief.model_dump(),
+        "draft": draft.model_dump(),
+        "approved_by": "human-editor",
+        "confirmation": True,
+    }
+    response = client.post("/api/v1/director/drafts/approve", json=payload)
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["approved"] is True
+    assert result["approved_by"] == "human-editor"
+    assert all(scene["approval_status"] == "approved" for scene in result["scenes"])
+
+
+def test_director_approval_api_rejects_missing_confirmation():
+    brief = make_brief()
+    response = client.post(
+        "/api/v1/director/drafts/approve",
+        json={
+            "brief": brief.model_dump(),
+            "draft": make_draft().model_dump(),
+            "approved_by": "human-editor",
+            "confirmation": False,
+        },
+    )
+
+    assert response.status_code == 409
+    assert "confirmation is required" in response.json()["detail"]
