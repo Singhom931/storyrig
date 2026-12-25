@@ -1,8 +1,8 @@
 import json
 
 import pytest
-from PIL import Image
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from storyrig.api.app import app
 from storyrig.core.director import DirectorSceneDraft, StoryBrief, StoryDraft
