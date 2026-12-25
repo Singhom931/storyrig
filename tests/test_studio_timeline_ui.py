@@ -441,3 +441,16 @@ def test_studio_requires_persisting_audio_edits_before_production_render():
     assert "productionAudioDirty=true" in html
     assert "productionAudioDirty=false" in html
     assert "Save the production audio mix before rendering" in html
+
+
+def test_studio_production_audio_exposes_volume_automation_editor():
+    html = studio_page().body.decode()
+    assert 'id="productionAudioKeyTime"' in html
+    assert 'id="productionAudioKeyValue"' in html
+    assert 'id="productionAudioKeyAdd"' in html
+    assert 'id="productionAudioKeyframes"' in html
+    assert "function addProductionAudioKeyframe()" in html
+    assert "function renderProductionAudioKeyframes()" in html
+    assert "volume_automation:productionAudioAutomation.map" in html
+    assert "A maximum of 64 volume keyframes" in html
+    assert "A volume keyframe already exists at that time." in html
