@@ -103,7 +103,7 @@ class DialogueTrackRestoreRequest(BaseModel):
 class DialogueCueSynthesisRequest(BaseModel):
     expected_version: int = Field(ge=0)
     voice_id: str | None = Field(default=None, min_length=1, max_length=128)
-    speaking_rate: float = Field(default=1.0, ge=0.5, le=2.0)
+    speaking_rate: float | None = Field(default=None, ge=0.5, le=2.0)
     synthesized_by: str = Field(min_length=1, max_length=120)
 
 
