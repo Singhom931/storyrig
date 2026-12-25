@@ -3,6 +3,8 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from storyrig.studio import studio_page
+
 from storyrig import __version__
 from storyrig.api.render_jobs import (
     recover_and_schedule_render_jobs,
@@ -39,3 +41,9 @@ app.include_router(render_jobs_router)
 @app.get("/health", tags=["system"])
 def health() -> dict[str, str]:
     return {"status": "ok", "version": __version__}
+
+
+@app.get("/studio", include_in_schema=False)
+def director_studio():
+    """Serve the lightweight browser client for director project workflows."""
+    return studio_page()
