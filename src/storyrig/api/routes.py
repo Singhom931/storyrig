@@ -973,10 +973,16 @@ def synthesize_director_dialogue_batch(
         results: list[dict[str, object]] = []
         version = request.expected_version
         for cue in candidates:
-            speaker = next((item for item in track.speakers if item.id == cue.speaker_id), None)
-            voice_id = request.voice_id or cue.voice_id or (speaker.voice_id if speaker else None)
+            speaker = next(
+                (item for item in track.speakers if item.id == cue.speaker_id), None
+            )
+            voice_id = request.voice_id or cue.voice_id or (
+                speaker.voice_id if speaker else None
+            )
             if not voice_id:
-                results.append({"cue_id": cue.id, "status": "skipped", "reason": "missing_voice"})
+                results.append(
+                    {"cue_id": cue.id, "status": "skipped", "reason": "missing_voice"}
+                )
                 continue
             speaking_rate = (
                 request.speaking_rate
