@@ -247,6 +247,91 @@ def test_timeline_camera_channel_moves_camera_and_parallax():
 
 
 
+def test_timeline_environment_channels_animate_layer_transform_and_opacity():
+    timeline = AnimationTimeline(
+        id="environment_timeline",
+        duration_seconds=1,
+        clips=[
+            TimelineClip(
+                id="environment_motion",
+                clip=MotionClip(
+                    id="environment_clip",
+                    duration_seconds=1,
+                    tracks=[
+                        AnimationTrack(
+                            channel="environment.backdrop.x",
+                            keyframes=[
+                                MotionKeyframe(time_seconds=0, value=0),
+                                MotionKeyframe(time_seconds=1, value=40),
+                            ],
+                        ),
+                        AnimationTrack(
+                            channel="environment.backdrop.y",
+                            keyframes=[
+                                MotionKeyframe(time_seconds=0, value=0),
+                                MotionKeyframe(time_seconds=1, value=20),
+                            ],
+                        ),
+                        AnimationTrack(
+                            channel="environment.backdrop.opacity",
+                            keyframes=[
+                                MotionKeyframe(time_seconds=0, value=1),
+                                MotionKeyframe(time_seconds=1, value=0.2),
+                            ],
+                        ),
+                        AnimationTrack(
+                            channel="environment.backdrop.scale",
+                            keyframes=[
+                                MotionKeyframe(time_seconds=0, value=1),
+                                MotionKeyframe(time_seconds=1, value=2),
+                            ],
+                        ),
+                    ],
+                ),
+                start_seconds=0,
+            )
+        ],
+    )
+    frame = render_scene_frame(
+        SceneFrameRequest(
+            scene=ScenePreviewRequest(
+                id="environment_scene",
+                title="Environment scene",
+                environment_layers=[
+                    EnvironmentLayer(
+                        id="backdrop",
+                        parallax_factor=0,
+                        shapes=[EnvironmentShape(kind="rect", width=10, height=10)],
+                    )
+                ],
+            ),
+            timeline=timeline,
+            time_seconds=0.5,
+        )
+    )
+    root = ET.fromstring(frame["svg"])
+    layer = root.find(f".//{SVG}g[@data-environment-layer='backdrop']")
+    assert layer.attrib["opacity"] == "0.600"
+    assert layer.attrib["transform"] == "translate(20.000 10.000) scale(1.500)"
+
+
+def test_timeline_environment_channels_reject_invalid_opacity_and_scale():
+    scene = ScenePreviewRequest(
+        id="environment_scene",
+        title="Environment scene",
+        environment_layers=[
+            EnvironmentLayer(
+                id="backdrop",
+                shapes=[EnvironmentShape(kind="rect", width=10, height=10)],
+            )
+        ],
+    )
+    with pytest.raises(ValueError, match="opacity must be between 0 and 1"):
+        render_scene_svg(scene, environment_channels={"environment.backdrop.opacity": 1.5})
+    with pytest.raises(ValueError, match="scale must be between 0.01 and 100"):
+        render_scene_svg(scene, environment_channels={"environment.backdrop.scale": 0})
+
+
 
 def test_actor_scoped_root_motion_channels_are_applied_to_one_character():
     timeline = AnimationTimeline(
