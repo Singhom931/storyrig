@@ -1,9 +1,10 @@
+# ruff: noqa: E501
 """Prompt-first creation workspace for StoryRig."""
 
 from fastapi.responses import HTMLResponse
 
 
-HTML = r"""<!doctype html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -163,9 +164,4 @@ $("generate").addEventListener("click",async()=>{
 })();
 </script>
 </body>
-</html>"""
-
-
-def creator_page() -> HTMLResponse:
-    """Serve the prompt-first creation workspace."""
-    return HTMLResponse(HTML)
+</html>
