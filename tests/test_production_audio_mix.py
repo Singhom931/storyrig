@@ -119,3 +119,82 @@ def test_production_audio_mix_api_rejects_ducking_on_effects(tmp_path, monkeypat
             },
         )
     assert response.status_code == 422
+
+
+def test_production_audio_waveform_api_is_project_scoped_and_bounded(tmp_path, monkeypatch):
+    from storyrig.api import routes
+
+    database = tmp_path / "director.sqlite3"
+    audio_root = tmp_path / "audio"
+    audio_root.mkdir()
+    (audio_root / "theme.wav").write_bytes(b"wave")
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(audio_root))
+    make_project(database)
+    ProductionAudioMixStore(database).save(
+        "audio-mix-story", [AudioTrack(file="theme.wav")],
+        expected_version=0, actor="test",
+    )
+    monkeypatch.setattr(
+        routes, "generate_audio_waveform",
+        lambda path: {"sample_rate": 4000, "duration_seconds": 1.0,
+                      "peaks": [0.0, 0.5], "truncated": False},
+    )
+    with TestClient(app) as client:
+        response = client.get(
+            "/api/v1/director/projects/audio-mix-story/audio-waveform",
+            params={"file": "theme.wav"},
+        )
+        assert response.status_code == 200
+        assert response.json()["peaks"] == [0.0, 0.5]
+        unknown = client.get(
+            "/api/v1/director/projects/audio-mix-story/audio-waveform",
+            params={"file": "other.wav"},
+        )
+        assert unknown.status_code == 404
+
+
+def test_production_audio_waveform_api_rejects_paths_outside_audio_root(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "director.sqlite3"
+    audio_root = tmp_path / "audio"
+    audio_root.mkdir()
+    outside = tmp_path / "outside.wav"
+    outside.write_bytes(b"wave")
+    (audio_root / "escape.wav").symlink_to(outside)
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(audio_root))
+    make_project(database)
+    ProductionAudioMixStore(database).save(
+        "audio-mix-story", [AudioTrack(file="escape.wav")],
+        expected_version=0, actor="test",
+    )
+    with TestClient(app) as client:
+        response = client.get(
+            "/api/v1/director/projects/audio-mix-story/audio-waveform",
+            params={"file": "escape.wav"},
+        )
+    assert response.status_code == 422
+
+
+def test_production_audio_waveform_decoder_returns_normalized_peak_buckets(
+    tmp_path, monkeypatch
+):
+    import struct
+
+    from storyrig.render import audio_waveform
+
+    class Result:
+        returncode = 0
+        stdout = b"".join(struct.pack("<h", value) for value in [0, 16384, -32768, 8192])
+        stderr = b""
+
+    monkeypatch.setattr(audio_waveform.shutil, "which", lambda _: "ffmpeg")
+    monkeypatch.setattr(audio_waveform.subprocess, "run", lambda *args, **kwargs: Result())
+    result = audio_waveform.generate_audio_waveform(tmp_path / "track.wav", sample_count=16)
+    assert result["sample_rate"] == 4000
+    assert result["peaks"][0] == 0.0
+    assert result["peaks"][4] == 0.5
+    assert result["peaks"][8] == 1.0
+    assert len(result["peaks"]) == 16

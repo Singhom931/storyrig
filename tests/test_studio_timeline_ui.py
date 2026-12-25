@@ -454,3 +454,11 @@ def test_studio_production_audio_exposes_volume_automation_editor():
     assert "volume_automation:productionAudioAutomation.map" in html
     assert "A maximum of 64 volume keyframes" in html
     assert "A volume keyframe already exists at that time." in html
+
+
+def test_studio_exposes_saved_production_audio_waveform_preview():
+    html = studio_page().body.decode()
+    assert 'id="productionAudioWaveformLoad"' in html
+    assert 'id="productionAudioWaveform"' in html
+    assert "async function loadProductionAudioWaveform()" in html
+    assert "/audio-waveform?file=" in html

@@ -2,6 +2,7 @@ import io
 import os
 import re
 import secrets
+import shutil
 import tempfile
 import uuid
 import wave
@@ -63,6 +64,7 @@ from storyrig.core.story_parser import StoryTextParseRequest, parse_story_text
 from storyrig.core.validation import validate_scene, validate_world
 from storyrig.core.world import WorldDefinition
 from storyrig.render.archive import export_scene_zip
+from storyrig.render.audio_waveform import generate_audio_waveform
 from storyrig.render.raster import rasterize_svg
 from storyrig.render.scene_svg import (
     AudioTrack,
@@ -772,6 +774,31 @@ def get_director_project_audio_mix_revisions(story_id: str) -> dict[str, object]
         return {"revisions": _production_audio_mix_store().revisions(story_id)}
     except DirectorDraftNotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+@router.get("/director/projects/{story_id}/audio-waveform", tags=["director", "audio"])
+def get_director_project_audio_waveform(story_id: str, file: str) -> dict[str, object]:
+    try:
+        mix = _production_audio_mix_store().get(story_id)
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    if file not in {track["file"] for track in mix["tracks"]}:
+        raise HTTPException(status_code=404, detail="Audio file is not in this project's saved mix.")
+    audio_root = Path(os.environ.get("STORYRIG_AUDIO_ROOT", ".storyrig/audio")).resolve()
+    audio_path = (audio_root / file).resolve()
+    if audio_path == audio_root or audio_root not in audio_path.parents:
+        raise HTTPException(status_code=422, detail="Audio path escapes STORYRIG_AUDIO_ROOT.")
+    if not audio_path.is_file():
+        raise HTTPException(status_code=404, detail="Saved audio file was not found.")
+    if audio_path.stat().st_size > 100 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Audio file exceeds the 100 MiB preview limit.")
+    try:
+        return generate_audio_waveform(audio_path)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except TimeoutError as exc:
+        raise HTTPException(status_code=504, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 @router.get("/director/projects/{story_id}/timeline", tags=["director", "animation"])
 def get_director_project_timeline(story_id: str) -> dict[str, object]:
