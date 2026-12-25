@@ -48,6 +48,7 @@ def test_video_export_encodes_png_sequence_with_bounded_h264_settings(
     assert command[command.index("-c:v") + 1] == "libx264"
     assert command[command.index("-pix_fmt") + 1] == "yuv420p"
     assert command[command.index("-frames:v") + 1] == "3"
+    assert command[command.index("-fs") + 1] == str(512 * 1024 * 1024)
     assert "pad=ceil(iw/2)*2:ceil(ih/2)*2" in command
     assert captured["kwargs"]["timeout"] == 900
 
@@ -126,3 +127,16 @@ def test_video_export_api_returns_mp4_download(tmp_path, monkeypatch):
     assert response.headers["etag"] == '"abc123"'
     assert response.headers["x-storyrig-frame-count"] == "3"
     assert response.content == b"fake-mp4"
+
+
+
+def test_video_export_rejects_excessive_total_pixel_budget(tmp_path):
+    with pytest.raises(ValueError, match="max_total_pixels"):
+        export_scene_video(
+            make_request(),
+            tmp_path / "scene.mp4",
+            cache_root=tmp_path / "cache",
+            asset_root=tmp_path / "assets",
+            ffmpeg_path="ffmpeg-test",
+            max_total_pixels=100,
+        )
