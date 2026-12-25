@@ -163,6 +163,36 @@ class TimelineTransition(BaseModel):
         return self
 
 
+def set_timeline_transition(
+    timeline: AnimationTimeline,
+    transition: TimelineTransition,
+) -> AnimationTimeline:
+    """Create or replace a crossfade, validating clip references and overlap."""
+    transitions = [
+        item for item in timeline.transitions if item.id != transition.id
+    ]
+    transitions.append(transition)
+    return AnimationTimeline.model_validate(
+        {**timeline.model_dump(), "transitions": [item.model_dump() for item in transitions]}
+    )
+
+
+def remove_timeline_transition(
+    timeline: AnimationTimeline, transition_id: str
+) -> AnimationTimeline:
+    """Remove a crossfade by ID; reject unknown IDs rather than silently no-op."""
+    if not any(item.id == transition_id for item in timeline.transitions):
+        raise ValueError(f"Unknown timeline transition: {transition_id}")
+    transitions = [
+        item.model_dump()
+        for item in timeline.transitions
+        if item.id != transition_id
+    ]
+    return AnimationTimeline.model_validate(
+        {**timeline.model_dump(), "transitions": transitions}
+    )
+
+
 class TimelineEvent(BaseModel):
     """A structured marker emitted when playback crosses its timestamp."""
 
