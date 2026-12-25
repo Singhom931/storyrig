@@ -1,0 +1,145 @@
+from __future__ import annotations
+
+from enum import StrEnum
+from typing import Protocol
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from storyrig.core.models import CharacterState, ScenePlan
+
+
+class DraftApprovalStatus(StrEnum):
+    PENDING_APPROVAL = "pending_approval"
+    APPROVED = "approved"
+
+
+class StoryBrief(BaseModel):
+    """Bounded input contract for a provider-independent story director."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    story_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    title: str = Field(min_length=1, max_length=160)
+    premise: str = Field(min_length=20, max_length=4000)
+    genre: str = Field(min_length=1, max_length=60)
+    tone: str = Field(min_length=1, max_length=60)
+    target_duration_seconds: int = Field(ge=5, le=3600, default=120)
+    desired_scene_count: int = Field(ge=1, le=12, default=3)
+    cast_ids: list[str] = Field(min_length=1, max_length=20)
+    location_ids: list[str] = Field(default_factory=list, max_length=30)
+
+    @model_validator(mode="after")
+    def validate_reference_lists(self) -> StoryBrief:
+        if len(self.cast_ids) != len(set(self.cast_ids)):
+            raise ValueError("Story brief cast IDs must be unique.")
+        if len(self.location_ids) != len(set(self.location_ids)):
+            raise ValueError("Story brief location IDs must be unique.")
+        return self
+
+
+class DirectorSceneDraft(BaseModel):
+    """One proposed scene; fields are descriptive and never executable code."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    scene_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    title: str = Field(min_length=1, max_length=160)
+    summary: str = Field(min_length=1, max_length=1200)
+    dramatic_purpose: str = Field(min_length=1, max_length=500)
+    duration_seconds: int = Field(ge=1, le=900)
+    character_ids: list[str] = Field(min_length=1, max_length=20)
+    location_id: str | None = None
+
+
+class StoryDraft(BaseModel):
+    """Untrusted provider output, held in a pending state until a human approves it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    schema_version: int = Field(default=1, ge=1, le=1)
+    story_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    title: str = Field(min_length=1, max_length=160)
+    scenes: list[DirectorSceneDraft] = Field(min_length=1, max_length=12)
+    approval_status: DraftApprovalStatus = DraftApprovalStatus.PENDING_APPROVAL
+
+    @model_validator(mode="after")
+    def validate_unique_scenes(self) -> StoryDraft:
+        scene_ids = [scene.scene_id for scene in self.scenes]
+        if len(scene_ids) != len(set(scene_ids)):
+            raise ValueError("Director scene IDs must be unique.")
+        return self
+
+
+class DirectorProvider(Protocol):
+    """Adapter contract implemented by hosted or local model providers."""
+
+    def generate(self, brief: StoryBrief, *, output_schema: dict[str, object]) -> object:
+        """Return a JSON-compatible structured draft; it is always treated as untrusted."""
+
+
+def validate_story_draft(brief: StoryBrief, draft: StoryDraft) -> list[str]:
+    """Apply semantic checks that a JSON schema cannot express."""
+    errors: list[str] = []
+    if draft.story_id != brief.story_id:
+        errors.append("Draft story_id must match the submitted brief.")
+    if len(draft.scenes) != brief.desired_scene_count:
+        errors.append(
+            f"Draft must contain exactly {brief.desired_scene_count} scenes."
+        )
+    known_cast = set(brief.cast_ids)
+    known_locations = set(brief.location_ids)
+    total_duration = 0
+    for index, scene in enumerate(draft.scenes):
+        unknown_cast = sorted(set(scene.character_ids) - known_cast)
+        if unknown_cast:
+            errors.append(f"Scene {index} references unknown cast IDs: {unknown_cast}.")
+        if len(scene.character_ids) != len(set(scene.character_ids)):
+            errors.append(f"Scene {index} contains duplicate character IDs.")
+        if scene.location_id and scene.location_id not in known_locations:
+            errors.append(
+                f"Scene {index} references unknown location '{scene.location_id}'."
+            )
+        total_duration += scene.duration_seconds
+    if total_duration > brief.target_duration_seconds * 2:
+        errors.append("Draft scene durations exceed twice the requested story duration.")
+    return errors
+
+
+def generate_story_draft(brief: StoryBrief, provider: DirectorProvider) -> StoryDraft:
+    """Generate and validate a draft, overriding any provider-supplied approval status."""
+    raw = provider.generate(brief, output_schema=StoryDraft.model_json_schema())
+    draft = StoryDraft.model_validate(raw)
+    errors = validate_story_draft(brief, draft)
+    if errors:
+        raise ValueError("Invalid story draft: " + " ".join(errors))
+    return draft.model_copy(update={"approval_status": DraftApprovalStatus.PENDING_APPROVAL})
+
+
+def approve_story_draft(draft: StoryDraft, *, approved_by: str, confirmation: bool) -> StoryDraft:
+    """Explicit human-triggered transition; generation cannot approve its own output."""
+    approver = approved_by.strip()
+    if not approver:
+        raise ValueError("approved_by must identify the human approver.")
+    if confirmation is not True:
+        raise ValueError("Explicit approval confirmation is required.")
+    if draft.approval_status != DraftApprovalStatus.PENDING_APPROVAL:
+        raise ValueError("Only pending story drafts can be approved.")
+    return draft.model_copy(update={"approval_status": DraftApprovalStatus.APPROVED})
+
+
+def compile_approved_scenes(draft: StoryDraft) -> list[ScenePlan]:
+    """Convert approved scene descriptions into engine plans; never compile drafts."""
+    if draft.approval_status != DraftApprovalStatus.APPROVED:
+        raise ValueError("Story draft must be approved before scene compilation.")
+    return [
+        ScenePlan(
+            id=scene.scene_id,
+            title=scene.title,
+            characters=[
+                CharacterState(character_id=character_id)
+                for character_id in scene.character_ids
+            ],
+            approval_status=DraftApprovalStatus.APPROVED.value,
+        )
+        for scene in draft.scenes
+    ]
