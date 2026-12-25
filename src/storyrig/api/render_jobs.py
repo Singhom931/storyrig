@@ -8,8 +8,9 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
+from storyrig.api.routes import _asset_root, _render_cache_root, _validate_scene_assets
 from storyrig.core.render_jobs import (
     RenderJob,
     RenderJobNotFound,
@@ -18,7 +19,6 @@ from storyrig.core.render_jobs import (
 from storyrig.render.archive import export_scene_zip
 from storyrig.render.scene_svg import SceneRenderRequest
 from storyrig.render.video import export_scene_video
-from storyrig.api.routes import _asset_root, _render_cache_root, _validate_scene_assets
 
 router = APIRouter(prefix="/api/v1/render-jobs", tags=["render-jobs"])
 _executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="storyrig-render")
