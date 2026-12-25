@@ -10,7 +10,7 @@ def _volume_filter(track: AudioTrack) -> str:
     if not track.volume_automation:
         return f"volume={track.volume:.4f}"
     frames = track.volume_automation
-    track_time = f"(t-{track.start_seconds:.4f})"
+    track_time = "t" if track.start_seconds == 0 else f"(t-{track.start_seconds:.4f})"
     expression = f"{frames[-1].value:.4f}"
     for left, right in reversed(list(zip(frames, frames[1:], strict=False))):
         start = left.time_seconds
