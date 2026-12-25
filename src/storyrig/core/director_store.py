@@ -283,8 +283,8 @@ class DirectorDraftStore:
         if normalized_query:
             clauses.append(
                 "(instr(lower(story_id), lower(?)) > 0 "
-                "OR instr(lower(brief_json), lower(?)) > 0 "
-                "OR instr(lower(draft_json), lower(?)) > 0)"
+                "OR instr(lower(json_extract(brief_json, '$.title')), lower(?)) > 0 "
+                "OR instr(lower(json_extract(draft_json, '$.title')), lower(?)) > 0)"
             )
             parameters.extend([normalized_query, normalized_query, normalized_query])
         where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
@@ -315,8 +315,8 @@ class DirectorDraftStore:
         if normalized_query:
             clauses.append(
                 "(instr(lower(story_id), lower(?)) > 0 "
-                "OR instr(lower(brief_json), lower(?)) > 0 "
-                "OR instr(lower(draft_json), lower(?)) > 0)"
+                "OR instr(lower(json_extract(brief_json, '$.title')), lower(?)) > 0 "
+                "OR instr(lower(json_extract(draft_json, '$.title')), lower(?)) > 0)"
             )
             parameters.extend([normalized_query, normalized_query, normalized_query])
         where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
