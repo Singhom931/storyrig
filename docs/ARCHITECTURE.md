@@ -5,7 +5,7 @@
 - **Core (Python):** typed domain model, world state, continuity, scene planning, validation, asset metadata, render orchestration.
 - **Director (Python):** provider-agnostic structured scene plans. Model output is untrusted and must pass validation.
 - **Renderer (Python):** deterministic SVG/vector preview first; later frame composition and FFmpeg export.
-- **Studio (browser client, first milestone):** `/studio` provides a project dashboard, JSON editing, revision restore, branching, import/export, and approval workflow over the versioned API. A richer TypeScript character editor, scene graph, timeline, and live preview remain planned.
+- **Studio (browser client, first milestone):** `/studio` provides a project dashboard, JSON editing, revision restore, branching, import/export, and approval workflow over the versioned API. The first scene composition scratchpad loads a valid two-character rigged starter payload and renders through the existing scene preview endpoint. A richer TypeScript character editor, interactive scene graph, timeline, and direct manipulation remain planned.
 
 ## Character model
 
