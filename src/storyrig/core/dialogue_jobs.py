@@ -17,7 +17,7 @@ class DialogueJobError(ValueError):
     """Base error for dialogue synthesis job operations."""
 
 
-class DialogueJobCancelled(DialogueJobError):
+class DialogueJobCancelled(Exception):
     """Raised when a worker observes a cancellation request."""
 
 
