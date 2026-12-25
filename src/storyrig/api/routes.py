@@ -345,6 +345,7 @@ def export_scene_video_mp4(request: SceneRenderRequest) -> FileResponse:
             temporary_path,
             cache_root=_render_cache_root(),
             asset_root=_asset_root(),
+            audio_root=Path(os.environ.get("STORYRIG_AUDIO_ROOT", ".storyrig/audio")),
         )
     except ValueError as exc:
         if temporary_path is not None:
