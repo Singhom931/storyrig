@@ -31,4 +31,6 @@ def test_asset_library_workspace_is_served():
     assert "/api/v1/assets" in response.text
     assert "Import asset" in response.text
     assert "Copy asset ID" in response.text
+    assert "Generate with AI" in response.text
+    assert "/api/v1/ai/images/generate" in response.text
     assert 'href="/create"' in response.text
