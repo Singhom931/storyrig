@@ -879,8 +879,10 @@ def test_action_targets_compile_to_interpolated_scene_positions():
         if clip.id == "path_village_departure_courier"
     )
     assert position_clip.clip.tracks[0].channel == "actor.courier.position.x"
-    assert sample_timeline(timeline, 2)["channels"]["actor.courier.position.x"] == pytest.approx(320)
-    assert sample_timeline(timeline, 4)["channels"]["actor.courier.position.x"] == pytest.approx(640)
+    midpoint = sample_timeline(timeline, 2)["channels"]["actor.courier.position.x"]
+    endpoint = sample_timeline(timeline, 4)["channels"]["actor.courier.position.x"]
+    assert midpoint == pytest.approx(320)
+    assert endpoint == pytest.approx(640)
 
 
 def test_scene_renderer_applies_actor_position_tracks_without_moving_other_characters():
