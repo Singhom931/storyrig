@@ -157,3 +157,12 @@ Last updated: 2026-12-26
 - Dialogue revision history is visible in Studio and can be restored as a new version. Approved projects keep editing/synthesis controls disabled.
 - Added UI regression tests for cue controls, voice catalog, synthesis, preview, and revision restore.
 - Remaining: asynchronous batch synthesis, per-scene audio editing, additional TTS providers, and audio ducking/side-chain controls.
+
+
+## Batch dialogue synthesis
+- Added POST `/api/v1/director/projects/{story_id}/dialogue/synthesize-batch` to synthesize up to 25 unsynthesized cues in one request. A caller may supply cue IDs to target a subset; otherwise the first 25 missing-audio cues are selected.
+- Each successful cue is written atomically beneath `STORYRIG_AUDIO_ROOT` and saved as its own immutable dialogue revision using optimistic version checks. A failed cue does not discard successful earlier cues; the response includes per-cue synthesized, failed, and skipped outcomes, the latest track/version, and the remaining unsynthesized count.
+- Cues without a voice are skipped, existing audio is preserved, duplicate or missing requested IDs are rejected, and approved projects are blocked before synthesis begins.
+- Studio now exposes a `Synthesize missing cues` action, applies the current editor values before submission, and refreshes the dialogue track and revision history after the batch.
+- Added API and Studio regression tests for partial success, missing voices, stale versions, duplicate IDs, and the batch action.
+- Batch work is bounded to 25 cues per request; larger tracks can be processed in successive batches. A durable background batch job remains a future improvement for long-running TTS workloads.
