@@ -48,18 +48,21 @@
 - [x] Browser-based director project studio with search, editing, revision restore, branching, import/export, and approval
 - [x] Scene composition scratchpad with rigged starter characters, live SVG preview, draggable character placement, coordinate/layer controls, and per-segment angle offsets and draggable two-bone hand IK targets
 - [ ] TypeScript visual studio for character, scene, and timeline editing
-- [x] Visual timeline keyframe selection and drag-to-reposition editing\n- [x] Timeline track visibility toggles and draggable/editable event markers\n- [x] Integrated character/scene editing and advanced multi-lane timeline operations (clip splitting and visual transition authoring)
+- [x] Visual timeline keyframe selection and drag-to-reposition editing
+- [x] Timeline track visibility toggles and draggable/editable event markers
+- [x] Integrated character/scene editing and advanced multi-lane timeline operations (clip splitting and visual transition authoring)
 - [x] Multi-clip lane editing for clip placement, speed, blend settings, source keyframes, source-aware trimming, source-time splitting, and crossfade authoring
 - [x] Deterministic multi-frame SVG render orchestration and output metadata
 - [x] ZIP timeline export and H.264 MP4 export through FFmpeg, including bounded asynchronous render jobs, progress, cancellation, recovery, and artifact retention
 - [x] Approved-story production manifests, scene-local timeline extraction, and deterministic multi-scene MP4 assembly
 - [x] Asynchronous production MP4 jobs with validation, progress, cancellation, and artifact downloads
 - [x] Studio project scene composition persistence and approved production render launch with progress and download
-- [x] Local audio-track mixing and final AAC muxing for single-scene and approved multi-scene MP4 exports\n- [x] Provider-neutral timed dialogue cue models, safe audio references, and TTS adapter contract
+- [x] Local audio-track mixing and final AAC muxing for single-scene and approved multi-scene MP4 exports
+- [x] Provider-neutral timed dialogue cue models, safe audio references, and TTS adapter contract
 - [x] Versioned dialogue-track persistence, revision restore, project API, and approval lock
-- [ ] Voice catalog, TTS generation, dialogue audio preview, and production-render integration
-- [ ] Dialogue persistence/API and Studio authoring
-- [ ] TTS provider implementations, generated voice assets, preview, and render integration
+- [ ] Voice catalog, TTS generation, and dialogue audio preview
+- [ ] Studio dialogue authoring and editing
+- [ ] Implement TTS providers, generate voice assets, and integrate dialogue audio into production rendering
 - [ ] Audio editing and ducking/side-chain controls
 - [x] Render-job submission, status, progress, cancellation, and artifact download API
 - [ ] Public automation API and push/event-based job status notifications
