@@ -4,8 +4,8 @@ import hashlib
 import json
 import re
 import zipfile
-from html import escape
 from collections.abc import Callable
+from html import escape
 from pathlib import Path
 
 from storyrig.core.asset_registry import get_image_asset
