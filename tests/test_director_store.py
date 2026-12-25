@@ -307,3 +307,39 @@ def test_store_rejects_oversized_revision_import_before_processing(tmp_path):
     with pytest.raises(ValueError, match="10,000-revision limit"):
         destination.import_package(package, actor="importer")
     assert destination.list() == []
+
+
+def test_store_lists_projects_with_status_search_and_offset(tmp_path):
+    store = DirectorDraftStore(tmp_path / "director.sqlite3")
+    store.create(make_brief("lantern-one"), make_draft("lantern-one"), actor="creator")
+    store.create(make_brief("castle-two"), make_draft("castle-two", title="Castle rescue"))
+    store.create(make_brief("lantern-three"), make_draft("lantern-three", title="Lantern sequel"))
+    store.approve("castle-two", expected_version=1, approved_by="reviewer")
+
+    assert [item.story_id for item in store.list(query="LANTERN")] == [
+        "lantern-one",
+        "lantern-three",
+    ]
+    assert [item.story_id for item in store.list(status="approved")] == ["castle-two"]
+    assert [item.story_id for item in store.list(query="lantern", offset=1)] == [
+        "lantern-three"
+    ]
+    assert store.count(query="lantern") == 2
+    assert store.count(status="pending_approval") == 2
+    assert store.count() == 3
+
+
+def test_store_search_treats_sql_wildcards_as_literal_text_and_validates_filters(
+    tmp_path,
+):
+    store = DirectorDraftStore(tmp_path / "director.sqlite3")
+    store.create(make_brief("story_100"), make_draft("story_100"))
+    store.create(make_brief("storyX100"), make_draft("storyX100"))
+
+    assert [item.story_id for item in store.list(query="_")] == ["story_100"]
+    with pytest.raises(ValueError, match="Status must be"):
+        store.list(status="archived")
+    with pytest.raises(ValueError, match="offset must not be negative"):
+        store.list(offset=-1)
+    with pytest.raises(ValueError, match="120 characters"):
+        store.count(query="x" * 121)
