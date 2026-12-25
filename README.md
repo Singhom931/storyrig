@@ -70,3 +70,14 @@ Rig segments and props can define an optional `sprite` mapping alongside their r
 ### Sprite atlas regions and pivots
 
 Rig segments and props can define an optional `sprite` mapping alongside their registered `asset_id`. A mapping can select a pixel rectangle from a shared atlas using `region.source_width`, `region.source_height`, `region.x`, `region.y`, `region.width`, and `region.height`. The crop is validated against the source dimensions and the registered asset's actual dimensions. Normalized `pivot_x` and `pivot_y` values (0–1) control the artwork anchor within its destination bounds. Without a region, the whole registered image is used. Asset file and thumbnail responses advertise immutable one-year caching and an SHA-256 ETag; asset IDs are immutable in the registry.
+
+
+## Autonomous story director (draft workflow)
+
+The director uses a provider-independent adapter contract and strict Pydantic schemas. A provider implements `DirectorProvider.generate(brief, output_schema=...)`; the returned value is treated as untrusted, parsed against the versioned draft contract, and checked against the submitted cast, location, scene-count, and duration constraints. Provider output cannot set its own approval state.
+
+- `POST /api/v1/director/drafts/validate` accepts a story brief and generated draft, validates semantic references, and always returns the draft as `pending_approval`.
+- `POST /api/v1/director/drafts/approve` requires an explicit confirmation and approver label, then compiles the approved draft into engine `ScenePlan` records.
+- Unapproved drafts cannot be compiled into scene plans. The director never executes model-generated code.
+
+This first milestone establishes the provider adapter and review boundary; it does not yet configure a hosted/local model or persist drafts between API requests. The current API approval label is an audit field, not authentication. Deployments exposed beyond a trusted local environment must protect approval routes with application authentication/authorization before use.
