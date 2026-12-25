@@ -416,7 +416,8 @@ def test_studio_exposes_production_audio_track_and_ducking_controls():
 
 def test_studio_submits_authored_audio_tracks_with_production_render():
     html = studio_page().body.decode()
-    assert "audio_tracks:productionAudioTracks" in html
+    assert "JSON.stringify({story_id:s.p.story_id})" in html
+    assert "audio_tracks:productionAudioTracks" not in html
     assert "function editProductionAudioTrack(index)" in html
     assert "function clearProductionAudioEditor()" in html
     assert "productionAudioTracks.splice(index,1)" in html
