@@ -608,6 +608,7 @@ def approve_persisted_director_project(
         )
         approved_draft = StoryDraft.model_validate(approved.draft)
         scenes = compile_approved_scenes(approved_draft)
+        timeline = compile_approved_timeline(approved_draft)
     except DirectorDraftNotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except DirectorDraftConflict as exc:
@@ -829,6 +830,7 @@ def approve_director_draft(
         "approved_by": request.approved_by.strip(),
         "draft": approved.model_dump(mode="json"),
         "scenes": [scene.model_dump(mode="json") for scene in scenes],
+        "timeline": timeline.model_dump(mode="json"),
     }
 
 

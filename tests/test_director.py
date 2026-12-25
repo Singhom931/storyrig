@@ -3,7 +3,6 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from storyrig.api.app import app
-from storyrig.core.models import SceneAction
 from storyrig.core.director import (
     DirectorSceneDraft,
     DraftApprovalStatus,
@@ -15,6 +14,7 @@ from storyrig.core.director import (
     generate_story_draft,
     validate_story_draft,
 )
+from storyrig.core.models import SceneAction
 
 client = TestClient(app)
 
