@@ -11,7 +11,7 @@ from storyrig.core.ik import IKConstraint, apply_ik_constraints
 from storyrig.core.models import CharacterDefinition, Vec2
 from storyrig.core.outfits import MaterialDefinition, OutfitDefinition
 from storyrig.core.props import GripPose, PropAttachment, PropDefinition
-from storyrig.core.rig import CharacterRig, RigPose
+from storyrig.core.rig import CharacterRig, RigPose, evaluate_sockets
 from storyrig.render.rig_svg import render_rig_svg
 
 
@@ -421,15 +421,100 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
         )
         applied[character.definition.id] = merged_channels
 
+    throw_offsets: dict[str, Vec2] = {}
+    character_by_id = {
+        item.definition.id: item for item in request.scene.characters
+    }
+    for event in sorted(request.timeline.events, key=lambda item: item.time_seconds):
+        if (
+            event.name != "prop.thrown"
+            or event.time_seconds > request.time_seconds
+            or not event.payload.get("socket_origin", False)
+        ):
+            continue
+        actor_id = str(event.payload.get("actor_id", ""))
+        socket_id = str(event.payload.get("socket_id", "right_hand"))
+        character = character_by_id.get(actor_id)
+        if character is None:
+            continue
+        release_sample = sample_timeline(
+            request.timeline, event.time_seconds, -1.0
+        )
+        release_channels = release_sample["channels"]
+        assert isinstance(release_channels, dict)
+        prefix = f"actor.{actor_id}."
+        actor_channels = {
+            key.removeprefix(prefix): value
+            for key, value in release_channels.items()
+            if key.startswith(prefix)
+        }
+        release_position = Vec2(
+            x=actor_channels.get("position.x", character.position.x),
+            y=actor_channels.get("position.y", character.position.y),
+        )
+        mapped_release_pose = rig_pose_from_channels(actor_channels)
+        release_pose = RigPose(
+            root_position=Vec2(
+                x=character.pose.root_position.x + mapped_release_pose.root_position.x,
+                y=character.pose.root_position.y + mapped_release_pose.root_position.y,
+            ),
+            angle_overrides={
+                **character.pose.angle_overrides,
+                **mapped_release_pose.angle_overrides,
+            },
+        )
+        release_constraints = [
+            constraint.model_copy(
+                update={
+                    "target": Vec2(
+                        x=actor_channels.get(
+                            f"ik.{constraint.id}.x", constraint.target.x
+                        ),
+                        y=actor_channels.get(
+                            f"ik.{constraint.id}.y", constraint.target.y
+                        ),
+                    )
+                }
+            )
+            for constraint in character.ik_constraints
+        ]
+        release_pose = apply_ik_constraints(
+            character.rig, release_pose, release_constraints
+        )
+        sockets = {
+            socket.id: socket
+            for socket in evaluate_sockets(character.rig, release_pose)
+        }
+        socket = sockets.get(socket_id)
+        if socket is None:
+            continue
+        facing = actor_channels.get("facing")
+        is_left = (
+            facing < 0
+            if facing is not None
+            else character.facing == "left"
+        )
+        socket_world = Vec2(
+            x=release_position.x + (-socket.position.x if is_left else socket.position.x),
+            y=release_position.y + socket.position.y,
+        )
+        throw_offsets[str(event.payload.get("prop_id", ""))] = Vec2(
+            x=socket_world.x - release_position.x,
+            y=socket_world.y - release_position.y,
+        )
+
     loose_props = []
     for prop in request.scene.loose_props:
         prop_id = prop.definition.id
         if prop_id in held_props:
             continue
+        offset = throw_offsets.get(prop_id, Vec2())
         loose_props.append(prop.model_copy(update={
             "position": Vec2(
-                x=channels.get(f"prop.{prop_id}.position.x", prop.position.x),
-                y=channels.get(f"prop.{prop_id}.position.y", prop.position.y),
+                x=channels.get(f"prop.{prop_id}.position.x", prop.position.x)
+                + offset.x,
+                y=channels.get(f"prop.{prop_id}.position.y", prop.position.y)
+                + offset.y,
             ),
             "angle_degrees": channels.get(f"prop.{prop_id}.angle", prop.angle_degrees),
         }))

@@ -441,6 +441,7 @@ def compile_approved_timeline(draft: StoryDraft) -> AnimationTimeline:
                             "actor_id": action.actor_id,
                             "prop_id": action.prop_id,
                             "socket_id": action.prop_socket_id,
+                            "socket_origin": action.target is None,
                             "velocity_x": action.throw_velocity.x,
                             "velocity_y": action.throw_velocity.y,
                         },
