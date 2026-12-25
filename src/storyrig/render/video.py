@@ -10,8 +10,8 @@ from collections.abc import Callable
 from pathlib import Path
 
 from storyrig.render.archive import _resolve_asset_urls
-from storyrig.render.cancellation import raise_if_cancelled
 from storyrig.render.audio_mix import build_audio_filter_graph
+from storyrig.render.cancellation import raise_if_cancelled
 from storyrig.render.raster import rasterize_svg
 from storyrig.render.scene_svg import SceneRenderRequest, render_scene_sequence
 

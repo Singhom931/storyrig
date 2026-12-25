@@ -4,8 +4,8 @@ from storyrig.core.production import (
     ProductionManifest,
     extract_production_scene_timeline,
 )
-from storyrig.render.scene_svg import AudioTrack, ScenePreviewRequest, SceneRenderRequest
 from storyrig.render.audio_mix import build_audio_filter_graph
+from storyrig.render.scene_svg import AudioTrack, ScenePreviewRequest, SceneRenderRequest
 
 
 def build_production_render_requests(

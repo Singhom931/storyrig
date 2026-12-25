@@ -438,6 +438,7 @@ def test_video_export_sidechain_ducks_music_under_dialogue(tmp_path, monkeypatch
 
 def test_audio_ducking_is_only_allowed_on_music_tracks():
     from pydantic import ValidationError
+
     from storyrig.render.scene_svg import AudioDucking
 
     with pytest.raises(ValidationError, match="only valid for music"):
