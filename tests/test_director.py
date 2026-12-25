@@ -949,3 +949,81 @@ def test_action_target_position_carries_forward_into_later_scenes():
     later_position = sample_timeline(timeline, 71)["channels"]
     assert later_position["actor.courier.position.x"] == pytest.approx(600)
     assert later_position["actor.courier.position.y"] == pytest.approx(480)
+
+
+def test_action_target_sets_facing_direction_and_renderer_mirrors_character():
+    source = make_draft()
+    scene_draft = source.scenes[0].model_copy(
+        update={
+            "actions": [
+                SceneAction(
+                    actor_id="courier",
+                    motion="walk",
+                    duration_seconds=2,
+                    target=Vec2(x=-400, y=360),
+                )
+            ]
+        }
+    )
+    approved = approve_story_draft(
+        make_draft(scenes=[scene_draft, source.scenes[1]]),
+        approved_by="story-editor",
+        confirmation=True,
+    )
+    timeline = compile_approved_timeline(approved)
+    sample = sample_timeline(timeline, 2)
+    assert sample["channels"]["actor.courier.facing"] == pytest.approx(-1)
+
+    scene = ScenePreviewRequest(
+        id="facing_preview",
+        title="Facing preview",
+        characters=[
+            ScenePreviewCharacter(
+                definition=CharacterDefinition(id="courier", name="Courier"),
+                rig=build_default_rig("courier"),
+            )
+        ],
+    )
+    frame = render_scene_frame(
+        SceneFrameRequest(scene=scene, timeline=timeline, time_seconds=2)
+    )
+    assert 'data-facing="left"' in frame["svg"]
+    assert 'transform="translate(320 0) scale(-1 1)"' in frame["svg"]
+
+
+def test_character_facing_is_preserved_until_a_later_target_reverses_it():
+    source = make_draft()
+    first = source.scenes[0].model_copy(
+        update={
+            "actions": [
+                SceneAction(
+                    actor_id="courier",
+                    motion="walk",
+                    duration_seconds=2,
+                    target=Vec2(x=-300, y=0),
+                )
+            ]
+        }
+    )
+    second = source.scenes[1].model_copy(
+        update={
+            "actions": [
+                SceneAction(
+                    actor_id="courier",
+                    motion="walk",
+                    duration_seconds=2,
+                    target=Vec2(x=300, y=0),
+                )
+            ]
+        }
+    )
+    approved = approve_story_draft(
+        make_draft(scenes=[first, second]),
+        approved_by="story-editor",
+        confirmation=True,
+    )
+    timeline = compile_approved_timeline(approved)
+    before_reverse = sample_timeline(timeline, 71)["channels"]
+    after_reverse = sample_timeline(timeline, 74)["channels"]
+    assert before_reverse["actor.courier.facing"] == pytest.approx(-1)
+    assert after_reverse["actor.courier.facing"] == pytest.approx(1)
