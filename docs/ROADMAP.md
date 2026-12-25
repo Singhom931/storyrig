@@ -1,15 +1,19 @@
 # Roadmap
 
-## M0 — Foundation (current)
+## M0 — Foundation
 - [x] Python package and typed domain model
 - [x] Motion vocabulary and deterministic sampling primitives
 - [x] SVG geometric character preview
 - [x] FastAPI health, catalog, and scene-validation endpoints
 - [x] Initial tests and CI workflow
-- [ ] Full character rig and attachment sockets
+- [x] Full character rig and attachment sockets
 
-## M1 — Character and motion system
-- [ ] Rig hierarchy for head, torso, arms, hands, legs, and feet
+## M1 — Character and motion system (current)
+- [x] Rig hierarchy for torso, arms, hands, legs, and feet
+- [x] Deterministic local-to-world joint transform evaluation
+- [x] Named head, hand, and back attachment sockets
+- [x] Default geometric humanoid rig generator
+- [x] SVG rig preview renderer
 - [ ] Outfit layers and palette/material definitions
 - [ ] Prop attachment sockets and grip poses
 - [ ] IK constraints for elbows and knees
