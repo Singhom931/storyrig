@@ -332,6 +332,7 @@ def test_production_render_job_api_queues_multiscene_mp4_and_downloads(
     tmp_path, monkeypatch
 ):
     monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(tmp_path / "jobs.sqlite3"))
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
     monkeypatch.setenv("STORYRIG_RENDER_OUTPUT_ROOT", str(tmp_path / "outputs"))
     monkeypatch.setenv("STORYRIG_RENDER_CACHE_ROOT", str(tmp_path / "cache"))
     monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
@@ -378,6 +379,7 @@ def test_production_render_job_rejects_missing_scene_compositions(
     tmp_path, monkeypatch
 ):
     monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(tmp_path / "jobs.sqlite3"))
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
     submission = make_production_submission(tmp_path)
     submission["scene_requests"] = {}
 
