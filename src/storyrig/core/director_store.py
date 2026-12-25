@@ -83,6 +83,37 @@ class DirectorDraftStore:
                 "CREATE INDEX IF NOT EXISTS idx_director_drafts_updated "
                 "ON director_drafts(updated_at DESC)"
             )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS director_revisions (
+                    story_id TEXT NOT NULL REFERENCES director_drafts(story_id),
+                    version INTEGER NOT NULL CHECK (version >= 1),
+                    brief_json TEXT NOT NULL,
+                    draft_json TEXT NOT NULL,
+                    status TEXT NOT NULL CHECK (status IN ('pending_approval', 'approved')),
+                    created_at TEXT NOT NULL,
+                    PRIMARY KEY (story_id, version)
+                )
+                """
+            )
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS idx_director_revisions_story "
+                "ON director_revisions(story_id, version DESC)"
+            )
+            connection.execute(
+                """
+                INSERT INTO director_revisions (
+                    story_id, version, brief_json, draft_json, status, created_at
+                )
+                SELECT d.story_id, d.version, d.brief_json, d.draft_json,
+                       d.status, d.updated_at
+                FROM director_drafts AS d
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM director_revisions AS r
+                    WHERE r.story_id = d.story_id
+                )
+                """
+            )
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.database_path, timeout=10)
@@ -137,6 +168,26 @@ class DirectorDraftStore:
             (story_id, event_type, actor, version, created_at, json.dumps(details)),
         )
 
+    def _snapshot(
+        self,
+        connection: sqlite3.Connection,
+        *,
+        story_id: str,
+        version: int,
+        brief_json: str,
+        draft_json: str,
+        status: str,
+        created_at: str,
+    ) -> None:
+        connection.execute(
+            """
+            INSERT INTO director_revisions (
+                story_id, version, brief_json, draft_json, status, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (story_id, version, brief_json, draft_json, status, created_at),
+        )
+
     def create(
         self,
         brief: StoryBrief,
@@ -180,6 +231,15 @@ class DirectorDraftStore:
                 version=1,
                 created_at=now,
                 details={"status": "pending_approval"},
+            )
+            self._snapshot(
+                connection,
+                story_id=brief.story_id,
+                version=1,
+                brief_json=brief.model_dump_json(),
+                draft_json=pending.model_dump_json(),
+                status="pending_approval",
+                created_at=now,
             )
             row = connection.execute(
                 "SELECT * FROM director_drafts WHERE story_id = ?",
@@ -265,6 +325,15 @@ class DirectorDraftStore:
                 created_at=now,
                 details={"previous_version": expected_version},
             )
+            self._snapshot(
+                connection,
+                story_id=story_id,
+                version=next_version,
+                brief_json=brief.model_dump_json(),
+                draft_json=pending.model_dump_json(),
+                status="pending_approval",
+                created_at=now,
+            )
             updated = connection.execute(
                 "SELECT * FROM director_drafts WHERE story_id = ?",
                 (story_id,),
@@ -329,6 +398,15 @@ class DirectorDraftStore:
                 created_at=now,
                 details={"previous_version": expected_version},
             )
+            self._snapshot(
+                connection,
+                story_id=story_id,
+                version=next_version,
+                brief_json=row["brief_json"],
+                draft_json=draft.model_dump_json(),
+                status="approved",
+                created_at=now,
+            )
             approved = connection.execute(
                 "SELECT * FROM director_drafts WHERE story_id = ?",
                 (story_id,),
@@ -361,3 +439,196 @@ class DirectorDraftStore:
                 }
                 for row in rows
             ]
+
+
+    def revisions(self, story_id: str) -> list[dict[str, Any]]:
+        """Return immutable historical revision metadata, newest first."""
+        with self._connection() as connection:
+            exists = connection.execute(
+                "SELECT 1 FROM director_drafts WHERE story_id = ?", (story_id,)
+            ).fetchone()
+            if exists is None:
+                raise DirectorDraftNotFound(f"Story '{story_id}' was not found.")
+            rows = connection.execute(
+                """
+                SELECT version, status, created_at
+                FROM director_revisions WHERE story_id = ? ORDER BY version DESC
+                """,
+                (story_id,),
+            ).fetchall()
+            return [dict(row) for row in rows]
+
+    def restore(
+        self,
+        story_id: str,
+        *,
+        source_version: int,
+        expected_version: int,
+        actor: str,
+    ) -> StoredDirectorDraft:
+        actor = actor.strip()
+        if not actor:
+            raise DirectorStoreError("actor must not be empty.")
+        if source_version < 1 or expected_version < 1:
+            raise DirectorStoreError("Revision versions must be at least 1.")
+        now = self._now()
+        with self._connection() as connection:
+            current = connection.execute(
+                "SELECT * FROM director_drafts WHERE story_id = ?", (story_id,)
+            ).fetchone()
+            if current is None:
+                raise DirectorDraftNotFound(f"Story '{story_id}' was not found.")
+            if current["status"] != "pending_approval":
+                raise DirectorDraftConflict("Approved story drafts are immutable.")
+            if current["version"] != expected_version:
+                raise DirectorDraftConflict(
+                    f"Stale draft version; current version is {current['version']}."
+                )
+            source = connection.execute(
+                "SELECT * FROM director_revisions WHERE story_id = ? AND version = ?",
+                (story_id, source_version),
+            ).fetchone()
+            if source is None:
+                raise DirectorDraftNotFound(
+                    f"Revision {source_version} for story '{story_id}' was not found."
+                )
+            if source["status"] != "pending_approval":
+                raise DirectorDraftConflict("Only pending revisions can be restored.")
+            restored_draft = StoryDraft.model_validate_json(
+                source["draft_json"]
+            ).model_copy(update={"approval_status": "pending_approval"})
+            next_version = expected_version + 1
+            result = connection.execute(
+                """
+                UPDATE director_drafts
+                SET brief_json = ?, draft_json = ?, version = ?, updated_at = ?
+                WHERE story_id = ? AND version = ? AND status = 'pending_approval'
+                """,
+                (
+                    source["brief_json"],
+                    restored_draft.model_dump_json(),
+                    next_version,
+                    now,
+                    story_id,
+                    expected_version,
+                ),
+            )
+            if result.rowcount != 1:
+                raise DirectorDraftConflict("Draft changed during restore; reload it.")
+            self._snapshot(
+                connection,
+                story_id=story_id,
+                version=next_version,
+                brief_json=source["brief_json"],
+                draft_json=restored_draft.model_dump_json(),
+                status="pending_approval",
+                created_at=now,
+            )
+            self._event(
+                connection,
+                story_id=story_id,
+                event_type="updated",
+                actor=actor,
+                version=next_version,
+                created_at=now,
+                details={
+                    "operation": "restored",
+                    "source_version": source_version,
+                    "previous_version": expected_version,
+                },
+            )
+            row = connection.execute(
+                "SELECT * FROM director_drafts WHERE story_id = ?", (story_id,)
+            ).fetchone()
+            return self._record(row)
+
+    def branch(
+        self,
+        story_id: str,
+        *,
+        new_story_id: str,
+        source_version: int | None,
+        actor: str,
+    ) -> StoredDirectorDraft:
+        actor = actor.strip()
+        if not actor:
+            raise DirectorStoreError("actor must not be empty.")
+        if not new_story_id or new_story_id == story_id:
+            raise DirectorStoreError("new_story_id must be a different non-empty ID.")
+        now = self._now()
+        with self._connection() as connection:
+            source_project = connection.execute(
+                "SELECT * FROM director_drafts WHERE story_id = ?", (story_id,)
+            ).fetchone()
+            if source_project is None:
+                raise DirectorDraftNotFound(f"Story '{story_id}' was not found.")
+            if source_version is None:
+                brief_json = source_project["brief_json"]
+                draft_json = source_project["draft_json"]
+                selected_version = source_project["version"]
+            else:
+                revision = connection.execute(
+                    "SELECT * FROM director_revisions WHERE story_id = ? AND version = ?",
+                    (story_id, source_version),
+                ).fetchone()
+                if revision is None:
+                    raise DirectorDraftNotFound(
+                        f"Revision {source_version} for story '{story_id}' was not found."
+                    )
+                brief_json = revision["brief_json"]
+                draft_json = revision["draft_json"]
+                selected_version = source_version
+            brief = StoryBrief.model_validate_json(brief_json).model_copy(
+                update={"story_id": new_story_id}
+            )
+            draft = StoryDraft.model_validate_json(draft_json).model_copy(
+                update={
+                    "story_id": new_story_id,
+                    "approval_status": "pending_approval",
+                }
+            )
+            try:
+                connection.execute(
+                    """
+                    INSERT INTO director_drafts (
+                        story_id, brief_json, draft_json, status, version, created_at, updated_at
+                    ) VALUES (?, ?, ?, 'pending_approval', 1, ?, ?)
+                    """,
+                    (
+                        new_story_id,
+                        brief.model_dump_json(),
+                        draft.model_dump_json(),
+                        now,
+                        now,
+                    ),
+                )
+            except sqlite3.IntegrityError as exc:
+                raise DirectorDraftConflict(
+                    f"Story '{new_story_id}' already exists."
+                ) from exc
+            self._snapshot(
+                connection,
+                story_id=new_story_id,
+                version=1,
+                brief_json=brief.model_dump_json(),
+                draft_json=draft.model_dump_json(),
+                status="pending_approval",
+                created_at=now,
+            )
+            self._event(
+                connection,
+                story_id=new_story_id,
+                event_type="created",
+                actor=actor,
+                version=1,
+                created_at=now,
+                details={
+                    "operation": "branched",
+                    "source_story_id": story_id,
+                    "source_version": selected_version,
+                },
+            )
+            row = connection.execute(
+                "SELECT * FROM director_drafts WHERE story_id = ?", (new_story_id,)
+            ).fetchone()
+            return self._record(row)
