@@ -7,7 +7,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
-from storyrig.core.director import DirectorProvider, StoryBrief, StoryDraft
+from storyrig.core.director import DirectorProvider, StoryBrief
 
 
 class OpenAICompatibleDirectorProvider:
