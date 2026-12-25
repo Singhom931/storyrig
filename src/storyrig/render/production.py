@@ -4,7 +4,7 @@ from storyrig.core.production import (
     ProductionManifest,
     extract_production_scene_timeline,
 )
-from storyrig.render.scene_svg import ScenePreviewRequest, SceneRenderRequest
+from storyrig.render.scene_svg import AudioTrack, ScenePreviewRequest, SceneRenderRequest
 
 
 def build_production_render_requests(
@@ -58,6 +58,8 @@ def export_production_video(
     *,
     cache_root: str,
     asset_root: str,
+    audio_tracks: list[AudioTrack] | None = None,
+    audio_root: str | None = None,
     ffmpeg_path: str | None = None,
     max_bytes: int = 512 * 1024 * 1024,
     max_total_pixels: int = 120_000_000,
@@ -82,6 +84,21 @@ def export_production_video(
     executable = ffmpeg_path or shutil.which("ffmpeg")
     if not executable:
         raise RuntimeError("FFmpeg is not installed or was not found on PATH.")
+
+    audio_directory = Path(
+        audio_root or os.environ.get("STORYRIG_AUDIO_ROOT", ".storyrig/audio")
+    ).resolve()
+    audio_paths: list[Path] = []
+    tracks = audio_tracks or []
+    if len(tracks) > 16:
+        raise ValueError("Production exports support at most 16 audio tracks.")
+    for track in tracks:
+        audio_path = (audio_directory / track.file).resolve()
+        if audio_directory not in audio_path.parents or not audio_path.is_file():
+            raise ValueError(
+                f"Audio file is missing or outside STORYRIG_AUDIO_ROOT: {track.file}"
+            )
+        audio_paths.append(audio_path)
 
     requests = build_production_render_requests(manifest, scene_requests)
     first = requests[0]
@@ -173,14 +190,42 @@ def export_production_video(
                 "1",
                 "-i",
                 str(concat_file),
-                "-c",
-                "copy",
+            ]
+            for audio_path in audio_paths:
+                command.extend(["-i", str(audio_path)])
+            if audio_paths:
+                filters = []
+                labels = []
+                for index, track in enumerate(tracks, start=1):
+                    label = f"a{index - 1}"
+                    delay_ms = round(track.start_seconds * 1000)
+                    filters.append(
+                        f"[{index}:a]adelay={delay_ms}:all=1,"
+                        f"volume={track.volume:.4f}[{label}]"
+                    )
+                    labels.append(f"[{label}]")
+                filters.append(
+                    f"{''.join(labels)}amix=inputs={len(audio_paths)}:"
+                    "duration=longest:dropout_transition=0[aout]"
+                )
+                command.extend([
+                    "-filter_complex", ";".join(filters),
+                    "-map", "0:v:0",
+                    "-map", "[aout]",
+                    "-c:v", "copy",
+                    "-c:a", "aac",
+                    "-b:a", "192k",
+                    "-t", str(manifest.duration_seconds),
+                ])
+            else:
+                command.extend(["-c", "copy"])
+            command.extend([
                 "-movflags",
                 "+faststart",
                 "-fs",
                 str(max_bytes),
                 str(temporary_output),
-            ]
+            ])
             with tempfile.TemporaryFile(mode="w+t", encoding="utf-8") as error_log:
                 process = subprocess.Popen(
                     command,
