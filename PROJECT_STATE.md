@@ -76,6 +76,7 @@ Last updated: 2026-12-25
 - Project animation timelines now retain immutable, actor-attributed revision snapshots. Added timeline revision listing and restore-as-new-version APIs with optimistic concurrency, approved-project protection, and migration backfill for existing saved timelines.
 - Studio now displays timeline revision history with actor/time metadata and supports restoring an earlier timeline as a new version; restores refresh keyframes/events and preserve the manual approval lock.
 - Studio timeline edits now support bounded (100-step) local undo/redo for keyframe recording, value edits, deletion, drag moves, event creation/edits/deletion, and duration changes. Loading or restoring a saved project timeline clears the local edit stacks; persisted revision history remains the durable recovery mechanism.
+- Added validated timeline clip transformation primitives: move a clip on the global timeline, retime playback speed without changing source keyframes, and trim either source-time edge while generating interpolated boundary poses. Every operation rebuilds and validates the timeline, so duration/transition constraints remain enforced.
 
 ## Next tasks
 1. Replace or complement the shared approval key with per-user identity and role-based authorization if StoryRig becomes a multi-user service.
