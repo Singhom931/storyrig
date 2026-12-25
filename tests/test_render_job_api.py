@@ -328,8 +328,8 @@ def test_production_render_job_api_queues_multiscene_mp4_and_downloads(
         path = Path(output_path)
         path.write_bytes(b"production-mp4")
         callback = kwargs["progress_callback"]
-        callback(2, 3)
-        callback(3, 3)
+        callback(2, total)
+        callback(total, total)
         return {
             "path": path,
             "sha256": "production-hash",
