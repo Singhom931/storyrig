@@ -60,12 +60,14 @@ Last updated: 2026-12-25
 - Added list/get/create/update/approve/event-history project APIs. Generated drafts are saved automatically; configure `STORYRIG_DIRECTOR_DB` (default `.storyrig/director.sqlite3`) on persistent storage.
 - Optimistic version checks prevent stale edits or approvals from overwriting newer revisions. Unapproved drafts cannot be compiled.
 - Both approval endpoints now require `STORYRIG_DIRECTOR_APPROVAL_API_KEY` via `X-StoryRig-Approval-Key`; approval is disabled with HTTP 503 if the secret is not configured and rejects missing/incorrect credentials with HTTP 401. Keys are compared using `secrets.compare_digest`; the `approved_by` value remains audit metadata only. This shared-secret guard does not provide per-user identity or role-based authorization.
-- Added tests for missing, invalid, and unconfigured keys, plus successful approval with the correct key. The prior persistence milestone passed run #184 (51754054381): Ruff clean, 183 passed, 1 skipped. Approval-auth changes are being validated by the current Actions run.
+- Added tests for missing, invalid, and unconfigured keys, plus successful approval with the correct key. Actions run #188 (51754477303) passed the approval-auth milestone: Ruff clean, 185 passed, 1 skipped.
+- Added immutable SQLite snapshots for every draft revision, including transactional snapshot writes for create/update/approval and a safe migration that seeds the current revision for existing projects.
+- Added revision history, restore-as-new-version, and branch-from-current-or-historical-version operations. Restore uses optimistic version checks and is disabled for approved projects; branches receive a new story ID, independent history, and pending approval state.
 
 ## Next tasks
 1. Replace or complement the shared approval key with per-user identity and role-based authorization if StoryRig becomes a multi-user service.
 2. Add provider-specific JSON-schema capability negotiation/fallbacks and structured generation evaluation.
-3. Add draft branching/restore and export/import for portable story projects.
+3. Add portable story-project export/import, including revision and audit-history policy.
 4. Add a durable multi-process queue/worker option for deployments that need more than one application process, plus retention observability.
 
 ## Engineering rules
