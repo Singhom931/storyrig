@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 import os
 from urllib.error import HTTPError, URLError
@@ -69,9 +71,6 @@ class OpenAICompatibleImageProvider:
             raise RuntimeError("Image provider returned no base64 image payload.") from exc
         if not isinstance(encoded, str) or not encoded:
             raise RuntimeError("Image provider returned an empty image payload.")
-        import base64
-        import binascii
-
         try:
             image_bytes = base64.b64decode(encoded, validate=True)
         except (ValueError, binascii.Error) as exc:
