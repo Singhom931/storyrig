@@ -13,7 +13,7 @@ Last updated: 2026-12-25
 - PR #2 is open and intentionally unmerged: https://github.com/Singhom931/storyrig/pull/2
 - Character rig, animation, timeline, multi-character scene composition, SVG sequence rendering, world schemas, raster asset import, and weighted IK constraints with pole vectors are implemented on the feature branch.
 - The asset API supports multipart upload, list/search, metadata retrieval, thumbnail serving, and original-file download. Scene schemas accept asset references for characters, outfits, materials, props, and image environment shapes; scene APIs validate all referenced IDs against the registry.
-- Latest fully green baseline before render-job changes: 1648bacd89213b734a374f0c83255b61834ada5a (Actions run 51749748291 passed). Render-job store commits are in progress; the first CI attempt found and fixed a Ruff import-order issue. Latest source commit: cdb7eafd410e99188faaec7e64f97ff7f45c33ad; its CI result is pending.
+- Latest verified green baseline before asynchronous render API integration: 2a6bb913292fb87e23f721a26fba895af0c7a687 (Actions run 51750071267 passed). Asynchronous job API, worker, and progress callbacks are now implemented; latest CI is running on the newer commits.
 
 ## Completed on the current branch
 - Typed character, scene, and world models with cross-reference and quest-cycle validation.
@@ -40,9 +40,9 @@ Last updated: 2026-12-25
 - This is a storage foundation only: public job endpoints, worker scheduling, live progress reporting from the exporters, cancellation, and artifact retention/cleanup are not yet connected.
 
 ## Next tasks
-1. Integrate the durable store with API submission/status/download endpoints and a bounded background worker; add cooperative cancellation and retention cleanup only when the worker can enforce them safely.
-2. Start the autonomous director: story brief parsing, scene decomposition, and provider-agnostic structured generation.
-3. Add an integration test against a real FFmpeg binary in an optional CI job when the encoder is available.
+1. Add safe cooperative cancellation and bounded artifact retention/cleanup; ensure cleanup cannot remove an artifact during an active download.
+2. Add an integration test against a real FFmpeg binary in an optional CI job when the encoder is available.
+3. Start the autonomous director: story brief parsing, scene decomposition, provider-agnostic structured generation, and explicit human approval before committing generated scene plans.
 
 ## Engineering rules
 - Read the current repository before changing files.
