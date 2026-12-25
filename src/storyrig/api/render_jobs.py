@@ -177,6 +177,7 @@ def _execute_render_job(job_id: str) -> None:
                 output,
                 cache_root=_render_cache_root(),
                 asset_root=_asset_root(),
+                audio_root=Path(os.environ.get("STORYRIG_AUDIO_ROOT", ".storyrig/audio")),
                 progress_callback=report_progress,
                 cancel_check=cancel_check,
             )
