@@ -5,10 +5,12 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
 from collections.abc import Callable
 from pathlib import Path
 
 from storyrig.render.archive import _resolve_asset_urls
+from storyrig.render.cancellation import raise_if_cancelled
 from storyrig.render.raster import rasterize_svg
 from storyrig.render.scene_svg import SceneRenderRequest, render_scene_sequence
 
@@ -24,6 +26,7 @@ def export_scene_video(
     max_total_pixels: int = 120_000_000,
     timeout_seconds: int = 900,
     progress_callback: Callable[[int, int], None] | None = None,
+    cancel_check: Callable[[], bool] | None = None,
 ) -> dict[str, object]:
     """Encode deterministic PNG frames as an H.264 MP4 using a local FFmpeg binary."""
     if max_bytes < 1:
@@ -54,6 +57,7 @@ def export_scene_video(
             if progress_callback is not None:
                 progress_callback(0, total_units)
             for frame in sequence["frames"]:
+                raise_if_cancelled(cancel_check)
                 index = int(frame["index"])
                 svg = _resolve_asset_urls(str(frame["svg"]), Path(asset_root))
                 rendered = rasterize_svg(
@@ -67,6 +71,7 @@ def export_scene_video(
                 )
                 if progress_callback is not None:
                     progress_callback(index + 1, total_units)
+                raise_if_cancelled(cancel_check)
 
             command = [
                 str(executable),
@@ -97,24 +102,43 @@ def export_scene_video(
                 str(max_bytes),
                 str(temporary_output),
             ]
-            try:
-                subprocess.run(
+            started = time.monotonic()
+            with tempfile.TemporaryFile(mode="w+t", encoding="utf-8") as error_log:
+                process = subprocess.Popen(
                     command,
-                    check=True,
-                    capture_output=True,
+                    stdout=subprocess.DEVNULL,
+                    stderr=error_log,
                     text=True,
-                    timeout=timeout_seconds,
                     cwd=workdir,
                 )
-                if progress_callback is not None:
-                    progress_callback(total_units, total_units)
-            except subprocess.TimeoutExpired as exc:
-                raise RuntimeError(
-                    f"FFmpeg video export exceeded {timeout_seconds} seconds."
-                ) from exc
-            except subprocess.CalledProcessError as exc:
-                detail = (exc.stderr or "FFmpeg encoding failed.").strip()[-2000:]
-                raise RuntimeError(detail) from exc
+                try:
+                    while process.poll() is None:
+                        if cancel_check is not None and cancel_check():
+                            process.terminate()
+                            try:
+                                process.wait(timeout=5)
+                            except subprocess.TimeoutExpired:
+                                process.kill()
+                                process.wait()
+                            raise_if_cancelled(cancel_check)
+                        if time.monotonic() - started >= timeout_seconds:
+                            process.kill()
+                            process.wait()
+                            raise RuntimeError(
+                                f"FFmpeg video export exceeded {timeout_seconds} seconds."
+                            )
+                        time.sleep(0.05)
+                    error_log.seek(0)
+                    detail = error_log.read().strip()[-2000:]
+                    if process.returncode != 0:
+                        raise RuntimeError(detail or "FFmpeg encoding failed.")
+                    raise_if_cancelled(cancel_check)
+                    if progress_callback is not None:
+                        progress_callback(total_units, total_units)
+                finally:
+                    if process.poll() is None:
+                        process.kill()
+                        process.wait()
 
         if not temporary_output.is_file() or temporary_output.stat().st_size == 0:
             raise RuntimeError("FFmpeg completed without producing an MP4 file.")
