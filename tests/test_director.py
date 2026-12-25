@@ -1431,6 +1431,7 @@ def test_project_timeline_revision_api_rejects_approved_and_unknown_projects(
     tmp_path, monkeypatch
 ):
     monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
+    monkeypatch.setenv("STORYRIG_DIRECTOR_APPROVAL_API_KEY", "test-key")
     base = "/api/v1/director/projects/lantern-quest"
     assert client.get(base + "/timeline/revisions").status_code == 404
     payload = {"brief": make_brief().model_dump(), "draft": make_draft().model_dump()}
@@ -1448,5 +1449,9 @@ def test_project_timeline_revision_api_rejects_approved_and_unknown_projects(
         headers={"X-StoryRig-Approval-Key": "test-key"},
         json={"expected_version": 1, "approved_by": "reviewer", "confirmation": True},
     )
-    # The approval key is deliberately unconfigured in this test process.
-    assert approved.status_code == 503
+    assert approved.status_code == 200
+    locked = client.post(
+        base + "/timeline/restore",
+        json={"source_version": 1, "expected_version": 1, "restored_by": "reviewer"},
+    )
+    assert locked.status_code == 409
