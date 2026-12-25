@@ -55,11 +55,11 @@ Example production job body:
 
 Store audio files under the configured audio root. This milestone provides local-file mixing; dialogue authoring, TTS generation, per-scene audio editing in Studio, and ducking/side-chain controls remain future work.
 
-### Dialogue and text-to-speech foundation
+### Dialogue and text-to-speech
 
-The dialogue domain now defines timed speaker-attributed cues, optional voice IDs, and safe relative audio-asset references. A provider-neutral speech synthesis request and `SpeechSynthesisProvider` protocol define the adapter boundary for local or hosted TTS engines. The contract is deliberately vendor-independent and does not add a network dependency or require credentials.
+Dialogue tracks are versioned in the director database, with immutable revision history and an approval lock. Approved production MP4 jobs automatically mix cues that already reference generated audio files at their story-relative start offsets.
 
-This is the domain/API foundation only: persistence and editing endpoints, provider implementations, audio generation, preview, and final-render integration remain future work.
+A local eSpeak NG adapter now implements `SpeechSynthesisProvider` without a Python package or network dependency. Install the `espeak-ng` executable and call `POST /api/v1/director/projects/{story_id}/dialogue/cues/{cue_id}/synthesize` with the current `expected_version` and `synthesized_by`; optionally override the cue's `voice_id` or `speaking_rate`. The endpoint writes WAV output beneath `STORYRIG_AUDIO_ROOT`, checks that it fits the cue's authored timing window, and saves the audio reference as a new dialogue revision. Configure `STORYRIG_ESPEAK_NG_PATH` when the executable is not on PATH. `STORYRIG_TTS_PROVIDER` currently supports `espeak-ng` only. The adapter is WAV-only; voice discovery/catalog, preview, asynchronous batch synthesis, and Studio dialogue editing remain future work.
 
 ## Scene rendering API
 
