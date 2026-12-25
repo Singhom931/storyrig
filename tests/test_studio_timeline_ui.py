@@ -617,6 +617,20 @@ def test_studio_has_visual_environment_layer_ordering_controls():
     assert "selectedEnvironmentShapeIndex=null;populateEnvironmentShapeControls()" in html
 
 
+def test_studio_has_environment_animation_keyframe_controls():
+    html = studio_page().body.decode()
+    assert 'id="environmentAnimationEditor"' in html
+    assert 'id="environmentAnimationLayer"' in html
+    assert 'id="environmentAnimationProperty"' in html
+    assert 'id="environmentAnimationValue"' in html
+    assert 'id="environmentAnimationRecord"' in html
+    assert "function populateEnvironmentAnimationControls()" in html
+    assert "function recordEnvironmentAnimationKeyframe()" in html
+    assert "environment."+ "layerId" in html
+    assert "environmentAnimationRecord').onclick=recordEnvironmentAnimationKeyframe" in html
+    assert "refreshMultiClipKeyframes()" in html
+
+
 def test_studio_has_visual_environment_shape_editor():
     html = studio_page().body.decode()
     assert 'id="environmentShapeEditor"' in html
