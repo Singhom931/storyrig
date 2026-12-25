@@ -1,7 +1,9 @@
+import io
 import os
 import re
 import secrets
 import tempfile
+import wave
 import uuid
 from html import escape
 from pathlib import Path
@@ -22,8 +24,9 @@ from storyrig.animation.timeline import (
 from storyrig.core.asset_registry import get_image_asset, list_image_assets
 from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_asset
 from storyrig.core.catalog import motion_catalog
-from storyrig.core.dialogue import DialogueTrack
+from storyrig.core.dialogue import DialogueTrack, SpeechSynthesisRequest
 from storyrig.core.dialogue_store import DialogueTrackStore
+from storyrig.core.speech_provider import create_speech_provider_from_env
 from storyrig.core.director import (
     DirectorDraftApprovalRequest,
     DirectorDraftBranchRequest,
@@ -95,6 +98,13 @@ class DialogueTrackRestoreRequest(BaseModel):
     source_version: int = Field(ge=1)
     expected_version: int = Field(ge=0)
     restored_by: str = Field(min_length=1, max_length=120)
+
+
+class DialogueCueSynthesisRequest(BaseModel):
+    expected_version: int = Field(ge=0)
+    voice_id: str | None = Field(default=None, min_length=1, max_length=128)
+    speaking_rate: float = Field(default=1.0, ge=0.5, le=2.0)
+    synthesized_by: str = Field(min_length=1, max_length=120)
 
 
 def _require_director_approval_key(
@@ -791,6 +801,117 @@ def save_director_project_dialogue(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except DirectorStoreError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post(
+    "/director/projects/{story_id}/dialogue/cues/{cue_id}/synthesize",
+    tags=["director", "dialogue"],
+)
+def synthesize_director_dialogue_cue(
+    story_id: str, cue_id: str, request: DialogueCueSynthesisRequest
+) -> dict[str, object]:
+    """Generate WAV speech for one cue and save it as a new dialogue revision."""
+    store = _dialogue_store()
+    try:
+        current = store.get(story_id)
+        if current["version"] != request.expected_version:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Stale dialogue version; current version is {current['version']}.",
+            )
+        if current["track"] is None:
+            raise HTTPException(status_code=409, detail="Save a dialogue track before synthesis.")
+        track = DialogueTrack.model_validate(current["track"])
+        cue_index = next(
+            (index for index, cue in enumerate(track.cues) if cue.id == cue_id),
+            None,
+        )
+        if cue_index is None:
+            raise HTTPException(status_code=404, detail="Dialogue cue not found.")
+        cue = track.cues[cue_index]
+        voice_id = request.voice_id or cue.voice_id
+        if not voice_id:
+            raise HTTPException(
+                status_code=422,
+                detail="Set a voice_id on the cue or provide one in the synthesis request.",
+            )
+        provider = create_speech_provider_from_env()
+        audio_bytes = provider.synthesize(
+            SpeechSynthesisRequest(
+                text=cue.text,
+                voice_id=voice_id,
+                speaking_rate=request.speaking_rate,
+            )
+        )
+        try:
+            with wave.open(io.BytesIO(audio_bytes), "rb") as audio_file:
+                frames = audio_file.getnframes()
+                sample_rate = audio_file.getframerate()
+                if frames <= 0 or sample_rate <= 0:
+                    raise ValueError("Generated WAV must contain audio frames.")
+                duration = frames / sample_rate
+        except (wave.Error, EOFError) as exc:
+            raise ValueError("Speech provider returned an invalid WAV file.") from exc
+        if duration > cue.end_seconds - cue.start_seconds:
+            raise ValueError(
+                "Generated speech is longer than the cue window; extend end_seconds and retry."
+            )
+
+        audio_root = Path(os.environ.get("STORYRIG_AUDIO_ROOT", ".storyrig/audio")).resolve()
+        relative_path = Path("dialogue") / f"{uuid.uuid4().hex}.wav"
+        destination = audio_root / relative_path
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        if audio_root not in destination.parent.resolve().parents:
+            raise ValueError("Dialogue audio directory resolves outside STORYRIG_AUDIO_ROOT.")
+        temporary_path = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="wb",
+                dir=destination.parent,
+                prefix=".speech-",
+                suffix=".tmp",
+                delete=False,
+            ) as temporary:
+                temporary.write(audio_bytes)
+                temporary.flush()
+                os.fsync(temporary.fileno())
+                temporary_path = Path(temporary.name)
+            os.replace(temporary_path, destination)
+            updated_cues = list(track.cues)
+            updated_cues[cue_index] = cue.model_copy(
+                update={"voice_id": voice_id, "audio_file": relative_path.as_posix()}
+            )
+            updated_track = DialogueTrack.model_validate(
+                track.model_copy(update={"cues": updated_cues}).model_dump(mode="python")
+            )
+            saved = store.save(
+                story_id,
+                updated_track,
+                expected_version=request.expected_version,
+                actor=request.synthesized_by,
+            )
+        except Exception:
+            if temporary_path is not None:
+                temporary_path.unlink(missing_ok=True)
+            destination.unlink(missing_ok=True)
+            raise
+        return {
+            **saved,
+            "audio_duration_seconds": duration,
+            "audio_file": relative_path.as_posix(),
+        }
+    except HTTPException:
+        raise
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DirectorDraftConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except DirectorStoreError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except (ValueError, OSError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 @router.get(
