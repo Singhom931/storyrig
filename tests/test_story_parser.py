@@ -99,15 +99,16 @@ def test_story_text_parse_api_rejects_extra_fields():
 
 
 def continuity_fixtures(**overrides):
-    request = make_request(
-        story_text=(
+    values = {
+        "story_text": (
             "Courier enters village. Keeper waits at ridge. "
             "Courier returns to harbor."
         ),
-        cast_ids=["courier", "keeper", "scout"],
-        location_ids=["village", "ridge", "harbor", "citadel"],
-        **overrides,
-    )
+        "cast_ids": ["courier", "keeper", "scout"],
+        "location_ids": ["village", "ridge", "harbor", "citadel"],
+    }
+    values.update(overrides)
+    request = make_request(**values)
     return parse_story_text(request)[:2]
 
 

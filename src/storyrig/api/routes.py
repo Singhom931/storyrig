@@ -769,10 +769,17 @@ def validate_director_draft(request: DirectorDraftValidationRequest) -> dict[str
     errors = validate_story_draft(request.brief, pending)
     if errors:
         raise HTTPException(status_code=422, detail={"errors": errors})
+    continuity = validate_story_continuity(request.brief, pending)
     return {
         "valid": True,
         "approval_required": True,
         "draft": pending.model_dump(mode="json"),
+        "continuity": {
+            "valid": continuity.valid,
+            "warnings": [
+                issue.model_dump(mode="json") for issue in continuity.warnings
+            ],
+        },
     }
 
 
