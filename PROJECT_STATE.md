@@ -12,15 +12,17 @@ Last updated: 2026-12-25
 - M0 foundation is merged.
 - PR #2 is open and intentionally unmerged: https://github.com/Singhom931/storyrig/pull/2
 - Character rig, animation, timeline, multi-character scene composition, SVG sequence rendering, world schemas, raster asset import, and weighted IK constraints with pole vectors are implemented on the feature branch.
-- The asset API supports multipart upload, list/search, metadata retrieval, thumbnail serving, and original-file download.
-- GitHub Actions run 51725684324 passed install, Ruff lint, and pytest on commit e72a8631cc9a6a9580be8c7b2fada21ace109c40 (90 passed, 1 warning).\n- GitHub Actions run 51726176299 passed install, Ruff lint, and pytest on commit 3b48f6e71a06543329f697ca98bf861898250c1a (93 passed, 1 warning).
+- The asset API supports multipart upload, list/search, metadata retrieval, thumbnail serving, and original-file download. Scene schemas accept asset references for characters, outfits, materials, props, and image environment shapes; scene APIs validate all referenced IDs against the registry.
+- GitHub Actions run 51725684324 passed install, Ruff lint, and pytest on commit e72a8631cc9a6a9580be8c7b2fada21ace109c40 (90 passed, 1 warning).
+- GitHub Actions run 51726176299 passed install, Ruff lint, and pytest on commit 3b48f6e71a06543329f697ca98bf861898250c1a (93 passed, 1 warning).
 
 ## Completed on the current branch
 - Typed character, scene, and world models with cross-reference and quest-cycle validation.
 - Motion catalog, deterministic motion clips, interpolation, looping, weighted blending, and override/additive animation layers.
 - Hierarchical character rigs, deterministic transforms, humanoid rig, attachment sockets, and SVG preview.
 - Prop definitions, grip-pose metadata, socket-relative attachments, outfit definitions, and reusable materials.
-- Deterministic two-bone inverse kinematics with reach clamping and rig-pose integration.\n- Weighted IK constraints blended over animation/base poses, pole-vector bend-side selection, and scene-render integration.
+- Deterministic two-bone inverse kinematics with reach clamping and rig-pose integration.
+- Weighted IK constraints blended over animation/base poses, pole-vector bend-side selection, and scene-render integration.
 - Global timeline placement, playback speed, crossfades, structured events, and sampling API.
 - Multi-character SVG scene composition and preview API.
 - Timeline-to-scene frame rendering and deterministic multi-frame SVG sequence rendering.
@@ -29,10 +31,9 @@ Last updated: 2026-12-25
 - Asset API: POST /api/v1/assets; GET /api/v1/assets; GET /api/v1/assets/{asset_id}; GET /api/v1/assets/{asset_id}/thumbnail; GET /api/v1/assets/{asset_id}/file.
 
 ## Next tasks
-1. Add asset references to character, outfit, prop, and scene schemas, including validation and stable asset IDs.
-2. Add IK-aware animation blending and pole-vector controls.
-3. Add raster/video render export adapters after sequence output is stable.
-4. Start the autonomous director: story brief parsing, scene decomposition, and provider-agnostic structured generation.
+1. Add sprite/texture rendering and caching for character, outfit, and prop asset references.
+2. Add raster/video render export adapters after sequence output is stable.
+3. Start the autonomous director: story brief parsing, scene decomposition, and provider-agnostic structured generation.
 
 ## Engineering rules
 - Read the current repository before changing files.

@@ -12,6 +12,7 @@ class MaterialDefinition(BaseModel):
     color: str
     outline_color: str = "#20242B"
     thickness_scale: Annotated[float, Field(gt=0, le=5)] = 1
+    asset_id: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]+$")
 
     @field_validator("color", "outline_color")
     @classmethod
@@ -32,3 +33,4 @@ class OutfitDefinition(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     torso_material_id: str | None = None
     segment_materials: dict[str, str] = Field(default_factory=dict)
+    asset_id: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]+$")

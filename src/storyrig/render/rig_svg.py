@@ -80,8 +80,9 @@ def render_rig_svg(
         torso_material.outline_color if torso_material else definition.outline_color
     )
     torso_stroke_width = 4 * torso_material.thickness_scale if torso_material else 4
+    torso_asset_id = (torso_material.asset_id if torso_material else None) or (outfit.asset_id if outfit else None)
     elements = [
-        f'<polygon points="{polygon}" fill="{torso_fill}" '
+        f'<polygon data-asset-id="{escape(torso_asset_id or \'\', quote=True)}" points="{polygon}" fill="{torso_fill}" '
         f'stroke="{torso_outline}" stroke-width="{torso_stroke_width:.3f}" '
         'stroke-linejoin="round"/>'
     ]
@@ -146,7 +147,7 @@ def render_rig_svg(
         prop = definitions[attachment.prop_id]
         x, y = point(transform.position.x, transform.position.y)
         elements.append(
-            f'<g data-prop-id="{escape(prop.id, quote=True)}" '
+            f'<g data-prop-id="{escape(prop.id, quote=True)}" data-asset-id="{escape(prop.asset_id or \'\', quote=True)}" '
             f'transform="translate({x:.3f} {y:.3f}) '
             f'rotate({transform.angle_degrees:.3f})">'
             f'<title>{escape(prop.name)}</title>'
@@ -168,7 +169,7 @@ def render_rig_svg(
     title = escape(definition.name)
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" '
-        f'width="{canvas_width}" height="{canvas_height}" '
+        f'width="{canvas_width}" height="{canvas_height}" data-asset-id="{escape(definition.asset_id or \'\', quote=True)}" '
         f'viewBox="0 0 {canvas_width} {canvas_height}">\n'
         f'  <title>{title}</title>\n'
         f'  {"".join(elements)}\n'

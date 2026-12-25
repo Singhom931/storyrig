@@ -26,6 +26,7 @@ class CharacterDefinition(BaseModel):
     skin_color: str = "#E8B98A"
     outline_color: str = "#20242B"
     shape: CharacterShape = CharacterShape.GEOMETRIC
+    asset_id: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]+$")
 
     @field_validator("skin_color", "outline_color")
     @classmethod

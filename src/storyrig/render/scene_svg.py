@@ -18,7 +18,7 @@ from storyrig.render.rig_svg import render_rig_svg
 class EnvironmentShape(BaseModel):
     """A safe, renderer-owned SVG primitive (never arbitrary SVG markup)."""
 
-    kind: Literal["rect", "circle", "ellipse", "line", "polygon"]
+    kind: Literal["rect", "circle", "ellipse", "line", "polygon", "image"]
     x: float = 0
     y: float = 0
     width: Annotated[float, Field(ge=0)] = 0
@@ -27,6 +27,7 @@ class EnvironmentShape(BaseModel):
     radius_x: Annotated[float, Field(ge=0)] = 0
     radius_y: Annotated[float, Field(ge=0)] = 0
     points: list[Vec2] = Field(default_factory=list)
+    asset_id: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]+$")
     fill: str = "none"
     stroke: str = "none"
     stroke_width: Annotated[float, Field(ge=0, le=100)] = 0
@@ -46,6 +47,13 @@ class EnvironmentShape(BaseModel):
 
     @model_validator(mode="after")
     def validate_geometry(self) -> EnvironmentShape:
+        if self.kind == "image":
+            if self.asset_id is None:
+                raise ValueError("Image shape requires an asset_id")
+            if self.width <= 0 or self.height <= 0:
+                raise ValueError("Image shape width and height must be greater than zero")
+        elif self.asset_id is not None:
+            raise ValueError("asset_id is only valid for image shapes")
         if self.kind == "circle" and self.radius <= 0:
             raise ValueError("Circle radius must be greater than zero")
         if self.kind == "ellipse" and (self.radius_x <= 0 or self.radius_y <= 0):
@@ -64,6 +72,7 @@ class EnvironmentLayer(BaseModel):
     z_index: int = 0
     parallax_factor: Annotated[float, Field(ge=0, le=2)] = 1
     opacity: Annotated[float, Field(ge=0, le=1)] = 1
+    asset_id: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]+$")
     shapes: list[EnvironmentShape] = Field(min_length=1)
 
 
@@ -186,6 +195,13 @@ def _render_environment_shape(shape: EnvironmentShape) -> str:
         f'stroke="{escape(shape.stroke, quote=True)}" '
         f'stroke-width="{shape.stroke_width:.3f}"'
     )
+    if shape.kind == "image":
+        return (
+            f'<image x="{shape.x:.3f}" y="{shape.y:.3f}" '
+            f'width="{shape.width:.3f}" height="{shape.height:.3f}" '
+            f'href="/api/v1/assets/{escape(shape.asset_id or "", quote=True)}/file" '
+            'preserveAspectRatio="xMidYMid meet"/>'
+        )
     if shape.kind == "rect":
         return (
             f'<rect x="{shape.x:.3f}" y="{shape.y:.3f}" '

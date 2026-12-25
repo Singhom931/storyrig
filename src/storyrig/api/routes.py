@@ -55,8 +55,37 @@ def sample_animation_timeline(request: TimelineSampleRequest) -> dict[str, objec
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+
+
+def _validate_scene_assets(scene: ScenePreviewRequest) -> None:
+    """Reject scene references to assets absent from the configured registry."""
+    referenced: set[str] = set()
+    for layer in scene.environment_layers:
+        for shape in layer.shapes:
+            if shape.asset_id:
+                referenced.add(shape.asset_id)
+    for character in scene.characters:
+        if character.definition.asset_id:
+            referenced.add(character.definition.asset_id)
+        if character.outfit and character.outfit.asset_id:
+            referenced.add(character.outfit.asset_id)
+        for material in character.materials.values():
+            if material.asset_id:
+                referenced.add(material.asset_id)
+        for prop in character.prop_definitions.values():
+            if prop.asset_id:
+                referenced.add(prop.asset_id)
+    missing = sorted(
+        asset_id for asset_id in referenced
+        if get_image_asset(_asset_root(), asset_id) is None
+    )
+    if missing:
+        raise HTTPException(status_code=422, detail={"unknown_asset_ids": missing})
+
+
 @router.post("/scenes/preview", tags=["scenes"])
 def preview_scene(request: ScenePreviewRequest) -> dict[str, object]:
+    _validate_scene_assets(request)
     try:
         svg = render_scene_svg(request)
     except ValueError as exc:
@@ -66,6 +95,7 @@ def preview_scene(request: ScenePreviewRequest) -> dict[str, object]:
 
 @router.post("/scenes/frame", tags=["scenes", "animation"])
 def render_animation_frame(request: SceneFrameRequest) -> dict[str, object]:
+    _validate_scene_assets(request.scene)
     try:
         return render_scene_frame(request)
     except ValueError as exc:
@@ -74,6 +104,7 @@ def render_animation_frame(request: SceneFrameRequest) -> dict[str, object]:
 
 @router.post("/scenes/render", tags=["scenes", "animation"])
 def render_animation_sequence(request: SceneRenderRequest) -> dict[str, object]:
+    _validate_scene_assets(request.scene)
     try:
         return render_scene_sequence(request)
     except ValueError as exc:

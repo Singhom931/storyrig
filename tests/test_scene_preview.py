@@ -222,3 +222,98 @@ def test_timeline_camera_channel_moves_camera_and_parallax():
     layer = root.find(f".//{SVG}g[@data-environment-layer='distant']")
     assert layer.attrib["transform"] == "translate(-20.000 0)"
     assert root.find(f".//{SVG}svg[@data-character-id='hero']").attrib["x"] == "100.000"
+
+
+
+def test_scene_asset_references_are_checked_against_registry(tmp_path, monkeypatch):
+    from PIL import Image
+
+    from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_asset
+    from storyrig.core.outfits import MaterialDefinition, OutfitDefinition
+    from storyrig.core.props import PropDefinition
+
+    asset_root = tmp_path / "assets"
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(asset_root))
+    source = tmp_path / "scene.png"
+    Image.new("RGB", (64, 64), "blue").save(source)
+    import_image_asset(
+        source,
+        asset_root,
+        asset_id="scene_asset",
+        name="Scene asset",
+        provenance=AssetProvenance(source_kind="user_upload"),
+        license=AssetLicense(license_name="CC0-1.0"),
+    )
+    character = make_character("hero").model_copy(
+        update={
+            "definition": CharacterDefinition(
+                id="hero", name="Hero", asset_id="scene_asset"
+            ),
+            "outfit": OutfitDefinition(
+                id="traveler", name="Traveler", asset_id="scene_asset"
+            ),
+            "materials": {
+                "fabric": MaterialDefinition(
+                    id="fabric", color="#445566", asset_id="scene_asset"
+                )
+            },
+            "prop_definitions": {
+                "lantern": PropDefinition(
+                    id="lantern", name="Lantern", asset_id="scene_asset"
+                )
+            },
+        }
+    )
+    scene = ScenePreviewRequest(
+        id="asset_scene",
+        title="Asset scene",
+        environment_layers=[
+            EnvironmentLayer(
+                id="background",
+                shapes=[
+                    EnvironmentShape(
+                        kind="image",
+                        asset_id="scene_asset",
+                        width=640,
+                        height=360,
+                    )
+                ],
+            )
+        ],
+        characters=[character],
+    )
+    response = client.post("/api/v1/scenes/preview", json=scene.model_dump(mode="json"))
+    assert response.status_code == 200
+    root = ET.fromstring(response.json()["svg"])
+    image = root.find(f".//{SVG}image")
+    assert image is not None
+    assert image.attrib["href"] == "/api/v1/assets/scene_asset/file"
+    character_svg = root.find(f".//{SVG}svg[@data-character-id='hero']")
+    assert character_svg.attrib["data-asset-id"] == "scene_asset"
+
+
+def test_scene_preview_rejects_unknown_asset_references(tmp_path, monkeypatch):
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
+    scene = ScenePreviewRequest(
+        id="missing_asset_scene",
+        title="Missing asset",
+        characters=[
+            make_character("hero").model_copy(
+                update={
+                    "definition": CharacterDefinition(
+                        id="hero", name="Hero", asset_id="not_registered"
+                    )
+                }
+            )
+        ],
+    )
+    response = client.post("/api/v1/scenes/preview", json=scene.model_dump(mode="json"))
+    assert response.status_code == 422
+    assert response.json()["detail"]["unknown_asset_ids"] == ["not_registered"]
+
+
+def test_image_environment_shape_requires_asset_and_dimensions():
+    with pytest.raises(ValidationError, match="asset_id"):
+        EnvironmentShape(kind="image", width=10, height=10)
+    with pytest.raises(ValidationError, match="width and height"):
+        EnvironmentShape(kind="image", asset_id="scene_bg", width=0, height=10)
