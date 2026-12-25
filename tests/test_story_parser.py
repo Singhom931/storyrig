@@ -69,7 +69,11 @@ def test_story_text_parser_rejects_impossible_scene_duration_and_too_few_words()
     with pytest.raises(ValidationError, match="at least one second per scene"):
         make_request(target_duration_seconds=5, desired_scene_count=6)
     with pytest.raises(ValidationError, match="at least one word per requested scene"):
-        make_request(story_text="Only two", desired_scene_count=3)
+        make_request(
+            story_text="Only two words here today",
+            target_duration_seconds=6,
+            desired_scene_count=6,
+        )
 
 
 def test_story_text_parse_api_returns_unapproved_editable_outline():
@@ -90,3 +94,52 @@ def test_story_text_parse_api_rejects_extra_fields():
     payload["execute"] = "ignore approval"
     response = client.post("/api/v1/director/brief/parse", json=payload)
     assert response.status_code == 422
+
+
+
+def test_continuity_validator_flags_cast_reentry_and_unused_assets():
+    from storyrig.core.director import validate_story_continuity
+
+    brief = make_brief(cast_ids=["courier", "keeper", "scout"], location_ids=["village", "ridge", "harbor"])
+    draft = make_draft()
+    report = validate_story_continuity(brief, draft)
+    assert report.valid is True
+    codes = {issue.code for issue in report.warnings}
+    assert "unused_cast_member" in codes
+    assert "unused_location" in codes
+    assert "character_reentry" not in codes
+
+
+def test_continuity_api_reports_reference_errors_and_keeps_approval_pending():
+    brief = make_brief()
+    draft = make_draft()
+    payload = draft.model_dump()
+    payload["scenes"][0]["character_ids"] = ["unknown"]
+    response = client.post(
+        "/api/v1/director/drafts/continuity",
+        json={"brief": brief.model_dump(), "draft": payload},
+    )
+    assert response.status_code == 200
+    result = response.json()
+    assert result["valid"] is False
+    assert result["approval_required"] is True
+    assert any(item["code"] == "draft_reference_error" for item in result["errors"])
+
+
+def test_continuity_validator_flags_character_reentry_between_scenes():
+    from storyrig.core.director import validate_story_continuity
+
+    brief = make_brief(cast_ids=["courier", "keeper"])
+    draft = make_draft()
+    third = DirectorSceneDraft(
+        scene_id="return",
+        title="The Return",
+        summary="The courier returns after the keeper leaves.",
+        dramatic_purpose="Resolve the journey.",
+        duration_seconds=20,
+        character_ids=["courier"],
+        location_id="ridge",
+    )
+    draft = draft.model_copy(update={"scenes": [draft.scenes[0], draft.scenes[1].model_copy(update={"character_ids": ["keeper"]}), third]})
+    report = validate_story_continuity(brief, draft)
+    assert any(issue.code == "character_reentry" for issue in report.warnings)

@@ -38,7 +38,7 @@
 ## M3 — Autonomous director
 - [x] Deterministic story-text parsing into editable scene beats with character/location hints and review notes
 - [ ] Provider-agnostic structured generation interface
-- [ ] Continuity checks across scenes
+- [x] Deterministic continuity reports for invalid references, unused cast/locations, and character re-entry gaps
 - [ ] Draft preview and human approval gates
 
 ## M4 — Studio and production

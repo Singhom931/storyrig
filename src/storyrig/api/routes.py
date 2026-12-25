@@ -26,6 +26,7 @@ from storyrig.core.director import (
     DirectorDraftRestoreRequest,
     DirectorDraftUpdateRequest,
     DirectorDraftValidationRequest,
+    validate_story_continuity,
     DirectorProjectImportRequest,
     DirectorStoredApprovalRequest,
     DraftApprovalStatus,
@@ -772,6 +773,23 @@ def validate_director_draft(request: DirectorDraftValidationRequest) -> dict[str
         "valid": True,
         "approval_required": True,
         "draft": pending.model_dump(mode="json"),
+    }
+
+
+@router.post("/director/drafts/continuity", tags=["director"])
+def check_director_draft_continuity(
+    request: DirectorDraftValidationRequest,
+) -> dict[str, object]:
+    """Return deterministic cross-scene continuity errors and review warnings."""
+    pending = request.draft.model_copy(
+        update={"approval_status": DraftApprovalStatus.PENDING_APPROVAL}
+    )
+    report = validate_story_continuity(request.brief, pending)
+    return {
+        "valid": report.valid,
+        "approval_required": True,
+        "errors": [issue.model_dump(mode="json") for issue in report.errors],
+        "warnings": [issue.model_dump(mode="json") for issue in report.warnings],
     }
 
 

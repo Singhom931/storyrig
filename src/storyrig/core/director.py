@@ -70,6 +70,113 @@ class StoryDraft(BaseModel):
         return self
 
 
+class ContinuityIssue(BaseModel):
+    """A review finding tied to one or more proposed scenes."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    code: str
+    severity: str
+    message: str
+    scene_ids: list[str] = Field(default_factory=list)
+
+
+class ContinuityReport(BaseModel):
+    """Deterministic cross-scene checks; warnings require editorial judgement."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    valid: bool
+    issues: list[ContinuityIssue] = Field(default_factory=list)
+
+    @property
+    def errors(self) -> list[ContinuityIssue]:
+        return [issue for issue in self.issues if issue.severity == "error"]
+
+    @property
+    def warnings(self) -> list[ContinuityIssue]:
+        return [issue for issue in self.issues if issue.severity == "warning"]
+
+
+def validate_story_continuity(
+    brief: StoryBrief, draft: StoryDraft
+) -> ContinuityReport:
+    """Check references and flag cast/location gaps across the ordered scene list."""
+    issues = [
+        ContinuityIssue(
+            code="draft_reference_error",
+            severity="error",
+            message=message,
+        )
+        for message in validate_story_draft(brief, draft)
+    ]
+    cast_scene_indexes: dict[str, list[int]] = {
+        character_id: [
+            index
+            for index, scene in enumerate(draft.scenes)
+            if character_id in scene.character_ids
+        ]
+        for character_id in brief.cast_ids
+    }
+    for character_id, indexes in cast_scene_indexes.items():
+        if not indexes:
+            issues.append(
+                ContinuityIssue(
+                    code="unused_cast_member",
+                    severity="warning",
+                    message=(
+                        f"Cast member '{character_id}' is not assigned to any scene."
+                    ),
+                )
+            )
+        elif len(indexes) > 1 and any(
+            right - left > 1 for left, right in zip(indexes, indexes[1:])
+        ):
+            issues.append(
+                ContinuityIssue(
+                    code="character_reentry",
+                    severity="warning",
+                    message=(
+                        f"Cast member '{character_id}' leaves and later re-enters "
+                        "the scene sequence; review their off-screen continuity."
+                    ),
+                    scene_ids=[
+                        draft.scenes[index].scene_id for index in indexes
+                    ],
+                )
+            )
+    used_locations = {
+        scene.location_id for scene in draft.scenes if scene.location_id is not None
+    }
+    for location_id in brief.location_ids:
+        if location_id not in used_locations:
+            issues.append(
+                ContinuityIssue(
+                    code="unused_location",
+                    severity="warning",
+                    message=(
+                        f"Location '{location_id}' is supplied in the brief but "
+                        "is not used by any scene."
+                    ),
+                )
+            )
+    if brief.location_ids:
+        for scene in draft.scenes:
+            if scene.location_id is None:
+                issues.append(
+                    ContinuityIssue(
+                        code="missing_scene_location",
+                        severity="warning",
+                        message=f"Scene '{scene.scene_id}' has no location assignment.",
+                        scene_ids=[scene.scene_id],
+                    )
+                )
+    return ContinuityReport(
+        valid=not any(issue.severity == "error" for issue in issues),
+        issues=issues,
+    )
+
+
 class DirectorProvider(Protocol):
     """Adapter contract implemented by hosted or local model providers."""
 
