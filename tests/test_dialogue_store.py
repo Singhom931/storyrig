@@ -1,6 +1,7 @@
 import pytest
 
 from storyrig.core.dialogue import DialogueCue, DialogueTrack
+from storyrig.core.dialogue_store import DialogueTrackStore
 from storyrig.core.director import DirectorSceneDraft, StoryBrief, StoryDraft
 from storyrig.core.director_store import (
     DirectorDraftConflict,
@@ -8,7 +9,6 @@ from storyrig.core.director_store import (
     DirectorDraftStore,
     DirectorStoreError,
 )
-from storyrig.core.dialogue_store import DialogueTrackStore
 
 
 def make_track(line="The lantern is fading."):
