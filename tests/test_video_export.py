@@ -1,4 +1,5 @@
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -27,8 +28,6 @@ def test_video_export_encodes_png_sequence_with_bounded_h264_settings(
         captured["kwargs"] = kwargs
         Path(command[-1]).write_bytes(b"fake-mp4")
         return subprocess.CompletedProcess(command, 0, "", "")
-
-    from pathlib import Path
 
     monkeypatch.setattr("storyrig.render.video.subprocess.run", fake_run)
     output = tmp_path / "scene.mp4"
@@ -66,8 +65,6 @@ def test_video_export_reports_missing_ffmpeg(tmp_path, monkeypatch):
 
 def test_video_export_enforces_output_byte_budget(tmp_path, monkeypatch):
     def fake_run(command, **kwargs):
-        from pathlib import Path
-
         Path(command[-1]).write_bytes(b"larger-than-budget")
         return subprocess.CompletedProcess(command, 0, "", "")
 
@@ -99,3 +96,33 @@ def test_video_export_translates_ffmpeg_timeout(tmp_path, monkeypatch):
             ffmpeg_path="ffmpeg-test",
             timeout_seconds=5,
         )
+
+
+
+def test_video_export_api_returns_mp4_download(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from storyrig.api.app import app
+
+    def fake_export(request, output_path, **kwargs):
+        path = Path(output_path)
+        path.write_bytes(b"fake-mp4")
+        return {
+            "path": path,
+            "sha256": "abc123",
+            "size_bytes": path.stat().st_size,
+            "frame_count": 3,
+        }
+
+    monkeypatch.setenv("STORYRIG_RENDER_CACHE_ROOT", str(tmp_path / "cache"))
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
+    monkeypatch.setattr("storyrig.api.routes.export_scene_video", fake_export)
+    response = TestClient(app).post(
+        "/api/v1/scenes/render.mp4", json=make_request().model_dump(mode="json")
+    )
+
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "video/mp4"
+    assert response.headers["etag"] == '"abc123"'
+    assert response.headers["x-storyrig-frame-count"] == "3"
+    assert response.content == b"fake-mp4"
