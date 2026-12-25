@@ -375,3 +375,16 @@ def test_studio_exposes_batch_dialogue_synthesis_for_missing_cues():
     assert "Synthesizing up to 25 missing dialogue cues" in html
     assert "data.synthesized_count" in html
     assert "data.failed_count" in html
+
+
+def test_studio_dialogue_supports_persistent_speaker_voice_presets():
+    html = studio_page().body.decode()
+    assert 'id="dialoguePresetVoiceId"' in html
+    assert 'id="dialoguePresetRate"' in html
+    assert 'id="dialoguePresetSave"' in html
+    assert 'id="dialogueSpeakerPresets"' in html
+    assert "function renderDialogueSpeakerPresets()" in html
+    assert "async function saveDialogueSpeakerPreset()" in html
+    assert "applySpeakerPresetToEditor()" in html
+    assert "cue.speaking_rate" in html
+    assert "preset?.voice_id" in html
