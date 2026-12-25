@@ -71,7 +71,10 @@ def route_directory() -> HTMLResponse:
         methods = getattr(route, "methods", None)
         if not path or not methods or path == "/":
             continue
-        endpoint_methods = ", ".join(sorted(method for method in methods if method not in {"HEAD", "OPTIONS"}))
+        visible_methods = sorted(
+            method for method in methods if method not in {"HEAD", "OPTIONS"}
+        )
+        endpoint_methods = ", ".join(visible_methods)
         if not endpoint_methods:
             continue
         route_rows.append(
@@ -91,15 +94,35 @@ def route_directory() -> HTMLResponse:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>StoryRig · Route directory</title>
 <style>
-:root {{ color-scheme: dark; font-family: Inter, ui-sans-serif, system-ui, sans-serif; background:#10131b; color:#edf0f7; }}
+:root {{
+  color-scheme: dark;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  background:#10131b;
+  color:#edf0f7;
+}}
 * {{ box-sizing:border-box; }}
 body {{ margin:0; padding:40px 22px 72px; }}
 main {{ max-width:1100px; margin:0 auto; }}
 h1 {{ margin:0 0 8px; font-size:clamp(2rem,5vw,3.5rem); letter-spacing:-.05em; }}
 p {{ color:#aab3c5; line-height:1.6; }}
 header {{ margin-bottom:32px; }}
-.grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; margin:22px 0 42px; }}
-.workspace {{ display:flex; flex-direction:column; gap:10px; padding:18px; border:1px solid #30394b; border-radius:14px; background:#191f2b; color:inherit; text-decoration:none; }}
+.grid {{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(210px,1fr));
+  gap:12px;
+  margin:22px 0 42px;
+}}
+.workspace {{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  padding:18px;
+  border:1px solid #30394b;
+  border-radius:14px;
+  background:#191f2b;
+  color:inherit;
+  text-decoration:none;
+}}
 .workspace:hover {{ border-color:#8da8ff; transform:translateY(-1px); }}
 .workspace span {{ color:#aab3c5; font-size:.92rem; line-height:1.5; }}
 .workspace code {{ color:#9db4ff; }}
@@ -116,12 +139,15 @@ small {{ color:#8994aa; }}
 <body><main>
 <header><h1>StoryRig</h1>
 <p>Local storytelling, scene composition, animation, assets, dialogue, and video production.</p>
-<p><small>Version {escape(__version__)} · This page lists the browser workspaces and routes currently registered by the running server.</small></p>
+<p><small>Version {escape(__version__)} · This page lists the browser workspaces
+and routes currently registered by the running server.</small></p>
 </header>
 <h2>Open a workspace</h2>
 <section class="grid">{workspace_cards}</section>
 <h2>All registered routes</h2>
-<p>API routes are listed with their HTTP methods. Paths containing parameters such as <code>{{story_id}}</code> need a real ID; use the interactive API docs to supply one.</p>
+<p>API routes are listed with their HTTP methods. Paths containing parameters
+such as <code>{{story_id}}</code> need a real ID; use the interactive API docs
+ to supply one.</p>
 <div class="table-wrap"><table><thead><tr><th>Method</th><th>Path</th><th>Endpoint</th></tr></thead>
 <tbody>{directory_table}</tbody></table></div>
 </main></body></html>"""
