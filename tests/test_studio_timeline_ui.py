@@ -516,6 +516,17 @@ def test_studio_syncs_saved_audio_waveform_playhead_with_player_time():
     assert "line.setAttribute('visibility'" in html
 
 
+def test_studio_volume_automation_drag_updates_accessible_values_and_keeps_focus():
+    html = studio_page().body.decode()
+    assert "points[position]?.setAttribute('aria-valuenow',String(current.value))" in html
+    assert (
+        "points[position]?.setAttribute('aria-valuetext',current.value.toFixed(2)+'× at '+"
+        "current.time_seconds.toFixed(2)+' seconds')"
+    ) in html
+    assert "const editedIndex=dragging;dragging=null;renderProductionAudioKeyframes()" in html
+    assert "group.querySelectorAll('circle')[visible.findIndex(item=>item.index===editedIndex)]?.focus()" in html
+
+
 def test_studio_volume_automation_points_support_keyboard_editing():
     html = studio_page().body.decode()
     assert "point.setAttribute('role','slider')" in html
