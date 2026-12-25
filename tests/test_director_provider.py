@@ -303,3 +303,23 @@ def test_provider_factory_reads_guided_local_chatgpt_config(tmp_path, monkeypatc
     assert provider.model == "gpt-6"
     assert provider.reasoning_effort == "medium"
     assert captured["auth_file"] == ".storyrig/chatgpt_auth.json"
+
+
+
+def test_chatgpt_web_provider_accepts_fenced_json_with_preamble(monkeypatch):
+    class FakeClient:
+        def __init__(self, auth_file):
+            pass
+
+        def send(self, *_args, **_kwargs):
+            return SimpleNamespace(
+                text='Here is the JSON:\\n```json\\n{"story_id":"demo","scenes":[]}\\n```'
+            )
+
+    install_fake_chatgpt_adapter(monkeypatch, FakeClient)
+    provider = ChatGPTWebDirectorProvider(auth_file="auth.json")
+
+    assert provider.generate(make_brief(), output_schema={}) == {
+        "story_id": "demo",
+        "scenes": [],
+    }
