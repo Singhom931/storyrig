@@ -1248,6 +1248,14 @@ def test_director_pickup_reaches_target_before_contact_and_attachment():
         id="reach_scene",
         title="Reach before pickup",
         characters=[character],
+        loose_props=[
+            ScenePreviewProp(
+                definition=PropDefinition(
+                    id="lantern", name="Lantern", width=18, height=28
+                ),
+                position=Vec2(x=10, y=20),
+            )
+        ],
     )
     halfway = render_scene_frame(
         SceneFrameRequest(scene=scene, timeline=timeline, time_seconds=1)

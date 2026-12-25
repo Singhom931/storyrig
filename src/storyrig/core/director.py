@@ -473,7 +473,7 @@ def compile_approved_timeline(draft: StoryDraft) -> AnimationTimeline:
                                 action_start
                                 if action.prop_action == "pickup"
                                 and action.reach_target is not None
-                                else None
+                                else 0.0
                             ),
                             "pickup_duration": (
                                 action.duration_seconds
