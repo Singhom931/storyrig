@@ -362,7 +362,10 @@ def compile_approved_timeline(draft: StoryDraft) -> AnimationTimeline:
             )
         )
         actor_offsets: dict[str, float] = {}
-        position_keys: dict[str, dict[float, Vec2]] = {}
+        position_keys: dict[str, dict[float, Vec2]] = {
+            actor_id: {0.0: position}
+            for actor_id, position in actor_positions.items()
+        }
         for index, action in enumerate(scene.actions, start=1):
             actor_offset = actor_offsets.get(action.actor_id, 0.0)
             if actor_offset + action.duration_seconds > scene.duration_seconds:

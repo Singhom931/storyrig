@@ -922,3 +922,28 @@ def test_scene_renderer_applies_actor_position_tracks_without_moving_other_chara
     )
     assert frame["character_positions"]["courier"] == {"x": 250, "y": 215}
     assert frame["character_positions"]["keeper"] == {"x": 0, "y": 0}
+
+
+def test_action_target_position_carries_forward_into_later_scenes():
+    source = make_draft()
+    first_scene = source.scenes[0].model_copy(
+        update={
+            "actions": [
+                SceneAction(
+                    actor_id="courier",
+                    motion="walk",
+                    duration_seconds=3,
+                    target=Vec2(x=600, y=480),
+                )
+            ]
+        }
+    )
+    approved = approve_story_draft(
+        make_draft(scenes=[first_scene, source.scenes[1]]),
+        approved_by="story-editor",
+        confirmation=True,
+    )
+    timeline = compile_approved_timeline(approved)
+    later_position = sample_timeline(timeline, 71)["channels"]
+    assert later_position["actor.courier.position.x"] == pytest.approx(600)
+    assert later_position["actor.courier.position.y"] == pytest.approx(480)
