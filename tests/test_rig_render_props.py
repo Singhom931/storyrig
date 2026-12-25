@@ -233,6 +233,7 @@ def test_rig_sprite_uses_atlas_crop_and_normalized_pivot():
 
 def test_sprite_region_rejects_crop_outside_source_image():
     from pydantic import ValidationError
+
     from storyrig.core.sprites import SpriteRegion
 
     with pytest.raises(ValidationError, match="exceeds source image width"):
