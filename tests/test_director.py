@@ -477,3 +477,75 @@ def test_director_branch_api_creates_independent_pending_project(tmp_path, monke
     assert client.get("/api/v1/director/projects/lantern-quest").json()["project"][
         "draft"
     ]["title"] == "Source revised"
+
+
+def test_director_project_export_import_api_preserves_revisions_and_resets_approval(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "source.sqlite3"))
+    payload = {"brief": make_brief().model_dump(), "draft": make_draft().model_dump()}
+    assert client.post("/api/v1/director/projects", json=payload).status_code == 201
+    revised = make_draft().model_dump()
+    revised["title"] = "Imported story revision"
+    assert client.put(
+        "/api/v1/director/projects/lantern-quest",
+        json={
+            "brief": make_brief().model_dump(),
+            "draft": revised,
+            "expected_version": 1,
+            "updated_by": "editor",
+        },
+    ).status_code == 200
+    monkeypatch.setenv("STORYRIG_DIRECTOR_APPROVAL_API_KEY", "test-approval-secret")
+    approved = client.post(
+        "/api/v1/director/projects/lantern-quest/approve",
+        headers={"X-StoryRig-Approval-Key": "test-approval-secret"},
+        json={
+            "expected_version": 2,
+            "approved_by": "approver",
+            "confirmation": True,
+        },
+    )
+    assert approved.status_code == 200
+
+    exported = client.get("/api/v1/director/projects/lantern-quest/export")
+    assert exported.status_code == 200
+    assert exported.json()["schema_version"] == 1
+    assert [item["version"] for item in exported.json()["revisions"]] == [1, 2, 3]
+
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "destination.sqlite3"))
+    imported = client.post(
+        "/api/v1/director/projects/import",
+        json={
+            "package": exported.json(),
+            "imported_by": "importer",
+            "new_story_id": "lantern-imported",
+        },
+    )
+    assert imported.status_code == 201
+    project = imported.json()["project"]
+    assert project["story_id"] == "lantern-imported"
+    assert project["status"] == "pending_approval"
+    assert project["draft"]["approval_status"] == "pending_approval"
+    assert project["approved_by"] is None
+    history = client.get("/api/v1/director/projects/lantern-imported/revisions")
+    assert history.status_code == 200
+    assert [item["version"] for item in history.json()["revisions"]] == [3, 2, 1]
+
+
+def test_director_project_import_api_rejects_invalid_semantic_revision(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "source.sqlite3"))
+    payload = {"brief": make_brief().model_dump(), "draft": make_draft().model_dump()}
+    assert client.post("/api/v1/director/projects", json=payload).status_code == 201
+    exported = client.get("/api/v1/director/projects/lantern-quest/export").json()
+    exported["revisions"][0]["draft"]["scenes"][0]["character_ids"] = ["not-in-cast"]
+
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "destination.sqlite3"))
+    imported = client.post(
+        "/api/v1/director/projects/import",
+        json={"package": exported, "imported_by": "importer"},
+    )
+    assert imported.status_code == 422
+    assert client.get("/api/v1/director/projects/lantern-quest").status_code == 404
