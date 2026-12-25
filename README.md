@@ -132,3 +132,8 @@ The director uses a provider-independent adapter contract and strict Pydantic sc
 CI runs on `main` and active feature-branch pushes, pull requests targeting `main`, and manual `workflow_dispatch` requests.
 
 The provider adapter uses a strict JSON-schema request, a bounded HTTP timeout, output-token and response-byte limits, and rejects truncation or malformed output. Persisted projects record created, updated, and approved events with actor labels and revision numbers. Approval is protected by a dedicated API key checked with a constant-time comparison; the `approved_by` label remains audit metadata and is not an identity claim. This is a single shared-secret gate, not per-user identity or role-based access control.
+
+ 
+### Versioned dialogue tracks
+
+Each director project now exposes a versioned dialogue track at `/api/v1/director/projects/{story_id}/dialogue`. Read with GET and save with PUT using `track`, `expected_version`, and `updated_by`. Revision metadata is available at `/dialogue/revisions`, and a prior snapshot can be restored as a new version through `/dialogue/restore`. Dialogue edits use the same `STORYRIG_DIRECTOR_DB` SQLite database as story projects, enforce optimistic concurrency, and are locked after project approval. This persists authored dialogue only; TTS generation and final-render mixing of dialogue are not yet implemented.
