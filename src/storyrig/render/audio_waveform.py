@@ -43,17 +43,11 @@ def generate_audio_waveform(
     sample_total = len(pcm) // 2
     if sample_total == 0:
         raise ValueError("The audio file contains no decodable samples.")
-    peaks: list[float] = []
-    for bucket in range(sample_count):
-        start = bucket * sample_total // sample_count
-        end = (bucket + 1) * sample_total // sample_count
-        if start == end:
-            peaks.append(0.0)
-            continue
-        peak = max(
-            abs(value[0]) for value in struct.iter_unpack("<h", pcm[start * 2:end * 2])
-        )
-        peaks.append(round(peak / 32768, 4))
+    peaks = [0.0] * sample_count
+    for index, (value,) in enumerate(struct.iter_unpack("<h", pcm[: sample_total * 2])):
+        bucket = min(sample_count - 1, index * sample_count // sample_total)
+        peaks[bucket] = max(peaks[bucket], abs(value) / 32768)
+    peaks = [round(peak, 4) for peak in peaks]
     return {
         "sample_rate": 4000,
         "duration_seconds": round(sample_total / 4000, 3),

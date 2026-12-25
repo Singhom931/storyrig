@@ -197,4 +197,5 @@ def test_production_audio_waveform_decoder_returns_normalized_peak_buckets(
     assert result["peaks"][0] == 0.0
     assert result["peaks"][4] == 0.5
     assert result["peaks"][8] == 1.0
+    assert result["peaks"][12] == 0.25
     assert len(result["peaks"]) == 16
