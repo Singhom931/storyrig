@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 from fastapi.responses import HTMLResponse
 
 HTML = """<!doctype html>
