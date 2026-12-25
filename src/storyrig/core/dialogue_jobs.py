@@ -10,11 +10,15 @@ from pathlib import Path
 from typing import Any, Literal
 from uuid import uuid4
 
-DialogueJobStatus = Literal["queued", "running", "completed", "failed"]
+DialogueJobStatus = Literal["queued", "running", "completed", "failed", "cancelled"]
 
 
 class DialogueJobError(ValueError):
     """Base error for dialogue synthesis job operations."""
+
+
+class DialogueJobCancelled(DialogueJobError):
+    """Raised when a worker observes a cancellation request."""
 
 
 class DialogueJobNotFound(DialogueJobError):
@@ -37,6 +41,7 @@ class DialogueSynthesisJob:
     total_units: int | None
     result: dict[str, Any] | None
     error: str | None
+    cancel_requested: bool
 
     @property
     def progress(self) -> float | None:
@@ -72,6 +77,18 @@ class DialogueSynthesisJobStore:
                 )
                 """
             )
+            columns = {row["name"] for row in connection.execute(
+                "PRAGMA table_info(dialogue_synthesis_jobs)"
+            )}
+            if "cancel_requested" not in columns:
+                connection.execute(
+                    "ALTER TABLE dialogue_synthesis_jobs ADD COLUMN cancel_requested "
+                    "INTEGER NOT NULL DEFAULT 0 CHECK (cancel_requested IN (0, 1))"
+                )
+            if "cancelled_at" not in columns:
+                connection.execute(
+                    "ALTER TABLE dialogue_synthesis_jobs ADD COLUMN cancelled_at TEXT"
+                )
             connection.execute(
                 "CREATE INDEX IF NOT EXISTS idx_dialogue_synthesis_jobs_created "
                 "ON dialogue_synthesis_jobs(created_at DESC)"
@@ -100,7 +117,7 @@ class DialogueSynthesisJobStore:
         return DialogueSynthesisJob(
             id=row["id"],
             story_id=row["story_id"],
-            status=row["status"],
+            status="cancelled" if row["cancelled_at"] else row["status"],
             request=json.loads(row["request_json"]),
             created_at=row["created_at"],
             updated_at=row["updated_at"],
@@ -108,6 +125,7 @@ class DialogueSynthesisJobStore:
             total_units=row["total_units"],
             result=json.loads(row["result_json"]) if row["result_json"] else None,
             error=row["error"],
+            cancel_requested=bool(row["cancel_requested"]),
         )
 
     def create(
@@ -176,6 +194,75 @@ class DialogueSynthesisJobStore:
             ).fetchall()
         return [self._from_row(row) for row in rows]
 
+    def is_cancel_requested(self, job_id: str) -> bool:
+        with self._connection() as connection:
+            row = connection.execute(
+                "SELECT cancel_requested, cancelled_at FROM dialogue_synthesis_jobs "
+                "WHERE id = ?", (job_id,)
+            ).fetchone()
+        if row is None:
+            raise DialogueJobNotFound(f"Dialogue synthesis job '{job_id}' was not found.")
+        return bool(row["cancel_requested"] or row["cancelled_at"])
+
+    def cancel(self, job_id: str) -> DialogueSynthesisJob:
+        now = self._now()
+        with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                "SELECT status, cancelled_at FROM dialogue_synthesis_jobs WHERE id = ?",
+                (job_id,),
+            ).fetchone()
+            if row is None:
+                raise DialogueJobNotFound(
+                    f"Dialogue synthesis job '{job_id}' was not found."
+                )
+            if row["cancelled_at"]:
+                updated = True
+            elif row["status"] == "queued":
+                connection.execute(
+                    "UPDATE dialogue_synthesis_jobs SET status = 'failed', "
+                    "cancel_requested = 1, cancelled_at = ?, error = "
+                    "'Cancelled before synthesis started.', updated_at = ? "
+                    "WHERE id = ? AND status = 'queued' AND cancel_requested = 0",
+                    (now, now, job_id),
+                )
+                updated = True
+            elif row["status"] == "running":
+                connection.execute(
+                    "UPDATE dialogue_synthesis_jobs SET cancel_requested = 1, "
+                    "updated_at = ? WHERE id = ? AND status = 'running'",
+                    (now, job_id),
+                )
+                updated = True
+            else:
+                raise DialogueJobConflict(
+                    f"Cannot cancel dialogue synthesis job from status '{row['status']}'."
+                )
+        return self.get(job_id)
+
+    def mark_cancelled(self, job_id: str) -> DialogueSynthesisJob:
+        now = self._now()
+        with self._connection() as connection:
+            cursor = connection.execute(
+                "UPDATE dialogue_synthesis_jobs SET status = 'failed', "
+                "cancel_requested = 1, cancelled_at = ?, error = "
+                "'Cancelled by user.', updated_at = ? "
+                "WHERE id = ? AND status = 'running' AND cancel_requested = 1",
+                (now, now, job_id),
+            )
+            if cursor.rowcount != 1:
+                current = connection.execute(
+                    "SELECT cancelled_at FROM dialogue_synthesis_jobs WHERE id = ?",
+                    (job_id,),
+                ).fetchone()
+                if current is None:
+                    raise DialogueJobNotFound(
+                        f"Dialogue synthesis job '{job_id}' was not found."
+                    )
+                if not current["cancelled_at"]:
+                    raise DialogueJobConflict("No cancellation is pending for this job.")
+        return self.get(job_id)
+
     def claim(self, job_id: str) -> DialogueSynthesisJob:
         now = self._now()
         with self._connection() as connection:
@@ -242,10 +329,17 @@ class DialogueSynthesisJobStore:
         with self._connection() as connection:
             cursor = connection.execute(
                 "UPDATE dialogue_synthesis_jobs SET status = 'completed', "
-                "result_json = ?, updated_at = ? WHERE id = ? AND status = 'running'",
+                "result_json = ?, updated_at = ? WHERE id = ? AND status = 'running' "
+                "AND cancel_requested = 0",
                 (payload, now, job_id),
             )
             if cursor.rowcount != 1:
+                row = connection.execute(
+                    "SELECT cancel_requested FROM dialogue_synthesis_jobs WHERE id = ?",
+                    (job_id,),
+                ).fetchone()
+                if row is not None and row["cancel_requested"]:
+                    raise DialogueJobCancelled("Dialogue synthesis cancellation requested.")
                 raise DialogueJobConflict("Only a running dialogue job can complete.")
         return self.get(job_id)
 
@@ -275,9 +369,12 @@ class DialogueSynthesisJobStore:
         now = self._now()
         with self._connection() as connection:
             cursor = connection.execute(
-                "UPDATE dialogue_synthesis_jobs SET status = 'failed', "
-                "error = 'Worker stopped before completion; submit a new batch to resume.', "
+                "UPDATE dialogue_synthesis_jobs SET "
+                "status = CASE WHEN cancel_requested = 1 THEN 'failed' ELSE 'failed' END, "
+                "cancelled_at = CASE WHEN cancel_requested = 1 THEN ? ELSE cancelled_at END, "
+                "error = CASE WHEN cancel_requested = 1 THEN 'Cancelled during shutdown.' "
+                "ELSE 'Worker stopped before completion; submit a new batch to resume.' END, "
                 "updated_at = ? WHERE status = 'running'",
-                (now,),
+                (now, now),
             )
         return cursor.rowcount

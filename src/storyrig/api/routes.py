@@ -938,6 +938,7 @@ def _synthesize_director_dialogue_batch_impl(
     request: DialogueBatchSynthesisRequest,
     *,
     progress_callback: Callable[[int, int], None] | None = None,
+    cancellation_check: Callable[[], None] | None = None,
 ) -> dict[str, object]:
     """Synthesize up to 25 unsynthesized cues, saving each as its own revision."""
     store = _dialogue_store()
@@ -981,7 +982,9 @@ def _synthesize_director_dialogue_batch_impl(
             if progress_callback is not None:
                 progress_callback(completed_candidates, total_candidates)
         for cue in candidates:
-            speaker = next(
+            if cancellation_check is not None:
+                cancellation_check()
+            speaker = next((
                 (item for item in track.speakers if item.id == cue.speaker_id), None
             )
             voice_id = request.voice_id or cue.voice_id or (
@@ -1010,6 +1013,8 @@ def _synthesize_director_dialogue_batch_impl(
                         text=cue.text, voice_id=voice_id, speaking_rate=speaking_rate
                     )
                 )
+                if cancellation_check is not None:
+                    cancellation_check()
                 with wave.open(io.BytesIO(audio_bytes), "rb") as audio_file:
                     frames, sample_rate = audio_file.getnframes(), audio_file.getframerate()
                     if frames <= 0 or sample_rate <= 0:

@@ -7,6 +7,7 @@ from threading import BoundedSemaphore
 from fastapi import APIRouter, HTTPException
 
 from storyrig.core.dialogue_jobs import (
+    DialogueJobCancelled,
     DialogueJobNotFound,
     DialogueSynthesisJob,
     DialogueSynthesisJobStore,
@@ -40,6 +41,7 @@ def _serialize(job: DialogueSynthesisJob) -> dict[str, object]:
         "progress": job.progress,
         "result": job.result,
         "error": job.error,
+        "cancel_requested": job.cancel_requested,
     }
 
 
@@ -60,10 +62,20 @@ def _execute(job_id: str) -> None:
                 job_id, completed_units=completed, total_units=total
             )
 
+        def check_cancelled() -> None:
+            if store.is_cancel_requested(job_id):
+                raise DialogueJobCancelled("Dialogue synthesis cancellation requested.")
+
         result = _synthesize_director_dialogue_batch_impl(
-            job.story_id, request, progress_callback=report_progress
+            job.story_id, request, progress_callback=report_progress,
+            cancellation_check=check_cancelled,
         )
         store.complete(job_id, result)
+    except DialogueJobCancelled:
+        try:
+            store.mark_cancelled(job_id)
+        except Exception:
+            pass
     except Exception as exc:
         try:
             current = store.get(job_id)
@@ -169,6 +181,19 @@ def list_dialogue_synthesis_jobs(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return {"jobs": [_serialize(job) for job in jobs]}
+
+
+@router.post("/{job_id}/cancel")
+def cancel_dialogue_synthesis_job(story_id: str, job_id: str) -> dict[str, object]:
+    try:
+        job = _store().get(job_id)
+        if job.story_id != story_id:
+            raise DialogueJobNotFound(job_id)
+        return _serialize(_store().cancel(job_id))
+    except DialogueJobNotFound as exc:
+        raise HTTPException(status_code=404, detail="Dialogue synthesis job not found.") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @router.get("/{job_id}")

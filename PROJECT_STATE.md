@@ -184,6 +184,7 @@ Last updated: 2026-12-26
   - `GET /api/v1/director/projects/{story_id}/dialogue/synthesis-jobs/{job_id}` reports status, progress, result, and errors.
 - The worker reuses the existing version-safe batch synthesis path, so each generated cue remains its own immutable dialogue revision and partial failures do not discard successes.
 - Jobs run in a bounded two-worker executor. Queued work is resumed at application startup; jobs interrupted while running are marked failed with a recoverable message rather than silently replayed against a possibly changed dialogue version.
+- Added durable cancellation requests: queued jobs cancel immediately; running jobs stop between cues and immediately after an in-flight provider call returns. Already committed cue revisions remain intact, and cancelled jobs remain visible in job history. Restart recovery preserves cancellation as a cancelled terminal state.
 - Studio now submits background jobs, polls progress, displays recent jobs, and can resume monitoring a queued/running job after reloading the project.
 - The synchronous batch endpoint remains available for direct API clients. The durable job endpoint is the preferred path for long-running Studio batches.
-- Cancellation is not yet supported for dialogue synthesis jobs; a running provider call is allowed to finish. A future enhancement can add cooperative per-cue cancellation.
+- Cancellation is cooperative: an in-flight TTS provider call is not forcibly terminated, but its output is discarded if cancellation was requested before the cue is committed.
