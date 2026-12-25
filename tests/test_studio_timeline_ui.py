@@ -524,7 +524,10 @@ def test_studio_volume_automation_drag_updates_accessible_values_and_keeps_focus
         "current.time_seconds.toFixed(2)+' seconds')"
     ) in html
     assert "const editedIndex=dragging;dragging=null;renderProductionAudioKeyframes()" in html
-    assert "group.querySelectorAll('circle')[visible.findIndex(item=>item.index===editedIndex)]?.focus()" in html
+    assert (
+        "group.querySelectorAll('circle')[visible.findIndex(item=>item.index==="
+        "editedIndex)]?.focus()"
+    ) in html
 
 
 def test_studio_volume_automation_points_support_keyboard_editing():
