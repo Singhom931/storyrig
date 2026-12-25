@@ -10,8 +10,8 @@ from storyrig.api.app import app
 from storyrig.core.models import CharacterDefinition, Vec2
 from storyrig.core.rig import build_default_rig
 from storyrig.render.scene_svg import (
-    ScenePreviewCharacter,
     SceneFrameRequest,
+    ScenePreviewCharacter,
     ScenePreviewRequest,
     render_scene_frame,
     render_scene_svg,
