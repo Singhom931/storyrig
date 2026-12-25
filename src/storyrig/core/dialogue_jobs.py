@@ -217,7 +217,7 @@ class DialogueSynthesisJobStore:
                     f"Dialogue synthesis job '{job_id}' was not found."
                 )
             if row["cancelled_at"]:
-                updated = True
+                pass
             elif row["status"] == "queued":
                 connection.execute(
                     "UPDATE dialogue_synthesis_jobs SET status = 'failed', "
@@ -226,14 +226,12 @@ class DialogueSynthesisJobStore:
                     "WHERE id = ? AND status = 'queued' AND cancel_requested = 0",
                     (now, now, job_id),
                 )
-                updated = True
             elif row["status"] == "running":
                 connection.execute(
                     "UPDATE dialogue_synthesis_jobs SET cancel_requested = 1, "
                     "updated_at = ? WHERE id = ? AND status = 'running'",
                     (now, job_id),
                 )
-                updated = True
             else:
                 raise DialogueJobConflict(
                     f"Cannot cancel dialogue synthesis job from status '{row['status']}'."
