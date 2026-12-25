@@ -125,6 +125,35 @@ class DirectorDraftStore:
                 )
                 """
             )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS director_timeline_revisions (
+                    story_id TEXT NOT NULL REFERENCES director_drafts(story_id),
+                    version INTEGER NOT NULL CHECK (version >= 1),
+                    timeline_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    actor TEXT NOT NULL,
+                    PRIMARY KEY (story_id, version)
+                )
+                """
+            )
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS idx_director_timeline_revisions_story "
+                "ON director_timeline_revisions(story_id, version DESC)"
+            )
+            connection.execute(
+                """
+                INSERT INTO director_timeline_revisions (
+                    story_id, version, timeline_json, created_at, actor
+                )
+                SELECT t.story_id, t.version, t.timeline_json, t.updated_at, 'migration'
+                FROM director_timelines AS t
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM director_timeline_revisions AS r
+                    WHERE r.story_id = t.story_id
+                )
+                """
+            )
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.database_path, timeout=10)
@@ -1024,8 +1053,107 @@ class DirectorDraftStore:
                     raise DirectorDraftConflict(
                         "Timeline changed during update; reload it."
                     )
+            connection.execute(
+                "INSERT INTO director_timeline_revisions "
+                "(story_id, version, timeline_json, created_at, actor) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (story_id, next_version, timeline_json, now, actor),
+            )
             return {
                 "timeline": json.loads(timeline_json),
+                "version": next_version,
+                "updated_at": now,
+            }
+
+
+    def timeline_revisions(self, story_id: str) -> list[dict[str, Any]]:
+        """Return immutable timeline revision metadata, newest first."""
+        with self._connection() as connection:
+            exists = connection.execute(
+                "SELECT 1 FROM director_drafts WHERE story_id = ?", (story_id,)
+            ).fetchone()
+            if exists is None:
+                raise DirectorDraftNotFound(f"Story '{story_id}' was not found.")
+            rows = connection.execute(
+                """
+                SELECT version, created_at, actor
+                FROM director_timeline_revisions
+                WHERE story_id = ? ORDER BY version DESC
+                """,
+                (story_id,),
+            ).fetchall()
+            return [dict(row) for row in rows]
+
+    def restore_timeline(
+        self,
+        story_id: str,
+        *,
+        source_version: int,
+        expected_version: int,
+        actor: str,
+    ) -> dict[str, Any]:
+        """Restore an immutable timeline snapshot as a new optimistic version."""
+        actor = actor.strip()
+        if not actor:
+            raise DirectorStoreError("actor must not be empty.")
+        if source_version < 1 or expected_version < 1:
+            raise DirectorStoreError("Timeline versions must be positive integers.")
+        now = self._now()
+        with self._connection() as connection:
+            project = connection.execute(
+                "SELECT status FROM director_drafts WHERE story_id = ?", (story_id,)
+            ).fetchone()
+            if project is None:
+                raise DirectorDraftNotFound(f"Story '{story_id}' was not found.")
+            if project["status"] != "pending_approval":
+                raise DirectorDraftConflict(
+                    "Approved story projects cannot change their animation timeline."
+                )
+            current = connection.execute(
+                "SELECT version FROM director_timelines WHERE story_id = ?", (story_id,)
+            ).fetchone()
+            current_version = current["version"] if current else 0
+            if current_version != expected_version:
+                raise DirectorDraftConflict(
+                    f"Stale timeline version; current version is {current_version}."
+                )
+            source = connection.execute(
+                "SELECT timeline_json FROM director_timeline_revisions "
+                "WHERE story_id = ? AND version = ?",
+                (story_id, source_version),
+            ).fetchone()
+            if source is None:
+                raise DirectorDraftNotFound(
+                    f"Timeline revision {source_version} for story '{story_id}' was not found."
+                )
+            restored_json = AnimationTimeline.model_validate_json(
+                source["timeline_json"]
+            ).model_dump_json()
+            next_version = current_version + 1
+            if current is None:
+                connection.execute(
+                    "INSERT INTO director_timelines "
+                    "(story_id, timeline_json, version, updated_at) VALUES (?, ?, ?, ?)",
+                    (story_id, restored_json, next_version, now),
+                )
+            else:
+                result = connection.execute(
+                    "UPDATE director_timelines SET timeline_json = ?, version = ?, "
+                    "updated_at = ? WHERE story_id = ? AND version = ?",
+                    (restored_json, next_version, now, story_id, expected_version),
+                )
+                if result.rowcount != 1:
+                    raise DirectorDraftConflict(
+                        "Timeline changed during restore; reload it."
+                    )
+            connection.execute(
+                "INSERT INTO director_timeline_revisions "
+                "(story_id, version, timeline_json, created_at, actor) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (story_id, next_version, restored_json, now, actor),
+            )
+            return {
+                "timeline": json.loads(restored_json),
                 "version": next_version,
                 "updated_at": now,
             }
