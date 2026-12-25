@@ -20,7 +20,7 @@
 - [x] Timeline-to-scene pose application and single-frame SVG rendering
 
 ## M2 — World and asset pipeline (current)
-- [ ] World, region, location, interior, NPC, quest, and interactable schemas
+- [x] World, region, location, interior, NPC, quest, and interactable schemas with cross-reference and quest-cycle validation
 - [ ] Asset importer with thumbnails, tags, hashes, and provenance
 - [ ] Per-asset license and attribution records
 - [x] Side-view environment primitives and depth-sorted parallax layers

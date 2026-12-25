@@ -4,7 +4,8 @@ from storyrig.animation.clips import ClipSampleRequest, sample_clip
 from storyrig.animation.timeline import TimelineSampleRequest, sample_timeline
 from storyrig.core.catalog import motion_catalog
 from storyrig.core.models import ScenePlan
-from storyrig.core.validation import validate_scene
+from storyrig.core.validation import validate_scene, validate_world
+from storyrig.core.world import WorldDefinition
 from storyrig.render.scene_svg import (
     SceneFrameRequest,
     ScenePreviewRequest,
@@ -76,3 +77,19 @@ def validate_scene_plan(plan: ScenePlan) -> dict[str, object]:
     if errors:
         raise HTTPException(status_code=422, detail={"errors": errors})
     return {"valid": True, "scene_id": plan.id, "approval_status": plan.approval_status}
+
+
+@router.post("/worlds/validate", tags=["worlds"])
+def validate_world_definition(world: WorldDefinition) -> dict[str, object]:
+    errors = validate_world(world)
+    if errors:
+        raise HTTPException(status_code=422, detail={"errors": errors})
+    return {
+        "valid": True,
+        "world_id": world.id,
+        "regions": len(world.regions),
+        "locations": len(world.locations),
+        "npcs": len(world.npcs),
+        "quests": len(world.quests),
+        "interactables": len(world.interactables),
+    }
