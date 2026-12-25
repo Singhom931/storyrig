@@ -71,8 +71,9 @@ def _execute_render_job(job_id: str) -> None:
         request = SceneRenderRequest.model_validate(job.request)
         _validate_scene_assets(request.scene)
         total_frames = len(request.frame_times)
+        total_units = total_frames + (1 if job.kind == "mp4" else 0)
         store.update_progress(
-            job_id, completed_units=0, total_units=total_frames
+            job_id, completed_units=0, total_units=total_units
         )
         output = _output_root() / f"{job_id}.{job.kind}"
 
