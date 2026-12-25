@@ -7,7 +7,6 @@ from threading import BoundedSemaphore
 from fastapi import APIRouter, HTTPException
 
 from storyrig.core.dialogue_jobs import (
-    DialogueJobConflict,
     DialogueJobNotFound,
     DialogueSynthesisJob,
     DialogueSynthesisJobStore,
@@ -138,10 +137,14 @@ def submit_dialogue_synthesis_job(story_id: str, request: dict) -> dict[str, obj
         track = DialogueTrack.model_validate(current["track"])
         if validated.cue_ids is not None:
             if len(set(validated.cue_ids)) != len(validated.cue_ids):
-                raise HTTPException(status_code=422, detail="cue_ids must not contain duplicates.")
+                raise HTTPException(
+                    status_code=422, detail="cue_ids must not contain duplicates."
+                )
             missing = sorted(set(validated.cue_ids) - {cue.id for cue in track.cues})
             if missing:
-                raise HTTPException(status_code=404, detail={"missing_cue_ids": missing})
+                raise HTTPException(
+                    status_code=404, detail={"missing_cue_ids": missing}
+                )
     except DirectorDraftNotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
@@ -173,7 +176,9 @@ def read_dialogue_synthesis_job(story_id: str, job_id: str) -> dict[str, object]
     try:
         job = _store().get(job_id)
     except DialogueJobNotFound as exc:
-        raise HTTPException(status_code=404, detail="Dialogue synthesis job not found.") from exc
+        raise HTTPException(
+            status_code=404, detail="Dialogue synthesis job not found."
+        ) from exc
     if job.story_id != story_id:
         raise HTTPException(status_code=404, detail="Dialogue synthesis job not found.")
     return _serialize(job)
