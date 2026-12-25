@@ -1319,8 +1319,8 @@ def test_director_pickup_selects_named_grip_pose_until_release():
         prop_definitions={
             "lantern": PropDefinition(id="lantern", name="Lantern", width=18, height=28)
         },
-        grip_poses={
-            "right_hand": GripPose(id="lantern_grip", wrist_angle_degrees=35),
+        grip_pose_library={
+            "lantern_grip": GripPose(id="lantern_grip", wrist_angle_degrees=35),
         },
     )
     scene = ScenePreviewRequest(

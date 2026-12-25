@@ -87,6 +87,7 @@ class ScenePreviewCharacter(BaseModel):
     prop_attachments: list[PropAttachment] = Field(default_factory=list)
     prop_definitions: dict[str, PropDefinition] = Field(default_factory=dict)
     grip_poses: dict[str, GripPose] = Field(default_factory=dict)
+    grip_pose_library: dict[str, GripPose] = Field(default_factory=dict)
     outfit: OutfitDefinition | None = None
     materials: dict[str, MaterialDefinition] = Field(default_factory=dict)
     z_index: int = 0
@@ -454,7 +455,11 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
                 continue
             selected_grip = next(
                 (
-                    grip for grip in character.grip_poses.values()
+                    grip
+                    for grip in (
+                        *character.grip_pose_library.values(),
+                        *character.grip_poses.values(),
+                    )
                     if grip.id == grip_pose_id
                 ),
                 None,
