@@ -13,7 +13,7 @@ Last updated: 2026-12-25
 - PR #2 is open and intentionally unmerged: https://github.com/Singhom931/storyrig/pull/2
 - Character rig, animation, timeline, multi-character scene composition, SVG sequence rendering, world schemas, raster asset import, and weighted IK constraints with pole vectors are implemented on the feature branch.
 - The asset API supports multipart upload, list/search, metadata retrieval, thumbnail serving, and original-file download. Scene schemas accept asset references for characters, outfits, materials, props, and image environment shapes; scene APIs validate all referenced IDs against the registry.
-- Latest verified commit: 5241b8b3317e504f67bd5a9b0932f8c8feb9b583. GitHub Actions run #122 (51750501166) passed install, Ruff, and pytest, including asynchronous render-job API coverage.
+- Latest verified commit: 650a72786abab5432761d5187e01bab06940cedc. GitHub Actions run #123 (51750577644) passed install, Ruff, and pytest. The preceding code commit was also verified by run #122 (51750501166).
 
 ## Completed on the current branch
 - Typed character, scene, and world models with cross-reference and quest-cycle validation.
@@ -34,15 +34,20 @@ Last updated: 2026-12-25
 - POST /api/v1/scenes/render.zip exports bounded PNG timeline frames and manifest.json with frame timestamps, timeline events, and SHA-256 checksums. Registered image assets are resolved through the asset registry before rasterization; export defaults to a 256 MiB cap.
 - POST /api/v1/scenes/render.mp4 encodes the deterministic PNG timeline to H.264 MP4 via local FFmpeg. It uses yuv420p output, pads odd dimensions to even dimensions, caps output size (512 MiB default), caps total raster pixels (120 million default), and enforces a 900-second encoder timeout. FFmpeg remains an optional system dependency.
 
-## Render-job foundation
+## Asynchronous render jobs
 - Added a SQLite-backed render-job store with durable request payloads, queued/running/completed/failed states, monotonic progress counters, result metadata, bounded recent-job listing, and startup recovery for jobs left running after a process restart.
-- The store opens a fresh SQLite connection per operation and closes it reliably; the database path is configurable by the caller and must point to persistent storage.
-- This is a storage foundation only: public job endpoints, worker scheduling, live progress reporting from the exporters, cancellation, and artifact retention/cleanup are not yet connected.
+- Added POST /api/v1/render-jobs for ZIP/MP4 submission, GET /api/v1/render-jobs/{job_id} for status and progress, and GET /api/v1/render-jobs/{job_id}/download for completed artifacts.
+- The in-process worker pool allows two concurrent renderers and up to ten accepted in-flight jobs. Queue saturation returns HTTP 503 and rolls back the queued record.
+- ZIP and MP4 exporters report per-frame progress; MP4 progress reserves a final unit for FFmpeg encoding so completion is not reported prematurely.
+- Configure the SQLite database with STORYRIG_RENDER_JOB_DB and artifact output directory with STORYRIG_RENDER_OUTPUT_ROOT. Both must be on persistent storage in deployments that need restart durability.
+- Startup recovery marks stale running jobs failed and resumes queued jobs. This worker model is intentionally single-process; multiple app processes or hosts need a dedicated queue/worker architecture.
+- Cancellation and safe artifact retention/cleanup are not implemented yet. The API currently retains completed artifacts until an explicit operational cleanup process is added.
 
 ## Next tasks
-1. Add safe cooperative cancellation and bounded artifact retention/cleanup; ensure cleanup cannot remove an artifact during an active download.
-2. Add an integration test against a real FFmpeg binary in an optional CI job when the encoder is available.
-3. Start the autonomous director: story brief parsing, scene decomposition, provider-agnostic structured generation, and explicit human approval before committing generated scene plans.
+1. Implement cooperative cancellation that reaches both frame rasterization and FFmpeg, with race-safe queued/running state transitions.
+2. Add bounded artifact retention with download-safe deletion, plus tests for concurrent downloads and cleanup.
+3. Add an optional integration test against a real FFmpeg binary in CI when the encoder is available.
+4. Start the autonomous director: story brief parsing, scene decomposition, provider-agnostic structured generation, and explicit human approval before committing generated scene plans.
 
 ## Engineering rules
 - Read the current repository before changing files.
