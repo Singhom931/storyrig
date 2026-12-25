@@ -410,3 +410,70 @@ def test_persistent_director_approval_rejects_missing_and_invalid_keys(tmp_path,
     assert missing.status_code == 401
     assert invalid.status_code == 401
     assert client.get("/api/v1/director/projects/lantern-quest").status_code == 200
+
+
+def test_director_revision_api_lists_and_restores_prior_draft(tmp_path, monkeypatch):
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
+    payload = {"brief": make_brief().model_dump(), "draft": make_draft().model_dump()}
+    assert client.post("/api/v1/director/projects", json=payload).status_code == 201
+    revised = make_draft().model_dump()
+    revised["title"] = "The Last Lantern - Revised"
+    updated = client.put(
+        "/api/v1/director/projects/lantern-quest",
+        json={
+            "brief": make_brief().model_dump(),
+            "draft": revised,
+            "expected_version": 1,
+            "updated_by": "editor",
+        },
+    )
+    assert updated.status_code == 200
+    revisions = client.get("/api/v1/director/projects/lantern-quest/revisions")
+    assert revisions.status_code == 200
+    assert [item["version"] for item in revisions.json()["revisions"]] == [2, 1]
+
+    restored = client.post(
+        "/api/v1/director/projects/lantern-quest/restore",
+        json={
+            "source_version": 1,
+            "expected_version": 2,
+            "restored_by": "editor",
+        },
+    )
+    assert restored.status_code == 200
+    assert restored.json()["project"]["version"] == 3
+    assert restored.json()["project"]["draft"]["title"] == "The Last Lantern"
+
+
+def test_director_branch_api_creates_independent_pending_project(tmp_path, monkeypatch):
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
+    payload = {"brief": make_brief().model_dump(), "draft": make_draft().model_dump()}
+    assert client.post("/api/v1/director/projects", json=payload).status_code == 201
+    revised = make_draft().model_dump()
+    revised["title"] = "Source revised"
+    assert client.put(
+        "/api/v1/director/projects/lantern-quest",
+        json={
+            "brief": make_brief().model_dump(),
+            "draft": revised,
+            "expected_version": 1,
+            "updated_by": "editor",
+        },
+    ).status_code == 200
+
+    branched = client.post(
+        "/api/v1/director/projects/lantern-quest/branches",
+        json={
+            "new_story_id": "lantern-alternate",
+            "source_version": 1,
+            "branched_by": "editor",
+        },
+    )
+    assert branched.status_code == 201
+    project = branched.json()["project"]
+    assert project["story_id"] == "lantern-alternate"
+    assert project["draft"]["title"] == "The Last Lantern"
+    assert project["draft"]["approval_status"] == "pending_approval"
+    assert client.get("/api/v1/director/projects/lantern-quest").json()["project"][
+        "draft"
+    ]["title"] == "Source revised"
