@@ -69,7 +69,32 @@ async function loadAssets(){
    const tags=document.createElement('small');tags.textContent=(asset.tags||[]).join(', ');
    const link=document.createElement('a');link.href='/api/v1/assets/'+encodeURIComponent(asset.id)+'/file';link.textContent='Open original';link.target='_blank';link.rel='noopener';
    const copy=document.createElement('button');copy.type='button';copy.className='secondary';copy.textContent='Copy asset ID';copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(asset.id);showStatus('Copied asset ID: '+asset.id)}catch(error){showStatus('Clipboard unavailable; asset ID: '+asset.id,true)}});
-   body.append(title,id,document.createElement('br'),tags,document.createElement('br'),link,document.createElement('br'),copy);card.append(img,body);$('assets').append(card);
+   const attach=document.createElement('div');attach.style.cssText='display:grid;gap:7px;margin-top:12px;padding-top:10px;border-top:1px solid #304158';
+   const attachLabel=document.createElement('small');attachLabel.textContent='Use as scene background';
+   const storyInput=document.createElement('input');storyInput.placeholder='Story / project ID';storyInput.maxLength=64;storyInput.setAttribute('aria-label','Story ID for '+asset.name);
+   const sceneInput=document.createElement('input');sceneInput.placeholder='Scene ID';sceneInput.maxLength=64;sceneInput.setAttribute('aria-label','Scene ID for '+asset.name);
+   const attachButton=document.createElement('button');attachButton.type='button';attachButton.textContent='Attach to scene';
+   attachButton.addEventListener('click',async()=>{
+    const storyId=storyInput.value.trim(),sceneId=sceneInput.value.trim();
+    if(!storyId||!sceneId){showStatus('Enter both a story ID and scene ID.',true);return}
+    attachButton.disabled=true;attachButton.textContent='Attaching…';
+    try{
+     const currentResponse=await fetch('/api/v1/director/projects/'+encodeURIComponent(storyId)+'/scenes');
+     const current=await currentResponse.json();
+     if(!currentResponse.ok)throw new Error(typeof current.detail==='string'?current.detail:'Could not load scene composition.');
+     const response=await fetch('/api/v1/director/projects/'+encodeURIComponent(storyId)+'/scenes/'+encodeURIComponent(sceneId)+'/assets/background',{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+       asset_id:asset.id,expected_version:current.version,updated_by:'asset-library'
+      })
+     });
+     const data=await response.json();
+     if(!response.ok)throw new Error(typeof data.detail==='string'?data.detail:JSON.stringify(data.detail||data));
+     showStatus('Attached '+asset.name+' to '+sceneId+'. Scene composition version '+data.version+'.');
+    }catch(error){showStatus(error.message,true)}
+    finally{attachButton.disabled=false;attachButton.textContent='Attach to scene'}
+   });
+   attach.append(attachLabel,storyInput,sceneInput,attachButton);
+   body.append(title,id,document.createElement('br'),tags,document.createElement('br'),link,document.createElement('br'),copy,attach);card.append(img,body);$('assets').append(card);
   }
  }catch(error){$('count').textContent='Could not load assets';showStatus(error.message,true)}
 }
