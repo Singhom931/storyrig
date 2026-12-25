@@ -34,6 +34,7 @@ from storyrig.core.director_store import (
     DirectorDraftNotFound,
     DirectorDraftStore,
     DirectorStoreError,
+    StoredDirectorDraft,
 )
 from storyrig.core.models import ScenePlan
 from storyrig.core.validation import validate_scene, validate_world
@@ -60,7 +61,7 @@ def _director_store() -> DirectorDraftStore:
     return DirectorDraftStore(database_path)
 
 
-def _director_record_payload(record: object) -> dict[str, object]:
+def _director_record_payload(record: StoredDirectorDraft) -> dict[str, object]:
     return {
         "story_id": record.story_id,
         "brief": record.brief,
@@ -466,9 +467,14 @@ def generate_director_draft(brief: StoryBrief) -> dict[str, object]:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+    try:
+        project = _director_store().create(brief, draft, actor="director")
+    except DirectorDraftConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     return {
         "approval_required": True,
         "draft": draft.model_dump(mode="json"),
+        "project": _director_record_payload(project),
     }
 
 
