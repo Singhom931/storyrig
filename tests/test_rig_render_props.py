@@ -114,7 +114,7 @@ def test_rig_svg_uses_material_assets_as_clipped_texture_fills():
                 id="uniform",
                 name="Uniform",
                 torso_material_id="cloth",
-                segment_materials={"left_upper_arm": "sleeve"},
+                segment_materials={"upper_arm_l": "sleeve"},
             ),
             materials={
                 "cloth": MaterialDefinition(
