@@ -171,3 +171,120 @@ def test_rig_svg_renderer_rejects_wrong_character_identity():
             CharacterDefinition(id="hero", name="Hero"),
             build_default_rig("villain"),
         )
+
+
+
+def _make_clip(
+    clip_id: str,
+    channel: str,
+    start: float,
+    end: float,
+    *,
+    duration: float = 1,
+    loop: bool = False,
+) -> MotionClip:
+    return MotionClip(
+        id=clip_id,
+        duration_seconds=duration,
+        loop=loop,
+        tracks=[
+            AnimationTrack(
+                channel=channel,
+                keyframes=[
+                    MotionKeyframe(time_seconds=0, value=start),
+                    MotionKeyframe(time_seconds=duration, value=end),
+                ],
+            )
+        ],
+    )
+
+
+def test_motion_clip_samples_linear_interpolation_and_clamps_time():
+    clip = _make_clip("arm_raise", "joint.upper_arm_l", 0, 90)
+    assert sample_clip(clip, 0.5) == {"joint.upper_arm_l": 45}
+    assert sample_clip(clip, -2) == {"joint.upper_arm_l": 0}
+    assert sample_clip(clip, 4) == {"joint.upper_arm_l": 90}
+
+
+def test_looping_motion_clip_wraps_at_duration():
+    clip = _make_clip("walk_loop", "joint.thigh_l", -30, 30, loop=True)
+    assert sample_clip(clip, 1.25) == pytest.approx({"joint.thigh_l": -15})
+
+
+def test_motion_clip_requires_unique_ordered_tracks_and_zero_start():
+    with pytest.raises(ValidationError, match="strictly increasing"):
+        AnimationTrack(
+            channel="root.x",
+            keyframes=[
+                MotionKeyframe(time_seconds=0.5, value=0),
+                MotionKeyframe(time_seconds=0.25, value=1),
+            ],
+        )
+    with pytest.raises(ValidationError, match="start at time zero"):
+        MotionClip(
+            id="bad",
+            duration_seconds=1,
+            tracks=[
+                AnimationTrack(
+                    channel="root.x",
+                    keyframes=[MotionKeyframe(time_seconds=0.1, value=1)],
+                )
+            ],
+        )
+
+
+def test_blend_samples_normalizes_weights_per_channel():
+    blended = blend_samples([
+        ({"joint.arm": 20, "root.x": 4}, 0.25),
+        ({"joint.arm": 60}, 0.75),
+    ])
+    assert blended == {"joint.arm": 50, "root.x": 4}
+
+
+def test_animation_layers_support_override_and_additive_modes():
+    override = AnimationLayer(
+        clip=_make_clip("raise", "joint.arm", 0, 80),
+        time_seconds=1,
+        weight=0.5,
+    )
+    additive = AnimationLayer(
+        clip=_make_clip("recoil", "joint.arm", 0, 20),
+        time_seconds=1,
+        weight=0.5,
+        mode=BlendMode.ADDITIVE,
+    )
+    result = evaluate_layers([override, additive], {"joint.arm": 10})
+    assert result == {"joint.arm": 55}
+
+
+def test_animation_channels_convert_to_rig_pose():
+    pose = rig_pose_from_channels({
+        "root.x": 12,
+        "root.y": -4,
+        "joint.upper_arm_l": 35,
+        "face.smile": 0.8,
+    })
+    assert pose.root_position == Vec2(x=12, y=-4)
+    assert pose.angle_overrides == {"upper_arm_l": 35}
+
+
+def test_animation_sample_api_returns_interpolated_channels():
+    response = client.post(
+        "/api/v1/animation/sample",
+        json={
+            "clip": {
+                "id": "arm_raise",
+                "duration_seconds": 1,
+                "tracks": [{
+                    "channel": "joint.upper_arm_l",
+                    "keyframes": [
+                        {"time_seconds": 0, "value": 0},
+                        {"time_seconds": 1, "value": 90},
+                    ],
+                }],
+            },
+            "time_seconds": 0.5,
+        },
+    )
+    assert response.status_code == 200
+    assert response.json()["channels"] == {"joint.upper_arm_l": 45}
