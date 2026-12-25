@@ -8,8 +8,8 @@ import os
 import shutil
 import subprocess
 import sys
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Sequence
 
 CONFIG_PATH = Path(".storyrig") / "config.json"
 AUTH_PATH = Path(".storyrig") / "chatgpt_auth.json"
@@ -153,7 +153,7 @@ def ai_status() -> int:
         print(f"ChatGPT session file not found: {auth_file}")
         print("Run: storyrig ai setup")
         return 1
-    print(f"Provider: ChatGPT web")
+    print("Provider: ChatGPT web")
     print(f"Model preference: {config.get('model', 'gpt-6')}")
     print(f"Reasoning effort preference: {config.get('reasoning_effort', 'high')}")
     try:
