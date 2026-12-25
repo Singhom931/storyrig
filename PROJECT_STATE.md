@@ -18,7 +18,7 @@ Last updated: 2026-12-26
 - Studio renders multi-clip timelines with editable clip placement, speed, blend weight/mode, per-lane source keyframes, source-aware trimming, source-time splitting, and visual crossfade authoring. Trims and splits interpolate boundary poses and preserve playback timing; crossfades are editable by clip pair and global time range, validated against clip overlap and conflicting transitions. All multi-clip edits participate in undo/redo.
 - Character rig, animation, timeline, multi-character scene composition, SVG sequence rendering, world schemas, raster asset import, and weighted IK constraints with pole vectors are implemented.
 - The asset API supports multipart upload, list/search, metadata retrieval, thumbnail serving, and original-file download. Scene schemas accept asset references for characters, outfits, materials, props, and image environment shapes; scene APIs validate all referenced IDs against the registry.
-- Cancellation, restart-recovery, artifact retention, periodic cleanup, and optional real-FFmpeg integration coverage are implemented. Earlier Actions runs passed the production planner and FFmpeg segment-assembly changes; the latest approval-gated production-job integration passed CI on commit 79bb6fb.
+- Cancellation, restart-recovery, artifact retention, periodic cleanup, optional real-FFmpeg integration coverage, and local soundtrack mixing for single-scene and approved multi-scene MP4 exports are implemented.
 
 ## Completed on the current branch
 - Studio-to-production workflow: persistent independently editable project scene compositions, scene selection and reset, optimistic versioning, approval-gated production render launch, job progress polling, and MP4 download link.
@@ -87,11 +87,13 @@ Last updated: 2026-12-26
 - The timeline backend can split a non-looping clip at source time into two independently placed clips, preserving interpolated boundary poses, playback speed, blend settings, and global timing. Splits are rejected when a transition references the clip; transitions must be removed and rebuilt against the new clip IDs. Studio exposes this operation and visual crossfade create/update/remove controls.
 
 ## Latest repository verification (2026-12-26)
-- PR #2 is merged. PR #3, #4, and #5 remain open; PR #5 is intentionally unmerged pending review.
-- PR #5 head `5c4f60d6844e2f01171c2b424a96d5c5c50beb7c` passed both push CI run #661 (`51832367799`) and pull-request CI run #662 (`51832369738`). Both runs completed Ruff and pytest successfully: 307 passed, 1 skipped.
-- Studio multi-clip editing now supports placement, speed, blend settings, source keyframes, source-aware trimming, source-time splitting, and visual crossfade create/update/remove. These operations participate in local undo/redo.
-- Studio also supports independently persisted project-scene compositions and approval-gated production MP4 jobs with progress, cancellation, and download.
-- CI still emits 73 Pydantic serializer warnings across director approval-state, sprite mapping, and timeline blend serialization tests; these are known cleanup candidates, not test failures.
+- PR #2 is merged. PR #3 (roadmap formatting), PR #4 (single-scene audio mixing), and PR #5 (approved production workflow) remain open; no PR was merged during this work.
+- PR #5 documentation head `c855f67d29bf045e0d92b402402d3b24cf8dc15a` passed push run #663 (`51832617267`) and PR run #664 (`51832623030`): Ruff clean; 307 passed, 1 skipped.
+- PR #5 now adds validated local audio tracks to single-scene and approved multi-scene MP4 exports. Production soundtracks are mixed once after scene concatenation, with offsets relative to the whole story. Audio files are constrained to `STORYRIG_AUDIO_ROOT`, checked before job queueing, and encoded as AAC.
+- Regression coverage includes audio delay/volume mixing, path traversal and symlink escape rejection, missing-file rejection before queueing, and ZIP/audio incompatibility.
+- PR #4's standalone audio branch passed its pull-request CI run #568 (`51807049700`): Ruff clean; 276 passed, 1 skipped. Its branch is based on `main`, so the audio functionality has been ported into PR #5 rather than merging the divergent branch wholesale.
+- The new audio implementation and tests have been committed since the last verified head; check Actions on the latest commit before treating it as validated.
+- CI has emitted Pydantic serializer warnings on earlier heads; monitor them separately from test failures.
 
 ## Next tasks
 1. Replace or complement the shared approval key with per-user identity and role-based authorization if StoryRig becomes a multi-user service.
