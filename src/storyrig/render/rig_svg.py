@@ -30,6 +30,8 @@ def _sprite_image(
     default_pivot_y: float = 0.5,
 ) -> str:
     """Render a full image or atlas crop into a destination rectangle."""
+    if sprite is not None and not isinstance(sprite, SpriteMapping):
+        sprite = SpriteMapping.model_validate(sprite)
     pivot_x = sprite.pivot_x if sprite else default_pivot_x
     pivot_y = sprite.pivot_y if sprite else default_pivot_y
     image_x = x - pivot_x * width
