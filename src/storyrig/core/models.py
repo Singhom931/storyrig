@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-from enum import StrEnum
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from storyrig.core.compat import StringEnum
 
 
 class Vec2(BaseModel):
@@ -12,7 +13,7 @@ class Vec2(BaseModel):
     y: float = 0
 
 
-class CharacterShape(StrEnum):
+class CharacterShape(StringEnum):
     GEOMETRIC = "geometric"
 
 

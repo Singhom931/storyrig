@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from enum import StrEnum
 from typing import Any, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -13,10 +12,11 @@ from storyrig.animation.timeline import (
     TimelineEvent,
 )
 from storyrig.core.catalog import MOTIONS
+from storyrig.core.compat import StringEnum
 from storyrig.core.models import CharacterState, SceneAction, ScenePlan, Vec2
 
 
-class DraftApprovalStatus(StrEnum):
+class DraftApprovalStatus(StringEnum):
     PENDING_APPROVAL = "pending_approval"
     APPROVED = "approved"
 

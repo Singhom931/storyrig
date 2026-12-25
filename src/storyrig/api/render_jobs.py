@@ -4,7 +4,7 @@ import asyncio
 import logging
 import os
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from threading import BoundedSemaphore, Lock
 from typing import Literal
@@ -22,6 +22,7 @@ from storyrig.api.routes import (
     _scene_composition_store,
     _validate_scene_assets,
 )
+from storyrig.core.compat import UTC
 from storyrig.core.dialogue import DialogueTrack
 from storyrig.core.director import StoryDraft
 from storyrig.core.director_store import DirectorDraftNotFound

@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-from enum import StrEnum
 from typing import Annotated
 
 from pydantic import BaseModel, Field, model_validator
 
+from storyrig.core.compat import StringEnum
 from storyrig.core.models import Vec2
 from storyrig.core.rig import RigPose
 
@@ -45,7 +45,7 @@ class MotionClip(BaseModel):
         return self
 
 
-class BlendMode(StrEnum):
+class BlendMode(StringEnum):
     OVERRIDE = "override"
     ADDITIVE = "additive"
 

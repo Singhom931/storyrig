@@ -12,7 +12,7 @@ A Python-first autonomous 2D side-view storytelling and animation engine.
 
 ## Development
 
-Requires Python 3.11+.
+Requires Python 3.10 or newer.
 
     python -m venv .venv
     python -m pip install -e ".[dev]"
