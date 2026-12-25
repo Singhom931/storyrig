@@ -21,7 +21,11 @@ def _volume_filter(track: AudioTrack) -> str:
             f"{end - start:.4f}"
         )
         expression = f"if(lt({track_time}\\,{end:.4f})\\,{segment}\\,{expression})"
-    expression = f"if(lt({track_time}\\,{frames[0].time_seconds:.4f})\\,{frames[0].value:.4f}\\,{expression})"
+    first = frames[0]
+    expression = (
+        f"if(lt({track_time}\\,{first.time_seconds:.4f})"
+        f"\\,{first.value:.4f}\\,{expression})"
+    )
     return f"volume='{track.volume:.4f}*({expression})':eval=frame"
 
 
