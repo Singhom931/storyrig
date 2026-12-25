@@ -326,7 +326,27 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
                 **mapped_pose.angle_overrides,
             },
         )
-        characters.append(character.model_copy(update={"pose": pose}))
+        animated_constraints = []
+        for constraint in character.ik_constraints:
+            animated_constraints.append(
+                constraint.model_copy(
+                    update={
+                        "target": Vec2(
+                            x=actor_channels.get(
+                                f"ik.{constraint.id}.x", constraint.target.x
+                            ),
+                            y=actor_channels.get(
+                                f"ik.{constraint.id}.y", constraint.target.y
+                            ),
+                        )
+                    }
+                )
+            )
+        characters.append(
+            character.model_copy(
+                update={"pose": pose, "ik_constraints": animated_constraints}
+            )
+        )
         applied[character.definition.id] = merged_channels
 
     frame_scene = request.scene.model_copy(
