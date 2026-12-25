@@ -2,7 +2,7 @@
 
 """Prompt-first creation workspace for StoryRig."""
 
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse  # noqa: I001
 
 
 HTML = r"""<!doctype html>
