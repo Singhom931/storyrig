@@ -115,4 +115,4 @@ def test_ik_constraint_ids_must_be_unique():
         target=Vec2(x=20, y=20),
     )
     with pytest.raises(ValueError, match="unique"):
-        apply_ik_constraints(rig, RigPose(), [constraint])
+        apply_ik_constraints(rig, RigPose(), [constraint, constraint])
