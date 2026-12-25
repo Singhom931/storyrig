@@ -1,0 +1,67 @@
+from __future__ import annotations
+
+from enum import StrEnum
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+class Vec2(BaseModel):
+    model_config = ConfigDict(frozen=True)
+    x: float = 0
+    y: float = 0
+
+
+class CharacterShape(StrEnum):
+    GEOMETRIC = "geometric"
+
+
+class CharacterDefinition(BaseModel):
+    """Stable identity; outfit and temporary state are separate layers."""
+    id: str = Field(min_length=1, pattern=r"^[a-zA-Z0-9_-]+$")
+    name: str = Field(min_length=1, max_length=80)
+    head_radius: Annotated[float, Field(gt=0, le=200)] = 24
+    torso_width: Annotated[float, Field(gt=0, le=300)] = 42
+    torso_height: Annotated[float, Field(gt=0, le=400)] = 58
+    skin_color: str = "#E8B98A"
+    outline_color: str = "#20242B"
+    shape: CharacterShape = CharacterShape.GEOMETRIC
+
+    @field_validator("skin_color", "outline_color")
+    @classmethod
+    def validate_hex_color(cls, value: str) -> str:
+        if len(value) != 7 or not value.startswith("#"):
+            raise ValueError("Color must be a six-digit hex value")
+        try:
+            int(value[1:], 16)
+        except ValueError as exc:
+            raise ValueError("Color must be a six-digit hex value") from exc
+        return value.upper()
+
+
+class CharacterState(BaseModel):
+    character_id: str
+    position: Vec2 = Field(default_factory=Vec2)
+    outfit_id: str | None = None
+    equipped_prop_ids: list[str] = Field(default_factory=list)
+    expression: str = "neutral"
+    status: dict[str, str | int | float | bool] = Field(default_factory=dict)
+
+
+class SceneAction(BaseModel):
+    actor_id: str
+    motion: str
+    duration_seconds: Annotated[float, Field(gt=0, le=120)] = 1
+    target: Vec2 | None = None
+    prop_id: str | None = None
+
+
+class ScenePlan(BaseModel):
+    id: str = Field(min_length=1, pattern=r"^[a-zA-Z0-9_-]+$")
+    title: str = Field(min_length=1, max_length=160)
+    width: Annotated[int, Field(ge=320, le=7680)] = 1920
+    height: Annotated[int, Field(ge=180, le=4320)] = 1080
+    fps: Annotated[int, Field(ge=1, le=60)] = 24
+    characters: list[CharacterState] = Field(default_factory=list)
+    actions: list[SceneAction] = Field(default_factory=list)
+    approval_status: str = "draft"
