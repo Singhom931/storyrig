@@ -4,6 +4,7 @@ Start the local StoryRig server with `storyrig run` and open:
 
 - Creator: http://127.0.0.1:4310/create
 - Studio: http://127.0.0.1:4310/studio
+- Asset library: http://127.0.0.1:4310/assets
 - API reference: http://127.0.0.1:4310/docs
 
 The Creator is a prompt-first interface backed by the AI provider already configured in `.storyrig/config.json`.
@@ -18,6 +19,10 @@ The browser performs two bounded requests:
 2. `POST /api/v1/director/drafts/generate` asks the StoryRig director to create and persist a scene-by-scene draft.
 
 The resulting project remains `pending_approval`. Open Studio, refresh the project list, select the new story, review and edit it, then use the existing approval and production workflow. The Creator does not bypass approval or claim that a rendered video exists before the render job completes.
+
+## Asset library
+
+Open `/assets` from the Creator to import and browse image assets. The library accepts PNG, JPEG, WebP, and GIF files up to 50 MiB, records source provenance and license metadata, and provides searchable thumbnails and original-file links. Imported asset IDs can be referenced by StoryRig scene composition APIs. This workflow imports existing artwork; it does not generate images.
 
 ## Other creative modes
 
