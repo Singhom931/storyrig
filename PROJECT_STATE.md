@@ -13,7 +13,7 @@ Last updated: 2026-12-25
 - PR #2 is open and intentionally unmerged: https://github.com/Singhom931/storyrig/pull/2
 - Character rig, animation, timeline, multi-character scene composition, SVG sequence rendering, world schemas, raster asset import, and weighted IK constraints with pole vectors are implemented on the feature branch.
 - The asset API supports multipart upload, list/search, metadata retrieval, thumbnail serving, and original-file download. Scene schemas accept asset references for characters, outfits, materials, props, and image environment shapes; scene APIs validate all referenced IDs against the registry.
-- Latest verified commit: 650a72786abab5432761d5187e01bab06940cedc. GitHub Actions run #123 (51750577644) passed install, Ruff, and pytest. The preceding code commit was also verified by run #122 (51750501166).
+- Last verified commit before the current cancellation work: 9732afce8cdf1bce303ba5f3e24f312010953a83. GitHub Actions run #124 (51750781878) passed install, Ruff, and pytest. Cancellation changes are awaiting CI verification.
 
 ## Completed on the current branch
 - Typed character, scene, and world models with cross-reference and quest-cycle validation.
@@ -41,13 +41,15 @@ Last updated: 2026-12-25
 - ZIP and MP4 exporters report per-frame progress; MP4 progress reserves a final unit for FFmpeg encoding so completion is not reported prematurely.
 - Configure the SQLite database with STORYRIG_RENDER_JOB_DB and artifact output directory with STORYRIG_RENDER_OUTPUT_ROOT. Both must be on persistent storage in deployments that need restart durability.
 - Startup recovery marks stale running jobs failed and resumes queued jobs. This worker model is intentionally single-process; multiple app processes or hosts need a dedicated queue/worker architecture.
-- Cancellation and safe artifact retention/cleanup are not implemented yet. The API currently retains completed artifacts until an explicit operational cleanup process is added.
+- Added POST /api/v1/render-jobs/{job_id}/cancel. Queued jobs transition immediately to cancelled; running jobs persist a cancellation request and stop cooperatively at frame boundaries.
+- ZIP export checks cancellation between frames and removes partial archives. MP4 export checks between frames and monitors FFmpeg with Popen so it can terminate/kill the encoder when cancellation is requested; encoder timeout handling remains bounded.
+- Existing SQLite job databases are migrated to add the cancellation flag and cancelled terminal state without discarding job records.
+- Completed artifacts are still retained indefinitely; safe retention/cleanup with active-download protection remains outstanding.
 
 ## Next tasks
-1. Implement cooperative cancellation that reaches both frame rasterization and FFmpeg, with race-safe queued/running state transitions.
-2. Add bounded artifact retention with download-safe deletion, plus tests for concurrent downloads and cleanup.
-3. Add an optional integration test against a real FFmpeg binary in CI when the encoder is available.
-4. Start the autonomous director: story brief parsing, scene decomposition, provider-agnostic structured generation, and explicit human approval before committing generated scene plans.
+1. Add bounded artifact retention with download-safe deletion, plus tests for concurrent downloads and cleanup.
+2. Add an optional integration test against a real FFmpeg binary in CI when the encoder is available.
+3. Start the autonomous director: story brief parsing, scene decomposition, provider-agnostic structured generation, and explicit human approval before committing generated scene plans.
 
 ## Engineering rules
 - Read the current repository before changing files.
