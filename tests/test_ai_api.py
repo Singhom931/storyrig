@@ -157,3 +157,25 @@ def test_ai_image_generation_requires_provider_configuration(monkeypatch):
         json={"prompt": "A character portrait"},
     )
     assert response.status_code == 503
+
+
+
+def test_ai_generate_accepts_markdown_fenced_json(monkeypatch):
+    install_provider(
+        monkeypatch,
+        FakeClient('Here is the result:\\n```json\\n{"title":"A small adventure"}\\n```'),
+    )
+    response = TestClient(app).post(
+        "/api/v1/ai/generate",
+        json={
+            "prompt": "Create a short title.",
+            "response_format": "json",
+            "output_schema": {
+                "type": "object",
+                "properties": {"title": {"type": "string"}},
+            },
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["output"] == {"title": "A small adventure"}
