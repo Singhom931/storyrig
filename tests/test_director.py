@@ -584,10 +584,11 @@ def test_director_project_list_api_supports_search_status_and_pagination(
     assert searched.status_code == 200
     assert searched.json()["count"] == 2
     assert len(searched.json()["projects"]) == 1
+    assert searched.json()["projects"][0]["story_id"] == "lantern-three"
     next_page = client.get("/api/v1/director/projects?q=lantern&limit=1&offset=1")
     assert next_page.status_code == 200
     assert next_page.json()["count"] == 2
-    assert next_page.json()["projects"][0]["story_id"] == "lantern-three"
+    assert next_page.json()["projects"][0]["story_id"] == "lantern-one"
 
     approved_only = client.get("/api/v1/director/projects?status=approved")
     assert approved_only.status_code == 200
