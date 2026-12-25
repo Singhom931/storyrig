@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from storyrig.animation.clips import (
     AnimationLayer,
@@ -163,3 +163,13 @@ def sample_timeline(
         "channels": channels,
         "events": events,
     }
+
+
+class ProjectTimelineUpdateRequest(BaseModel):
+    """Optimistic update contract for a project's persisted animation timeline."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    timeline: AnimationTimeline
+    expected_version: Annotated[int, Field(ge=0)]
+    updated_by: str = Field(min_length=1, max_length=120)
