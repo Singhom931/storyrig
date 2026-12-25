@@ -166,3 +166,11 @@ Last updated: 2026-12-26
 - Studio now exposes a `Synthesize missing cues` action, applies the current editor values before submission, and refreshes the dialogue track and revision history after the batch.
 - Added API and Studio regression tests for partial success, missing voices, stale versions, duplicate IDs, and the batch action.
 - Batch work is bounded to 25 cues per request; larger tracks can be processed in successive batches. A durable background batch job remains a future improvement for long-running TTS workloads.
+
+
+## Speaker voice presets
+- Dialogue tracks now persist up to 100 speaker presets, each with a stable speaker ID, optional display name and voice ID, and a bounded default speaking rate. Duplicate speaker IDs and invalid rates are rejected.
+- Dialogue cues may persist a cue-level speaking-rate override. Cue-level voice/rate values take precedence over speaker defaults; an explicit synthesis request override takes precedence over both.
+- Single-cue and batch synthesis resolve voice/rate from request overrides, then cue overrides, then speaker defaults, and finally the neutral rate of 1.0. Existing dialogue JSON without a speakers list remains valid.
+- Studio can add/update speaker presets, displays the saved roster, pre-fills cue defaults when a speaker is selected, and retains cue-level overrides.
+- Regression coverage verifies model bounds, legacy-track compatibility, preset resolution, cue override precedence, and Studio controls.
