@@ -2,6 +2,17 @@ import shutil
 import subprocess
 from pathlib import Path
 
+def _create_symlink_or_skip(link, target):
+    try:
+        link.symlink_to(target)
+    except OSError as exc:
+        if getattr(exc, "winerror", None) == 1314:
+            pytest.skip(
+                "Windows symlink creation requires Developer Mode or elevated privileges."
+            )
+        raise
+
+
 import pytest
 
 from storyrig.animation.timeline import AnimationTimeline
@@ -349,12 +360,7 @@ def test_video_export_rejects_audio_path_escape(tmp_path):
     audio_root.mkdir()
     outside = tmp_path / "outside.mp3"
     outside.write_bytes(b"audio")
-    try:
-        (audio_root / "escape.mp3").symlink_to(outside)
-    except OSError as exc:
-        if getattr(exc, "winerror", None) == 1314:
-            pytest.skip("Windows symlink creation requires Developer Mode or elevated privileges.")
-        raise
+    _create_symlink_or_skip(audio_root / "escape.mp3", outside)
     request = make_request().model_copy(
         update={"audio_tracks": [AudioTrack(file="escape.mp3")]}
     )
