@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-
 import pytest
 
 from storyrig.core.director import (
@@ -22,6 +21,7 @@ def _create_symlink_or_skip(link, target):
                 "Windows symlink creation requires Developer Mode or elevated privileges."
             )
         raise
+
 
 def make_manifest():
     draft = StoryDraft(
