@@ -447,6 +447,10 @@ def test_production_render_job_uses_saved_scene_compositions(tmp_path, monkeypat
     monkeypatch.setenv("STORYRIG_RENDER_OUTPUT_ROOT", str(tmp_path / "outputs"))
     monkeypatch.setenv("STORYRIG_RENDER_CACHE_ROOT", str(tmp_path / "cache"))
     monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
+    audio_root = tmp_path / "audio"
+    audio_root.mkdir()
+    (audio_root / "theme.mp3").write_bytes(b"audio")
+    monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(audio_root))
 
     database = tmp_path / "director.sqlite3"
     brief = StoryBrief(
@@ -494,6 +498,7 @@ def test_production_render_job_uses_saved_scene_compositions(tmp_path, monkeypat
 
     def fake_export(manifest, scene_requests, output_path, **kwargs):
         seen["scene_ids"] = sorted(scene_requests)
+        seen["audio_tracks"] = kwargs["audio_tracks"]
         path = Path(output_path)
         path.write_bytes(b"saved-production-mp4")
         total = sum(
@@ -516,12 +521,19 @@ def test_production_render_job_uses_saved_scene_compositions(tmp_path, monkeypat
     with TestClient(app) as client:
         response = client.post(
             "/api/v1/render-jobs/production",
-            json={"story_id": "saved-production"},
+            json={
+                "story_id": "saved-production",
+                "audio_tracks": [
+                    {"file": "theme.mp3", "start_seconds": 0.5, "volume": 0.7}
+                ],
+            },
         )
         assert response.status_code == 202
         completed = wait_for_status(client, response.json()["id"], "completed")
         assert completed["status"] == "completed"
         assert seen["scene_ids"] == ["opening"]
+        assert seen["audio_tracks"][0].file == "theme.mp3"
+        assert seen["audio_tracks"][0].start_seconds == 0.5
 
 
 def test_production_render_job_rejects_missing_audio_before_queueing(
