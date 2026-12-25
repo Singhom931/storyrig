@@ -310,3 +310,40 @@ def test_studio_clip_split_assigns_unique_source_clip_ids():
     html = studio_page().body.decode()
     assert "id:source.id+'_part1'" in html
     assert "id:secondId,duration_seconds:secondDuration" in html
+
+
+
+def test_studio_exposes_project_dialogue_authoring_controls():
+    html = studio_page().body.decode()
+    assert 'id="dialogueLab"' in html
+    assert 'id="dialogueDuration"' in html
+    assert 'id="dialogueCueId"' in html
+    assert 'id="dialogueSpeakerId"' in html
+    assert 'id="dialogueCueText"' in html
+    assert 'id="dialogueVoiceId"' in html
+    assert 'id="dialogueSpeakingRate"' in html
+    assert 'id="dialogueCues"' in html
+    assert "async function loadDialogueTrack(notify=true)" in html
+    assert "function applyDialogueCue()" in html
+    assert "function deleteDialogueCue()" in html
+
+
+def test_studio_dialogue_connects_voice_catalog_synthesis_and_audio_preview():
+    html = studio_page().body.decode()
+    assert "/api/v1/dialogue/voices" in html
+    assert "async function loadDialogueVoices()" in html
+    assert "async function synthesizeDialogueCue()" in html
+    assert "/cues/'+encodeURIComponent(cue.id)+'/synthesize" in html
+    assert "function previewDialogueCue()" in html
+    assert "/cues/'+encodeURIComponent(cue.id)+'/audio" in html
+    assert "audio.play()" in html
+
+
+def test_studio_dialogue_supports_versioned_save_and_revision_restore():
+    html = studio_page().body.decode()
+    assert "async function saveDialogueTrack(notify=true)" in html
+    assert "expected_version:dialogueVersion" in html
+    assert "async function loadDialogueHistory(notify=true)" in html
+    assert "async function restoreDialogueRevision(version)" in html
+    assert "source_version:version,expected_version:dialogueVersion" in html
+    assert "await loadDialogueTrack(false)" in html
