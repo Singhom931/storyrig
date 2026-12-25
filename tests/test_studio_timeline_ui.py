@@ -503,3 +503,14 @@ def test_studio_exposes_saved_audio_track_playback_preview():
     assert 'controls preload="none"' in html
     assert "function previewProductionAudioTrack()" in html
     assert "/audio-preview?file=" in html
+
+
+def test_studio_syncs_saved_audio_waveform_playhead_with_player_time():
+    html = studio_page().body.decode()
+    assert "function updateProductionAudioPlayhead(time)" in html
+    assert "id='productionAudioPlayhead'" in html
+    assert "productionAudioPlayer').addEventListener('timeupdate'" in html
+    assert "productionAudioPlayer').addEventListener('seeked'" in html
+    assert "productionAudioPlayer').addEventListener('loadedmetadata'" in html
+    assert "updateProductionAudioPlayhead($('productionAudioPlayer').currentTime)" in html
+    assert "line.setAttribute('visibility'" in html
