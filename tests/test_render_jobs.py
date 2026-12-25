@@ -1,3 +1,5 @@
+import sqlite3
+
 import pytest
 
 from storyrig.core.render_jobs import (
@@ -149,3 +151,45 @@ def test_completed_render_job_cannot_be_cancelled(tmp_path):
     )
     with pytest.raises(RenderJobConflict, match="completed"):
         store.request_cancel("job-done")
+
+
+def test_render_job_store_migrates_existing_database_for_cancellation(tmp_path):
+    database = tmp_path / "legacy.sqlite3"
+    connection = sqlite3.connect(database)
+    connection.execute(
+        """
+        CREATE TABLE render_jobs (
+            id TEXT PRIMARY KEY,
+            kind TEXT NOT NULL CHECK (kind IN ('zip', 'mp4')),
+            status TEXT NOT NULL CHECK (
+                status IN ('queued', 'running', 'completed', 'failed')
+            ),
+            request_json TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            completed_units INTEGER NOT NULL DEFAULT 0,
+            total_units INTEGER,
+            result_path TEXT,
+            result_sha256 TEXT,
+            result_size_bytes INTEGER,
+            error TEXT
+        )
+        """
+    )
+    connection.execute(
+        """
+        INSERT INTO render_jobs (
+            id, kind, status, request_json, created_at, updated_at
+        ) VALUES ('legacy-job', 'zip', 'queued', '{}', '2026-01-01', '2026-01-01')
+        """
+    )
+    connection.commit()
+    connection.close()
+
+    store = RenderJobStore(database)
+    migrated = store.get("legacy-job")
+    assert migrated.status == "queued"
+    assert migrated.cancel_requested is False
+
+    cancelled = store.request_cancel("legacy-job")
+    assert cancelled.status == "cancelled"
