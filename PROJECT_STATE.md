@@ -15,6 +15,7 @@ Last updated: 2026-12-25
 - The asset API supports multipart upload, list/search, metadata retrieval, thumbnail serving, and original-file download. Scene schemas accept asset references for characters, outfits, materials, props, and image environment shapes; scene APIs validate all referenced IDs against the registry.
 - GitHub Actions run 51725684324 passed install, Ruff lint, and pytest on commit e72a8631cc9a6a9580be8c7b2fada21ace109c40 (90 passed, 1 warning).
 - GitHub Actions run 51726176299 passed install, Ruff lint, and pytest on commit 3b48f6e71a06543329f697ca98bf861898250c1a (93 passed, 1 warning).
+- GitHub Actions run 51726962914 passed install, Ruff lint, and pytest on commit 86ca17cce93ec661a49b149e06ee73ebacb75efa (96 passed, 1 warning).
 
 ## Completed on the current branch
 - Typed character, scene, and world models with cross-reference and quest-cycle validation.
@@ -29,6 +30,7 @@ Last updated: 2026-12-25
 - Environment primitives, depth-sorted parallax layers, and camera movement through scene state or timeline channels.
 - Raster image importer for PNG/JPEG/WebP/GIF with 50 MiB limit, originals, 256px WebP thumbnails, SHA-256, dimensions, tags, provenance, and license metadata.
 - Asset API: POST /api/v1/assets; GET /api/v1/assets; GET /api/v1/assets/{asset_id}; GET /api/v1/assets/{asset_id}/thumbnail; GET /api/v1/assets/{asset_id}/file.
+- Registry-backed asset references on characters, outfits, materials, props, and environment image shapes. Preview, frame, and sequence APIs reject unknown asset IDs; SVG output includes asset metadata and image shapes reference the original asset endpoint.
 
 ## Next tasks
 1. Add sprite/texture rendering and caching for character, outfit, and prop asset references.
