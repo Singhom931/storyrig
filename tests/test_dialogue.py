@@ -89,7 +89,10 @@ def test_dialogue_speaker_presets_are_bounded_and_unique():
         id="track",
         duration_seconds=10,
         speakers=[
-            {"id": "courier", "name": "The Courier", "voice_id": "en-us", "speaking_rate": 1.1}
+            {
+                "id": "courier", "name": "The Courier",
+                "voice_id": "en-us", "speaking_rate": 1.1,
+            }
         ],
         cues=[cue(speaking_rate=0.9)],
     )
