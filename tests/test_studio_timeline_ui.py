@@ -136,3 +136,19 @@ def test_studio_timeline_supports_interpolated_clip_trimming():
         "value:interpolateTimelineValue(frames,globalEnd)})"
     ) in html
     assert "$('timelineTrimApply').onclick=applyTimelineClipTrim" in html
+
+
+def test_studio_persists_scene_compositions_and_renders_approved_production():
+    html = studio_page().body.decode()
+    assert 'id="sceneCompositionSave"' in html
+    assert 'id="sceneCompositionLoad"' in html
+    assert 'id="sceneCompositionVersion"' in html
+    assert 'id="productionRender"' in html
+    assert "async function loadProjectSceneCompositions(notify=true)" in html
+    assert "async function saveProjectSceneCompositions()" in html
+    assert "async function renderApprovedProduction()" in html
+    assert "expected_version:sceneCompositionVersion" in html
+    assert "scene_requests:requests" in html
+    assert "story_id:s.p.story_id" in html
+    assert "/api/v1/render-jobs/production" in html
+    assert "Download production MP4" in html

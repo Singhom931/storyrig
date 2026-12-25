@@ -55,6 +55,7 @@
 - [x] ZIP timeline export and H.264 MP4 export through FFmpeg, including bounded asynchronous render jobs, progress, cancellation, recovery, and artifact retention
 - [x] Approved-story production manifests, scene-local timeline extraction, and deterministic multi-scene MP4 assembly
 - [x] Asynchronous production MP4 jobs with validation, progress, cancellation, and artifact downloads
+- [x] Studio project scene composition persistence and approved production render launch with progress and download
 - [ ] Audio tracks, dialogue/TTS integration, and final muxing with rendered video
 - [x] Render-job submission, status, progress, cancellation, and artifact download API
 - [ ] Public automation API and push/event-based job status notifications
