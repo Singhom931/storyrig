@@ -220,7 +220,7 @@ def test_production_audio_preview_streams_only_saved_project_assets(tmp_path, mo
             params={"file": "theme.wav"},
         )
         assert response.status_code == 200
-        assert response.headers["content-type"] == "audio/wav"
+        assert response.headers["content-type"] == "audio/x-wav"
         assert response.headers["cache-control"] == "no-store"
         assert response.content == b"RIFF-preview-audio"
         unknown = client.get(
