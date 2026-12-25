@@ -188,3 +188,12 @@ Last updated: 2026-12-26
 - Studio now submits background jobs, polls progress, displays recent jobs, and can resume monitoring a queued/running job after reloading the project.
 - The synchronous batch endpoint remains available for direct API clients. The durable job endpoint is the preferred path for long-running Studio batches.
 - Cancellation is cooperative: an in-flight TTS provider call is not forcibly terminated, but its output is discarded if cancellation was requested before the cue is committed.
+
+
+## Dialogue-aware audio ducking
+- Audio tracks now declare a role: dialogue, music, or effects. Legacy tracks default to effects, preserving their previous mixing behavior.
+- Music tracks may opt into side-chain compression settings (threshold, ratio, attack, release). When dialogue tracks are present, FFmpeg derives a side-chain bus from the delayed/volume-adjusted dialogue and ducks configured music tracks automatically.
+- The same filter-graph builder is used by single-scene MP4 exports and approved multi-scene production exports, where the full-story mix still happens after scene concatenation.
+- Dialogue cue audio is tagged as dialogue during production-track compilation. Existing audio tracks without roles or ducking settings remain unchanged.
+- Regression tests cover filter graph construction, invalid role/config combinations, and production-level side-chain wiring.
+- Remaining: visual Studio controls for authoring track roles and ducking settings, audio waveform editing, and richer per-track automation.

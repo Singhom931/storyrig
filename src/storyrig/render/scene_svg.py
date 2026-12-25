@@ -175,12 +175,29 @@ class SceneFrameRequest(BaseModel):
     previous_time_seconds: Annotated[float, Field(ge=-1)] = -1
 
 
+class AudioDucking(BaseModel):
+    """Side-chain compression settings for a music track keyed by dialogue."""
+
+    threshold: Annotated[float, Field(gt=0, le=1)] = 0.05
+    ratio: Annotated[float, Field(ge=1, le=20)] = 8
+    attack_ms: Annotated[float, Field(ge=1, le=2000)] = 20
+    release_ms: Annotated[float, Field(ge=10, le=10000)] = 250
+
+
 class AudioTrack(BaseModel):
     """A local audio file mixed into the final MP4 at a timeline offset."""
 
     file: str = Field(min_length=1, max_length=240)
     start_seconds: Annotated[float, Field(ge=0, le=86_400)] = 0
     volume: Annotated[float, Field(ge=0, le=2)] = 1
+    role: Literal["dialogue", "music", "effects"] = "effects"
+    ducking: AudioDucking | None = None
+
+    @model_validator(mode="after")
+    def validate_ducking_role(self) -> AudioTrack:
+        if self.ducking is not None and self.role != "music":
+            raise ValueError("Ducking settings are only valid for music tracks")
+        return self
 
     @field_validator("file")
     @classmethod

@@ -11,6 +11,7 @@ from pathlib import Path
 
 from storyrig.render.archive import _resolve_asset_urls
 from storyrig.render.cancellation import raise_if_cancelled
+from storyrig.render.audio_mix import build_audio_filter_graph
 from storyrig.render.raster import rasterize_svg
 from storyrig.render.scene_svg import SceneRenderRequest, render_scene_sequence
 
@@ -110,22 +111,9 @@ def export_scene_video(
                 "pad=ceil(iw/2)*2:ceil(ih/2)*2",
             ])
             if audio_paths:
-                filters = []
-                labels = []
-                for index, track in enumerate(request.audio_tracks, start=1):
-                    label = f"a{index - 1}"
-                    delay_ms = round(track.start_seconds * 1000)
-                    filters.append(
-                        f"[{index}:a]adelay={delay_ms}:all=1,"
-                        f"volume={track.volume:.4f}[{label}]"
-                    )
-                    labels.append(f"[{label}]")
-                filters.append(
-                    f"{''.join(labels)}amix=inputs={len(audio_paths)}:"
-                    "duration=longest:dropout_transition=0[aout]"
-                )
                 command.extend([
-                    "-filter_complex", ";".join(filters),
+                    "-filter_complex",
+                    build_audio_filter_graph(request.audio_tracks),
                     "-map", "0:v:0",
                     "-map", "[aout]",
                     "-c:a", "aac",

@@ -299,3 +299,67 @@ def test_production_export_rejects_audio_path_escape_before_rendering(
             audio_tracks=[AudioTrack(file="escape.wav")],
             ffmpeg_path="ffmpeg-test",
         )
+
+
+def test_production_export_sidechain_ducks_music_under_project_dialogue(
+    tmp_path, monkeypatch
+):
+    import subprocess
+    from pathlib import Path
+
+    from storyrig.render.production import export_production_video
+    from storyrig.render.scene_svg import AudioDucking, AudioTrack
+
+    audio_root = tmp_path / "audio"
+    audio_root.mkdir()
+    (audio_root / "score.wav").write_bytes(b"music")
+    (audio_root / "line.wav").write_bytes(b"dialogue")
+    captured = {}
+
+    def fake_export(request, output_path, **kwargs):
+        output = Path(output_path)
+        output.write_bytes(b"silent-segment")
+        return {"path": output, "sha256": "segment", "size_bytes": output.stat().st_size}
+
+    class FakeProcess:
+        returncode = 0
+
+        def __init__(self, command, **kwargs):
+            captured["command"] = command
+            Path(command[-1]).write_bytes(b"joined-with-audio")
+
+        def poll(self):
+            return self.returncode
+
+        def wait(self, timeout=None):
+            return self.returncode
+
+        def kill(self):
+            self.returncode = -9
+
+        def terminate(self):
+            self.returncode = -15
+
+    monkeypatch.setattr("storyrig.render.video.export_scene_video", fake_export)
+    monkeypatch.setattr(subprocess, "Popen", FakeProcess)
+    export_production_video(
+        make_manifest(),
+        compositions(),
+        str(tmp_path / "story.mp4"),
+        cache_root=str(tmp_path / "cache"),
+        asset_root=str(tmp_path / "assets"),
+        audio_root=str(audio_root),
+        audio_tracks=[
+            AudioTrack(
+                file="score.wav",
+                role="music",
+                ducking=AudioDucking(threshold=0.03, ratio=7, attack_ms=25, release_ms=400),
+            ),
+            AudioTrack(file="line.wav", role="dialogue", start_seconds=3.5),
+        ],
+        ffmpeg_path="ffmpeg-test",
+    )
+    graph = captured["command"][captured["command"].index("-filter_complex") + 1]
+    assert "[2:a]adelay=3500:all=1,volume=1.0000[track1]" in graph
+    assert "[track0][sidechain]sidechaincompress=threshold=0.0300:" in graph
+    assert "ratio=7.00:attack=25.0:release=400.0[ducked0]" in graph

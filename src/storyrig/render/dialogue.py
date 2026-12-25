@@ -29,6 +29,7 @@ def compile_dialogue_audio_tracks(
             file=cue.audio_file,
             start_seconds=cue.start_seconds,
             volume=volume,
+            role="dialogue",
         )
         for cue in cues
     ]

@@ -370,3 +370,79 @@ def test_audio_track_rejects_traversal_and_unsupported_extensions():
         AudioTrack(file="../outside.mp3")
     with pytest.raises(ValueError, match="supported audio extension"):
         AudioTrack(file="music.exe")
+
+
+def test_video_export_sidechain_ducks_music_under_dialogue(tmp_path, monkeypatch):
+    from storyrig.render.scene_svg import AudioDucking
+
+    captured = {}
+
+    class FakeProcess:
+        returncode = 0
+
+        def __init__(self, command, **kwargs):
+            captured["command"] = command
+            Path(command[-1]).write_bytes(b"fake-mp4")
+
+        def poll(self):
+            return self.returncode
+
+        def wait(self, timeout=None):
+            return self.returncode
+
+        def kill(self):
+            self.returncode = -9
+
+        def terminate(self):
+            self.returncode = -15
+
+    audio_root = tmp_path / "audio"
+    audio_root.mkdir()
+    (audio_root / "music.wav").write_bytes(b"music")
+    (audio_root / "line.wav").write_bytes(b"dialogue")
+    request = make_request().model_copy(
+        update={
+            "audio_tracks": [
+                AudioTrack(
+                    file="music.wav",
+                    role="music",
+                    volume=0.7,
+                    ducking=AudioDucking(
+                        threshold=0.04, ratio=10, attack_ms=15, release_ms=300
+                    ),
+                ),
+                AudioTrack(file="line.wav", role="dialogue", start_seconds=0.25),
+            ]
+        }
+    )
+    monkeypatch.setattr("storyrig.render.video.subprocess.Popen", FakeProcess)
+
+    export_scene_video(
+        request,
+        tmp_path / "ducked.mp4",
+        cache_root=tmp_path / "cache",
+        asset_root=tmp_path / "assets",
+        audio_root=audio_root,
+        ffmpeg_path="ffmpeg-test",
+    )
+
+    graph = captured["command"][captured["command"].index("-filter_complex") + 1]
+    assert "[2:a]adelay=250:all=1,volume=1.0000[track1]" in graph
+    assert "[key1]amix=inputs=1:duration=longest:dropout_transition=0[sidechain]" in graph
+    assert (
+        "[track0][sidechain]sidechaincompress=threshold=0.0400:"
+        "ratio=10.00:attack=15.0:release=300.0[ducked0]"
+    ) in graph
+    assert "[dialogue1][ducked0]amix=inputs=2:" in graph
+
+
+def test_audio_ducking_is_only_allowed_on_music_tracks():
+    from pydantic import ValidationError
+    from storyrig.render.scene_svg import AudioDucking
+
+    with pytest.raises(ValidationError, match="only valid for music"):
+        AudioTrack(file="line.wav", role="dialogue", ducking=AudioDucking())
+    with pytest.raises(ValidationError):
+        AudioDucking(threshold=0)
+    with pytest.raises(ValidationError):
+        AudioDucking(ratio=21)

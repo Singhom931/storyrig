@@ -5,6 +5,7 @@ from storyrig.core.production import (
     extract_production_scene_timeline,
 )
 from storyrig.render.scene_svg import AudioTrack, ScenePreviewRequest, SceneRenderRequest
+from storyrig.render.audio_mix import build_audio_filter_graph
 
 
 def build_production_render_requests(
@@ -194,22 +195,9 @@ def export_production_video(
             for audio_path in audio_paths:
                 command.extend(["-i", str(audio_path)])
             if audio_paths:
-                filters = []
-                labels = []
-                for index, track in enumerate(tracks, start=1):
-                    label = f"a{index - 1}"
-                    delay_ms = round(track.start_seconds * 1000)
-                    filters.append(
-                        f"[{index}:a]adelay={delay_ms}:all=1,"
-                        f"volume={track.volume:.4f}[{label}]"
-                    )
-                    labels.append(f"[{label}]")
-                filters.append(
-                    f"{''.join(labels)}amix=inputs={len(audio_paths)}:"
-                    "duration=longest:dropout_transition=0[aout]"
-                )
                 command.extend([
-                    "-filter_complex", ";".join(filters),
+                    "-filter_complex",
+                    build_audio_filter_graph(tracks),
                     "-map", "0:v:0",
                     "-map", "[aout]",
                     "-c:v", "copy",
