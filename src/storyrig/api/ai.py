@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_asset
 from storyrig.core.director_provider import (
     ChatGPTWebDirectorProvider,
-    _strict_json_schema,
+    _parse_json_response,\n    _strict_json_schema,
     create_director_provider_from_env,
 )
 from storyrig.core.image_provider import create_image_provider_from_env
@@ -118,11 +118,11 @@ def generate_ai_content(request: AIGenerationRequest) -> dict[str, object]:
     }
     if request.response_format == "json":
         try:
-            result["output"] = json.loads(response_text)
+            result["output"] = _parse_json_response(response_text)
         except json.JSONDecodeError as exc:
             raise HTTPException(
                 status_code=502,
-                detail="ChatGPT response was not valid JSON; no output was accepted.",
+                detail=(\n                    "ChatGPT response did not contain a valid JSON object or array; no output was accepted."\n                ),
             ) from exc
     return result
 
