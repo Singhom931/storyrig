@@ -1209,3 +1209,58 @@ def test_throw_compiles_ballistic_prop_tracks_and_renders_free_prop(facing, dire
     assert landed["loose_prop_positions"]["lantern"]["y"] == pytest.approx(
         100 - lantern.height / 2
     )
+
+
+def test_director_pickup_reaches_target_before_contact_and_attachment():
+    source = make_draft()
+    first_scene = source.scenes[0].model_copy(
+        update={
+            "actions": [
+                SceneAction(
+                    actor_id="courier",
+                    motion="point",
+                    duration_seconds=2,
+                    prop_id="lantern",
+                    prop_action="pickup",
+                    prop_socket_id="right_hand",
+                    reach_target=Vec2(x=50, y=-20),
+                )
+            ]
+        }
+    )
+    approved = approve_story_draft(
+        make_draft(scenes=[first_scene, source.scenes[1]]),
+        approved_by="story-editor",
+        confirmation=True,
+    )
+    timeline = compile_approved_timeline(approved)
+    pickup = next(event for event in timeline.events if event.name == "prop.picked_up")
+    assert pickup.time_seconds == pytest.approx(2)
+
+    character = ScenePreviewCharacter(
+        definition=CharacterDefinition(id="courier", name="Courier"),
+        rig=build_default_rig("courier"),
+        prop_definitions={
+            "lantern": PropDefinition(id="lantern", name="Lantern", width=18, height=28)
+        },
+    )
+    scene = ScenePreviewRequest(
+        id="reach_scene",
+        title="Reach before pickup",
+        characters=[character],
+    )
+    halfway = render_scene_frame(
+        SceneFrameRequest(scene=scene, timeline=timeline, time_seconds=1)
+    )
+    contact = render_scene_frame(
+        SceneFrameRequest(scene=scene, timeline=timeline, time_seconds=2)
+    )
+    assert halfway["channels_by_character"]["courier"][
+        "ik.director_right_hand.x"
+    ] == pytest.approx(25)
+    assert halfway["channels_by_character"]["courier"][
+        "ik.director_right_hand.y"
+    ] == pytest.approx(-10)
+    assert halfway["held_props_by_actor"] == {}
+    assert contact["held_props_by_actor"] == {"courier": ["lantern"]}
+    assert halfway["svg"] != contact["svg"]

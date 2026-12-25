@@ -417,6 +417,32 @@ def compile_approved_timeline(draft: StoryDraft) -> AnimationTimeline:
                 )
             )
 
+            if action.reach_target is not None:
+                reach_id = f"director_{action.prop_socket_id}"
+                clips.append(
+                    TimelineClip(
+                        id=f"reach_{scene.scene_id}_{index}",
+                        clip=MotionClip(
+                            id=f"reach_{scene.scene_id}_{index}",
+                            duration_seconds=action.duration_seconds,
+                            tracks=[
+                                AnimationTrack(
+                                    channel=f"actor.{action.actor_id}.ik.{reach_id}.{axis}",
+                                    keyframes=[
+                                        MotionKeyframe(time_seconds=0, value=0.0),
+                                        MotionKeyframe(
+                                            time_seconds=action.duration_seconds,
+                                            value=getattr(action.reach_target, axis),
+                                        ),
+                                    ],
+                                )
+                                for axis in ("x", "y")
+                            ],
+                        ),
+                        start_seconds=action_start,
+                    )
+                )
+
             if action.prop_action is not None:
                 assert action.prop_id is not None
                 prop_event_name = (
@@ -427,7 +453,9 @@ def compile_approved_timeline(draft: StoryDraft) -> AnimationTimeline:
                     else "prop.thrown"
                 )
                 prop_event_time = (
-                    action_start
+                    action_start + action.duration_seconds
+                    if action.prop_action == "pickup" and action.reach_target is not None
+                    else action_start
                     if action.prop_action == "pickup"
                     else action_start + action.duration_seconds
                 )

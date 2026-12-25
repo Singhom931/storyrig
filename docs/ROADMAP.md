@@ -23,6 +23,7 @@
 - [x] Absolute action-target travel, per-actor position continuity across scenes, and automatic facing direction in the SVG renderer
 - [x] Director prop pickup/release/throw state events with actor ownership checks and frame-time hand attachment for held props
 - [x] Ballistic throw trajectories with independent prop position/rotation tracks and free-prop SVG rendering
+- [x] Timed pickup reach targets with interpolated two-bone IK and contact-time prop attachment
 
 ## M2 — World and asset pipeline (current)
 - [x] World, region, location, interior, NPC, quest, and interactable schemas with cross-reference and quest-cycle validation

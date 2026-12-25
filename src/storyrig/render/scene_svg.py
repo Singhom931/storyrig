@@ -386,7 +386,9 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
             },
         )
         animated_constraints = []
+        configured_constraint_ids = set()
         for constraint in character.ik_constraints:
+            configured_constraint_ids.add(constraint.id)
             animated_constraints.append(
                 constraint.model_copy(
                     update={
@@ -399,6 +401,33 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
                             ),
                         )
                     }
+                )
+            )
+        segments = {segment.id: segment for segment in character.rig.segments}
+        for socket in character.rig.sockets:
+            reach_id = f"director_{socket.id}"
+            if (
+                reach_id in configured_constraint_ids
+                or f"ik.{reach_id}.x" not in actor_channels
+                or f"ik.{reach_id}.y" not in actor_channels
+            ):
+                continue
+            end_segment = segments[socket.segment_id]
+            mid_segment = segments.get(end_segment.parent_id)
+            root_segment = (
+                segments.get(mid_segment.parent_id) if mid_segment is not None else None
+            )
+            if mid_segment is None or root_segment is None:
+                continue
+            animated_constraints.append(
+                IKConstraint(
+                    id=reach_id,
+                    root_segment_id=root_segment.id,
+                    mid_segment_id=mid_segment.id,
+                    target=Vec2(
+                        x=actor_channels[f"ik.{reach_id}.x"],
+                        y=actor_channels[f"ik.{reach_id}.y"],
+                    ),
                 )
             )
         dynamic_attachments = [

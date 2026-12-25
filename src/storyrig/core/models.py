@@ -56,6 +56,7 @@ class SceneAction(BaseModel):
     target: Vec2 | None = None
     prop_id: str | None = None
     prop_action: Literal["pickup", "release", "throw"] | None = None
+    reach_target: Vec2 | None = None
     prop_socket_id: str = Field(default="right_hand", min_length=1, pattern=r"^[a-zA-Z0-9_-]+$")
     throw_velocity: Vec2 = Field(default_factory=lambda: Vec2(x=260, y=-240))
 
