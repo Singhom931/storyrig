@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, feat/character-rig-system, feat/production-manifest, feat/general-ai-endpoint, feat/creator-studio-prompt-ui]
   pull_request:
-    branches: [main]
+    branches: [main, feat/production-manifest]
   workflow_dispatch:
 
 permissions:
