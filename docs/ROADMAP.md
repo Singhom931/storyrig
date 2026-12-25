@@ -37,8 +37,6 @@
 - [x] Rig-segment sprite mapping that follows evaluated bone transforms
 - [x] Atlas source-region crops and normalized sprite pivots for rig segments and props
 - [x] Immutable asset response caching with SHA-256 ETags
-- [x] Atlas source-region crops and normalized sprite pivots for rig segments and props
-- [x] Immutable asset response caching with SHA-256 ETags
 
 ## M3 — Autonomous director
 - [x] Deterministic story-text parsing into editable scene beats with character/location hints and review notes
@@ -50,8 +48,8 @@
 - [x] Browser-based director project studio with search, editing, revision restore, branching, import/export, and approval
 - [x] Scene composition scratchpad with rigged starter characters, live SVG preview, draggable character placement, coordinate/layer controls, and per-segment angle offsets and draggable two-bone hand IK targets
 - [ ] TypeScript visual studio for character, scene, and timeline editing
-- [x] Visual timeline keyframe selection and drag-to-reposition editing\n- [x] Timeline track visibility toggles and draggable/editable event markers\n- [ ] Integrated character/scene editing and advanced multi-lane timeline operations (transition authoring)
-- [x] Multi-clip lane editing for clip placement, speed, blend settings, source keyframes, and source-aware trimming
+- [x] Visual timeline keyframe selection and drag-to-reposition editing\n- [x] Timeline track visibility toggles and draggable/editable event markers\n- [x] Integrated character/scene editing and advanced multi-lane timeline operations (clip splitting and visual transition authoring)
+- [x] Multi-clip lane editing for clip placement, speed, blend settings, source keyframes, source-aware trimming, source-time splitting, and crossfade authoring
 - [x] Deterministic multi-frame SVG render orchestration and output metadata
 - [x] ZIP timeline export and H.264 MP4 export through FFmpeg, including bounded asynchronous render jobs, progress, cancellation, recovery, and artifact retention
 - [x] Approved-story production manifests, scene-local timeline extraction, and deterministic multi-scene MP4 assembly
