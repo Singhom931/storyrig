@@ -84,6 +84,7 @@ def _schedule(job_id: str) -> bool:
             _execute(job_id)
         finally:
             _capacity.release()
+            _schedule_next_queued()
 
     try:
         _executor.submit(run)
@@ -91,6 +92,11 @@ def _schedule(job_id: str) -> bool:
         _capacity.release()
         return False
     return True
+
+
+def _schedule_next_queued() -> None:
+    for pending in _store().list_queued(limit=1):
+        _schedule(pending.id)
 
 
 def recover_and_schedule_dialogue_jobs() -> None:
