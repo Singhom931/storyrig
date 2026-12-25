@@ -292,7 +292,8 @@ def test_persistent_director_project_update_uses_optimistic_version(tmp_path, mo
         },
     )
     assert stale.status_code == 409
-    assert client.get("/api/v1/director/projects/lantern-quest").json()["project"]["draft"]["title"] == "The Last Lantern - Revised"
+    current = client.get("/api/v1/director/projects/lantern-quest").json()["project"]
+    assert current["draft"]["title"] == "The Last Lantern - Revised"
 
 
 def test_persistent_director_project_approval_and_event_history(tmp_path, monkeypatch):
@@ -349,4 +350,5 @@ def test_persistent_director_approval_requires_explicit_confirmation(tmp_path, m
         },
     )
     assert response.status_code == 409
-    assert client.get("/api/v1/director/projects/lantern-quest").json()["project"]["status"] == "pending_approval"
+    current = client.get("/api/v1/director/projects/lantern-quest").json()["project"]
+    assert current["status"] == "pending_approval"
