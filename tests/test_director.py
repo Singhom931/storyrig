@@ -15,7 +15,14 @@ from storyrig.core.director import (
     generate_story_draft,
     validate_story_draft,
 )
-from storyrig.core.models import SceneAction
+from storyrig.core.models import CharacterDefinition, SceneAction
+from storyrig.core.rig import build_default_rig
+from storyrig.render.scene_svg import (
+    SceneFrameRequest,
+    ScenePreviewCharacter,
+    ScenePreviewRequest,
+    render_scene_frame,
+)
 
 client = TestClient(app)
 
@@ -804,3 +811,41 @@ def test_approved_timeline_rejects_actor_actions_that_overrun_scene():
     )
     with pytest.raises(ValueError, match="exceed the available duration"):
         compile_approved_timeline(approved)
+
+
+def test_compiled_action_clips_drive_only_the_target_character_rig():
+    source = make_draft()
+    scene_draft = source.scenes[0].model_copy(
+        update={
+            "actions": [
+                SceneAction(actor_id="courier", motion="walk", duration_seconds=2)
+            ]
+        }
+    )
+    approved = approve_story_draft(
+        make_draft(scenes=[scene_draft, source.scenes[1]]),
+        approved_by="story-editor",
+        confirmation=True,
+    )
+    timeline = compile_approved_timeline(approved)
+    scene = ScenePreviewRequest(
+        id="action_preview",
+        title="Action preview",
+        characters=[
+            ScenePreviewCharacter(
+                definition=CharacterDefinition(id="courier", name="Courier"),
+                rig=build_default_rig("courier"),
+            ),
+            ScenePreviewCharacter(
+                definition=CharacterDefinition(id="keeper", name="Keeper"),
+                rig=build_default_rig("keeper"),
+            ),
+        ],
+    )
+    frame = render_scene_frame(
+        SceneFrameRequest(scene=scene, timeline=timeline, time_seconds=0.5)
+    )
+    assert frame["channels_by_character"]["courier"]["joint.thigh_l"] == pytest.approx(28)
+    assert frame["channels_by_character"]["keeper"] == {}
+    assert "data-character-id=\"courier\"" in frame["svg"]
+    assert "data-character-id=\"keeper\"" in frame["svg"]
