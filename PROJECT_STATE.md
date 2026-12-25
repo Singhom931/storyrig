@@ -11,16 +11,16 @@ Last updated: 2026-12-25
 ## Current status
 - M0 foundation is merged.
 - PR #2 is open and intentionally unmerged: https://github.com/Singhom931/storyrig/pull/2
-- Character rig, animation, timeline, multi-character scene composition, SVG sequence rendering, world schemas, and raster asset import are implemented on the feature branch.
+- Character rig, animation, timeline, multi-character scene composition, SVG sequence rendering, world schemas, raster asset import, and weighted IK constraints with pole vectors are implemented on the feature branch.
 - The asset API supports multipart upload, list/search, metadata retrieval, thumbnail serving, and original-file download.
-- GitHub Actions run 51725684324 passed install, Ruff lint, and pytest on commit e72a8631cc9a6a9580be8c7b2fada21ace109c40 (90 passed, 1 warning).
+- GitHub Actions run 51725684324 passed install, Ruff lint, and pytest on commit e72a8631cc9a6a9580be8c7b2fada21ace109c40 (90 passed, 1 warning).\n- GitHub Actions run 51726176299 passed install, Ruff lint, and pytest on commit 3b48f6e71a06543329f697ca98bf861898250c1a (93 passed, 1 warning).
 
 ## Completed on the current branch
 - Typed character, scene, and world models with cross-reference and quest-cycle validation.
 - Motion catalog, deterministic motion clips, interpolation, looping, weighted blending, and override/additive animation layers.
 - Hierarchical character rigs, deterministic transforms, humanoid rig, attachment sockets, and SVG preview.
 - Prop definitions, grip-pose metadata, socket-relative attachments, outfit definitions, and reusable materials.
-- Deterministic two-bone inverse kinematics with reach clamping and rig-pose integration.
+- Deterministic two-bone inverse kinematics with reach clamping and rig-pose integration.\n- Weighted IK constraints blended over animation/base poses, pole-vector bend-side selection, and scene-render integration.
 - Global timeline placement, playback speed, crossfades, structured events, and sampling API.
 - Multi-character SVG scene composition and preview API.
 - Timeline-to-scene frame rendering and deterministic multi-frame SVG sequence rendering.

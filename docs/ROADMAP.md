@@ -14,7 +14,7 @@
 - [x] Animation-channel to rig-pose mapping and animation sampling API
 - [x] Prop definitions, socket-relative attachments, and grip-pose preview
 - [x] Reusable outfit and material definitions
-- [x] Deterministic two-bone IK solver and rig-pose integration
+- [x] Deterministic two-bone IK solver and rig-pose integration\n- [x] Weighted IK constraints, shortest-angle blending, and pole-vector controls
 - [x] Global timeline placement, playback speed, crossfades, and structured events
 - [x] Multi-character SVG scene composition and preview API
 - [x] Timeline-to-scene pose application and single-frame SVG rendering

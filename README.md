@@ -34,7 +34,7 @@ World payloads use typed region, location, interior, NPC, quest, interactable, a
 
 The Python asset importer accepts PNG, JPEG, WebP, and GIF images up to 50 MiB. It stores an original, a 256-pixel WebP thumbnail, and JSON metadata containing SHA-256, dimensions, normalized tags, provenance, and license/attribution fields. The importer is also exposed through a local upload and registry API.
 
-## Asset API
+## Inverse kinematics\n\nScene character entries can include ordered `ik_constraints`. Each constraint names a direct parent-child rig segment pair, a world-space target, an optional world-space `pole_vector`, a bend-direction fallback, and a weight from 0 to 1. Constraints are applied after the sampled/base pose, blending the affected local joint angles along the shortest angular path. This allows hand and foot targets to influence an animated pose without replacing it abruptly.\n\n## Asset API
 
 - `POST /api/v1/assets` accepts a multipart image upload with name, comma-separated tags, and JSON provenance/license fields.
 - `GET /api/v1/assets` lists assets and supports `q` plus repeatable `tag` filters.
