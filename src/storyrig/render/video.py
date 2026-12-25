@@ -5,8 +5,8 @@ import os
 import shutil
 import subprocess
 import tempfile
-from pathlib import Path
 from collections.abc import Callable
+from pathlib import Path
 
 from storyrig.render.archive import _resolve_asset_urls
 from storyrig.render.raster import rasterize_svg
