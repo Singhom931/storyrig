@@ -418,31 +418,18 @@ def compile_approved_timeline(draft: StoryDraft) -> AnimationTimeline:
 
             if action.prop_action is not None:
                 assert action.prop_id is not None
-                held_by = held_props.get(action.prop_id)
-                if action.prop_action == "pickup":
-                    if held_by is not None:
-                        raise ValueError(
-                            f"Prop '{action.prop_id}' is already held by actor '{held_by[0]}'."
-                        )
-                    held_props[action.prop_id] = (
-                        action.actor_id,
-                        action.prop_socket_id,
-                    )
-                    prop_event_name = "prop.picked_up"
-                    prop_event_time = action_start
-                    socket_id = action.prop_socket_id
-                else:
-                    if held_by is None or held_by[0] != action.actor_id:
-                        raise ValueError(
-                            f"Actor '{action.actor_id}' cannot {action.prop_action} "
-                            f"prop '{action.prop_id}' because they do not hold it."
-                        )
-                    socket_id = held_by[1]
-                    held_props.pop(action.prop_id)
-                    prop_event_name = (
-                        "prop.released" if action.prop_action == "release" else "prop.thrown"
-                    )
-                    prop_event_time = action_start + action.duration_seconds
+                prop_event_name = (
+                    "prop.picked_up"
+                    if action.prop_action == "pickup"
+                    else "prop.released"
+                    if action.prop_action == "release"
+                    else "prop.thrown"
+                )
+                prop_event_time = (
+                    action_start
+                    if action.prop_action == "pickup"
+                    else action_start + action.duration_seconds
+                )
                 events.append(
                     TimelineEvent(
                         id=f"prop_{scene.scene_id}_{index}",
@@ -452,7 +439,7 @@ def compile_approved_timeline(draft: StoryDraft) -> AnimationTimeline:
                             "scene_id": scene.scene_id,
                             "actor_id": action.actor_id,
                             "prop_id": action.prop_id,
-                            "socket_id": socket_id,
+                            "socket_id": action.prop_socket_id,
                         },
                     )
                 )
@@ -523,6 +510,33 @@ def compile_approved_timeline(draft: StoryDraft) -> AnimationTimeline:
                 )
             )
         cursor += scene.duration_seconds
+
+    for event in sorted(
+        (item for item in events if item.name.startswith("prop.")),
+        key=lambda item: item.time_seconds,
+    ):
+        actor_id = str(event.payload["actor_id"])
+        prop_id = str(event.payload["prop_id"])
+        socket_id = str(event.payload["socket_id"])
+        held_by = held_props.get(prop_id)
+        if event.name == "prop.picked_up":
+            if held_by is not None:
+                raise ValueError(
+                    f"Prop '{prop_id}' is already held by actor '{held_by[0]}'."
+                )
+            held_props[prop_id] = (actor_id, socket_id)
+        elif held_by is None or held_by[0] != actor_id:
+            raise ValueError(
+                f"Actor '{actor_id}' cannot {event.name.removeprefix('prop.')} "
+                f"prop '{prop_id}' because they do not hold it."
+            )
+        else:
+            if held_by[1] != socket_id:
+                raise ValueError(
+                    f"Prop '{prop_id}' must be released from its pickup socket "
+                    f"'{held_by[1]}'."
+                )
+            held_props.pop(prop_id)
 
     return AnimationTimeline(
         id=f"{draft.story_id}_timeline",
