@@ -72,7 +72,6 @@ class EnvironmentLayer(BaseModel):
     z_index: int = 0
     parallax_factor: Annotated[float, Field(ge=0, le=2)] = 1
     opacity: Annotated[float, Field(ge=0, le=1)] = 1
-    asset_id: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]+$")
     shapes: list[EnvironmentShape] = Field(min_length=1)
 
 
@@ -268,6 +267,7 @@ def render_scene_svg(request: ScenePreviewRequest) -> str:
         y = character.position.y - 180
         element = (
             f'<svg data-character-id="{escape(character.definition.id, quote=True)}" '
+            f'data-asset-id="{escape(character.definition.asset_id or \"\", quote=True)}" '
             f'x="{x:.3f}" y="{y:.3f}" width="320" height="360" viewBox="0 0 320 360">'
             f'{svg.split(">", 1)[1].rsplit("</svg>", 1)[0]}</svg>'
         )
