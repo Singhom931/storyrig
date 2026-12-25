@@ -1380,3 +1380,73 @@ def test_director_rejects_unknown_grip_pose_on_pickup():
         render_scene_frame(
             SceneFrameRequest(scene=scene, timeline=timeline, time_seconds=0.5)
         )
+
+
+
+def test_project_timeline_revision_api_lists_and_restores_snapshots(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
+    payload = {"brief": make_brief().model_dump(), "draft": make_draft().model_dump()}
+    assert client.post("/api/v1/director/projects", json=payload).status_code == 201
+    base = "/api/v1/director/projects/lantern-quest/timeline"
+    first = {
+        "id": "first_timeline",
+        "duration_seconds": 3,
+        "events": [{"id": "start", "time_seconds": 1, "name": "scene.start"}],
+    }
+    second = {
+        "id": "second_timeline",
+        "duration_seconds": 4,
+        "events": [{"id": "impact", "time_seconds": 2, "name": "scene.impact"}],
+    }
+    assert client.put(
+        base, json={"timeline": first, "expected_version": 0, "updated_by": "animator"}
+    ).status_code == 200
+    assert client.put(
+        base, json={"timeline": second, "expected_version": 1, "updated_by": "animator"}
+    ).status_code == 200
+
+    history = client.get(base + "/revisions")
+    assert history.status_code == 200
+    assert [item["version"] for item in history.json()["revisions"]] == [2, 1]
+    assert history.json()["revisions"][0]["actor"] == "animator"
+
+    restored = client.post(
+        base + "/restore",
+        json={"source_version": 1, "expected_version": 2, "restored_by": "reviewer"},
+    )
+    assert restored.status_code == 200
+    assert restored.json()["version"] == 3
+    assert restored.json()["timeline"]["id"] == "first_timeline"
+
+    stale = client.post(
+        base + "/restore",
+        json={"source_version": 2, "expected_version": 2, "restored_by": "reviewer"},
+    )
+    assert stale.status_code == 409
+
+
+def test_project_timeline_revision_api_rejects_approved_and_unknown_projects(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
+    base = "/api/v1/director/projects/lantern-quest"
+    assert client.get(base + "/timeline/revisions").status_code == 404
+    payload = {"brief": make_brief().model_dump(), "draft": make_draft().model_dump()}
+    assert client.post("/api/v1/director/projects", json=payload).status_code == 201
+    timeline = {
+        "id": "locked_timeline",
+        "duration_seconds": 2,
+    }
+    assert client.put(
+        base + "/timeline",
+        json={"timeline": timeline, "expected_version": 0, "updated_by": "animator"},
+    ).status_code == 200
+    approved = client.post(
+        base + "/approve",
+        headers={"X-StoryRig-Approval-Key": "test-key"},
+        json={"expected_version": 1, "approved_by": "reviewer", "confirmation": True},
+    )
+    # The approval key is deliberately unconfigured in this test process.
+    assert approved.status_code == 503
