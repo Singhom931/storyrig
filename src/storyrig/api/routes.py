@@ -764,7 +764,10 @@ def auto_compose_director_project_scenes(
     if project.status != "pending_approval":
         raise HTTPException(
             status_code=409,
-            detail="Automatic scene composition is only available while the story is pending approval.",
+            detail=(
+                "Automatic scene composition is only available while the story "
+                "is pending approval."
+            ),
         )
     try:
         brief = StoryBrief.model_validate(project.brief)
