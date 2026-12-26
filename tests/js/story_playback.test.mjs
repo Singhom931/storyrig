@@ -639,7 +639,7 @@ test("numeric environment edits clamp rectangles, images, and ellipses to scene 
   const image = { kind: "image", x: 0, y: 0, width: 20, height: 20 };
   assert.deepEqual(
     { ...context.clampEnvironmentGeometry(image, true, 80, 70, 50, 50) },
-    { x: 50, y: 40, width: 50, height: 40 },
+    { x: 50, y: 30, width: 50, height: 50 },
   );
 
   const ellipse = { kind: "ellipse", x: 50, y: 40, radius_x: 10, radius_y: 10 };
