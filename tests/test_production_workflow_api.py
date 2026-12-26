@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from storyrig.api.app import app
+from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_asset
 from storyrig.core.dialogue import DialogueCue, DialogueSpeaker, DialogueTrack
 from storyrig.core.director import (
     DirectorDialogueLine,
@@ -16,6 +17,7 @@ from storyrig.core.director import (
     StoryDraft,
 )
 from storyrig.core.director_store import DirectorDraftStore
+from storyrig.core.visual_asset_selection import select_scene_background_asset
 
 
 def _create_pending_project(database, *, with_dialogue=False):
@@ -244,9 +246,6 @@ def test_production_workflow_preserves_existing_manual_dialogue_and_audio(
     assert (audio_root / "dialogue" / "manual.wav").is_file()
 
 
-from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_asset
-from storyrig.core.director import DirectorSceneDraft
-from storyrig.core.visual_asset_selection import select_scene_background_asset
 
 
 def test_scene_background_selection_prefers_relevant_landscape_asset(tmp_path):
