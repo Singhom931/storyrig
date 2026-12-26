@@ -58,8 +58,8 @@ def _weather_shapes(scene) -> list[EnvironmentShape]:
                 kind="line",
                 x=45 + index * 91,
                 y=90 + (index * 47) % 310,
-                width=0,
-                height=0,
+                width=57 + index * 91,
+                height=114 + (index * 47) % 310,
                 stroke=color,
                 stroke_width=3 if directive.weather == "storm" else 2,
             )
