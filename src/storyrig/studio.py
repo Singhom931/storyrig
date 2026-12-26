@@ -428,6 +428,17 @@ function renderProductionAudioDiagnostics(workflow){
   const coverageStatus=document.createElement('div');
   coverageStatus.textContent='Spoken dialogue in '+covered+' of '+total+' scenes ('+(Number(coverage.coverage_ratio||0)*100).toFixed(1)+'%).';
   host.append(coverageStatus);
+  const sceneDetails=Array.isArray(coverage.scenes)?coverage.scenes:[];
+  if(sceneDetails.length){
+   const sceneList=document.createElement('ul');
+   for(const scene of sceneDetails){
+    const item=document.createElement('li');
+    const cueCount=Number(scene.cue_count||0);
+    item.textContent=String(scene.scene_id||'Scene')+' · '+cueCount+' dialogue cue'+(cueCount===1?'':'s')+(cueCount===0?' · no dialogue':'');
+    sceneList.append(item);
+   }
+   host.append(sceneList);
+  }
   const silent=Array.isArray(coverage.silent_scene_ids)?coverage.silent_scene_ids:[];
   if(silent.length){
    const silentLabel=document.createElement('div');silentLabel.className='muted';silentLabel.textContent='Scenes without dialogue cues: '+silent.map(String).join(', ');host.append(silentLabel);
