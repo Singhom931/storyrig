@@ -959,8 +959,10 @@ def stream_production_workflow_events(
     def events():
         deadline = time.monotonic() + max_seconds
         last_updated_at = None
+        last_heartbeat = time.monotonic()
         while True:
             current = _refresh(_store().get(workflow_id))
+            now = time.monotonic()
             if current.updated_at != last_updated_at:
                 payload = json.dumps(_serialize(current), ensure_ascii=False)
                 yield (
@@ -968,9 +970,13 @@ def stream_production_workflow_events(
                     f"data: {payload}\n\n"
                 )
                 last_updated_at = current.updated_at
+                last_heartbeat = now
+            elif now - last_heartbeat >= 10:
+                yield ": keep-alive\n\n"
+                last_heartbeat = now
             if current.status in {"awaiting_approval", "completed", "failed"}:
                 break
-            remaining = deadline - time.monotonic()
+            remaining = deadline - now
             if remaining <= 0:
                 break
             time.sleep(min(0.5, remaining))
