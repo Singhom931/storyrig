@@ -1732,7 +1732,7 @@ def test_prop_handover_transfers_ownership_and_rendered_attachment():
     assert handover.time_seconds == pytest.approx(3)
     assert handover.payload["actor_id"] == "courier"
     assert handover.payload["to_actor_id"] == "keeper"
-    midpoint = sample_timeline(timeline, 2)[ "channels" ]
+    midpoint = sample_timeline(timeline, 2)["channels"]
     assert midpoint["actor.keeper.ik.director_right_hand.x"] == pytest.approx(-14)
     assert midpoint["actor.keeper.ik.director_right_hand.y"] == pytest.approx(6)
     endpoint = sample_timeline(timeline, 3)["channels"]
