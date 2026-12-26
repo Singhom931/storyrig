@@ -170,7 +170,7 @@ def test_exports_scene_segments_and_concatenates_one_production_mp4(
 
     assert result["scene_count"] == 2
     assert result["frame_count"] == sum(
-        len(request.frame_times)
+        len(request.video_frame_times)
         for request in build_production_render_requests(make_manifest(), compositions())
     )
     assert result["duration_seconds"] == 10
