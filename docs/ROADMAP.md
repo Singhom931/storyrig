@@ -79,7 +79,7 @@
 - [x] Studio dialogue authoring and editing with voice selection, per-cue synthesis, preview, and revision restore
 - [x] Mix saved dialogue cue audio assets into approved production MP4 exports at story-relative cue offsets
 - [x] Local eSpeak NG WAV synthesis adapter and versioned per-cue generation endpoint
-- [ ] Additional TTS providers
+- [x] Additional local TTS provider: opt-in Piper neural WAV synthesis with model-backed voice catalog, bounded execution, and validated temporary audio output
 - [x] Persistent speaker voice presets with per-cue voice and speaking-rate overrides
 - [x] Version-safe batch synthesis of up to 25 missing dialogue cues, with per-cue success/failure/skip results and partial revision persistence
 - [x] Durable SQLite-backed background dialogue synthesis jobs with per-cue progress, restart recovery, job history, Studio monitoring/resume, and cooperative cancellation
