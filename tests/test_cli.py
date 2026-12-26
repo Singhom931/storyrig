@@ -68,3 +68,68 @@ def test_disconnect_removes_config_and_auth_after_confirmation(
     assert cli.ai_disconnect() == 0
     assert not config_path.exists()
     assert not auth_path.exists()
+
+
+def test_director_approval_key_is_generated_once_and_saved_locally(
+    tmp_path, monkeypatch, capsys
+):
+    key_path = tmp_path / ".storyrig" / "director_approval_key"
+    monkeypatch.setattr(cli, "APPROVAL_KEY_PATH", key_path)
+
+    assert cli.director_approval_key() == 0
+    key = key_path.read_text(encoding="utf-8").strip()
+    assert len(key) >= 40
+    assert key in capsys.readouterr().out
+
+    assert cli.director_approval_key() == 1
+    assert key_path.read_text(encoding="utf-8").strip() == key
+
+
+def test_director_approval_key_rotation_replaces_existing_key(
+    tmp_path, monkeypatch, capsys
+):
+    key_path = tmp_path / ".storyrig" / "director_approval_key"
+    key_path.parent.mkdir()
+    key_path.write_text("old-key", encoding="utf-8")
+    monkeypatch.setattr(cli, "APPROVAL_KEY_PATH", key_path)
+
+    assert cli.director_approval_key(rotate=True) == 0
+    new_key = key_path.read_text(encoding="utf-8").strip()
+    assert new_key != "old-key"
+    assert new_key in capsys.readouterr().out
+
+
+def test_run_server_loads_saved_approval_key_when_environment_is_unset(
+    tmp_path, monkeypatch
+):
+    from types import SimpleNamespace
+
+    key_path = tmp_path / ".storyrig" / "director_approval_key"
+    key_path.parent.mkdir()
+    key_path.write_text("saved-local-key", encoding="utf-8")
+    monkeypatch.setattr(cli, "APPROVAL_KEY_PATH", key_path)
+    monkeypatch.delenv("STORYRIG_DIRECTOR_APPROVAL_API_KEY", raising=False)
+    monkeypatch.setitem(
+        cli.sys.modules, "uvicorn", SimpleNamespace(run=lambda *_a, **_k: None)
+    )
+
+    assert cli.run_server() == 0
+    assert cli.os.environ["STORYRIG_DIRECTOR_APPROVAL_API_KEY"] == "saved-local-key"
+
+
+def test_run_server_prefers_explicit_approval_environment_key(
+    tmp_path, monkeypatch
+):
+    from types import SimpleNamespace
+
+    key_path = tmp_path / ".storyrig" / "director_approval_key"
+    key_path.parent.mkdir()
+    key_path.write_text("saved-local-key", encoding="utf-8")
+    monkeypatch.setattr(cli, "APPROVAL_KEY_PATH", key_path)
+    monkeypatch.setenv("STORYRIG_DIRECTOR_APPROVAL_API_KEY", "deployment-key")
+    monkeypatch.setitem(
+        cli.sys.modules, "uvicorn", SimpleNamespace(run=lambda *_a, **_k: None)
+    )
+
+    assert cli.run_server() == 0
+    assert cli.os.environ["STORYRIG_DIRECTOR_APPROVAL_API_KEY"] == "deployment-key"
