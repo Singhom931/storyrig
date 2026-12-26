@@ -646,3 +646,15 @@ def test_studio_has_visual_environment_shape_editor():
     assert "function removeEnvironmentShape()" in html
     assert "environmentShapeDrag" in html
     assert "Drag its marker on the preview to reposition it." in html
+
+
+def test_studio_exposes_opt_in_ai_production_preparation_controls():
+    html = studio_page().body.decode()
+    assert 'id="productionOptions"' in html
+    assert 'id="productionGenerateBackgrounds" type="checkbox"' in html
+    assert 'id="productionMaxGeneratedImages"' in html
+    assert 'id="productionGenerateDialogue" type="checkbox"' in html
+    assert "generate_missing_backgrounds:$('productionGenerateBackgrounds').checked" in html
+    assert "max_generated_images:Number($('productionMaxGeneratedImages').value)" in html
+    assert "generate_missing_dialogue:$('productionGenerateDialogue').checked" in html
+    assert "AI generation is opt-in" in html
