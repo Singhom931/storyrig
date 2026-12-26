@@ -84,14 +84,14 @@ def _retime_dialogue_track_to_audio(track, scenes):
                     raise ValueError(
                         f"Dialogue audio file is missing or unsafe: {cue.id}"
                     )
-                with wave.open(str(audio_path), "rb") as audio_file:
-                    frames = audio_file.getnframes()
-                    sample_rate = audio_file.getframerate()
-                    if frames <= 0 or sample_rate <= 0:
-                        raise ValueError(
-                            f"Dialogue audio file is invalid: {cue.id}"
-                        )
-                    duration = frames / sample_rate
+                from storyrig.core.speech_provider import measure_wav_duration
+
+                try:
+                    duration = measure_wav_duration(audio_path.read_bytes())
+                except (ValueError, OSError, wave.Error) as exc:
+                    raise ValueError(
+                        f"Dialogue audio file is invalid: {cue.id}"
+                    ) from exc
             if duration is None:
                 duration = cue.end_seconds - cue.start_seconds
             preferred_start = cue.start_seconds - scene_start
