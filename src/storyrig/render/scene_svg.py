@@ -1056,6 +1056,16 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
             "loose_props": loose_props,
             "characters": characters,
             "camera_x": request.scene.camera_x + channels.get("camera.x", 0.0),
+            "camera_y": request.scene.camera_y + channels.get("camera.y", 0.0),
+            "camera_zoom": channels.get("camera.zoom", request.scene.camera_zoom),
+            "camera_mode": (
+                "manual"
+                if any(
+                    channel in channels
+                    for channel in ("camera.x", "camera.y", "camera.zoom")
+                )
+                else request.scene.camera_mode
+            ),
         }
     )
     return {
