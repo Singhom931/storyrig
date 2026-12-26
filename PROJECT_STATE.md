@@ -5,13 +5,15 @@ Last updated: 2026-12-27
 ## Repository
 - GitHub: https://github.com/Singhom931/storyrig
 - Default branch: main
-- Active development branch: `main` after PR #121; PR #122 carries a documentation-only project-state refresh. Post-merge main CI run #1596 passed on `93d697b1822af105c18b475e99da77f9347f1bee`.
+- Active development branch: `feat/wav-dc-offset-preflight`, based on main commit `0887a92a81d47dc31c44f32c77a9c952cd88c105`. PR #122 is merged; post-merge main CI run #1599 passed.
 - Architecture: Python-first engine; TypeScript is reserved for the future browser studio.
 
 ## Current status
+- PR #122 is merged as `0887a92a81d47dc31c44f32c77a9c952cd88c105`; exact-head CI #1598 and post-merge main CI #1599 passed both jobs.
 - PR #121 is merged: automatic camera framing now includes rotated loose-prop bounds using a rotated-rectangle AABB, with regression coverage at 0°, 30°, 45°, 90°, and 135°. Manual camera overrides and the human approval gate are unchanged.
 - PR #120 is merged: real-browser coverage validates long-story audio synchronization at late timeline offsets in Chromium, Firefox, and WebKit.
 - PR #119 and PR #118 are merged: Studio displays bounded, read-only WAV quality metrics and advisory silence/clipping warnings without changing the human approval gate.
+- Current increment `feat/wav-dc-offset-preflight` adds per-channel DC-offset measurement and an advisory 5%-of-full-scale threshold, surfaced in Studio; it does not alter audio or approval behavior.
 - M0 foundation is merged.
 - PR #2 (character rig and SVG preview) was squash-merged into main: https://github.com/Singhom931/storyrig/pull/2
 - PRs #39–#43 and #54–#60, #62–#63 are merged into main. PR #61 was superseded and closed unmerged.

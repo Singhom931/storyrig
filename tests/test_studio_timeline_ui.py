@@ -970,4 +970,6 @@ def test_studio_surfaces_production_workflow_audio_quality_diagnostics_safely():
     assert "renderProductionAudioDiagnostics(detail)" in html
     assert "quality_metrics" in html
     assert "clipped_sample_ratio" in html
+    assert "metric.dc_offset" in html
+    assert "DC offset" in html
     assert "partial inspection" in html
