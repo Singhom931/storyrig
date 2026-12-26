@@ -41,11 +41,11 @@ from storyrig.render.dialogue import (
     compile_dialogue_audio_tracks,
     compile_dialogue_viseme_clips,
 )
-from storyrig.render.profiles import RenderProfileName, apply_render_profile
 from storyrig.render.production import (
     build_production_render_requests,
     export_production_video,
 )
+from storyrig.render.profiles import RenderProfileName, apply_render_profile
 from storyrig.render.scene_svg import AudioTrack, ScenePreviewRequest, SceneRenderRequest
 from storyrig.render.video import export_scene_video
 
@@ -256,6 +256,7 @@ def _execute_render_job(job_id: str) -> None:
             requests, render_fps = apply_render_profile(
                 requests, job.request.get("render_profile", "source")
             )
+            scene_requests = {request.scene.id: request.scene for request in requests}
             for request in requests:
                 _validate_scene_assets(request.scene)
             max_total_pixels = _production_max_total_pixels(
