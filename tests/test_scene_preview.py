@@ -1070,3 +1070,47 @@ def test_auto_camera_zooms_out_immediately_but_eases_back_in():
     )
     regrouped_zoom = regrouped_frame["camera_state"]["zoom"]
     assert spread_zoom < regrouped_zoom < compact_zoom
+
+
+def test_auto_camera_recenters_immediately_when_cast_expansion_requires_zoom_out():
+    compact_scene = ScenePreviewRequest(
+        id="camera_center_compact",
+        title="Camera center compact",
+        width=800,
+        height=450,
+        characters=[make_character("hero", x=300), make_character("friend", x=360)],
+    )
+    spread_scene = compact_scene.model_copy(
+        update={
+            "id": "camera_center_spread",
+            "title": "Camera center spread",
+            "characters": [
+                make_character("hero", x=-300),
+                make_character("friend", x=1000),
+            ],
+        }
+    )
+    timeline = AnimationTimeline(id="camera_center_timeline", duration_seconds=1)
+    compact_x, compact_y, compact_zoom = resolve_camera_framing(compact_scene)
+    target_x, target_y, target_zoom = resolve_camera_framing(spread_scene)
+    assert target_zoom < compact_zoom
+
+    frame = render_scene_frame(
+        SceneFrameRequest(
+            scene=spread_scene,
+            timeline=timeline,
+            time_seconds=0.1,
+            previous_time_seconds=0,
+            previous_camera={
+                "x": compact_x,
+                "y": compact_y,
+                "zoom": compact_zoom,
+            },
+            camera_smoothing_seconds=1,
+            camera_dead_zone=0.1,
+        )
+    )
+
+    assert frame["camera_state"]["x"] == pytest.approx(target_x)
+    assert frame["camera_state"]["y"] == pytest.approx(target_y)
+    assert frame["camera_state"]["zoom"] == pytest.approx(target_zoom)
