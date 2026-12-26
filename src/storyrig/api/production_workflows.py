@@ -78,7 +78,7 @@ def _retime_dialogue_track_to_audio(track, scenes):
             key=lambda item: (item.start_seconds, item.end_seconds, item.id),
         ):
             duration = cue.audio_duration_seconds
-            if duration is None and cue.audio_file:
+            if cue.audio_file:
                 audio_path = (audio_root / cue.audio_file).resolve()
                 if audio_root not in audio_path.parents or not audio_path.is_file():
                     raise ValueError(
@@ -87,6 +87,8 @@ def _retime_dialogue_track_to_audio(track, scenes):
                 from storyrig.core.speech_provider import measure_wav_duration
 
                 try:
+                    # Re-measure the file: older streaming WAVs may have persisted
+                    # an invalid 0xFFFFFFFF data-size sentinel as their duration.
                     duration = measure_wav_duration(audio_path.read_bytes())
                 except (ValueError, OSError, wave.Error) as exc:
                     raise ValueError(
