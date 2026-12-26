@@ -102,3 +102,18 @@ If image generation is not configured or a provider request or image validation 
 ## Opt-in AI dialogue enrichment
 
 Production preparation can fill dialogue only for scenes whose story draft has no spoken lines. Set `generate_missing_dialogue` to `true` in the production-workflow request body. StoryRig uses the configured story director provider once, validates the returned draft against the original brief, and copies dialogue only into previously silent scenes. Existing authored scene dialogue is never replaced, and an existing manual dialogue track takes precedence over generation. Generated lines are saved as a normal editable dialogue revision, synthesized through the configured TTS provider, and remain subject to the existing human approval gate. If the story director provider is unavailable or returns invalid output, the workflow records the failure and continues with authored dialogue; AI dialogue generation is disabled by default and may incur provider charges.
+
+
+## Optional local Piper neural TTS
+
+StoryRig supports Piper as an alternative local neural speech engine. Install the Piper CLI and download a compatible Piper `.onnx` voice model (and its matching model configuration file) separately. No model is downloaded automatically and no audio is sent to a hosted service.
+
+Configure these environment variables before starting StoryRig:
+
+- `STORYRIG_TTS_PROVIDER=piper` selects Piper; the default remains `espeak-ng`.
+- `STORYRIG_PIPER_MODEL` is the path to the downloaded `.onnx` voice model.
+- `STORYRIG_PIPER_PATH` optionally overrides the Piper executable path (default: `piper`).
+- `STORYRIG_PIPER_VOICE_ID` optionally sets the voice ID shown in Studio (defaults to the model filename without extension).
+- `STORYRIG_PIPER_LANGUAGE` optionally labels the voice in the catalog (default: `und`).
+
+Piper currently supports WAV output in StoryRig. The configured model is exposed as one selectable voice; a request for a different voice is rejected instead of silently synthesizing with the wrong speaker. Per-cue speaking rate maps to Piper's length scale. Synthesis uses a private temporary output directory, a bounded process timeout, output-size validation, and WAV signature checks. Piper is a local system executable and voice model, not a Python package dependency. Check the model's license and redistribution terms before sharing generated assets.
