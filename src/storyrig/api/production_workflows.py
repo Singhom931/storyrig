@@ -64,9 +64,11 @@ def _execute_prepare(workflow_id: str) -> None:
             _scene_composition_store,
             _validate_scene_assets,
         )
+        from storyrig.core.asset_registry import list_image_assets
         from storyrig.core.director import StoryBrief, StoryDraft, validate_story_draft
         from storyrig.core.scene_composer import compose_story_scenes
-        from storyrig.render.scene_svg import ScenePreviewRequest
+        from storyrig.core.visual_asset_selection import select_scene_background_asset
+        from storyrig.render.scene_svg import EnvironmentShape, ScenePreviewRequest
 
         project = _director_store().get(workflow.story_id)
         if project.status != "pending_approval":
@@ -96,6 +98,42 @@ def _execute_prepare(workflow_id: str) -> None:
             )
             for scene_id in scene_ids
         }
+        failure_stage = "select_visual_assets"
+        store.update(
+            workflow_id,
+            stage_updates={
+                "compose_scenes": {
+                    "status": "completed",
+                    "generated_scene_ids": [key for key in scene_ids if key not in existing],
+                    "preserved_scene_ids": [key for key in scene_ids if key in existing],
+                },
+                "select_visual_assets": {"status": "running"},
+            },
+        )
+        asset_root = os.environ.get("STORYRIG_ASSET_ROOT", ".storyrig/assets")
+        available_assets = list_image_assets(asset_root)
+        selected_assets: dict[str, str] = {}
+        for scene in draft.scenes:
+            if scene.scene_id in existing:
+                continue
+            asset = select_scene_background_asset(scene, available_assets)
+            if asset is None:
+                continue
+            composition = merged[scene.scene_id]
+            layers = list(composition.environment_layers)
+            if layers:
+                first_layer = layers[0]
+                image_shape = EnvironmentShape(
+                    kind="image", x=0, y=0, width=composition.width,
+                    height=composition.height, asset_id=asset.id,
+                )
+                layers[0] = first_layer.model_copy(
+                    update={"shapes": [image_shape, *first_layer.shapes]}
+                )
+                merged[scene.scene_id] = composition.model_copy(
+                    update={"environment_layers": layers}
+                )
+                selected_assets[scene.scene_id] = asset.id
         for scene in merged.values():
             _validate_scene_assets(scene)
         if set(existing) != set(scene_ids):
@@ -105,6 +143,24 @@ def _execute_prepare(workflow_id: str) -> None:
                 expected_version=expected_version,
                 actor="production-orchestrator",
             )
+        store.update(
+            workflow_id,
+            stage_updates={
+                "select_visual_assets": {
+                    "status": "completed",
+                    "selected_assets": selected_assets,
+                    "selected_count": len(selected_assets),
+                    "detail": (
+                        f"Selected {len(selected_assets)} matching library backgrounds."
+                        if selected_assets
+                        else (
+                            "No sufficiently relevant landscape assets were found; "
+                            "kept vector scenery."
+                        )
+                    ),
+                }
+            },
+        )
         from pathlib import Path
 
         from storyrig.api.routes import (
@@ -131,11 +187,6 @@ def _execute_prepare(workflow_id: str) -> None:
         store.update(
             workflow_id,
             stage_updates={
-                "compose_scenes": {
-                    "status": "completed",
-                    "generated_scene_ids": [key for key in scene_ids if key not in existing],
-                    "preserved_scene_ids": [key for key in scene_ids if key in existing],
-                },
                 "author_dialogue": {"status": "running"},
             },
         )

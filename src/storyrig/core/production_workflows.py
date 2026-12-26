@@ -106,6 +106,7 @@ class ProductionWorkflowStore:
         stages = [
             {"id": "validate", "status": "queued"},
             {"id": "compose_scenes", "status": "queued"},
+            {"id": "select_visual_assets", "status": "queued"},
             {"id": "author_dialogue", "status": "queued"},
             {"id": "synthesize_dialogue", "status": "queued"},
             {"id": "check_audio", "status": "queued"},
