@@ -415,21 +415,19 @@ def compile_approved_timeline(draft: StoryDraft) -> AnimationTimeline:
             )
         )
         actor_offsets: dict[str, float] = {}
-        for actor_id in scene.character_ids:
-            actor_positions[actor_id] = scene.starting_positions.get(
-                actor_id, actor_positions.get(actor_id, Vec2())
-            )
-            if actor_id in scene.starting_facings:
-                actor_facings[actor_id] = (
-                    -1.0 if scene.starting_facings[actor_id] == "left" else 1.0
-                )
+        for actor_id, position in scene.starting_positions.items():
+            actor_positions[actor_id] = position
+        for actor_id, facing in scene.starting_facings.items():
+            actor_facings[actor_id] = -1.0 if facing == "left" else 1.0
         position_keys: dict[str, dict[float, Vec2]] = {
-            actor_id: {0.0: position}
-            for actor_id, position in actor_positions.items()
+            actor_id: {0.0: actor_positions[actor_id]}
+            for actor_id in scene.character_ids
+            if actor_id in actor_positions
         }
         facing_keys: dict[str, dict[float, float]] = {
             actor_id: {0.0: actor_facings.get(actor_id, 1.0)}
-            for actor_id in actor_positions
+            for actor_id in scene.character_ids
+            if actor_id in actor_facings or actor_id in position_keys
         }
         for index, action in enumerate(scene.actions, start=1):
             actor_offset = actor_offsets.get(action.actor_id, 0.0)
@@ -584,46 +582,51 @@ def compile_approved_timeline(draft: StoryDraft) -> AnimationTimeline:
                 actor_facings[action.actor_id] = facing
             actor_offsets[action.actor_id] = actor_offset + action.duration_seconds
 
-        for actor_id, keys in position_keys.items():
-            final_position = actor_positions[actor_id]
-            keys[float(scene.duration_seconds)] = final_position
-            position_tracks = [
-                AnimationTrack(
-                    channel=f"actor.{actor_id}.position.{axis}",
-                    keyframes=[
-                        MotionKeyframe(time_seconds=time, value=getattr(point, axis))
-                        for time, point in sorted(keys.items())
-                    ],
+        path_actor_ids = set(position_keys) | set(facing_keys)
+        for actor_id in sorted(path_actor_ids):
+            position_tracks = []
+            keys = position_keys.get(actor_id)
+            if keys is not None:
+                keys[float(scene.duration_seconds)] = actor_positions[actor_id]
+                position_tracks.extend(
+                    AnimationTrack(
+                        channel=f"actor.{actor_id}.position.{axis}",
+                        keyframes=[
+                            MotionKeyframe(
+                                time_seconds=time, value=getattr(point, axis)
+                            )
+                            for time, point in sorted(keys.items())
+                        ],
+                    )
+                    for axis in ("x", "y")
                 )
-                for axis in ("x", "y")
-            ]
-            direction_keys = facing_keys.setdefault(
-                actor_id, {0.0: actor_facings.get(actor_id, 1.0)}
-            )
-            direction_keys[float(scene.duration_seconds)] = actor_facings.get(
-                actor_id, 1.0
-            )
-            position_tracks.append(
-                AnimationTrack(
-                    channel=f"actor.{actor_id}.facing",
-                    keyframes=[
-                        MotionKeyframe(time_seconds=time, value=value)
-                        for time, value in sorted(direction_keys.items())
-                    ],
+            direction_keys = facing_keys.get(actor_id)
+            if direction_keys is not None:
+                direction_keys[float(scene.duration_seconds)] = actor_facings.get(
+                    actor_id, 1.0
                 )
-            )
-            position_clip = MotionClip(
-                id=f"path_{scene.scene_id}_{actor_id}",
-                duration_seconds=scene.duration_seconds,
-                tracks=position_tracks,
-            )
-            clips.append(
-                TimelineClip(
+                position_tracks.append(
+                    AnimationTrack(
+                        channel=f"actor.{actor_id}.facing",
+                        keyframes=[
+                            MotionKeyframe(time_seconds=time, value=value)
+                            for time, value in sorted(direction_keys.items())
+                        ],
+                    )
+                )
+            if position_tracks:
+                position_clip = MotionClip(
                     id=f"path_{scene.scene_id}_{actor_id}",
-                    clip=position_clip,
-                    start_seconds=cursor,
+                    duration_seconds=scene.duration_seconds,
+                    tracks=position_tracks,
                 )
-            )
+                clips.append(
+                    TimelineClip(
+                        id=f"path_{scene.scene_id}_{actor_id}",
+                        clip=position_clip,
+                        start_seconds=cursor,
+                    )
+                )
         cursor += scene.duration_seconds
 
     for event in sorted(
