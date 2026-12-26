@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import secrets
 import shutil
 import subprocess
 import sys
@@ -13,6 +14,7 @@ from pathlib import Path
 
 CONFIG_PATH = Path(".storyrig") / "config.json"
 AUTH_PATH = Path(".storyrig") / "chatgpt_auth.json"
+APPROVAL_KEY_PATH = Path(".storyrig") / "director_approval_key"
 
 
 def _run(command: list[str], *, check: bool = True) -> subprocess.CompletedProcess[str]:
@@ -182,7 +184,45 @@ def ai_disconnect() -> int:
     return 0
 
 
+def director_approval_key(*, rotate: bool = False) -> int:
+    """Create a local approval key for the Studio and API server."""
+    if APPROVAL_KEY_PATH.exists() and not rotate:
+        print(
+            f"An approval key already exists at {APPROVAL_KEY_PATH}. "
+            "Use --rotate to replace it."
+        )
+        return 1
+
+    APPROVAL_KEY_PATH.parent.mkdir(parents=True, exist_ok=True)
+    key = secrets.token_urlsafe(32)
+    temporary = APPROVAL_KEY_PATH.with_suffix(".tmp")
+    temporary.write_text(key + "\n", encoding="utf-8")
+    if os.name == "posix":
+        temporary.chmod(0o600)
+    temporary.replace(APPROVAL_KEY_PATH)
+    if os.name == "posix":
+        APPROVAL_KEY_PATH.chmod(0o600)
+
+    print("Generated a local director approval key.")
+    print("Copy this value into Studio's Approval API key field:")
+    print(key)
+    print(
+        f"The key is saved in {APPROVAL_KEY_PATH}; "
+        "storyrig run loads it automatically when no environment key is set."
+    )
+    print("Keep the key private. Use --rotate to invalidate and replace it.")
+    return 0
+
+
 def run_server() -> int:
+    if not os.environ.get("STORYRIG_DIRECTOR_APPROVAL_API_KEY"):
+        try:
+            saved_key = APPROVAL_KEY_PATH.read_text(encoding="utf-8").strip()
+        except FileNotFoundError:
+            saved_key = ""
+        if saved_key:
+            os.environ["STORYRIG_DIRECTOR_APPROVAL_API_KEY"] = saved_key
+
     try:
         import uvicorn
     except ImportError:
@@ -200,6 +240,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     ai_sub.add_parser("setup", help="Guided ChatGPT account setup")
     ai_sub.add_parser("status", help="Check saved ChatGPT connection")
     ai_sub.add_parser("disconnect", help="Remove saved ChatGPT connection")
+    director_parser = subparsers.add_parser(
+        "director", help="Configure director approval"
+    )
+    director_sub = director_parser.add_subparsers(dest="director_command")
+    approval_key_parser = director_sub.add_parser(
+        "approval-key", help="Generate or rotate the local Studio approval key"
+    )
+    approval_key_parser.add_argument(
+        "--rotate", action="store_true", help="Replace an existing local approval key"
+    )
     subparsers.add_parser("run", help="Start the local StoryRig API and Studio")
     args = parser.parse_args(argv)
     if args.command == "ai":
@@ -210,6 +260,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.ai_command == "disconnect":
             return ai_disconnect()
         ai_parser.print_help()
+        return 0
+    if args.command == "director":
+        if args.director_command == "approval-key":
+            return director_approval_key(rotate=args.rotate)
+        director_parser.print_help()
         return 0
     if args.command == "run":
         return run_server()
