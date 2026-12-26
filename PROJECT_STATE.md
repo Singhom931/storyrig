@@ -431,3 +431,10 @@ Last updated: 2026-12-26
 - Added explicit accessible names to the icon-only previous/next project pagination controls.
 - Added Studio HTML regression coverage for both navigation controls.
 - Accessibility-only markup and test changes; no project data, timeline, production output, or approval state is modified.
+
+
+## Keyboard-operable scene stage handles (2026-12-27)
+- Character and inverse-kinematics target handles in the scene stage can be moved with the arrow keys; hold Shift for larger 10-unit steps.
+- Movement is constrained to the existing scene/IK coordinate bounds, updates the editable scene model, and refreshes the scene preview while restoring keyboard focus to the moved handle.
+- Keyboard preview requests use the existing scene-selection sequence guard so stale responses cannot replace a newer edit.
+- This improves scene-composition accessibility; edits remain in the normal unsaved composition state until the user explicitly saves scenes. Production rendering remains approval-gated.
