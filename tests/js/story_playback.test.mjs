@@ -627,7 +627,7 @@ test("environment resize dimensions stay inside rectangle, image, and ellipse bo
 
 
 test("numeric environment edits clamp rectangles, images, and ellipses to scene bounds", () => {
-  const { context } = makeHarness(["clampEnvironmentGeometry"]);
+  const { context } = makeHarness(["clampEnvironmentGeometry", "clampEnvironmentPosition", "clampEnvironmentSize"]);
   context.sceneState = { width: 100, height: 80 };
 
   const rectangle = { kind: "rect", x: 10, y: 10, width: 20, height: 20 };
