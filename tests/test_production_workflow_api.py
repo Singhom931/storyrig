@@ -109,6 +109,9 @@ def test_production_workflow_prepares_scenes_and_waits_for_approval(
     requirements = payload["stages"][2]["asset_requirements"]
     assert requirements["opening"]["biome"] == "forest"
     assert requirements["arrival"]["biome"] == "urban"
+    visual_briefs = payload["stages"][2]["visual_briefs"]
+    assert visual_briefs["opening"]["visual_style"] == "2d_geometric_side_view"
+    assert "character:" in visual_briefs["opening"]["continuity_anchors"][2]
     assert payload["stages"][3]["status"] == "completed"
     assert payload["stages"][3]["mood"] == "major"
     assert payload["stages"][4]["status"] == "completed"
