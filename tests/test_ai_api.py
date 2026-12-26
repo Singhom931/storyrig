@@ -326,5 +326,4 @@ def test_ai_scene_image_generation_cleans_asset_when_composition_changes_during_
 
     assert response.status_code == 409
     assert list(asset_root.iterdir()) == []
-    saved = original_save
     assert SceneCompositionStore(database).get("image-story")["version"] == 1
