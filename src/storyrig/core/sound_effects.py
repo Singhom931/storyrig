@@ -150,13 +150,14 @@ def generate_scene_sound_effects(
                 while cue_index < len(cues) and float(cues[cue_index]["start_seconds"]) <= time_seconds:
                     active_cues.append(cues[cue_index])
                     cue_index += 1
-                active_cues = [
-                    cue for cue in active_cues
-                    if time_seconds <= (
-                        float(cue["start_seconds"])
-                        + max(0.48, float(cue["duration_seconds"]))
-                    )
-                ]
+                if active_cues:
+                    active_cues = [
+                        cue for cue in active_cues
+                        if time_seconds <= (
+                            float(cue["start_seconds"])
+                            + max(0.48, float(cue["duration_seconds"]))
+                        )
+                    ]
                 if ambience == "rain":
                     sample += random_value * 0.035
                 elif ambience == "wind":
