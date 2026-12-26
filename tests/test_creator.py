@@ -43,7 +43,8 @@ def test_creator_video_flow_checks_brief_and_reports_api_connectivity_errors():
 
     assert response.status_code == 200
     assert "uniqueItems:true" in response.text
-    assert "new Set(brief.cast_ids)" in response.text
-    assert "new Set(brief.location_ids)" in response.text
+    assert "new Set(items).size===items.length" in response.text
+    assert "validIds(brief.cast_ids)" in response.text
+    assert "validIds(brief.location_ids)" in response.text
     assert "Could not reach the StoryRig API" in response.text
     assert "story_" in response.text
