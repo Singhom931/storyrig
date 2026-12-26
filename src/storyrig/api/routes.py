@@ -160,7 +160,6 @@ def _is_local_studio_approval_request(request: Request) -> bool:
         return False
     if not remote.is_loopback:
         return False
-
     origin = request.headers.get("origin")
     if not origin:
         return False
@@ -170,7 +169,6 @@ def _is_local_studio_approval_request(request: Request) -> bool:
         request_port = request.url.port or (443 if request.url.scheme == "https" else 80)
     except ValueError:
         return False
-
     origin_host = (parsed_origin.hostname or "").lower()
     request_host = (request.url.hostname or "").lower()
     if not origin_host or origin_host != request_host:
@@ -189,7 +187,6 @@ def _require_director_approval_key(
     """Allow local same-origin Studio clicks; require a secret for remote API clients."""
     if _is_local_studio_approval_request(request):
         return
-
     expected = os.environ.get("STORYRIG_DIRECTOR_APPROVAL_API_KEY", "")
     if not expected:
         raise HTTPException(
