@@ -416,9 +416,12 @@ function renderProductionAudioDiagnostics(workflow){
  const stages=workflow?.stages||[];
  const stage=stages.find(item=>item.name==='check_audio'||item.id==='check_audio');
  const dialogueStage=stages.find(item=>item.name==='author_dialogue'||item.id==='author_dialogue');
+ const renderStage=stages.find(item=>item.name==='render_mp4'||item.id==='render_mp4');
  const coverage=dialogueStage?.scene_coverage;
+ const renderQuality=renderStage?.quality_report;
+ const hasRenderQuality=renderQuality&&typeof renderQuality==='object';
  const hasAudioDiagnostics=stage&&(Array.isArray(stage.quality_metrics)||Array.isArray(stage.quality_warnings));
- if(!hasAudioDiagnostics&&!coverage){
+ if(!hasAudioDiagnostics&&!hasRenderQuality&&!coverage){
   host.replaceChildren();host.hidden=true;return;
  }
  host.replaceChildren();host.hidden=false;
@@ -449,6 +452,33 @@ function renderProductionAudioDiagnostics(workflow){
    const unassignedLabel=document.createElement('div');unassignedLabel.className='muted';
    unassignedLabel.textContent='Dialogue cues outside all scene intervals: '+(unassigned.length?unassigned.map(String).join(', '):unassignedCount+' cue(s)');
    host.append(unassignedLabel);
+  }
+ }
+ if(hasRenderQuality){
+  const renderHeading=document.createElement('strong');renderHeading.textContent='Final MP4 quality check';host.append(renderHeading);
+  const blackSegments=Array.isArray(renderQuality.black_segments)?renderQuality.black_segments:[];
+  const silenceSegments=Array.isArray(renderQuality.silence_segments)?renderQuality.silence_segments:[];
+  const peak=Number.isFinite(renderQuality.peak_level_dbfs)?renderQuality.peak_level_dbfs.toFixed(2)+' dBFS':'not measured';
+  const renderStatus=document.createElement('div');
+  renderStatus.textContent='Status: '+(renderStage.quality_status||'not reported')+' · '+blackSegments.length+' sustained black segment(s) · '+silenceSegments.length+' sustained silent segment(s) · peak '+peak+(renderQuality.clipping_detected===true?' · clipping likely':'');
+  host.append(renderStatus);
+  const renderWarnings=Array.isArray(renderQuality.warnings)?renderQuality.warnings:[];
+  if(renderWarnings.length){
+   const warningList=document.createElement('ul');
+   for(const warning of renderWarnings){const item=document.createElement('li');item.textContent=String(warning);warningList.append(item)}
+   host.append(warningList);
+  }else{
+   const cleanRender=document.createElement('div');cleanRender.textContent='No final MP4 quality warnings reported.';host.append(cleanRender);
+  }
+  const segments=[...blackSegments.map(item=>({...item,kind:'black video'})),...silenceSegments.map(item=>({...item,kind:'silent audio'}))].slice(0,20);
+  if(segments.length){
+   const segmentList=document.createElement('ul');
+   for(const segment of segments){
+    const item=document.createElement('li');
+    item.textContent=segment.kind+' · '+Number(segment.start_seconds).toFixed(2)+'–'+Number(segment.end_seconds).toFixed(2)+'s ('+Number(segment.duration_seconds).toFixed(2)+'s)';
+    segmentList.append(item);
+   }
+   host.append(segmentList);
   }
  }
  if(!hasAudioDiagnostics)return;

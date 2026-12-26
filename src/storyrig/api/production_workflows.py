@@ -1386,10 +1386,20 @@ def _refresh(workflow: ProductionWorkflow) -> ProductionWorkflow:
 
     render = render_store().get(workflow.render_job_id)
     if render.status == "completed":
+        render_stage: dict[str, object] = {
+            "status": "completed",
+            "detail": "MP4 is ready.",
+        }
+        quality_report = (render.result or {}).get("quality")
+        if isinstance(quality_report, dict):
+            render_stage["quality_report"] = quality_report
+            render_stage["quality_status"] = (
+                "warnings" if quality_report.get("warnings") else "passed"
+            )
         return _store().update(
             workflow.id,
             status="completed",
-            stage_updates={"render_mp4": {"status": "completed", "detail": "MP4 is ready."}},
+            stage_updates={"render_mp4": render_stage},
         )
     if render.status in {"failed", "cancelled"}:
         return _store().update(
