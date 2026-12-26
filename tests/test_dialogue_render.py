@@ -54,3 +54,37 @@ def test_compile_dialogue_audio_tracks_enforces_production_mixer_limit():
 
     with pytest.raises(ValueError, match="at most 16 dialogue audio cues"):
         compile_dialogue_audio_tracks(track)
+
+
+
+def test_compile_dialogue_viseme_clips_builds_actor_scoped_mouth_tracks():
+    from storyrig.render.dialogue import compile_dialogue_viseme_clips
+
+    cue = make_cue("greeting", 2, None).model_copy(
+        update={"speaker_id": "hero", "text": "AOU", "end_seconds": 4}
+    )
+    track = DialogueTrack(id="dialogue", duration_seconds=8, cues=[cue])
+    clips = compile_dialogue_viseme_clips(track)
+
+    assert len(clips) == 1
+    assert clips[0].start_seconds == 2
+    assert clips[0].clip.duration_seconds == 2
+    channels = {item.channel: item.keyframes for item in clips[0].clip.tracks}
+    assert set(channels) == {
+        "actor.hero.face.mouth_open",
+        "actor.hero.face.mouth_round",
+        "actor.hero.face.mouth_width",
+    }
+    assert max(frame.value for frame in channels["actor.hero.face.mouth_open"]) > 0.8
+    assert max(frame.value for frame in channels["actor.hero.face.mouth_round"]) > 0.8
+
+
+def test_compile_dialogue_viseme_clips_handles_missing_track_and_silence():
+    from storyrig.render.dialogue import compile_dialogue_viseme_clips
+
+    assert compile_dialogue_viseme_clips(None) == []
+    cue = make_cue("pause", 1, None).model_copy(
+        update={"text": "   ", "end_seconds": 2}
+    )
+    track = DialogueTrack(id="dialogue", duration_seconds=3, cues=[cue])
+    assert compile_dialogue_viseme_clips(track) == []
