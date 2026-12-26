@@ -1761,7 +1761,7 @@ def test_prop_handover_transfers_ownership_and_rendered_attachment():
         characters=[courier, keeper],
     )
     before = render_scene_frame(
-        SceneFrameRequest(scene=scene, timeline=timeline, time_seconds=2.999)
+        SceneFrameRequest(scene=scene, timeline=timeline, time_seconds=2.999999)
     )
     after = render_scene_frame(
         SceneFrameRequest(scene=scene, timeline=timeline, time_seconds=3)
