@@ -790,4 +790,7 @@ def test_studio_scene_selection_ignores_stale_starter_and_preview_responses():
         html.index("async function autoComposeProjectScenes")
     ]
     assert "sceneSelectionSequence++;" in load_compositions[:250]
-    assert "async function loadStoryTimeline(notify=true){if(!s.p)return;sceneSelectionSequence++;" in html
+    assert (
+        "async function loadStoryTimeline(notify=true){if(!s.p)return;sceneSelectionSequence++;"
+        in html
+    )
