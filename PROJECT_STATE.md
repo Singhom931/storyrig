@@ -457,3 +457,9 @@ Last updated: 2026-12-26
 - Environment shape move handles announce the shape type and its one-based position in the shape list, rather than only saying rectangle or ellipse.
 - Resize handles identify the exact image layer or vector shape they resize; image move handles retain the layer ID in their accessible name.
 - Added Studio HTML regression coverage for all dynamic names. This is a presentation/accessibility-only change and does not modify scene data or production approval state.
+
+
+## Bounded environment pointer dragging (2026-12-27)
+- Dragging image layers and vector shapes now constrains their position to the scene bounds, matching keyboard movement behavior.
+- Rectangles and image layers are clamped by their top-left corner and dimensions; ellipses are clamped by their center and radii.
+- Added Studio regression coverage for both pointer-drag paths and their geometry-specific bounds. Scene edits remain unsaved until explicitly saved; production approval is unchanged.
