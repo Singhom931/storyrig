@@ -906,3 +906,22 @@ def test_environment_stage_handles_have_specific_accessible_names():
     assert "handle.title='Resize '+targetName" in html
     assert "handle.setAttribute('aria-label',handle.title)" in html
     assert "marker.setAttribute('aria-label','Move environment image layer '+layer.id)" in html
+
+
+
+def test_environment_pointer_drag_keeps_shapes_and_images_inside_scene_bounds():
+    html = studio_page().body.decode()
+    assert "function clampEnvironmentPosition(shape,isImage,x,y)" in html
+    assert "minX=isRect?0:shape.radius_x,minY=isRect?0:shape.radius_y" in html
+    assert "sceneState.width-shape.width" in html
+    assert "sceneState.height-shape.height" in html
+    assert "sceneState.width-shape.radius_x" in html
+    assert "sceneState.height-shape.radius_y" in html
+    assert (
+        "clampEnvironmentPosition(shape,false,environmentShapeDrag.x+"
+        in html
+    )
+    assert (
+        "clampEnvironmentPosition(shape,true,environmentDragPointer.x+"
+        in html
+    )
