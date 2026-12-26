@@ -341,7 +341,7 @@ def test_production_render_job_api_queues_multiscene_mp4_and_downloads(
         from storyrig.render.production import build_production_render_requests
 
         requests = build_production_render_requests(manifest, scene_requests)
-        total = sum(len(request.frame_times) + 1 for request in requests) + 1
+        total = sum(len(request.video_frame_times) + 1 for request in requests) + 1
         path = Path(output_path)
         path.write_bytes(b"production-mp4")
         callback = kwargs["progress_callback"]
@@ -511,7 +511,7 @@ def test_production_render_job_uses_saved_scene_compositions(tmp_path, monkeypat
         path = Path(output_path)
         path.write_bytes(b"saved-production-mp4")
         total = sum(
-            len(request.frame_times) + 1
+            len(request.video_frame_times) + 1
             for request in __import__(
                 "storyrig.render.production", fromlist=["build_production_render_requests"]
             ).build_production_render_requests(manifest, scene_requests)
