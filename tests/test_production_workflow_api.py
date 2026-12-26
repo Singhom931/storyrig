@@ -246,8 +246,6 @@ def test_production_workflow_preserves_existing_manual_dialogue_and_audio(
     assert (audio_root / "dialogue" / "manual.wav").is_file()
 
 
-
-
 def test_scene_background_selection_prefers_relevant_landscape_asset(tmp_path):
     image_path = tmp_path / "forest.png"
     Image.new("RGB", (640, 360), "green").save(image_path)
