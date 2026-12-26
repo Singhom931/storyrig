@@ -75,6 +75,7 @@ def _execute_prepare(workflow_id: str) -> None:
         )
         from storyrig.core.asset_registry import list_image_assets
         from storyrig.core.director import (
+            DirectorSceneDraft,
             StoryBrief,
             StoryDraft,
             generate_story_draft,
@@ -525,11 +526,18 @@ def _execute_prepare(workflow_id: str) -> None:
                             and generated_scene is not None
                             and generated_scene.dialogue
                         ):
-                            dialogue_scenes[scene_index] = scene.model_copy(
-                                update={"dialogue": generated_scene.dialogue}
+                            validated_scene = DirectorSceneDraft.model_validate(
+                                {
+                                    **scene.model_dump(mode="python"),
+                                    "dialogue": [
+                                        line.model_dump(mode="python")
+                                        for line in generated_scene.dialogue
+                                    ],
+                                }
                             )
+                            dialogue_scenes[scene_index] = validated_scene
                             ai_generated_scene_ids.append(scene.scene_id)
-                            ai_generated_cue_count += len(generated_scene.dialogue)
+                            ai_generated_cue_count += len(validated_scene.dialogue)
                 except Exception as exc:
                     # Keep the authored draft usable when an optional AI provider
                     # is unavailable; report the failure instead of blocking prep.
