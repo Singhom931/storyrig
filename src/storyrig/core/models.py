@@ -72,7 +72,9 @@ class SceneAction(BaseModel):
     prop_grip_pose_id: str | None = Field(default=None, min_length=1, pattern=r"^[a-zA-Z0-9_-]+$")
     prop_socket_id: str = Field(default="right_hand", min_length=1, pattern=r"^[a-zA-Z0-9_-]+$")
     handover_socket_id: str = Field(default="right_hand", min_length=1, pattern=r"^[a-zA-Z0-9_-]+$")
-    handover_grip_pose_id: str | None = Field(default=None, min_length=1, pattern=r"^[a-zA-Z0-9_-]+$")
+    handover_grip_pose_id: str | None = Field(
+        default=None, min_length=1, pattern=r"^[a-zA-Z0-9_-]+$"
+    )
     throw_velocity: Vec2 = Field(default_factory=lambda: Vec2(x=260, y=-240))
 
     @field_validator("prop_action")
