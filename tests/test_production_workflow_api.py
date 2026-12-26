@@ -1274,3 +1274,91 @@ def test_real_approved_workflow_renders_and_downloads_multiscene_mp4(
         return decoded[:3]
 
     assert background_pixel(0.1) != background_pixel(2.1)
+
+
+
+def test_completed_production_workflow_exposes_final_mp4_quality_report(
+    tmp_path, monkeypatch
+):
+    from types import SimpleNamespace
+
+    from storyrig.api.production_workflows import _refresh
+    from storyrig.core.production_workflows import ProductionWorkflowStore
+
+    database = tmp_path / "workflows.sqlite3"
+    monkeypatch.setenv("STORYRIG_PRODUCTION_WORKFLOW_DB", str(database))
+    store = ProductionWorkflowStore(database)
+    workflow = store.create("quality-report-story")
+    workflow = store.update(
+        workflow.id,
+        status="rendering",
+        render_job_id="render-job-quality",
+    )
+    report = {
+        "black_segments": [
+            {"start_seconds": 1.0, "end_seconds": 2.0, "duration_seconds": 1.0}
+        ],
+        "silence_segments": [],
+        "peak_level_dbfs": -0.2,
+        "clipping_detected": False,
+        "warnings": ["Detected 1 sustained black video segment(s)."],
+    }
+
+    class FakeRenderStore:
+        def get(self, job_id):
+            assert job_id == "render-job-quality"
+            return SimpleNamespace(
+                status="completed",
+                result={"quality": report},
+                error=None,
+            )
+
+    monkeypatch.setattr(
+        "storyrig.api.render_jobs._store", lambda: FakeRenderStore()
+    )
+
+    refreshed = _refresh(workflow)
+    render_stage = next(
+        stage for stage in refreshed.stages if stage["id"] == "render_mp4"
+    )
+
+    assert refreshed.status == "completed"
+    assert render_stage["status"] == "completed"
+    assert render_stage["quality_status"] == "warnings"
+    assert render_stage["quality_report"] == report
+
+
+def test_completed_legacy_render_without_quality_report_remains_supported(
+    tmp_path, monkeypatch
+):
+    from types import SimpleNamespace
+
+    from storyrig.api.production_workflows import _refresh
+    from storyrig.core.production_workflows import ProductionWorkflowStore
+
+    database = tmp_path / "workflows.sqlite3"
+    monkeypatch.setenv("STORYRIG_PRODUCTION_WORKFLOW_DB", str(database))
+    store = ProductionWorkflowStore(database)
+    workflow = store.create("legacy-render-story")
+    workflow = store.update(
+        workflow.id,
+        status="rendering",
+        render_job_id="render-job-legacy",
+    )
+
+    class FakeRenderStore:
+        def get(self, job_id):
+            return SimpleNamespace(status="completed", result=None, error=None)
+
+    monkeypatch.setattr(
+        "storyrig.api.render_jobs._store", lambda: FakeRenderStore()
+    )
+
+    refreshed = _refresh(workflow)
+    render_stage = next(
+        stage for stage in refreshed.stages if stage["id"] == "render_mp4"
+    )
+
+    assert refreshed.status == "completed"
+    assert render_stage["detail"] == "MP4 is ready."
+    assert "quality_report" not in render_stage
