@@ -13,6 +13,8 @@ from storyrig.core.dialogue import SpeechAudioFormat, SpeechSynthesisRequest
 class EspeakNGProvider:
     """Local WAV speech synthesis and voice discovery backed by eSpeak NG."""
 
+    provider_name = "espeak-ng"
+
     _VOICE_LINE = re.compile(
         r"^\s*(?P<priority>\d+)\s+(?P<language>\S+)\s+"
         r"(?P<age_gender>\S+)\s+(?P<name>.+?)\s{2,}"
@@ -90,6 +92,8 @@ class EspeakNGProvider:
 
 class PiperProvider:
     """Local neural WAV speech synthesis backed by a configured Piper voice model."""
+
+    provider_name = "piper"
 
     def __init__(
         self,
