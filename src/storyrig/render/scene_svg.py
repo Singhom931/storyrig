@@ -235,12 +235,20 @@ class SceneRenderRequest(BaseModel):
 
     @property
     def frame_times(self) -> list[float]:
-        import math
+        intervals = int(self.timeline.duration_seconds * self.fps)
+        times = [index / self.fps for index in range(intervals + 1)]
+        if times[-1] < self.timeline.duration_seconds - 1e-9:
+            times.append(self.timeline.duration_seconds)
+        return times
 
-        frame_count = max(
-            1, math.ceil(self.timeline.duration_seconds * self.fps - 1e-9)
-        )
-        return [index / self.fps for index in range(frame_count)]
+    @property
+    def video_frame_times(self) -> list[float]:
+        """Frame timestamps for playback's half-open interval [0, duration)."""
+        return [
+            time_seconds
+            for time_seconds in self.frame_times
+            if time_seconds < self.timeline.duration_seconds - 1e-9
+        ]
 
     @model_validator(mode="after")
     def validate_frame_budget(self) -> SceneRenderRequest:
