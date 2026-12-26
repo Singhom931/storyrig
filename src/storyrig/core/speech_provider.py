@@ -14,9 +14,9 @@ class EspeakNGProvider:
     """Local WAV speech synthesis and voice discovery backed by eSpeak NG."""
 
     _VOICE_LINE = re.compile(
-        r"^\\s*(?P<priority>\\d+)\\s+(?P<language>\\S+)\\s+"
-        r"(?P<age_gender>\\S+)\\s+(?P<name>.+?)\\s{2,}"
-        r"(?P<voice_id>\\S+)(?:\\s+(?P<other_languages>.*))?$"
+        r"^\s*(?P<priority>\d+)\s+(?P<language>\S+)\s+"
+        r"(?P<age_gender>\S+)\s+(?P<name>.+?)\s{2,}"
+        r"(?P<voice_id>\S+)(?:\s+(?P<other_languages>.*))?$"
     )
 
     def __init__(self, executable: str = "espeak-ng", *, timeout_seconds: float = 30,
@@ -48,7 +48,7 @@ class EspeakNGProvider:
             match = self._VOICE_LINE.match(line)
             if match is None:
                 continue
-            voice_id = match.group("voice_id").replace("\\\\", "/").rsplit("/", 1)[-1]
+            voice_id = match.group("voice_id").replace("\\", "/").rsplit("/", 1)[-1]
             if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_+.-]{0,63}", voice_id) or voice_id in seen:
                 continue
             seen.add(voice_id)
