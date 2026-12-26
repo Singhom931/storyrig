@@ -951,6 +951,15 @@ def _start_render(workflow_id: str) -> None:
     workflow = store.get(workflow_id)
     if workflow.status not in {"awaiting_approval", "failed"}:
         return
+
+    # Keep the approval boundary authoritative even if this helper is invoked
+    # outside the normal Studio approval callback or during recovery.
+    from storyrig.api.routes import _director_store
+
+    project = _director_store().get(workflow.story_id)
+    if project.status != "approved":
+        raise ValueError("Production rendering requires persisted project approval.")
+
     from storyrig.api.render_jobs import (
         ProductionRenderJobSubmission,
         submit_production_render_job,
