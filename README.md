@@ -92,6 +92,12 @@ Dialogue tracks are versioned in the director database, with immutable revision 
 
 A local eSpeak NG adapter now implements `SpeechSynthesisProvider` without a Python package or network dependency. Install the `espeak-ng` executable and call `POST /api/v1/director/projects/{story_id}/dialogue/cues/{cue_id}/synthesize` with the current `expected_version` and `synthesized_by`; optionally override the cue's `voice_id` or `speaking_rate`. The endpoint writes WAV output beneath `STORYRIG_AUDIO_ROOT`, checks that it fits the cue's authored timing window, and saves the audio reference as a new dialogue revision. Configure `STORYRIG_ESPEAK_NG_PATH` when the executable is not on PATH. `STORYRIG_TTS_PROVIDER` currently supports `espeak-ng` only. The adapter is WAV-only. `GET /api/v1/dialogue/voices` returns installed voice IDs and display metadata; `GET /api/v1/director/projects/{story_id}/dialogue/cues/{cue_id}/audio` streams audio attached to that saved cue, with project/cue checks and audio-root path confinement. Asynchronous batch synthesis, per-scene audio editing, and ducking/side-chain controls remain future work. The browser Studio exposes the dialogue track editor, voice catalog, per-cue synthesis, preview playback, and revision restore.
 
+### Automatic scene composition
+
+The first autonomous visual-production pass is available through **Auto-compose missing scenes** in Studio or `POST /api/v1/director/projects/{story_id}/scenes/auto-compose`. It creates an editable 1280×720 composition for every missing story scene, using deterministic environment palettes, geometric scenery, stable character IDs, and the existing default character rigs. Existing hand-authored scene layouts are preserved by default; API clients can explicitly set `overwrite_existing: true` to regenerate them. The endpoint uses optimistic scene-composition versions and is available only while the story is pending approval. It does not approve the story. Review the generated scenes, approve the story, and then use the existing approved-production MP4 render workflow.
+
+This is a deterministic fallback compositor, not generative image creation. It makes a complete story structurally renderable while the next orchestration milestones add richer scene direction, asset selection/generation, automatic dialogue/audio preparation, and stage-level retry/recovery.
+
 ## Scene rendering API
 
 - `POST /api/v1/scenes/preview` renders a static scene to SVG.

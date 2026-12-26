@@ -58,6 +58,7 @@ from storyrig.core.ik import IKConstraint
 from storyrig.core.models import CharacterDefinition, ScenePlan, Vec2
 from storyrig.core.production_audio import ProductionAudioMixStore
 from storyrig.core.rig import build_default_rig
+from storyrig.core.scene_composer import compose_story_scenes
 from storyrig.core.scene_compositions import SceneCompositionStore
 from storyrig.core.speech_provider import create_speech_provider_from_env
 from storyrig.core.story_parser import StoryTextParseRequest, parse_story_text
@@ -114,6 +115,11 @@ class SceneCompositionUpdateRequest(BaseModel):
     scene_requests: dict[str, ScenePreviewRequest]
     expected_version: int = Field(ge=0)
     updated_by: str = Field(min_length=1, max_length=120)
+
+class AutoComposeScenesRequest(BaseModel):
+    expected_version: int = Field(ge=0)
+    updated_by: str = Field(default="autonomous-composer", min_length=1, max_length=120)
+    overwrite_existing: bool = False
 
 class DialogueTrackUpdateRequest(BaseModel):
     track: DialogueTrack
@@ -741,6 +747,90 @@ def save_director_project_scene_compositions(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post(
+    "/director/projects/{story_id}/scenes/auto-compose",
+    tags=["director", "scenes", "production"],
+)
+def auto_compose_director_project_scenes(
+    story_id: str, request: AutoComposeScenesRequest
+) -> dict[str, object]:
+    """Create missing editable scene layouts without changing story approval state."""
+    try:
+        project = _director_store().get(story_id)
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    if project.status != "pending_approval":
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "Automatic scene composition is only available while the story "
+                "is pending approval."
+            ),
+        )
+    try:
+        brief = StoryBrief.model_validate(project.brief)
+        draft = StoryDraft.model_validate(project.draft)
+        errors = validate_story_draft(brief, draft)
+        if errors:
+            raise HTTPException(status_code=422, detail={"errors": errors})
+        store = _scene_composition_store()
+        current = store.get(story_id)
+        if current["version"] != request.expected_version:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Stale scene composition version; current version is {current['version']}.",
+            )
+        generated = compose_story_scenes(draft)
+        scene_ids = [scene.scene_id for scene in draft.scenes]
+        existing = current["scene_requests"]
+        preserved_scene_ids = (
+            []
+            if request.overwrite_existing
+            else [scene_id for scene_id in scene_ids if scene_id in existing]
+        )
+        generated_scene_ids = (
+            scene_ids
+            if request.overwrite_existing
+            else [scene_id for scene_id in scene_ids if scene_id not in existing]
+        )
+        merged = (
+            generated
+            if request.overwrite_existing
+            else {
+                scene_id: ScenePreviewRequest.model_validate(existing[scene_id])
+                if scene_id in existing
+                else generated[scene_id]
+                for scene_id in scene_ids
+            }
+        )
+        for scene in merged.values():
+            _validate_scene_assets(scene)
+        if generated_scene_ids or set(existing) != set(scene_ids):
+            saved = store.save(
+                story_id,
+                {
+                    scene_id: scene.model_dump(mode="json")
+                    for scene_id, scene in merged.items()
+                },
+                expected_version=request.expected_version,
+                actor=request.updated_by,
+            )
+        else:
+            saved = current
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DirectorDraftConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {
+        **saved,
+        "generated_scene_ids": generated_scene_ids,
+        "preserved_scene_ids": preserved_scene_ids,
+        "complete": set(saved["scene_requests"]) == set(scene_ids),
+    }
 
 
 @router.post(
