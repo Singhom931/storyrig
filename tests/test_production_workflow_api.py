@@ -943,7 +943,7 @@ def test_production_workflow_enriches_silent_scenes_without_overwriting_existing
     assert generated["audio_file"].startswith("dialogue/")
     assert (audio_root / manual["audio_file"]).is_file()
     assert (audio_root / generated["audio_file"]).is_file()
-    assert saved["version"] == before["version"] + 2
+    assert saved["version"] == before["version"] + 3
 
 
 
