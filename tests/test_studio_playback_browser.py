@@ -465,3 +465,79 @@ def test_story_audio_continues_across_scene_cut_during_full_story_preview(
             assert after_cut["paused"] is False
         finally:
             browser.close()
+
+
+@pytest.mark.parametrize("browser_name", ["chromium", "firefox", "webkit"])
+def test_story_audio_stays_synchronized_at_late_full_story_offsets(
+    browser_name: str,
+) -> None:
+    """Exercise real media playback near the end of a long story timeline."""
+    playwright_api = pytest.importorskip("playwright.sync_api")
+    html = studio_page().body.decode()
+    script_match = re.search(r"<script>([\\s\\S]*?)</script>", html)
+    assert script_match, "Studio page must contain its playback script"
+    script = script_match.group(1)
+    functions = "\\n".join(
+        _extract_function(script, name)
+        for name in ("storyPlaybackPlayer", "syncStoryPlaybackAudio")
+    )
+    audio_uri = _wav_data_uri(duration_seconds=8.0)
+    harness = (
+        "<!doctype html><html><body><button id='start'>Start</button><script>"
+        "var storyPlaybackAudioPlayers=new Map();"
+        "var storyPlaybackMedia=function(){return window.fixtureMedia;};"
+        "function $(id){return document.getElementById(id);}"
+        + functions
+        + "window.fixtureMedia=["
+        + "{key:'audio:long-story-music',url:"
+        + repr(audio_uri)
+        + ",start:3568,end:3580,sourceStart:0.5,volume:0.35}];"
+        + "document.getElementById('start').addEventListener('click',function(){"
+        + "syncStoryPlaybackAudio(3570.5,true);});</script></body></html>"
+    )
+
+    with playwright_api.sync_playwright() as playwright:
+        browser = getattr(playwright, browser_name).launch()
+        try:
+            page = browser.new_page()
+            page.set_content(harness)
+            page.click("#start")
+            page.wait_for_function(
+                "() => {const audio=window.storyPlaybackAudioPlayers.get('audio:long-story-music');"
+                "return audio && !audio.paused && audio.readyState>=1 && audio.currentTime>2.7;}"
+            )
+            initial = page.evaluate(
+                "(() => {const audio=window.storyPlaybackAudioPlayers.get('audio:long-story-music');"
+                "return {time:audio.currentTime,volume:audio.volume,paused:audio.paused};})()"
+            )
+            assert initial["time"] == pytest.approx(3.0, abs=0.35)
+            assert initial["volume"] == pytest.approx(0.35)
+            assert initial["paused"] is False
+
+            measurement = page.evaluate(
+                """async () => {
+                    const audio = window.storyPlaybackAudioPlayers.get('audio:long-story-music');
+                    const started = performance.now();
+                    let maxDrift = 0;
+                    for (let sample = 0; sample < 6; sample += 1) {
+                        await new Promise(resolve => setTimeout(resolve, 200));
+                        const elapsed = (performance.now() - started) / 1000;
+                        syncStoryPlaybackAudio(3570.5 + elapsed, true);
+                        maxDrift = Math.max(
+                            maxDrift,
+                            Math.abs(audio.currentTime - (3.0 + elapsed))
+                        );
+                    }
+                    return {maxDrift, currentTime:audio.currentTime, paused:audio.paused};
+                }"""
+            )
+            assert measurement["currentTime"] > initial["time"] + 0.8
+            assert measurement["paused"] is False
+            assert measurement["maxDrift"] < (0.4 if browser_name == "chromium" else 0.65)
+
+            page.evaluate("syncStoryPlaybackAudio(3580,true)")
+            page.wait_for_function(
+                "() => window.storyPlaybackAudioPlayers.get('audio:long-story-music').paused"
+            )
+        finally:
+            browser.close()
