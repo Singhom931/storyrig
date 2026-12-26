@@ -238,7 +238,10 @@ def _inspect_wav_quality(path: Path) -> dict[str, object]:
         ),
         default=0.0,
     )
+    truncated_data = remaining_frames > 0
     warnings = []
+    if truncated_data:
+        warnings.append("WAV data ended before its declared frame count.")
     if not sample_count or rms < 0.001:
         warnings.append("Audio is silent or near-silent.")
     if clipped_ratio >= 0.001:
@@ -253,6 +256,7 @@ def _inspect_wav_quality(path: Path) -> dict[str, object]:
         "inspection_complete": (
             remaining_frames == 0 and frame_count <= min(frame_rate * 60, 1_000_000)
         ),
+        "truncated_data": truncated_data,
         "channels": channels,
         "sample_rate_hz": frame_rate,
         "peak": round(peak, 6),
