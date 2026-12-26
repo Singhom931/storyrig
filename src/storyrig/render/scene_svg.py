@@ -316,7 +316,7 @@ def resolve_camera_framing(
 ) -> tuple[float, float, float]:
     """Resolve a camera that contains every visible character and loose prop."""
     if request.camera_mode == "manual":
-        return camera_x, camera_y, zoom
+        return request.camera_x, request.camera_y, request.camera_zoom
 
     bounds: list[tuple[float, float, float, float]] = []
     for character in request.characters:
@@ -336,7 +336,7 @@ def resolve_camera_framing(
             prop.position.y + half_height,
         ))
     if not bounds:
-        return camera_x, camera_y, zoom
+        return request.camera_x, request.camera_y, request.camera_zoom
 
     left = min(item[0] for item in bounds)
     top = min(item[1] for item in bounds)
