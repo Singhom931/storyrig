@@ -167,3 +167,9 @@ After production preparation reaches the approval gate, Studio displays the `che
 
 Automatic scene framing includes the full rotated bounds of loose props as well as the cast and attached props. Rotation is accounted for using the rectangle's axis-aligned world-space bounds, so a long prop held or placed diagonally is not clipped by a camera fitted to its unrotated dimensions. Manual camera settings remain an explicit override.
 
+
+
+
+## Dialogue scene coverage preflight
+
+After dialogue authoring and speech synthesis, production preparation records scene-level coverage in the `author_dialogue` stage. A scene is covered when at least one timed dialogue cue overlaps its story-time interval. Studio reports the covered-scene count and identifies scenes with no dialogue cues, so intentional quiet scenes can be distinguished from dialogue that may still need authoring. This is an advisory editorial aid: it does not invent lines, alter authored dialogue, or change the human approval gate.
