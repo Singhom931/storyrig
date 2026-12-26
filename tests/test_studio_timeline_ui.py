@@ -715,3 +715,13 @@ def test_studio_exposes_unified_full_story_timeline():
     assert "function seekStoryTimeline(time)" in html
     assert "await loadStoryTimeline(false)" in html
     assert "The existing scene animation editor remains the source of frame rendering" in html
+
+
+def test_studio_story_timeline_scrubbing_renders_global_animation_frames():
+    html = studio_page().body.decode()
+    assert "let storySeekSequence=0" in html
+    assert "async function seekStoryTimeline(time)" in html
+    assert "storyTimelineData.preview_timeline" in html
+    assert "time_seconds:target,previous_time_seconds:-1" in html
+    assert "drawCameraOverview(sceneRequest,frame.camera_viewport" in html
+    assert "Rendered '+scene.title+' at '+local.toFixed(2)+'s scene time" in html

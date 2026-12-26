@@ -174,7 +174,43 @@ function renderStoryTimelineTracks(){
  host.replaceChildren(...rows);host.querySelectorAll('.story-timeline-lane').forEach(lane=>{const line=document.createElement('div');line.className='story-timeline-playhead';lane.append(line)});updateStoryTimelinePlayhead()
 }
 function updateStoryTimelinePlayhead(){const host=$('storyTimelineTracks');if(!host||!storyTimelineData)return;const position=storyTimelinePercent(Number($('storyTimelineTime').value)||0,Number(storyTimelineData.duration_seconds)||0)+'%';host.querySelectorAll('.story-timeline-playhead').forEach(line=>{line.style.left=position})}
-function seekStoryTimeline(time){if(!storyTimelineData)return;const duration=Number(storyTimelineData.duration_seconds)||0,target=Math.max(0,Math.min(duration,Number(time)||0)),input=$('storyTimelineTime');input.value=String(target);$('storyTimelineTimeLabel').textContent=target.toFixed(2)+'s / '+duration.toFixed(2)+'s';const scenes=storyTimelineData.scenes||[];let scene=scenes.find(item=>item.start_seconds<=target&&target<item.end_seconds);if(!scene&&scenes.length&&target===duration)scene=scenes[scenes.length-1];if(scene){const local=Math.max(0,target-scene.start_seconds);$('storyTimelineSceneLabel').textContent=scene.title+' · '+local.toFixed(2)+'s local';if(selectedProjectSceneId!==scene.scene_id)selectProjectScene(scene.scene_id).catch(error=>{$('storyTimelineStatus').textContent='Scene preview failed: '+error.message})}else $('storyTimelineSceneLabel').textContent='No scene at this time';updateStoryTimelinePlayhead()}
+let storySeekSequence=0;
+async function seekStoryTimeline(time){
+ if(!storyTimelineData)return;
+ const duration=Number(storyTimelineData.duration_seconds)||0;
+ const target=Math.max(0,Math.min(duration,Number(time)||0));
+ const input=$('storyTimelineTime');
+ input.value=String(target);
+ $('storyTimelineTimeLabel').textContent=target.toFixed(2)+'s / '+duration.toFixed(2)+'s';
+ const scenes=storyTimelineData.scenes||[];
+ let scene=scenes.find(item=>item.start_seconds<=target&&target<item.end_seconds);
+ if(!scene&&scenes.length&&target>=scenes[scenes.length-1].end_seconds)scene=scenes[scenes.length-1];
+ const sequence=++storySeekSequence;
+ if(scene){
+  const local=Math.min(Number(scene.duration_seconds)||0,Math.max(0,target-scene.start_seconds));
+  $('storyTimelineSceneLabel').textContent=scene.title+' · '+local.toFixed(2)+'s local';
+  try{
+   if(!sceneState||selectedProjectSceneId!==scene.scene_id)await selectProjectScene(scene.scene_id);
+   if(sequence!==storySeekSequence)return;
+   const previewTimeline=storyTimelineData.preview_timeline;
+   if(!previewTimeline){$('storyTimelineStatus').textContent='Animation preview timeline is unavailable.';return}
+   const sceneRequest=readScene();
+   const frame=await call('/api/v1/scenes/frame',{method:'POST',body:JSON.stringify({scene:sceneRequest,timeline:previewTimeline,time_seconds:target,previous_time_seconds:-1})});
+   if(sequence!==storySeekSequence)return;
+   if(scenePreviewUrl)URL.revokeObjectURL(scenePreviewUrl);
+   scenePreviewUrl=URL.createObjectURL(new Blob([frame.svg],{type:'image/svg+xml'}));
+   const img=document.createElement('img');
+   img.alt='Story frame at '+target.toFixed(2)+' seconds · '+scene.title;
+   img.src=scenePreviewUrl;
+   $('sceneStage').replaceChildren(img);
+   drawCameraOverview(sceneRequest,frame.camera_viewport,frame.character_positions,frame.loose_prop_positions);
+   $('storyTimelineStatus').textContent='Rendered '+scene.title+' at '+local.toFixed(2)+'s scene time · '+target.toFixed(2)+'s story time';
+  }catch(error){
+   if(sequence===storySeekSequence)$('storyTimelineStatus').textContent='Story frame preview failed: '+error.message;
+  }
+ }else $('storyTimelineSceneLabel').textContent='No scene at this time';
+ updateStoryTimelinePlayhead();
+}
 async function loadStoryTimeline(notify=true){if(!s.p)return;const button=$('storyTimelineReload');if(button)button.disabled=true;try{storyTimelineData=await call(api+'/'+encodeURIComponent(s.p.story_id)+'/story-timeline');const input=$('storyTimelineTime');input.max=String(storyTimelineData.duration_seconds||0);input.value='0';input.disabled=!(storyTimelineData.duration_seconds>0);renderStoryTimelineTracks();seekStoryTimeline(0);const versions=storyTimelineData.versions||{};$('storyTimelineStatus').textContent='Draft v'+(versions.draft||0)+' · animation v'+(versions.animation||0)+' · dialogue v'+(versions.dialogue||0)+' · audio mix v'+(versions.production_audio||0);if(notify)say('Loaded unified story timeline.','good')}catch(error){storyTimelineData=null;$('storyTimelineTracks').textContent='Unified timeline unavailable: '+error.message;$('storyTimelineStatus').textContent=error.message}finally{if(button)button.disabled=false}}
 $('storyTimelineTime').addEventListener('input',()=>seekStoryTimeline(Number($('storyTimelineTime').value)));
 $('storyTimelineReload').onclick=()=>loadStoryTimeline(true);

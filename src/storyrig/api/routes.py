@@ -1141,7 +1141,7 @@ def get_director_project_story_timeline(story_id: str) -> dict[str, object]:
             if dialogue_record["track"] is not None
             else None
         )
-        return build_story_timeline(
+        payload = build_story_timeline(
             draft,
             animation_timeline=animation_timeline,
             dialogue_track=dialogue_track,
@@ -1153,6 +1153,22 @@ def get_director_project_story_timeline(story_id: str) -> dict[str, object]:
                 "production_audio": audio_record["version"],
             },
         )
+        if animation_timeline is None:
+            preview_timeline = AnimationTimeline(
+                id=f"{story_id}-story-preview",
+                duration_seconds=max(float(payload["duration_seconds"]), 0.1),
+            )
+        else:
+            preview_timeline = animation_timeline.model_copy(
+                update={
+                    "duration_seconds": max(
+                        animation_timeline.duration_seconds,
+                        float(payload["duration_seconds"]),
+                    )
+                }
+            )
+        payload["preview_timeline"] = preview_timeline.model_dump(mode="json")
+        return payload
     except DirectorDraftNotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except (TypeError, ValueError) as exc:
