@@ -71,10 +71,10 @@ from storyrig.core.models import CharacterDefinition, ScenePlan, Vec2
 from storyrig.core.production_audio import ProductionAudioMixStore
 from storyrig.core.rig import build_default_rig
 from storyrig.core.scene_composer import compose_story_scenes
-from storyrig.core.story_timeline import build_story_timeline
 from storyrig.core.scene_compositions import SceneCompositionStore
 from storyrig.core.speech_provider import create_speech_provider_from_env
 from storyrig.core.story_parser import StoryTextParseRequest, parse_story_text
+from storyrig.core.story_timeline import build_story_timeline
 from storyrig.core.validation import validate_scene, validate_world
 from storyrig.core.world import WorldDefinition
 from storyrig.render.archive import export_scene_zip
