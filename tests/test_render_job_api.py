@@ -589,3 +589,34 @@ def test_zip_render_job_rejects_audio_tracks():
     )
     with pytest.raises(ValidationError, match="only supported for MP4"):
         RenderJobSubmission(kind="zip", request=request)
+
+def test_render_job_event_stream_emits_terminal_snapshot(tmp_path, monkeypatch):
+    database = tmp_path / "jobs.sqlite3"
+    monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(database))
+    store = RenderJobStore(database)
+    store.create("zip", make_request().model_dump(mode="json"), job_id="event-stream")
+    store.claim("event-stream")
+    store.update_progress("event-stream", completed_units=1, total_units=1)
+    store.complete(
+        "event-stream",
+        result_path=str(tmp_path / "event-stream.zip"),
+        result_sha256="event-hash",
+        result_size_bytes=10,
+    )
+
+    with TestClient(app) as client:
+        response = client.get("/api/v1/render-jobs/event-stream/events")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/event-stream")
+    assert "event: render-job" in response.text
+    assert '"status":"completed"' in response.text
+    assert '"progress":1.0' in response.text
+    assert '"download_url":"/api/v1/render-jobs/event-stream/download"' in response.text
+
+
+def test_render_job_event_stream_returns_404_for_unknown_job(tmp_path, monkeypatch):
+    monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(tmp_path / "jobs.sqlite3"))
+    with TestClient(app) as client:
+        response = client.get("/api/v1/render-jobs/missing/events")
+    assert response.status_code == 404
