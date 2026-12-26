@@ -1001,3 +1001,15 @@ def test_studio_dynamic_actions_have_item_specific_accessible_names():
     assert "Monitor dialogue synthesis job '+job.id" in html
     assert "Cancel dialogue synthesis job '+job.id" in html
     assert "Restore dialogue revision '+revision.version" in html
+
+
+
+def test_studio_surfaces_final_mp4_quality_diagnostics_safely():
+    html = studio_page().body.decode()
+    assert "renderStage?.quality_report" in html
+    assert "Final MP4 quality check" in html
+    assert "renderQuality.black_segments" in html
+    assert "renderQuality.silence_segments" in html
+    assert "renderQuality.peak_level_dbfs" in html
+    assert "renderQuality.clipping_detected===true" in html
+    assert "item.textContent=String(warning)" in html
