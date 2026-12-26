@@ -155,12 +155,12 @@ Set `STORYRIG_TTS_PROVIDER=piper` and `STORYRIG_PIPER_VOICES` before starting th
 
 ## Production audio quality preflight
 
-The final preparation stage verifies every referenced dialogue and production-audio file before the project reaches the approval gate. For WAV assets, it performs a read-only PCM signal inspection, bounded to the first 60 seconds or 1,000,000 frames per file, whichever comes first, and records full duration plus inspected duration, channel count, sample rate, peak level, RMS level, and clipping ratio in the `check_audio` stage. The stage indicates when a longer file was only partially inspected. Near-silent or potentially clipped WAV files are reported as warnings for review in Studio; the check never changes source audio and does not bypass or block the existing human approval step. Compressed audio formats still receive path/existence validation but are not included in PCM signal metrics.
+The final preparation stage verifies every referenced dialogue and production-audio file before the project reaches the approval gate. For WAV assets, it performs a read-only PCM signal inspection, bounded to the first 60 seconds or 1,000,000 frames per file, whichever comes first, and records full duration plus inspected duration, channel count, sample rate, peak level, RMS level, per-channel mean DC offset, and clipping ratio in the `check_audio` stage. A normalized DC offset of 0.05 or greater (5% of full scale) is flagged for review. The stage indicates when a longer file was only partially inspected. Near-silent, potentially clipped, or significantly DC-offset WAV files are reported as warnings for review in Studio; the check never changes source audio and does not bypass or block the existing human approval step. Compressed audio formats still receive path/existence validation but are not included in PCM signal metrics.
 
 
 ### Reviewing WAV diagnostics in Studio
 
-After production preparation reaches the approval gate, Studio displays the `check_audio` results beneath the workflow status. The panel lists each inspected WAV file, its full and inspected duration, channel count, sample rate, peak, RMS, clipped-sample ratio, and whether inspection was partial. Advisory warnings are shown as text and do not change the approval gate or source files. Older workflow records without signal metrics remain supported and simply show no diagnostics panel.
+After production preparation reaches the approval gate, Studio displays the `check_audio` results beneath the workflow status. The panel lists each inspected WAV file, its full and inspected duration, channel count, sample rate, peak, RMS, maximum absolute per-channel DC offset, clipped-sample ratio, and whether inspection was partial. Advisory warnings are shown as text and do not change the approval gate or source files. Older workflow records without signal metrics remain supported and simply show no diagnostics panel.
 
 
 ## Automatic camera framing
