@@ -210,6 +210,38 @@ class ProductionWorkflowStore:
             )
         return self.get(workflow_id)
 
+
+    def claim_for_prepare(self, workflow_id: str) -> bool:
+        """Atomically claim one queued workflow, excluding concurrent work for its story."""
+        now = self._now()
+        with self._connection() as connection:
+            cursor = connection.execute(
+                """
+                UPDATE production_workflows
+                SET status = 'preparing', error = NULL, updated_at = ?
+                WHERE id = ?
+                  AND status = 'queued'
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM production_workflows AS active
+                      WHERE active.story_id = production_workflows.story_id
+                        AND active.status = 'preparing'
+                  )
+                """,
+                (now, workflow_id),
+            )
+            if cursor.rowcount == 1:
+                return True
+            exists = connection.execute(
+                "SELECT 1 FROM production_workflows WHERE id = ?",
+                (workflow_id,),
+            ).fetchone()
+            if exists is None:
+                raise ProductionWorkflowNotFound(
+                    f"Production workflow '{workflow_id}' was not found."
+                )
+            return False
+
     def recover_interrupted(self) -> int:
         """Requeue interrupted preparation; preserve approval-waiting workflows."""
         now = self._now()

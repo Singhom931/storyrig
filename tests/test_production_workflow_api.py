@@ -22,10 +22,11 @@ from storyrig.render.scene_svg import AudioTrack
 
 
 def _create_pending_project(
-    database, *, with_dialogue=False, scene_duration_seconds=6
+    database, *, with_dialogue=False, scene_duration_seconds=6,
+    story_id="workflow-forest",
 ):
     brief = StoryBrief(
-        story_id="workflow-forest",
+        story_id=story_id,
         title="The Forest Gate",
         premise="Two travelers cross a forest and discover an ancient stone gate.",
         genre="fantasy",
@@ -36,7 +37,7 @@ def _create_pending_project(
         location_ids=["forest", "castle"],
     )
     draft = StoryDraft(
-        story_id="workflow-forest",
+        story_id=story_id,
         title="The Forest Gate",
         scenes=[
             DirectorSceneDraft(
@@ -830,7 +831,7 @@ def test_production_workflow_enriches_silent_scenes_without_overwriting_existing
     )
     monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
     monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(audio_root))
-    _create_pending_project(database)
+    _create_pending_project(database, story_id="workflow-enrichment-isolated")
 
     manual_audio = audio_root / "dialogue" / "manual.wav"
     manual_audio.parent.mkdir(parents=True)
@@ -854,7 +855,7 @@ def test_production_workflow_enriches_silent_scenes_without_overwriting_existing
     from storyrig.api.routes import _dialogue_store
 
     before = _dialogue_store().save(
-        "workflow-forest",
+        "workflow-enrichment-isolated",
         manual_track,
         expected_version=0,
         actor="human-editor",
@@ -916,12 +917,12 @@ def test_production_workflow_enriches_silent_scenes_without_overwriting_existing
         lambda workflow_id: True,
     )
     submitted = submit_production_workflow(
-        "workflow-forest",
+        "workflow-enrichment-isolated",
         ProductionWorkflowRequest(generate_missing_dialogue=True),
     )
     workflow_id = submitted["id"]
     _execute_prepare(workflow_id)
-    payload = read_production_workflow("workflow-forest", workflow_id)
+    payload = read_production_workflow("workflow-enrichment-isolated", workflow_id)
     assert payload["status"] == "awaiting_approval", payload
     author_stage = next(
         item for item in payload["stages"] if item["id"] == "author_dialogue"
@@ -931,7 +932,7 @@ def test_production_workflow_enriches_silent_scenes_without_overwriting_existing
     assert author_stage["ai_generated_cue_count"] == 1
     assert len(provider_calls) == 1
 
-    saved = _dialogue_store().get("workflow-forest")
+    saved = _dialogue_store().get("workflow-enrichment-isolated")
     cues = saved["track"]["cues"]
     manual = next(cue for cue in cues if cue["id"] == "manual-line")
     generated = next(cue for cue in cues if cue["id"] != "manual-line")

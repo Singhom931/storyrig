@@ -203,10 +203,11 @@ def _execute_prepare(workflow_id: str) -> None:
     store = _store()
     failure_stage = "validate"
     try:
+        if not store.claim_for_prepare(workflow_id):
+            return
         workflow = store.get(workflow_id)
         store.update(
             workflow_id,
-            status="preparing",
             stage_updates={"validate": {"status": "running"}},
         )
         from storyrig.api.routes import (

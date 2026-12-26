@@ -92,3 +92,25 @@ def test_production_workflow_store_persists_ai_dialogue_opt_in(tmp_path):
     )
     stage = next(item for item in workflow.stages if item["id"] == "author_dialogue")
     assert stage["generate_missing_dialogue"] is True
+
+def test_production_workflow_store_claims_only_one_preparation_per_story(tmp_path):
+    database = tmp_path / "workflows.sqlite3"
+    first_store = ProductionWorkflowStore(database)
+    second_store = ProductionWorkflowStore(database)
+    first = first_store.create("forest-gate")
+    second = first_store.create("forest-gate")
+    independent = first_store.create("city-gate")
+
+    assert first_store.claim_for_prepare(first.id) is True
+    assert second_store.claim_for_prepare(first.id) is False
+    assert second_store.claim_for_prepare(second.id) is False
+    assert second_store.claim_for_prepare(independent.id) is True
+
+    first_store.update(first.id, status="awaiting_approval")
+    assert second_store.claim_for_prepare(second.id) is True
+
+
+def test_production_workflow_store_claim_rejects_missing_workflow(tmp_path):
+    store = ProductionWorkflowStore(tmp_path / "workflows.sqlite3")
+    with pytest.raises(ValueError, match="was not found"):
+        store.claim_for_prepare("missing-workflow")
