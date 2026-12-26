@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from storyrig.core.catalog import MOTIONS
 from storyrig.core.compat import StringEnum
@@ -61,6 +61,11 @@ class SceneAction(BaseModel):
     description: str | None = Field(default=None, max_length=1000)
     duration_seconds: Annotated[float, Field(gt=0, le=120)] = 1
     target: Vec2 | None = None
+    target_actor_id: str | None = Field(
+        default=None, min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$"
+    )
+    approach_distance: Annotated[float, Field(gt=0, le=500)] = 80
+    target_reaction: MotionId | None = None
     prop_id: str | None = None
     prop_action: Literal["pickup", "release", "throw"] | None = None
     reach_target: Vec2 | None = None
@@ -88,6 +93,16 @@ class SceneAction(BaseModel):
         if value is not None and info.data.get("prop_action") != "pickup":
             raise ValueError("prop_grip_pose_id is only valid for pickup actions")
         return value
+
+    @model_validator(mode="after")
+    def validate_character_interaction(self):
+        if self.target_actor_id == self.actor_id:
+            raise ValueError("target_actor_id must identify a different character.")
+        if self.target_reaction is not None and self.target_actor_id is None:
+            raise ValueError("target_reaction requires target_actor_id.")
+        if self.target_actor_id is not None and self.target is not None:
+            raise ValueError("Use target_actor_id or target position, not both.")
+        return self
 
 
 class ScenePlan(BaseModel):
