@@ -68,6 +68,7 @@ def _execute_prepare(workflow_id: str) -> None:
         from storyrig.core.asset_registry import list_image_assets
         from storyrig.core.director import StoryBrief, StoryDraft, validate_story_draft
         from storyrig.core.scene_composer import compose_story_scenes
+        from storyrig.core.scene_visual_briefs import build_scene_visual_brief
         from storyrig.core.visual_asset_selection import (
             infer_scene_asset_requirements,
             select_scene_background_asset,
@@ -123,7 +124,9 @@ def _execute_prepare(workflow_id: str) -> None:
         available_assets = list_image_assets(asset_root)
         selected_assets: dict[str, str] = {}
         asset_requirements: dict[str, dict[str, object]] = {}
+        visual_briefs: dict[str, dict[str, object]] = {}
         for scene in draft.scenes:
+            visual_briefs[scene.scene_id] = build_scene_visual_brief(scene).model_dump(mode="json")
             if scene.scene_id in existing:
                 continue
             requirements = infer_scene_asset_requirements(scene)
@@ -161,6 +164,7 @@ def _execute_prepare(workflow_id: str) -> None:
                 "select_visual_assets": {
                     "status": "completed",
                     "asset_requirements": asset_requirements,
+                    "visual_briefs": visual_briefs,
                     "selected_assets": selected_assets,
                     "selected_count": len(selected_assets),
                     "detail": (
