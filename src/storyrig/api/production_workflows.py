@@ -760,8 +760,8 @@ def _execute_prepare(workflow_id: str) -> None:
                     )[:500]
 
             detail = (
-                f"Preserved {len(track.cues) - ai_generated_cue_count} existing "
-                "manual dialogue cues."
+                f"Preserved {len(track.cues) - ai_generated_cue_count} existing manually authored "
+                "dialogue cues."
             )
             if ai_generated_cue_count:
                 detail += (
