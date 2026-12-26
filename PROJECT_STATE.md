@@ -5,13 +5,13 @@ Last updated: 2026-12-26
 ## Repository
 - GitHub: https://github.com/Singhom931/storyrig
 - Default branch: main
-- Active development branch: fix/production-render-budget (PR #43)
+- Active development branch: main (no open pull requests as of 2026-12-26)
 - Architecture: Python-first engine; TypeScript is reserved for the future browser studio.
 
 ## Current status
 - M0 foundation is merged.
 - PR #2 (character rig and SVG preview) was squash-merged into main: https://github.com/Singhom931/storyrig/pull/2
-- PRs #39–#42 are merged into main. PR #43 is open for production render-budget preflight and test-isolation fixes.
+- PRs #39–#43 are merged into main; no open pull requests remain.
 - The production branch includes deterministic approved-story manifests, scene-local timeline extraction, ordered render request planning, and multi-scene MP4 assembly.
 - Asynchronous render jobs accept a stored director project ID, verify approval, compile the authoritative production manifest, load persisted scene compositions, validate every scene and registered asset, then queue a multi-scene MP4 through the existing progress/cancellation/download lifecycle.
 - Studio now loads and saves versioned scene compositions with the director project, provides a scene selector with independent per-scene layouts and reset-to-starter, and launches approved production MP4 jobs with progress polling and a download link.
@@ -222,7 +222,7 @@ Last updated: 2026-12-26
 - PR #42 verifies the complete approved-story workflow with the real background render worker: two scenes, generated soundtrack/effects, human approval, H.264/AAC MP4 assembly, download, duration/frame-count checks, and scene-order validation.
 - Render-job progress now counts encoded playback frames rather than timeline-only endpoint samples. This applies to both single-scene and multi-scene MP4 jobs.
 - Production jobs use `STORYRIG_PRODUCTION_MAX_TOTAL_PIXELS` (300,000,000 by default), preflight the budget before queueing, persist the accepted budget, and pass it to the worker. This default supports a two-scene, 12-second 720p composition (265,420,800 encoded pixels); raise it deliberately for longer or higher-resolution projects.
-- The CI matrix installs FFmpeg and ffprobe is used to validate real MP4 artifacts. The latest full PR matrix passed on Python 3.10 and 3.11 with 528 tests on each runtime.
+- The CI matrix installs FFmpeg and ffprobe is used to validate real MP4 artifacts. PR #43 and post-merge main CI both passed on Python 3.10 and 3.11 with 530 tests on each runtime.
 
 ## Next tasks
 1. Add render profiles and resolution/frame-rate controls so longer stories can trade output quality against render time and pixel budget.
