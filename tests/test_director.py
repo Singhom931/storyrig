@@ -7,6 +7,7 @@ from pydantic import ValidationError
 
 from storyrig.animation.timeline import sample_timeline
 from storyrig.api.app import app
+from storyrig.core.dialogue import DialogueCue, DialogueSpeaker, DialogueTrack
 from storyrig.core.director import (
     DirectorDialogueLine,
     DirectorSceneDraft,
@@ -1851,3 +1852,62 @@ def test_prop_handover_rejects_an_actor_who_does_not_hold_the_prop():
     )
     with pytest.raises(ValueError, match="do not hold it"):
         compile_approved_timeline(approved)
+
+
+
+def test_stored_project_approval_includes_saved_dialogue_viseme_clips(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
+    monkeypatch.setenv("STORYRIG_DIRECTOR_APPROVAL_API_KEY", "viseme-test-key")
+    payload = {"brief": make_brief().model_dump(), "draft": make_draft().model_dump()}
+    created = client.post("/api/v1/director/projects", json=payload)
+    assert created.status_code == 201
+
+    dialogue = DialogueTrack(
+        id="dialogue",
+        duration_seconds=10,
+        speakers=[DialogueSpeaker(id="courier", voice_id="test-voice")],
+        cues=[
+            DialogueCue(
+                id="greeting",
+                speaker_id="courier",
+                text="Hello!",
+                start_seconds=2,
+                end_seconds=4,
+            )
+        ],
+    )
+    saved = client.put(
+        "/api/v1/director/projects/lantern-quest/dialogue",
+        json={
+            "track": dialogue.model_dump(mode="json"),
+            "expected_version": 0,
+            "updated_by": "editor",
+        },
+    )
+    assert saved.status_code == 200
+
+    approved = client.post(
+        "/api/v1/director/projects/lantern-quest/approve",
+        headers={"X-StoryRig-Approval-Key": "viseme-test-key"},
+        json={
+            "expected_version": 1,
+            "approved_by": "reviewer",
+            "confirmation": True,
+        },
+    )
+    assert approved.status_code == 200
+    viseme_clips = [
+        item for item in approved.json()["timeline"]["clips"]
+        if item["id"] == "viseme_greeting"
+    ]
+    assert len(viseme_clips) == 1
+    assert viseme_clips[0]["start_seconds"] == 2
+    assert {
+        track["channel"] for track in viseme_clips[0]["clip"]["tracks"]
+    } == {
+        "actor.courier.face.mouth_open",
+        "actor.courier.face.mouth_round",
+        "actor.courier.face.mouth_width",
+    }

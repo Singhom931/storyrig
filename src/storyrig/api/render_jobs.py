@@ -37,7 +37,10 @@ from storyrig.core.render_jobs import (
 )
 from storyrig.render.archive import export_scene_zip
 from storyrig.render.cancellation import RenderCancelledError
-from storyrig.render.dialogue import compile_dialogue_audio_tracks
+from storyrig.render.dialogue import (
+    compile_dialogue_audio_tracks,
+    compile_dialogue_viseme_clips,
+)
 from storyrig.render.production import (
     build_production_render_requests,
     export_production_video,
@@ -390,6 +393,22 @@ def submit_production_render_job(
         if approved_draft.approval_status.value != "approved":
             raise ValueError("Stored director project approval state is inconsistent.")
         manifest = compile_production_manifest(approved_draft)
+        dialogue_record = _dialogue_store().get(submission.story_id)
+        if dialogue_record["track"] is not None:
+            saved_dialogue = DialogueTrack.model_validate(dialogue_record["track"])
+            viseme_clips = compile_dialogue_viseme_clips(
+                saved_dialogue,
+                timeline_duration=manifest.duration_seconds,
+            )
+            manifest = manifest.model_copy(
+                update={
+                    "timeline": manifest.timeline.model_copy(
+                        update={
+                            "clips": [*manifest.timeline.clips, *viseme_clips]
+                        }
+                    )
+                }
+            )
         scene_requests = submission.scene_requests
         if scene_requests is None:
             stored = _scene_composition_store().get(submission.story_id)

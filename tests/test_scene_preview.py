@@ -639,3 +639,63 @@ def test_studio_starter_scene_exposes_hand_and_foot_ik_targets():
 
     preview = client.post("/api/v1/scenes/preview", json=scene)
     assert preview.status_code == 200
+
+
+
+def test_dialogue_viseme_channels_animate_character_mouth_in_scene_frames():
+    timeline = AnimationTimeline(
+        id="viseme_timeline",
+        duration_seconds=1,
+        clips=[
+            TimelineClip(
+                id="hero_visemes",
+                clip=MotionClip(
+                    id="hero_visemes_clip",
+                    duration_seconds=1,
+                    tracks=[
+                        AnimationTrack(
+                            channel="actor.hero.face.mouth_open",
+                            keyframes=[
+                                MotionKeyframe(time_seconds=0, value=0.2),
+                                MotionKeyframe(time_seconds=1, value=0.8),
+                            ],
+                        ),
+                        AnimationTrack(
+                            channel="actor.hero.face.mouth_round",
+                            keyframes=[
+                                MotionKeyframe(time_seconds=0, value=0.1),
+                                MotionKeyframe(time_seconds=1, value=0.9),
+                            ],
+                        ),
+                        AnimationTrack(
+                            channel="actor.hero.face.mouth_width",
+                            keyframes=[
+                                MotionKeyframe(time_seconds=0, value=0.7),
+                                MotionKeyframe(time_seconds=1, value=0.4),
+                            ],
+                        ),
+                    ],
+                ),
+                start_seconds=0,
+            )
+        ],
+    )
+    frame = render_scene_frame(
+        SceneFrameRequest(
+            scene=ScenePreviewRequest(
+                id="viseme_scene",
+                title="Viseme scene",
+                characters=[make_character("hero")],
+            ),
+            timeline=timeline,
+            time_seconds=0.5,
+        )
+    )
+    root = ET.fromstring(frame["svg"])
+    mouth = root.find(
+        f".//{SVG}svg[@data-character-id='hero']/{SVG}ellipse[@data-face='mouth']"
+    )
+
+    assert mouth is not None
+    assert mouth.attrib["data-mouth-open"] == "0.500"
+    assert mouth.attrib["data-mouth-round"] == "0.500"
