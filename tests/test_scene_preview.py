@@ -97,6 +97,8 @@ def test_scene_preview_manual_camera_preserves_authored_settings():
     request = ScenePreviewRequest(
         id="manual_camera",
         title="Manual camera",
+        width=800,
+        height=450,
         camera_mode="manual",
         camera_x=120,
         camera_y=300,
@@ -217,6 +219,7 @@ def test_environment_layers_render_in_depth_order_with_parallax():
     request = ScenePreviewRequest(
         id="parallax",
         title="Parallax",
+        camera_mode="manual",
         camera_x=100,
         environment_layers=[
             EnvironmentLayer(
