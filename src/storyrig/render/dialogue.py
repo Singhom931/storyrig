@@ -192,7 +192,7 @@ def compile_dialogue_viseme_clips(
             frames: list[MotionKeyframe] = []
             previous_time = -1.0
             for time_seconds, values in shape_frames:
-                bounded_time = min(duration, max(0.0, round(time_seconds, 6)))
+                bounded_time = min(duration, max(0.0, time_seconds))
                 if bounded_time <= previous_time:
                     continue
                 frames.append(
