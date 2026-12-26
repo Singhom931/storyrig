@@ -175,7 +175,7 @@ def test_story_clock_and_audio_continue_while_scene_frame_is_pending() -> None:
     script_match = re.search(r"<script>([\s\S]*?)</script>", html)
     assert script_match, "Studio page must contain its playback script"
     script = script_match.group(1)
-    functions = "\\n".join(
+    functions = "\n".join(
         _extract_function(script, name)
         for name in (
             "storyPlaybackPlayer",
