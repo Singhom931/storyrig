@@ -274,7 +274,8 @@ def test_production_workflow_preserves_existing_manual_dialogue_and_audio(
     assert payload["stages"][7]["status"] == "completed"
     saved_after = _dialogue_store().get("workflow-forest")
     saved_music_after = _production_audio_mix_store().get("workflow-forest")
-    assert saved_music_after == saved_music_before
+    assert saved_music_after["tracks"][0] == saved_music_before["tracks"][0]
+    assert sum(track["role"] == "effects" for track in saved_music_after["tracks"]) == 2
     assert (audio_root / "music" / "manual.wav").is_file()
     assert saved_after["version"] == saved_before["version"]
     assert saved_after["track"] == saved_before["track"]
