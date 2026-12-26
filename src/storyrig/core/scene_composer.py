@@ -113,7 +113,14 @@ def compose_story_scenes(draft: StoryDraft) -> dict[str, ScenePreviewRequest]:
         count = len(scene.character_ids)
         characters: list[ScenePreviewCharacter] = []
         for index, character_id in enumerate(scene.character_ids):
-            x = 640.0 if count == 1 else 80.0 + index * (1120.0 / (count - 1))
+            default_x = (
+                640.0 if count == 1 else 80.0 + index * (1120.0 / (count - 1))
+            )
+            position = scene.starting_positions.get(
+                character_id, Vec2(x=default_x, y=560)
+            )
+            default_facing = "right" if position.x <= 640 else "left"
+            facing = scene.starting_facings.get(character_id, default_facing)
             name = character_id.replace("_", " ").replace("-", " ").title()
             definition = CharacterDefinition(
                 id=character_id,
@@ -124,8 +131,8 @@ def compose_story_scenes(draft: StoryDraft) -> dict[str, ScenePreviewRequest]:
                 ScenePreviewCharacter(
                     definition=definition,
                     rig=build_default_rig(character_id),
-                    position=Vec2(x=x, y=560),
-                    facing="right" if x <= 640 else "left",
+                    position=position,
+                    facing=facing,
                     z_index=10 + index,
                 )
             )
