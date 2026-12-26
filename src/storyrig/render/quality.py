@@ -1,0 +1,116 @@
+from __future__ import annotations
+
+import re
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any
+
+
+_BLACK_RE = re.compile(
+    r"black_start:(?P<start>-?\d+(?:\.\d+)?)\s+"
+    r"black_end:(?P<end>-?\d+(?:\.\d+)?)\s+"
+    r"black_duration:(?P<duration>-?\d+(?:\.\d+)?)"
+)
+_SILENCE_RE = re.compile(
+    r"silence_start:\s*(?P<start>-?\d+(?:\.\d+)?)"
+    r".*?silence_end:\s*(?P<end>-?\d+(?:\.\d+)?)"
+    r"\s*\|\s*silence_duration:\s*(?P<duration>-?\d+(?:\.\d+)?)"
+)
+_PEAK_RE = re.compile(r"Peak level dB:\s*(?P<peak>-?\d+(?:\.\d+)?|-inf)", re.I)
+
+
+def analyze_mp4_quality(
+    path: str | Path,
+    *,
+    expect_audio: bool,
+    ffmpeg_path: str | None = None,
+    timeout_seconds: int = 300,
+    black_min_duration: float = 0.5,
+    silence_min_duration: float = 0.75,
+    clipping_threshold_db: float = -0.1,
+) -> dict[str, Any]:
+    """Decode an MP4 and report sustained black, silence, and clipped audio.
+
+    Findings are warnings, not automatic failures: black and silence can be
+    intentional creative choices. Decode errors still fail validation.
+    """
+    executable = ffmpeg_path or shutil.which("ffmpeg")
+    if not executable:
+        raise RuntimeError("FFmpeg is required for production media-quality analysis.")
+
+    command = [
+        str(executable), "-hide_banner", "-nostats", "-i", str(Path(path)),
+        "-vf", "blackdetect=d=0.05:pix_th=0.02",
+    ]
+    if expect_audio:
+        command.extend([
+            "-af",
+            "silencedetect=noise=-50dB:d=0.05,astats=metadata=1:reset=0",
+        ])
+    command.extend(["-f", "null", "-"])
+    try:
+        completed = subprocess.run(
+            command,
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=timeout_seconds,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise RuntimeError(f"FFmpeg could not analyze production media quality: {exc}") from exc
+
+    output = (completed.stderr or "") + "\n" + (completed.stdout or "")
+    if completed.returncode != 0:
+        detail = output.strip()[-2000:]
+        raise RuntimeError(detail or "FFmpeg media-quality analysis failed.")
+
+    black_segments = [
+        {
+            "start_seconds": float(match["start"]),
+            "end_seconds": float(match["end"]),
+            "duration_seconds": float(match["duration"]),
+        }
+        for match in _BLACK_RE.finditer(output)
+        if float(match["duration"]) >= black_min_duration
+    ]
+    silence_segments = [
+        {
+            "start_seconds": float(match["start"]),
+            "end_seconds": float(match["end"]),
+            "duration_seconds": float(match["duration"]),
+        }
+        for match in _SILENCE_RE.finditer(output)
+        if float(match["duration"]) >= silence_min_duration
+    ]
+    peak_matches = list(_PEAK_RE.finditer(output)) if expect_audio else []
+    peak_values = [
+        float(match["peak"])
+        for match in peak_matches
+        if match["peak"].lower() != "-inf"
+    ]
+    peak_level_db = max(peak_values) if peak_values else None
+    clipping_detected = (
+        peak_level_db is not None and peak_level_db >= clipping_threshold_db
+    )
+
+    warnings: list[str] = []
+    if black_segments:
+        warnings.append(
+            f"Detected {len(black_segments)} sustained black video segment(s)."
+        )
+    if silence_segments:
+        warnings.append(
+            f"Detected {len(silence_segments)} sustained silent audio segment(s)."
+        )
+    if clipping_detected:
+        warnings.append(
+            f"Audio peak reached {peak_level_db:.2f} dBFS; clipping is likely."
+        )
+    return {
+        "black_segments": black_segments,
+        "silence_segments": silence_segments,
+        "peak_level_dbfs": peak_level_db,
+        "clipping_detected": clipping_detected,
+        "warnings": warnings,
+    }
