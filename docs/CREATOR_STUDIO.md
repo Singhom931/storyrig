@@ -37,6 +37,18 @@ Call `POST /api/v1/ai/images/generate` with a JSON body containing `prompt` and 
 
 The Asset Library exposes this endpoint through its **Generate with AI** form, so generated artwork appears in the library immediately after validation. Each asset card also has **Use as scene background** controls: enter a pending project's story ID and scene ID, and StoryRig attaches the image as an environment layer using optimistic composition versioning. The scene's existing characters and layers are preserved. The Creator Character and Scene modes still return text concepts and image prompts rather than invoking image generation automatically. For an explicit per-scene generation request, call `POST /api/v1/ai/images/generate-for-scene` with `story_id`, `scene_id`, and the current `expected_version` from the scene composition record. This uses the validated scene visual brief, generates exactly one background, registers AI provenance and provider-terms metadata, then attaches it as an environment image layer while preserving existing vector scenery and characters. It rejects stale versions, approved projects, and scenes that already contain an image layer. This endpoint is opt-in and may incur provider charges; ordinary production preparation never calls it. A provider timeout is not automatically retried.
 
+## Dialogue facial animation
+
+Approved project timelines now include first-pass mouth animation for saved dialogue cues. If a cue has synthesized audio, StoryRig can use a locally installed Rhubarb Lip Sync executable for audio-based mouth-shape timing; otherwise it uses a lightweight text-informed approximation. Rhubarb is optional and is never downloaded or run as a remote service.
+
+Configure:
+
+- `STORYRIG_RHUBARB_PATH`: path to the Rhubarb executable (or a command available on `PATH`).
+- `STORYRIG_RHUBARB_RECOGNIZER`: `pocketSphinx` for English (default) or `phonetic` for other languages.
+- `STORYRIG_AUDIO_ROOT`: root directory containing generated dialogue audio (defaults to `.storyrig/audio`).
+
+Rhubarb supports WAV and Ogg Vorbis input. Cues without a supported, available audio file use the text-informed fallback. Analysis runs locally against the existing audio file and the cue's authored text; StoryRig does not upload the audio to Rhubarb. Rhubarb is a separate third-party tool and retains its own license and distribution terms.
+
 ## Other creative modes
 
 Character, Scene / world, Dialogue, and Anything use `POST /api/v1/ai/generate` in text mode with a mode-specific system prompt. Character and scene modes can produce visual descriptions and image-generation prompts.
