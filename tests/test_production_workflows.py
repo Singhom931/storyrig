@@ -200,3 +200,29 @@ def test_wav_quality_inspection_warns_when_data_is_shorter_than_declared(tmp_pat
     assert result["truncated_data"] is True
     assert result["inspection_complete"] is False
     assert "WAV data ended before its declared frame count." in result["warnings"]
+
+
+@pytest.mark.parametrize("truncate_at", [4, 30])
+def test_wav_quality_inspection_treats_malformed_headers_as_unavailable(
+    tmp_path, truncate_at
+):
+    import struct
+    import wave
+
+    from storyrig.api.production_workflows import _inspect_wav_quality
+
+    malformed = tmp_path / f"malformed-{truncate_at}.wav"
+    with wave.open(str(malformed), "wb") as audio:
+        audio.setnchannels(1)
+        audio.setsampwidth(2)
+        audio.setframerate(8000)
+        audio.writeframes(struct.pack("<4h", 1000, -1000, 500, -500))
+
+    malformed.write_bytes(malformed.read_bytes()[:truncate_at])
+
+    result = _inspect_wav_quality(malformed)
+
+    assert result["status"] == "unavailable"
+    assert result["file"] == malformed.name
+    assert result["warnings"]
+    assert result["warnings"][0].startswith("WAV signal inspection unavailable:")
