@@ -38,6 +38,11 @@ def _serialize(workflow: ProductionWorkflow) -> dict[str, object]:
         "total_stages": total,
         "progress": completed / total if total else 0,
         "render_job_id": workflow.render_job_id,
+        "download_url": (
+            f"/api/v1/render-jobs/{workflow.render_job_id}/download"
+            if workflow.status == "completed" and workflow.render_job_id
+            else None
+        ),
         "error": workflow.error,
         "created_at": workflow.created_at,
         "updated_at": workflow.updated_at,
@@ -166,6 +171,7 @@ def _schedule_prepare(workflow_id: str) -> bool:
             _execute_prepare(workflow_id)
         finally:
             _capacity.release()
+            _schedule_next_queued()
 
     try:
         _executor.submit(run)
@@ -213,6 +219,12 @@ def notify_project_approved(story_id: str) -> None:
                     error=f"{type(exc).__name__}: {exc}",
                     stage_updates={"render_mp4": {"status": "failed", "error": str(exc)}},
                 )
+
+
+def _schedule_next_queued() -> None:
+    for pending in _store().list_by_status("queued"):
+        if not _schedule_prepare(pending.id):
+            break
 
 
 def recover_and_schedule_production_workflows() -> None:
@@ -274,8 +286,7 @@ def submit_production_workflow(story_id: str) -> dict[str, object]:
     if project.status != "pending_approval":
         raise HTTPException(status_code=409, detail="Prepare production before approving the project.")
     workflow = _store().create(story_id)
-    if not _schedule_prepare(workflow.id):
-        raise HTTPException(status_code=503, detail="Production worker capacity is full.")
+    _schedule_prepare(workflow.id)
     return _serialize(workflow)
 
 
