@@ -691,3 +691,15 @@ def test_studio_exposes_retry_for_failed_production_workflows():
     assert "if(latest?.status==='failed')setProductionRetry(latest.id)" in html
     assert "$('productionRetry').onclick=retryProductionPreparation" in html
     assert "setProductionRetry(workflowId)" in html
+
+
+
+def test_studio_approval_is_one_click_without_browser_secret_entry():
+    html = studio_page().body.decode()
+    assert 'id="approve"' in html
+    assert 'id="key"' not in html
+    assert "Approval API key" not in html
+    assert "async function approve()" in html
+    assert "approved_by:'local-studio-user'" in html
+    assert "X-StoryRig-Approval-Key" not in html
+    assert "Approve this exact version?" not in html

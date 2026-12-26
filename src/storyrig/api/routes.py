@@ -1,4 +1,5 @@
 import io
+import ipaddress
 import mimetypes
 import os
 import re
@@ -10,8 +11,18 @@ from collections.abc import Callable
 from html import escape
 from pathlib import Path
 from typing import Annotated
+from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    Header,
+    HTTPException,
+    Request,
+    UploadFile,
+)
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
@@ -148,22 +159,65 @@ class DialogueBatchSynthesisRequest(BaseModel):
     synthesized_by: str = Field(min_length=1, max_length=120)
 
 
+def _is_local_studio_approval_request(request: Request) -> bool:
+    """Allow one-click approval only from the same-origin local Studio."""
+    if request.client is None:
+        return False
+    try:
+        remote = ipaddress.ip_address(request.client.host)
+    except ValueError:
+        return False
+    if not remote.is_loopback:
+        return False
+    origin = request.headers.get("origin")
+    if not origin:
+        return False
+    try:
+        parsed_origin = urlsplit(origin)
+        origin_port = parsed_origin.port or (443 if parsed_origin.scheme == "https" else 80)
+        request_port = request.url.port or (443 if request.url.scheme == "https" else 80)
+    except ValueError:
+        return False
+    origin_host = (parsed_origin.hostname or "").lower()
+    request_host = (request.url.hostname or "").lower()
+    if not origin_host or origin_host != request_host:
+        return False
+    if origin_host != "localhost":
+        try:
+            if not ipaddress.ip_address(origin_host).is_loopback:
+                return False
+        except ValueError:
+            return False
+    if parsed_origin.scheme != request.url.scheme or origin_port != request_port:
+        return False
+    if parsed_origin.username or parsed_origin.password:
+        return False
+    return True
+
+
 def _require_director_approval_key(
+    request: Request,
     approval_key: Annotated[str | None, Header(alias="X-StoryRig-Approval-Key")] = None,
 ) -> None:
-    """Fail closed unless the configured approval secret matches the request."""
+    """Allow local same-origin Studio clicks; require a secret for remote API clients."""
+    if _is_local_studio_approval_request(request):
+        return
     expected = os.environ.get("STORYRIG_DIRECTOR_APPROVAL_API_KEY", "")
     if not expected:
         raise HTTPException(
             status_code=503,
-            detail="Director approval is disabled; configure STORYRIG_DIRECTOR_APPROVAL_API_KEY.",
+            detail=(
+                "Remote director approval is disabled. Open the local Studio at "
+                "http://127.0.0.1:4310/studio or configure "
+                "STORYRIG_DIRECTOR_APPROVAL_API_KEY for authenticated API clients."
+            ),
         )
     if approval_key is None or not secrets.compare_digest(
         approval_key.encode("utf-8"), expected.encode("utf-8")
     ):
         raise HTTPException(
             status_code=401,
-            detail="A valid director approval key is required.",
+            detail="A valid director approval key is required for remote API access.",
             headers={"WWW-Authenticate": "APIKey"},
         )
 
