@@ -9,6 +9,7 @@ from storyrig.animation.timeline import AnimationTimeline, TimelineClip
 from storyrig.api.app import app
 from storyrig.core.ik import IKConstraint
 from storyrig.core.models import CharacterDefinition, Vec2
+from storyrig.core.props import PropAttachment, PropDefinition, evaluate_prop_attachment
 from storyrig.core.rig import build_default_rig
 from storyrig.render.scene_svg import (
     EnvironmentLayer,
@@ -95,6 +96,53 @@ def test_scene_preview_auto_camera_fits_all_characters():
     assert 0.4 < zoom < 0.5
     assert camera.attrib["transform"].startswith("translate(216.")
     assert len(root.findall(f".//{SVG}svg[@data-character-id]")) == 2
+
+
+@pytest.mark.parametrize(("facing", "direction"), [("right", 1), ("left", -1)])
+def test_auto_camera_frames_socket_attached_props(facing: str, direction: int):
+    character = make_character("hero").model_copy(
+        update={
+            "facing": facing,
+            "prop_attachments": [
+                PropAttachment(
+                    prop_id="long_prop",
+                    socket_id="hand_r",
+                    offset=Vec2(x=700, y=-60),
+                )
+            ],
+            "prop_definitions": {
+                "long_prop": PropDefinition(
+                    id="long_prop",
+                    name="Long prop",
+                    width=260,
+                    height=48,
+                )
+            },
+        }
+    )
+    request = ScenePreviewRequest(
+        id="attached_prop_camera",
+        title="Attached prop camera",
+        width=800,
+        height=450,
+        characters=[character],
+    )
+
+    attachment = character.prop_attachments[0]
+    transform = evaluate_prop_attachment(
+        character.rig,
+        attachment,
+        character.pose,
+        character.grip_poses.get(attachment.socket_id),
+    )
+    center_x = character.position.x + direction * transform.position.x
+    center_y = character.position.y + transform.position.y
+    viewport = camera_viewport_bounds(request)
+
+    assert viewport["x"] <= center_x - 130
+    assert viewport["x"] + viewport["width"] >= center_x + 130
+    assert viewport["y"] <= center_y - 24
+    assert viewport["y"] + viewport["height"] >= center_y + 24
 
 
 def test_scene_preview_manual_camera_preserves_authored_settings():
