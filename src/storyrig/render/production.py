@@ -79,6 +79,7 @@ def export_production_video(
     from pathlib import Path
 
     from storyrig.render.cancellation import raise_if_cancelled
+    from storyrig.render.quality import analyze_mp4_quality
     from storyrig.render.validation import validate_mp4_output
     from storyrig.render.video import export_scene_video
 
@@ -249,6 +250,7 @@ def export_production_video(
         size = temporary_output.stat().st_size
         if size >= max_bytes:
             raise ValueError(f"Production MP4 export exceeds {max_bytes} bytes.")
+        quality_report: dict[str, object] = {}
         if shutil.which(str(executable)) or Path(executable).is_file():
             validate_mp4_output(
                 temporary_output,
@@ -258,6 +260,12 @@ def export_production_video(
                 frame_count=sum(frame_counts),
                 duration_seconds=float(manifest.duration_seconds),
                 expect_audio=bool(audio_paths),
+            )
+            quality_report = analyze_mp4_quality(
+                temporary_output,
+                expect_audio=bool(audio_paths),
+                ffmpeg_path=str(executable),
+                timeout_seconds=max(1, int(timeout_seconds - (time.monotonic() - started))),
             )
         os.replace(temporary_output, destination)
         if progress_callback is not None:
@@ -280,4 +288,5 @@ def export_production_video(
         "width": first.scene.width,
         "height": first.scene.height,
         "duration_seconds": manifest.duration_seconds,
+        "quality": quality_report,
     }
