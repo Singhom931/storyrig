@@ -18,8 +18,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      # A hosted runner is fresh for each job. Run both Python versions in
-      # this job so the system-level FFmpeg installation is shared.
+      # A hosted runner is fresh for each job. Install FFmpeg once for the
+      # Python 3.10 test environment.
       - name: Install FFmpeg
         timeout-minutes: 3
         run: |
