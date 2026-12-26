@@ -249,10 +249,10 @@ def test_story_clock_and_audio_continue_while_scene_frame_is_pending() -> None:
 def test_story_audio_clock_stays_synchronized_during_long_frame_stall() -> None:
     playwright_api = pytest.importorskip("playwright.sync_api")
     html = studio_page().body.decode()
-    script_match = re.search(r"<script>([\\s\\S]*?)</script>", html)
+    script_match = re.search(r"<script>([\s\S]*?)</script>", html)
     assert script_match, "Studio page must contain its playback script"
     script = script_match.group(1)
-    functions = "\\n".join(
+    functions = "\n".join(
         _extract_function(script, name)
         for name in (
             "storyPlaybackPlayer",
