@@ -21,7 +21,6 @@ from storyrig.core.production_workflows import (
     ProductionWorkflowStore,
 )
 
-
 router = APIRouter(
     prefix="/api/v1/director/projects/{story_id}/production-workflows",
     tags=["director", "production", "workflows"],
@@ -192,14 +191,15 @@ def _execute_prepare(workflow_id: str) -> None:
                                 source_kind="ai_generated",
                                 creator="StoryRig image provider",
                                 notes=(
-                                    f"Generated for story {workflow.story_id}, scene {scene.scene_id}; "
-                                    "review provider terms before distribution."
+                                    f"Generated for story {workflow.story_id}, "
+                                    f"scene {scene.scene_id}; review provider terms before distribution."
                                 ),
                             ),
                             license=AssetLicense(
                                 license_name="Provider terms apply",
                                 usage_notes=(
-                                    "Confirm the image provider's terms and usage rights before distribution."
+                                    "Confirm the image provider's terms and usage rights "
+                                    "before distribution."
                                 ),
                             ),
                         )
@@ -824,8 +824,9 @@ class ProductionWorkflowRequest(BaseModel):
 @router.post("", status_code=202)
 def submit_production_workflow(
     story_id: str,
-    request: ProductionWorkflowRequest = ProductionWorkflowRequest(),
+    request: ProductionWorkflowRequest | None = None,
 ) -> dict[str, object]:
+    request = request or ProductionWorkflowRequest()
     from storyrig.api.routes import _director_store
     from storyrig.core.director_store import DirectorDraftNotFound
 
