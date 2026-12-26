@@ -928,3 +928,18 @@ def test_environment_pointer_drag_keeps_shapes_and_images_inside_scene_bounds():
         "clampEnvironmentPosition(shape,true,environmentDragPointer.x+"
         in html
     )
+
+
+def test_environment_numeric_edits_use_scene_bound_geometry_clamp():
+    html = studio_page().body.decode()
+    assert "function clampEnvironmentGeometry(shape,isImage,x,y,width,height)" in html
+    assert (
+        "Object.assign(shape,clampEnvironmentGeometry(shape,true,values.x,values.y,"
+        "values.width,values.height))"
+        in html
+    )
+    assert (
+        "const geometry=clampEnvironmentGeometry(shape,false,values.x,values.y,"
+        "values.width,values.height)"
+        in html
+    )

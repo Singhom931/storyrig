@@ -475,3 +475,9 @@ Last updated: 2026-12-26
 - Pointer-based environment resize now shares the same scene-bound size calculation as keyboard resizing.
 - Rectangles and images cannot grow beyond the right/bottom scene edges; ellipses cannot grow beyond the nearest horizontal/vertical edge from their center.
 - Added executable Node.js coverage for maximum dimensions and the minimum one-unit size across all three geometry cases. Changes remain unsaved until explicitly saved; production approval remains unchanged.
+
+
+## Bounded numeric environment edits (2026-12-27)
+- Applying exact position and dimension values to image layers and vector shapes now normalizes the complete geometry to the scene bounds, consistent with pointer and keyboard edits.
+- Rectangles and images are kept fully inside the scene; ellipse centers and radii are constrained so the full ellipse remains visible.
+- Added executable Node.js geometry tests and Studio HTML integration assertions. Edits remain unsaved until explicitly saved; production approval remains unchanged.
