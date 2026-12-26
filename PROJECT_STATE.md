@@ -418,3 +418,10 @@ Last updated: 2026-12-26
 - Added a consistent high-visibility keyboard focus outline for interactive controls.
 - Respects the operating system's reduced-motion preference by minimizing animation and transition durations and disabling smooth scrolling.
 - Accessibility-only Studio presentation changes; no project data, timeline, production output, or approval state is modified.
+
+
+
+## Studio form-control accessible names (2026-12-27)
+- Added explicit accessible names to the project search, approval-status filter, JSON package import, and story brief/draft editors.
+- Added Studio HTML regression coverage for all five controls so their purpose is exposed to assistive technology independently of visual placement.
+- Accessibility-only markup and test changes; no project data, timeline, production output, or approval state is modified.
