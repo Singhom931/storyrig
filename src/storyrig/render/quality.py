@@ -6,7 +6,6 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-
 _BLACK_RE = re.compile(
     r"black_start:(?P<start>-?\d+(?:\.\d+)?)\s+"
     r"black_end:(?P<end>-?\d+(?:\.\d+)?)\s+"
