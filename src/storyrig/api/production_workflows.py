@@ -7,6 +7,7 @@ import shutil
 import tempfile
 import time
 import uuid
+import wave
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import BoundedSemaphore
