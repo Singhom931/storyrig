@@ -318,3 +318,8 @@ Last updated: 2026-12-26
 - PR #84 adds safe zoom-out behavior: camera widening is immediate when the cast spreads, while zoom-in remains eased during regrouping.
 - PR #85 adds camera-center containment during cast expansion: when zoom-out is required, the camera recenters on the complete cast bounds instead of easing from a stale center.
 - Remaining validation: rapid multi-character crossings, abrupt cuts, and real browser playback under variable frame cadence.
+
+## Rapid cast-crossing camera validation (in progress)
+- Added a regression test that animates two characters crossing in opposite directions and checks the resolved camera viewport contains each full character bound at multiple preview samples.
+- The test carries camera state between consecutive frames and exercises the zoom-out/recenter safety behavior when the cast spreads again.
+- This remains preview-only; no scene composition or approval state is modified.
