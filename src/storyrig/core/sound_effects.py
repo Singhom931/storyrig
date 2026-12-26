@@ -160,7 +160,7 @@ def _pan_for_action(action: object, scene_width: float) -> float:
     if target is None:
         return 0.0
     try:
-        x_position = float(getattr(target, "x"))
+        x_position = float(target.x)
     except (TypeError, ValueError, AttributeError):
         return 0.0
     if not math.isfinite(x_position):
@@ -236,6 +236,7 @@ def generate_scene_sound_effects(
         str(getattr(scene, field, "") or "")
         for field in ("title", "summary", "dramatic_purpose")
     ).casefold()
+    words = set(re.findall(r"[a-z]+", scene_text))
     location_words = set(
         re.findall(r"[a-z]+", str(getattr(scene, "location_id", "") or "").casefold())
     )
