@@ -245,6 +245,134 @@ def test_scene_starting_blocking_rejects_characters_outside_scene_cast():
         )
 
 
+def test_scene_action_validates_character_interaction_contract():
+    with pytest.raises(ValidationError, match="different character"):
+        SceneAction(
+            actor_id="courier",
+            motion="walk",
+            target_actor_id="courier",
+        )
+    with pytest.raises(ValidationError, match="requires target_actor_id"):
+        SceneAction(
+            actor_id="courier",
+            motion="walk",
+            target_reaction="recoil",
+        )
+    with pytest.raises(ValidationError, match="Use target_actor_id or target position"):
+        SceneAction(
+            actor_id="courier",
+            motion="walk",
+            target=Vec2(x=300, y=0),
+            target_actor_id="keeper",
+        )
+
+
+def test_scene_interaction_requires_both_participants_and_starting_positions():
+    source = make_draft()
+    with pytest.raises(ValidationError, match="starting positions for both participants"):
+        DirectorSceneDraft.model_validate(
+            {
+                **source.scenes[0].model_dump(),
+                "actions": [
+                    SceneAction(
+                        actor_id="courier",
+                        motion="walk",
+                        target_actor_id="keeper",
+                    ).model_dump()
+                ],
+            }
+        )
+    with pytest.raises(ValidationError, match="must be present in the scene cast"):
+        DirectorSceneDraft.model_validate(
+            {
+                **source.scenes[0].model_dump(),
+                "starting_positions": {
+                    "courier": Vec2(x=100, y=500),
+                    "keeper": Vec2(x=500, y=500),
+                },
+                "actions": [
+                    SceneAction(
+                        actor_id="courier",
+                        motion="walk",
+                        target_actor_id="stranger",
+                    ).model_dump()
+                ],
+            }
+        )
+
+
+def test_coordinated_interaction_compiles_approach_facing_and_reaction():
+    source = make_draft()
+    scene = source.scenes[0].model_copy(
+        update={
+            "starting_positions": {
+                "courier": Vec2(x=100, y=500),
+                "keeper": Vec2(x=500, y=500),
+            },
+            "starting_facings": {"courier": "left", "keeper": "right"},
+            "actions": [
+                SceneAction(
+                    actor_id="courier",
+                    motion="walk",
+                    duration_seconds=4,
+                    target_actor_id="keeper",
+                    approach_distance=90,
+                    target_reaction="recoil",
+                )
+            ],
+        }
+    )
+    approved = approve_story_draft(
+        make_draft(scenes=[scene, source.scenes[1]]),
+        approved_by="story-editor",
+        confirmation=True,
+    )
+    timeline = compile_approved_timeline(approved)
+
+    midpoint = sample_timeline(timeline, 2)["channels"]
+    assert midpoint["actor.courier.position.x"] == pytest.approx(255)
+    assert midpoint["actor.courier.position.y"] == pytest.approx(500)
+    assert midpoint["actor.keeper.position.x"] == pytest.approx(500)
+    assert midpoint["actor.courier.facing"] == pytest.approx(1)
+    assert midpoint["actor.keeper.facing"] == pytest.approx(-1)
+    assert any(
+        channel.startswith("actor.keeper.joint.")
+        for channel in midpoint
+    )
+
+    endpoint = sample_timeline(timeline, 4)["channels"]
+    assert endpoint["actor.courier.position.x"] == pytest.approx(410)
+    assert endpoint["actor.keeper.position.x"] == pytest.approx(500)
+
+    interaction = next(
+        event for event in timeline.events
+        if event.name == "character.interaction"
+    )
+    assert interaction.payload == {
+        "scene_id": "village_departure",
+        "actor_id": "courier",
+        "target_actor_id": "keeper",
+        "approach_distance": 90,
+        "approach_x": 410,
+        "approach_y": 500,
+        "reaction_motion": "recoil",
+    }
+    reaction = next(
+        event for event in timeline.events if event.name == "character.reaction"
+    )
+    assert reaction.payload["actor_id"] == "keeper"
+    assert reaction.payload["initiator_id"] == "courier"
+    assert reaction.payload["motion"] == "recoil"
+    reaction_clip = next(
+        clip for clip in timeline.clips
+        if clip.id == "reaction_village_departure_1"
+    )
+    assert all(
+        track.channel.startswith("actor.keeper.")
+        for track in reaction_clip.clip.tracks
+    )
+
+
 def test_director_validate_api_always_returns_pending_approval():
     brief = make_brief()
     draft = make_draft(approval_status="approved")
