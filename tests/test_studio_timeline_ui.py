@@ -703,3 +703,15 @@ def test_studio_approval_is_one_click_without_browser_secret_entry():
     assert "approved_by:'local-studio-user'" in html
     assert "X-StoryRig-Approval-Key" not in html
     assert "Approve this exact version?" not in html
+
+
+def test_studio_exposes_unified_full_story_timeline():
+    html = studio_page().body.decode()
+    assert 'id="unifiedStoryTimeline"' in html
+    assert 'id="storyTimelineTime"' in html
+    assert 'id="storyTimelineTracks"' in html
+    assert "async function loadStoryTimeline(notify=true)" in html
+    assert "/story-timeline" in html
+    assert "function seekStoryTimeline(time)" in html
+    assert "await loadStoryTimeline(false)" in html
+    assert "The existing scene animation editor remains the source of frame rendering" in html
