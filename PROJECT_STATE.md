@@ -11,7 +11,7 @@ Last updated: 2026-12-26
 ## Current status
 - M0 foundation is merged.
 - PR #2 (character rig and SVG preview) was squash-merged into main: https://github.com/Singhom931/storyrig/pull/2
-- PRs #39–#43 are merged into main; no open pull requests remain.
+- PRs #39–#43 and #54–#60, #62–#63 are merged into main. PR #61 was superseded and closed unmerged.
 - The production branch includes deterministic approved-story manifests, scene-local timeline extraction, ordered render request planning, and multi-scene MP4 assembly.
 - Asynchronous render jobs accept a stored director project ID, verify approval, compile the authoritative production manifest, load persisted scene compositions, validate every scene and registered asset, then queue a multi-scene MP4 through the existing progress/cancellation/download lifecycle.
 - Studio now loads and saves versioned scene compositions with the director project, provides a scene selector with independent per-scene layouts and reset-to-starter, and launches approved production MP4 jobs with progress polling and a download link.
@@ -87,7 +87,7 @@ Last updated: 2026-12-26
 - The timeline backend can split a non-looping clip at source time into two independently placed clips, preserving interpolated boundary poses, playback speed, blend settings, and global timing. Splits are rejected when a transition references the clip; transitions must be removed and rebuilt against the new clip IDs. Studio exposes this operation and visual crossfade create/update/remove controls.
 
 ## Latest repository verification (2026-12-26)
-- PR #2 is merged. PR #3 (roadmap formatting), PR #4 (single-scene audio mixing), and PR #5 (approved production workflow) remain open; no PR was merged during this work.
+- PR #2 and the subsequent production milestones are merged. Recent PRs #54–#60 and #62–#63 passed their final pull-request CI runs; main CI is run after each merge. PR #61 was superseded by #62.
 - PR #5 implementation head `03e60be8169c24d19660bbc1aea350e4be633fad` passed push run #877 (`51839976672`) and PR run #878 (`51839981330`): Ruff clean; 360 passed, 1 skipped, 90 warnings.
 - PR #5 now adds validated local audio tracks to single-scene and approved multi-scene MP4 exports. Production soundtracks are mixed once after scene concatenation, with offsets relative to the whole story. Audio files are constrained to `STORYRIG_AUDIO_ROOT`, checked before job queueing, and encoded as AAC.
 - Regression coverage includes audio delay/volume mixing, path traversal and symlink escape rejection, missing-file rejection before queueing, and ZIP/audio incompatibility.
@@ -266,3 +266,23 @@ Last updated: 2026-12-26
 - Characters without authored blocking retain the existing deterministic layout and facing fallback; recurring identity and manual scene compositions remain unchanged.
 - Regression tests cover explicit multi-character staging and mixed explicit/default blocking.
 - Human approval remains mandatory before production rendering.
+
+
+## Director-authored scene blocking (2026-12-26)
+- PR #63 merged as `8eaee13f34c8ec3a673ea9975ede19274f8b701d`.
+- Autonomous starter compositions now honor per-character `starting_positions` and `starting_facings` from the director draft, retaining deterministic fallbacks for unspecified characters.
+- Regression tests cover explicit blocking, mixed explicit/default blocking, and facing consistency with the production timeline.
+- PR #63 Actions run #1409 passed on exact head `f69ded8170f1bff43023ff67c880b36d91558e0d`; post-merge main run #1410 is being verified.
+- Human approval remains mandatory before rendering.
+
+## Director scene-blocking generation guidance (in progress)
+- PR #64 asks both OpenAI-compatible and ChatGPT-web director providers to author deliberate per-character starting positions and facings in the 1280×720 scene coordinate space.
+- Prompt guidance requests distinct, readable positions, a standing baseline, in-frame placement, and facings toward the story focus.
+- Tests assert that both provider prompts contain the guidance; the deterministic composition fallback remains available for older drafts and providers.
+- This is prompt guidance, not a replacement for schema validation or human review.
+
+## Next production priorities
+1. Improve director-generated scene composition and staging quality while preserving manually edited layouts.
+2. Expand automated end-to-end validation from technical MP4 encoding to a genuinely authored multi-scene story with characters, dialogue, props, music, and effects.
+3. Continue improving asset selection, visual continuity, and final-render quality reporting.
+4. Keep production rendering behind explicit human approval.
