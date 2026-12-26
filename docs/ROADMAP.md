@@ -61,6 +61,7 @@
 - [x] Prompt-ready visual briefs with fixed 2D side-view style, per-scene palette/mood, cast and location continuity anchors, and safe exclusions
 - [x] Explicit per-scene AI background generation from validated visual briefs, with version-checked composition attachment and preserved manual artwork
 - [x] Bounded multi-scene visual generation in production preparation, with per-workflow opt-in, a 1–10 image budget, fallback diagnostics, and preserved manual artwork
+- [x] Opt-in AI dialogue enrichment for silent scenes during production preparation, with validated story-director output, preserved authored lines/manual tracks, editable dialogue revisions, and fallback diagnostics
 - [ ] TypeScript visual studio for character, scene, and timeline editing
 - [x] Visual timeline keyframe selection and drag-to-reposition editing
 - [x] Timeline track visibility toggles and draggable/editable event markers
