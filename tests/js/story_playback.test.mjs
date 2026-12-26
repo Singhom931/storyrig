@@ -596,3 +596,31 @@ test("environment positions clamp rectangles, images, and ellipses to scene boun
     { x: 88, y: 9 },
   );
 });
+
+
+test("environment resize dimensions stay inside rectangle, image, and ellipse bounds", () => {
+  const { context } = makeHarness(["clampEnvironmentSize"]);
+  context.sceneState = { width: 100, height: 80 };
+
+  const rectangle = { kind: "rect", x: 20, y: 15, width: 30, height: 20 };
+  assert.deepEqual(
+    { ...context.clampEnvironmentSize(rectangle, false, 120, 90) },
+    { width: 80, height: 65 },
+  );
+  assert.deepEqual(
+    { ...context.clampEnvironmentSize(rectangle, false, -4, 0) },
+    { width: 1, height: 1 },
+  );
+
+  const image = { x: 5, y: 10, width: 20, height: 20 };
+  assert.deepEqual(
+    { ...context.clampEnvironmentSize(image, true, 200, 200) },
+    { width: 95, height: 70 },
+  );
+
+  const ellipse = { kind: "ellipse", x: 40, y: 30, radius_x: 10, radius_y: 8 };
+  assert.deepEqual(
+    { ...context.clampEnvironmentSize(ellipse, false, 60, 60) },
+    { width: 40, height: 30 },
+  );
+});
