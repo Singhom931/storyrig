@@ -736,16 +736,16 @@ def test_production_workflow_event_stream_hides_other_story_workflows(
     monkeypatch.setenv(
         "STORYRIG_PRODUCTION_WORKFLOW_DB", str(tmp_path / "workflows.sqlite3")
     )
-    _create_pending_project(database)
+    from storyrig.core.production_workflows import ProductionWorkflowStore
+
+    workflow = ProductionWorkflowStore(
+        tmp_path / "workflows.sqlite3"
+    ).create("workflow-forest")
 
     with TestClient(app) as client:
-        submitted = client.post(
-            "/api/v1/director/projects/workflow-forest/production-workflows"
-        )
-        workflow_id = submitted.json()["id"]
         response = client.get(
             f"/api/v1/director/projects/not-the-same-story/production-workflows/"
-            f"{workflow_id}/events?max_seconds=1"
+            f"{workflow.id}/events?max_seconds=1"
         )
 
     assert response.status_code == 404
