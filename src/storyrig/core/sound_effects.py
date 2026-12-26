@@ -155,17 +155,37 @@ def _material_for_action(action: object) -> str:
     return _matching_keyword(text.replace("_", " "), _MATERIAL_KEYWORDS) or "generic"
 
 
-def _pan_for_action(action: object, scene_width: float) -> float:
-    target = getattr(action, "target", None) or getattr(action, "reach_target", None)
-    if target is None:
-        return 0.0
-    try:
-        x_position = float(target.x)
-    except (TypeError, ValueError, AttributeError):
-        return 0.0
+def _pan_for_position(position: tuple[float, float], scene_width: float) -> float:
+    x_position = position[0]
     if not math.isfinite(x_position):
         return 0.0
     return max(-1.0, min(1.0, (2.0 * x_position / scene_width) - 1.0))
+
+
+def _position_for_action_target(
+    action: object, fallback: tuple[float, float]
+) -> tuple[float, float]:
+    target = getattr(action, "target", None)
+    if target is None:
+        return fallback
+    try:
+        x_position = float(target.x)
+        y_position = float(target.y)
+    except (TypeError, ValueError, AttributeError):
+        return fallback
+    if not math.isfinite(x_position) or not math.isfinite(y_position):
+        return fallback
+    return (x_position, y_position)
+
+
+def _interpolate_position(
+    start: tuple[float, float], end: tuple[float, float], progress: float
+) -> tuple[float, float]:
+    progress = max(0.0, min(1.0, progress))
+    return (
+        start[0] + (end[0] - start[0]) * progress,
+        start[1] + (end[1] - start[1]) * progress,
+    )
 
 
 def _event_sample(
@@ -226,7 +246,7 @@ def generate_scene_sound_effects(
     duration_seconds: float,
     output_path: str | Path,
 ) -> dict[str, object]:
-    """Render deterministic ambience and surface/material-aware spatial action cues."""
+    """Render deterministic ambience and action cues that follow authored movement paths."""
     if not math.isfinite(duration_seconds) or not 1 <= duration_seconds <= _MAX_DURATION_SECONDS:
         raise ValueError(
             f"Sound-effects duration must be between 1 and {_MAX_DURATION_SECONDS} seconds."
@@ -263,41 +283,101 @@ def generate_scene_sound_effects(
 
     cues: list[dict[str, object]] = []
     actor_offsets: dict[str, float] = {}
+    actor_positions: dict[str, tuple[float, float]] = {}
     for action_index, action in enumerate(getattr(scene, "actions", []) or []):
         actor_id = str(getattr(action, "actor_id", "default"))
         action_start = actor_offsets.get(actor_id, 0.0)
         action_duration = float(getattr(action, "duration_seconds", 1))
         motion = str(getattr(action, "motion", "") or "")
         prop_action = str(getattr(action, "prop_action", "") or "")
-        pan = _pan_for_action(action, scene_width)
+        start_position = actor_positions.get(actor_id, (0.0, 0.0))
+        end_position = _position_for_action_target(action, start_position)
         surface = _surface_for_action(action, scene, scene_text)
         material = _material_for_action(action)
         effect = _MOTION_EFFECTS.get(motion)
-        if effect:
+
+        if effect == "footsteps" and getattr(action, "target", None) is not None:
+            # Emit individual footfalls along the authored movement path so their
+            # stereo position follows the character instead of remaining at the
+            # action's final destination.
+            step_interval = 0.32 if motion == "run" else 0.48
+            step_duration = 0.11
+            step_time = 0.0
+            step_index = 0
+            while step_time < action_duration:
+                progress = min(
+                    1.0, (step_time + step_duration * 0.5) / action_duration
+                )
+                step_position = _interpolate_position(
+                    start_position, end_position, progress
+                )
+                cues.append({
+                    "kind": "footsteps",
+                    "start_seconds": round(action_start + step_time, 3),
+                    "duration_seconds": step_duration,
+                    "motion": motion,
+                    "actor_id": actor_id,
+                    "surface": surface,
+                    "material": "generic",
+                    "pan": _pan_for_position(step_position, scene_width),
+                    "position_x": round(step_position[0], 3),
+                    "position_y": round(step_position[1], 3),
+                    "_seed": seed + action_index * 97 + step_index * 13,
+                })
+                step_index += 1
+                step_time += step_interval
+        elif effect:
+            effect_position = _interpolate_position(
+                start_position, end_position, 0.5
+            )
             cues.append({
                 "kind": effect,
                 "start_seconds": round(action_start, 3),
                 "duration_seconds": min(0.9, max(0.22, action_duration * 0.45)),
                 "motion": motion,
                 "actor_id": actor_id,
-                "surface": surface if effect == "footsteps" else "ground",
+                "surface": "ground",
                 "material": "generic",
-                "pan": pan,
+                "pan": _pan_for_position(effect_position, scene_width),
+                "position_x": round(effect_position[0], 3),
+                "position_y": round(effect_position[1], 3),
                 "_seed": seed + action_index * 97,
             })
+
         if prop_action in {"pickup", "release", "throw"}:
+            prop_position = (
+                _position_for_action_target(action, start_position)
+                if prop_action != "pickup"
+                else (
+                    (
+                        float(action.reach_target.x),
+                        float(action.reach_target.y),
+                    )
+                    if getattr(action, "reach_target", None) is not None
+                    else start_position
+                )
+            )
+            prop_time = (
+                action_start + action_duration * 0.7
+                if prop_action == "pickup"
+                else action_start + action_duration * 0.7
+            )
             cues.append({
                 "kind": prop_action,
-                "start_seconds": round(action_start + action_duration * 0.7, 3),
+                "start_seconds": round(prop_time, 3),
                 "duration_seconds": 0.32,
                 "motion": motion,
                 "actor_id": actor_id,
                 "prop_id": str(getattr(action, "prop_id", "") or ""),
                 "surface": "ground",
                 "material": material,
-                "pan": pan,
+                "pan": _pan_for_position(prop_position, scene_width),
+                "position_x": round(prop_position[0], 3),
+                "position_y": round(prop_position[1], 3),
                 "_seed": seed + action_index * 97 + 41,
             })
+
+        actor_positions[actor_id] = end_position
         actor_offsets[actor_id] = action_start + action_duration
     cues.sort(key=lambda cue: float(cue["start_seconds"]))
 
