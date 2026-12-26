@@ -64,9 +64,9 @@ def _execute_prepare(workflow_id: str) -> None:
             _scene_composition_store,
             _validate_scene_assets,
         )
+        from storyrig.core.asset_registry import list_image_assets
         from storyrig.core.director import StoryBrief, StoryDraft, validate_story_draft
         from storyrig.core.scene_composer import compose_story_scenes
-        from storyrig.core.asset_registry import list_image_assets
         from storyrig.core.visual_asset_selection import select_scene_background_asset
         from storyrig.render.scene_svg import EnvironmentShape, ScenePreviewRequest
 
