@@ -707,7 +707,10 @@ def approve_persisted_director_project(
                 update={
                     "clips": [
                         *timeline.clips,
-                        *compile_dialogue_viseme_clips(dialogue_track),
+                        *compile_dialogue_viseme_clips(
+                            dialogue_track,
+                            timeline_duration=timeline.duration_seconds,
+                        ),
                     ]
                 }
             )
