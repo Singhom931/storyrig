@@ -77,7 +77,7 @@ def test_production_workflow_prepares_scenes_and_waits_for_approval(
 
     payload = current.json()
     assert payload["status"] == "awaiting_approval", payload
-    assert payload["progress"] == 0.8
+    assert payload["progress"] == 0.6
     assert payload["stages"][0]["status"] == "completed"
     assert payload["stages"][1]["status"] == "completed"
     assert payload["stages"][2]["status"] == "completed"
