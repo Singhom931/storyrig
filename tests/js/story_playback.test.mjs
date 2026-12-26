@@ -19,7 +19,9 @@ const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
 assert.ok(script, "Studio must expose its inline playback script");
 
 function extractFunction(source, name) {
-  const marker = `function ${name}(`;
+  const marker = source.includes(`async function ${name}(`)
+    ? `async function ${name}(`
+    : `function ${name}(`;
   const start = source.indexOf(marker);
   assert.notEqual(start, -1, `missing Studio function: ${name}`);
   const open = source.indexOf("{", start);
