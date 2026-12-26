@@ -144,6 +144,7 @@ def test_wav_quality_inspection_reports_silence_and_clipping(tmp_path):
     assert clipped_result["sample_rate_hz"] == 8000
     assert clipped_result["duration_seconds"] == 0.001
 
+
 def test_wav_quality_inspection_reports_significant_dc_offset(tmp_path):
     import struct
     import wave
