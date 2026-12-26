@@ -97,14 +97,16 @@ def test_production_workflow_prepares_scenes_and_waits_for_approval(
 
     payload = current.json()
     assert payload["status"] == "awaiting_approval", payload
-    assert payload["progress"] == 5 / 7
+    assert payload["progress"] == 6 / 8
     assert payload["stages"][0]["status"] == "completed"
     assert payload["stages"][1]["status"] == "completed"
-    assert payload["stages"][2]["status"] == "skipped"
+    assert payload["stages"][2]["status"] == "completed"
+    assert payload["stages"][2]["selected_count"] == 0
     assert payload["stages"][3]["status"] == "skipped"
-    assert payload["stages"][4]["status"] == "completed"
-    assert payload["stages"][5]["status"] == "waiting"
-    assert payload["stages"][6]["status"] == "blocked"
+    assert payload["stages"][4]["status"] == "skipped"
+    assert payload["stages"][5]["status"] == "completed"
+    assert payload["stages"][6]["status"] == "waiting"
+    assert payload["stages"][7]["status"] == "blocked"
     assert payload["render_job_id"] is None
 
 
@@ -157,11 +159,11 @@ def test_production_workflow_authors_and_synthesizes_draft_dialogue(
 
     payload = current.json()
     assert payload["status"] == "awaiting_approval", payload
-    assert payload["stages"][2]["status"] == "completed"
-    assert payload["stages"][2]["cue_count"] == 1
     assert payload["stages"][3]["status"] == "completed"
-    assert payload["stages"][3]["synthesized_count"] == 1
+    assert payload["stages"][3]["cue_count"] == 1
     assert payload["stages"][4]["status"] == "completed"
+    assert payload["stages"][4]["synthesized_count"] == 1
+    assert payload["stages"][5]["status"] == "completed"
 
     from storyrig.api.routes import _dialogue_store
 
@@ -232,10 +234,130 @@ def test_production_workflow_preserves_existing_manual_dialogue_and_audio(
 
     payload = current.json()
     assert payload["status"] == "awaiting_approval", payload
-    assert payload["stages"][2]["status"] == "skipped"
-    assert "manually authored" in payload["stages"][2]["detail"]
-    assert payload["stages"][3]["status"] == "completed"
+    assert payload["stages"][3]["status"] == "skipped"
+    assert "manually authored" in payload["stages"][3]["detail"]
+    assert payload["stages"][4]["status"] == "completed"
     saved_after = _dialogue_store().get("workflow-forest")
     assert saved_after["version"] == saved_before["version"]
     assert saved_after["track"] == saved_before["track"]
     assert (audio_root / "dialogue" / "manual.wav").is_file()
+
+
+from __future__ import annotations
+
+from io import BytesIO
+import time
+
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from storyrig.api.app import app
+from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_asset
+from storyrig.core.director import DirectorSceneDraft
+from storyrig.core.visual_asset_selection import select_scene_background_asset
+from storyrig.core.asset_registry import list_image_assets
+
+
+def test_scene_background_selection_prefers_relevant_landscape_asset(tmp_path):
+    image_path = tmp_path / "forest.png"
+    Image.new("RGB", (640, 360), "green").save(image_path)
+    asset = import_image_asset(
+        image_path,
+        tmp_path / "assets",
+        asset_id="forest-background",
+        name="Forest canopy background",
+        tags=["landscape", "forest", "background"],
+        provenance=AssetProvenance(source_kind="user_upload"),
+        license=AssetLicense(license_name="User supplied"),
+    )
+    scene = DirectorSceneDraft(
+        scene_id="forest-entry",
+        title="Forest path",
+        summary="The travelers enter a quiet woodland beneath tall trees.",
+        dramatic_purpose="Introduce the journey.",
+        duration_seconds=8,
+        character_ids=["hero"],
+        location_id="forest",
+    )
+    selected = select_scene_background_asset(scene, [asset])
+    assert selected is not None
+    assert selected.id == "forest-background"
+
+
+def test_scene_background_selection_rejects_weak_or_portrait_matches(tmp_path):
+    image_path = tmp_path / "portrait.png"
+    Image.new("RGB", (240, 400), "blue").save(image_path)
+    asset = import_image_asset(
+        image_path,
+        tmp_path / "assets",
+        asset_id="hero-portrait",
+        name="Hero portrait",
+        tags=["character", "portrait"],
+        provenance=AssetProvenance(source_kind="user_upload"),
+        license=AssetLicense(license_name="User supplied"),
+    )
+    scene = DirectorSceneDraft(
+        scene_id="forest-entry",
+        title="Forest path",
+        summary="The travelers enter a quiet woodland.",
+        dramatic_purpose="Introduce the journey.",
+        duration_seconds=8,
+        character_ids=["hero"],
+        location_id="forest",
+    )
+    assert select_scene_background_asset(scene, [asset]) is None
+
+
+def test_production_workflow_applies_matching_asset_to_generated_scenes(
+    tmp_path, monkeypatch
+):
+    from tests.test_production_workflow_api import _create_pending_project
+
+    database = tmp_path / "director.sqlite3"
+    asset_root = tmp_path / "assets"
+    image_path = tmp_path / "forest.png"
+    Image.new("RGB", (640, 360), "green").save(image_path)
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    monkeypatch.setenv("STORYRIG_PRODUCTION_WORKFLOW_DB", str(tmp_path / "workflows.sqlite3"))
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(asset_root))
+    monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(tmp_path / "audio"))
+    _create_pending_project(database)
+    import_image_asset(
+        image_path,
+        asset_root,
+        asset_id="forest-background",
+        name="Forest canopy background",
+        tags=["landscape", "forest", "background"],
+        provenance=AssetProvenance(source_kind="user_upload"),
+        license=AssetLicense(license_name="User supplied"),
+    )
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/director/projects/workflow-forest/production-workflows"
+        )
+        assert response.status_code == 202
+        workflow_id = response.json()["id"]
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            current = client.get(
+                f"/api/v1/director/projects/workflow-forest/production-workflows/{workflow_id}"
+            )
+            if current.json()["status"] in {"awaiting_approval", "failed"}:
+                break
+            time.sleep(0.05)
+
+    payload = current.json()
+    assert payload["status"] == "awaiting_approval", payload
+    stage = next(item for item in payload["stages"] if item["id"] == "select_visual_assets")
+    assert stage["selected_assets"] == {"opening": "forest-background"}
+    from storyrig.api.routes import _scene_composition_store
+    saved = _scene_composition_store().get("workflow-forest")
+    opening = saved["scene_requests"]["opening"]
+    image_shapes = [
+        shape
+        for layer in opening["environment_layers"]
+        for shape in layer["shapes"]
+        if shape["kind"] == "image"
+    ]
+    assert image_shapes[0]["asset_id"] == "forest-background"
