@@ -79,6 +79,7 @@ def export_production_video(
 
     from storyrig.render.cancellation import raise_if_cancelled
     from storyrig.render.video import export_scene_video
+    from storyrig.render.validation import validate_mp4_output
 
     if max_bytes < 1 or max_total_pixels < 1 or timeout_seconds < 1:
         raise ValueError("Production export limits must be positive.")
@@ -247,6 +248,16 @@ def export_production_video(
         size = temporary_output.stat().st_size
         if size >= max_bytes:
             raise ValueError(f"Production MP4 export exceeds {max_bytes} bytes.")
+        if shutil.which(str(executable)) or Path(executable).is_file():
+            validate_mp4_output(
+                temporary_output,
+                width=first.scene.width,
+                height=first.scene.height,
+                fps=first.fps,
+                frame_count=sum(frame_counts),
+                duration_seconds=float(manifest.duration_seconds),
+                expect_audio=bool(audio_paths),
+            )
         os.replace(temporary_output, destination)
         if progress_callback is not None:
             progress_callback(total_units, total_units)
