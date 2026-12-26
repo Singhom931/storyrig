@@ -698,6 +698,10 @@ def approve_persisted_director_project(
         approved_draft = StoryDraft.model_validate(approved.draft)
         scenes = compile_approved_scenes(approved_draft)
         timeline = compile_approved_timeline(approved_draft)
+        # Prepared autonomous workflows resume only after this persisted approval.
+        from storyrig.api.production_workflows import notify_project_approved
+
+        notify_project_approved(story_id)
     except DirectorDraftNotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except DirectorDraftConflict as exc:
