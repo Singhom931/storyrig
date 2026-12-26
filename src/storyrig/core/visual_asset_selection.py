@@ -67,7 +67,7 @@ def infer_scene_asset_requirements(scene: object) -> SceneAssetRequirements:
         terms.add(directive.weather)
 
     preferred = list(dict.fromkeys([
-        *_ROLE_TAGS,
+        *sorted(_ROLE_TAGS),
         directive.biome,
         directive.time_of_day,
         directive.weather,
