@@ -678,3 +678,14 @@ def test_studio_monitors_dialogue_synthesis_jobs_with_live_events_and_fallback()
     assert "source.onerror=()=>finish(null)" in html
     assert "if(!latest){for(let attempt=0;attempt<1200;attempt++)" in html
     assert "Background synthesis '+current.status+progress" in html
+
+
+def test_studio_exposes_retry_for_failed_production_workflows():
+    html = studio_page().body.decode()
+    assert 'id="productionRetry" type="button" hidden' in html
+    assert "async function refreshProductionWorkflowStatus()" in html
+    assert "async function retryProductionPreparation()" in html
+    assert "'/retry',{method:'POST'}" in html
+    assert "if(latest?.status==='failed')setProductionRetry(latest.id)" in html
+    assert "$('productionRetry').onclick=retryProductionPreparation" in html
+    assert "setProductionRetry(workflowId)" in html
