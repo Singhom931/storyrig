@@ -241,3 +241,11 @@ Last updated: 2026-12-26
 - Expanded the real FFmpeg/ffprobe integration test from a two-second/two-scene smoke test to a 30-second, three-scene H.264/AAC export at 320×180 and 12 fps.
 - The test validates the assembled duration, 360 encoded frames, frame rate, stream codecs, and the production media-quality report, including no clipping or warnings for the clean fixture.
 - The test uses an explicitly approved fixture draft; production workflow approval remains a separate required human action.
+
+
+
+## Stable character identity in autonomous compositions (2026-12-26)
+- Procedural scene composition now derives each character's skin palette entry from a stable hash of its character ID rather than its position in the scene cast list.
+- Reordering characters or changing which characters appear in a scene no longer changes the generated appearance of recurring characters.
+- Added a regression test that compares full character definitions across scenes with reversed cast order.
+- Human approval remains mandatory before production rendering.
