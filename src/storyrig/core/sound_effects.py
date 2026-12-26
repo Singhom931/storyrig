@@ -149,7 +149,10 @@ def generate_scene_sound_effects(
                 # A restrained, deterministic noise bed gives each location a
                 # distinct texture without importing copyrighted recordings.
                 random_value = noise.random() * 2.0 - 1.0
-                while cue_index < len(cues) and float(cues[cue_index]["start_seconds"]) <= time_seconds:
+                while (
+                    cue_index < len(cues)
+                    and float(cues[cue_index]["start_seconds"]) <= time_seconds
+                ):
                     active_cues.append(cues[cue_index])
                     cue_index += 1
                 if active_cues:
