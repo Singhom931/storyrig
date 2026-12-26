@@ -78,8 +78,8 @@ def export_production_video(
     from pathlib import Path
 
     from storyrig.render.cancellation import raise_if_cancelled
-    from storyrig.render.video import export_scene_video
     from storyrig.render.validation import validate_mp4_output
+    from storyrig.render.video import export_scene_video
 
     if max_bytes < 1 or max_total_pixels < 1 or timeout_seconds < 1:
         raise ValueError("Production export limits must be positive.")
