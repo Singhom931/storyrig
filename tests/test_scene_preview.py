@@ -60,6 +60,7 @@ def test_scene_preview_uses_wider_lower_camera_framing():
         width=800,
         height=450,
         characters=[make_character("hero", x=400)],
+        camera_mode="manual",
     )
 
     root = ET.fromstring(render_scene_svg(request))
@@ -69,6 +70,45 @@ def test_scene_preview_uses_wider_lower_camera_framing():
     assert camera.attrib["transform"] == "translate(48.000 -232.600) scale(0.8800)"
     assert camera.find(f"{SVG}svg[@data-character-id='hero']") is not None
     assert root.find(f"{SVG}rect").attrib["width"] == "800"
+
+
+
+def test_scene_preview_auto_camera_fits_all_characters():
+    request = ScenePreviewRequest(
+        id="auto_camera",
+        title="Wide cast",
+        width=800,
+        height=450,
+        characters=[
+            make_character("left", x=100),
+            make_character("right", x=1100),
+        ],
+    )
+
+    root = ET.fromstring(render_scene_svg(request))
+    camera = root.find(f".//{SVG}g[@data-camera-framing='true']")
+
+    assert camera is not None
+    assert camera.attrib["transform"].endswith("scale(0.5000)")
+    assert len(root.findall(f".//{SVG}svg[@data-character-id]")) == 2
+
+
+def test_scene_preview_manual_camera_preserves_authored_settings():
+    request = ScenePreviewRequest(
+        id="manual_camera",
+        title="Manual camera",
+        camera_mode="manual",
+        camera_x=120,
+        camera_y=300,
+        camera_zoom=0.75,
+        characters=[make_character("hero", x=900)],
+    )
+
+    root = ET.fromstring(render_scene_svg(request))
+    camera = root.find(f".//{SVG}g[@data-camera-framing='true']")
+
+    assert camera is not None
+    assert camera.attrib["transform"] == "translate(100.000 0.000) scale(0.7500)"
 
 
 def test_scene_preview_validates_camera_zoom_range():
