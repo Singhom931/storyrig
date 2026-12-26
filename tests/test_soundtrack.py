@@ -35,7 +35,7 @@ def test_story_soundtrack_writes_non_silent_stereo_wav(tmp_path):
     )
 
     assert result["mood"] == "major"
-    assert result["generator"] == "storyrig-procedural-v2"
+    assert result["generator"] == "storyrig-procedural-v3"
     assert output.is_file()
     with wave.open(str(output), "rb") as audio:
         assert audio.getnchannels() == 2
@@ -91,17 +91,29 @@ def test_story_soundtrack_changes_mood_and_intensity_between_scenes(tmp_path):
         output_path=tmp_path / "scene-aware.wav",
     )
 
-    assert result["generator"] == "storyrig-procedural-v2"
+    assert result["generator"] == "storyrig-procedural-v3"
     assert len(result["sections"]) == 2
     quiet, chase = result["sections"]
     assert quiet["scene_id"] == "quiet-dawn"
     assert quiet["mood"] == "major"
     assert quiet["intensity"] == 0.58
+    assert quiet["instruments"] == ["warm_pad", "soft_melody"]
+    assert quiet["transition_seconds"] == 0
     assert quiet["start_seconds"] == 0
     assert quiet["end_seconds"] == 4
     assert chase["scene_id"] == "dangerous-chase"
     assert chase["mood"] == "minor"
     assert chase["intensity"] == 1.25
+    assert chase["instruments"] == [
+        "warm_pad",
+        "bass",
+        "plucked_arp",
+        "melody",
+        "rhythmic_arp",
+        "low_pulse",
+    ]
+    assert chase["transition_seconds"] == 1.25
+    assert result["transition"] == "linear-crossfade"
     assert chase["start_seconds"] == 4
     assert chase["end_seconds"] == 8
 
