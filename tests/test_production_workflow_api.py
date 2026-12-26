@@ -223,7 +223,7 @@ def test_production_workflow_preserves_existing_manual_dialogue_and_audio(
     manual_track = DialogueTrack(
         id="editor-dialogue",
         duration_seconds=12,
-        speakers=[DialogueSpeaker(id="hero", name="Hero", voice_id="en")],
+        speakers=[DialogueSpeaker(id="hero", name="Hero", voice_id="manual-voice")],
         cues=[
             DialogueCue(
                 id="manual-line",
@@ -556,6 +556,7 @@ def test_production_workflow_can_opt_in_to_fill_only_missing_scene_dialogue(
 
     class FakeSpeechProvider:
         def synthesize(self, request):
+            assert request.voice_id == "manual-voice"
             return _make_wav()
 
     monkeypatch.setattr(
