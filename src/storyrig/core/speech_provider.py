@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import json
 import os
 import re
 import shutil
@@ -223,20 +224,100 @@ class PiperProvider:
         return audio
 
 
-def create_speech_provider_from_env() -> EspeakNGProvider | PiperProvider:
+
+class MultiVoicePiperProvider:
+    """Local Piper adapter that routes stable voice IDs to separately installed models."""
+
+    provider_name = "piper"
+
+    def __init__(
+        self,
+        voices: dict[str, dict[str, str]],
+        executable: str = "piper",
+        *,
+        timeout_seconds: float = 60,
+        max_output_bytes: int = 20 * 1024 * 1024,
+    ) -> None:
+        if not isinstance(voices, dict) or not voices or len(voices) > 100:
+            raise ValueError("Piper voice registry must contain between 1 and 100 voices.")
+        self.providers: dict[str, PiperProvider] = {}
+        self.display_names: dict[str, str] = {}
+        for voice_id, config in voices.items():
+            if not isinstance(voice_id, str) or not re.fullmatch(
+                r"[A-Za-z][A-Za-z0-9_+.-]{0,63}", voice_id
+            ):
+                raise ValueError("Piper voice registry contains an invalid voice ID.")
+            if not isinstance(config, dict) or set(config) - {"model", "language", "name"}:
+                raise ValueError(
+                    f"Piper voice '{voice_id}' must contain only model, language, and name."
+                )
+            model_path = config.get("model")
+            if not isinstance(model_path, str) or not model_path.strip():
+                raise ValueError(f"Piper voice '{voice_id}' requires a model path.")
+            language = config.get("language", "und")
+            name = config.get("name", voice_id)
+            if not isinstance(language, str) or not isinstance(name, str) or not name.strip():
+                raise ValueError(f"Piper voice '{voice_id}' has invalid display metadata.")
+            self.providers[voice_id] = PiperProvider(
+                model_path,
+                executable,
+                voice_id=voice_id,
+                language=language,
+                timeout_seconds=timeout_seconds,
+                max_output_bytes=max_output_bytes,
+            )
+            self.display_names[voice_id] = name.strip()
+
+    def list_voices(self) -> list[dict[str, str | int]]:
+        """Return every explicitly configured local model in stable registry order."""
+        voices = []
+        for voice_id, provider in self.providers.items():
+            voice = provider.list_voices()[0]
+            voice["name"] = self.display_names[voice_id]
+            voices.append(voice)
+        return voices
+
+    def synthesize(self, request: SpeechSynthesisRequest) -> bytes:
+        """Route synthesis to the model assigned to the requested character voice."""
+        provider = self.providers.get(request.voice_id)
+        if provider is None:
+            raise ValueError(f"Piper voice '{request.voice_id}' is not configured.")
+        return provider.synthesize(request)
+
+
+def _piper_voice_registry_from_env() -> dict[str, dict[str, str]]:
+    raw = os.environ.get("STORYRIG_PIPER_VOICES", "").strip()
+    try:
+        voices = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError("STORYRIG_PIPER_VOICES must contain a valid JSON object.") from exc
+    if not isinstance(voices, dict):
+        raise RuntimeError("STORYRIG_PIPER_VOICES must contain a JSON object.")
+    return voices
+
+
+def create_speech_provider_from_env() -> EspeakNGProvider | PiperProvider | MultiVoicePiperProvider:
     """Build the explicitly selected local provider without adding a Python TTS dependency."""
     provider = os.environ.get("STORYRIG_TTS_PROVIDER", "espeak-ng").strip().lower()
     if provider == "espeak-ng":
         return EspeakNGProvider(os.environ.get("STORYRIG_ESPEAK_NG_PATH", "espeak-ng"))
     if provider == "piper":
+        executable = os.environ.get("STORYRIG_PIPER_PATH", "piper")
+        registry = os.environ.get("STORYRIG_PIPER_VOICES", "").strip()
+        if registry:
+            try:
+                return MultiVoicePiperProvider(_piper_voice_registry_from_env(), executable)
+            except (TypeError, ValueError) as exc:
+                raise RuntimeError(f"Invalid STORYRIG_PIPER_VOICES registry: {exc}") from exc
         model_path = os.environ.get("STORYRIG_PIPER_MODEL", "").strip()
         if not model_path:
             raise RuntimeError(
-                "STORYRIG_PIPER_MODEL must point to a downloaded Piper .onnx voice model."
+                "Set STORYRIG_PIPER_VOICES to a JSON voice registry or "
+                "STORYRIG_PIPER_MODEL to one downloaded Piper .onnx model."
             )
         return PiperProvider(
             model_path,
-            os.environ.get("STORYRIG_PIPER_PATH", "piper"),
+            executable,
             voice_id=os.environ.get("STORYRIG_PIPER_VOICE_ID") or None,
             language=os.environ.get("STORYRIG_PIPER_LANGUAGE", "und"),
         )
