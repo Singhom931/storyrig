@@ -3,12 +3,11 @@ from __future__ import annotations
 import json
 import os
 from typing import Any
-
-from storyrig.core.catalog import motion_catalog
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
+from storyrig.core.catalog import motion_catalog
 from storyrig.core.director import DirectorProvider, StoryBrief
 
 
