@@ -83,3 +83,19 @@ def test_sound_effects_respect_parallel_character_action_timelines(tmp_path):
         output_path=tmp_path / "duel.wav",
     )
     assert [cue["start_seconds"] for cue in result["cues"]] == [0, 0, 1]
+
+
+def test_location_id_contributes_to_ambient_sound_selection(tmp_path):
+    scene = SimpleNamespace(
+        scene_id="market",
+        title="A quiet meeting",
+        summary="Two friends speak.",
+        location_id="old_city_market",
+        actions=[],
+    )
+    result = generate_scene_sound_effects(
+        scene=scene,
+        duration_seconds=2,
+        output_path=tmp_path / "market.wav",
+    )
+    assert result["ambience"] == "city"
