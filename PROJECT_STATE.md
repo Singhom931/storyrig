@@ -366,3 +366,10 @@ Last updated: 2026-12-26
 - The browser test uses a generated PCM WAV fixture and a real HTMLAudioElement to exercise user-initiated playback, media readiness/decoding, source-trim positioning, track volume, drift correction, and the exclusive end boundary.
 - The existing dependency-free Node.js tests remain the fast playback-logic contract suite. The Chromium job is a first browser-level media test, not a full long-story audiovisual drift benchmark or production-render test.
 - This test does not write story data or alter the human approval gate.
+
+
+## Browser playback clock drift sampling (2026-12-27)
+- Extended the real Chromium audio preview test to sample a moving story clock over a 1.5-second playback interval while dialogue and music overlap.
+- The test measures music media-time drift against the advancing story clock, asserts the existing 280 ms correction tolerance is maintained, and verifies dialogue can end independently while music continues.
+- This is a short deterministic browser regression check, not a full-length audiovisual benchmark or a substitute for listening tests across browsers and devices.
+- Test-only preview coverage; no saved story data, production renders, or approval state are modified.
