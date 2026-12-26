@@ -99,6 +99,9 @@ def test_story_timeline_offsets_scene_dialogue_and_orders_tracks() -> None:
     assert cues[0]["scene_id"] == "opening"
     assert cues[1]["scene_id"] is None
     assert result["tracks"]["production_audio"][1]["end_seconds"] == 13
+    assert result["tracks"]["production_audio"][1]["source_start_seconds"] == 1
+    assert result["tracks"]["production_audio"][1]["source_end_seconds"] == 3
+    assert result["tracks"]["production_audio"][0]["source_start_seconds"] == 0
     assert result["versions"] == {"draft": 3, "dialogue": 2, "audio_mix": 1}
 
 
