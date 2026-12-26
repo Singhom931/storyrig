@@ -35,6 +35,21 @@ from storyrig.core.environment_directives import (
             ),
             {"biome": "coastal", "time_of_day": "dusk", "lighting": "warm"},
         ),
+        (
+            SimpleNamespace(
+                title="Castle arrival",
+                summary="The kingdom gates open.",
+                location_id="royal_castle",
+            ),
+            {"biome": "urban"},
+        ),
+        (
+            SimpleNamespace(
+                title="A storm at the coast",
+                summary="Heavy rain and thunder roll over the sea.",
+            ),
+            {"biome": "coastal", "weather": "storm", "lighting": "dramatic"},
+        ),
     ],
 )
 def test_scene_environment_inference_is_story_aware(scene, expected):
@@ -59,6 +74,7 @@ def test_unknown_scene_uses_safe_generic_defaults():
 def test_environment_directive_rejects_unregistered_values():
     with pytest.raises(ValueError):
         SceneEnvironmentDirective(biome="underwater")
+
 
 def test_scene_composer_renders_weather_and_night_direction():
     from storyrig.core.director import StoryDraft
