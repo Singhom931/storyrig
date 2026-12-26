@@ -430,7 +430,7 @@ function renderProductionAudioDiagnostics(workflow){
    const duration=Number.isFinite(metric.duration_seconds)?metric.duration_seconds.toFixed(2)+'s':'duration unavailable';
    const inspected=Number.isFinite(metric.inspected_duration_seconds)?metric.inspected_duration_seconds.toFixed(2)+'s inspected':'inspection duration unavailable';
    const signal=metric.status==='inspected'
-    ?' · '+metric.channels+' ch · '+metric.sample_rate_hz+' Hz · peak '+metric.peak+' · RMS '+metric.rms+' · clipped '+(Number(metric.clipped_sample_ratio||0)*100).toFixed(3)+'%'
+    ?' · '+metric.channels+' ch · '+metric.sample_rate_hz+' Hz · peak '+metric.peak+' · RMS '+metric.rms+' · DC offset '+Number(metric.dc_offset||0).toFixed(3)+' · clipped '+(Number(metric.clipped_sample_ratio||0)*100).toFixed(3)+'%'
     :' · '+(metric.status||'not inspected');
    item.textContent=String(metric.file||'WAV file')+' · '+duration+' · '+inspected+signal+(metric.inspection_complete===false?' · partial inspection':'');
    list.append(item);
