@@ -39,57 +39,121 @@ def _store() -> ProductionWorkflowStore:
     )
 
 
-def _retime_dialogue_track_to_audio(track):
-    """Place spoken cues using measured WAV durations, preserving authored gaps.
+def _retime_dialogue_track_to_audio(track, scenes):
+    """Retime cues inside their original scenes and move later scenes as needed.
 
-    Production dialogue is serialized conservatively because the director schema
-    does not yet distinguish intentional overlapping speech from timing collisions.
+    Dialogue cues are stored on one project-wide timeline. Their original start
+    positions identify the scene they belong to; extending a scene therefore
+    shifts every later scene and its dialogue instead of moving speech across
+    scene boundaries.
     """
-    cursor = 0.0
-    retimed = []
-    for cue in sorted(
-        track.cues,
-        key=lambda item: (item.start_seconds, item.end_seconds, item.id),
-    ):
-        duration = cue.audio_duration_seconds
-        if duration is None and cue.audio_file:
-            audio_root = Path(
-                os.environ.get("STORYRIG_AUDIO_ROOT", ".storyrig/audio")
-            ).resolve()
-            audio_path = (audio_root / cue.audio_file).resolve()
-            if audio_root not in audio_path.parents or not audio_path.is_file():
-                raise ValueError(f"Dialogue audio file is missing or unsafe: {cue.id}")
-            with wave.open(str(audio_path), "rb") as audio_file:
-                frames = audio_file.getnframes()
-                sample_rate = audio_file.getframerate()
-                if frames <= 0 or sample_rate <= 0:
-                    raise ValueError(f"Dialogue audio file is invalid: {cue.id}")
-                duration = frames / sample_rate
-        if duration is None:
-            duration = cue.end_seconds - cue.start_seconds
-        start = max(cue.start_seconds, cursor)
-        end = start + duration
-        retimed.append(
-            cue.model_copy(
-                update={
-                    "start_seconds": round(start, 6),
-                    "end_seconds": round(end, 6),
-                    "audio_duration_seconds": duration,
-                }
-            )
+    from math import ceil
+
+    original_offsets = []
+    offset = 0
+    for scene in scenes:
+        original_offsets.append(offset)
+        offset += scene.duration_seconds
+    original_total = offset
+
+    grouped_cues = [[] for _ in scenes]
+    for cue in track.cues:
+        scene_index = max(
+            index
+            for index, scene_start in enumerate(original_offsets)
+            if scene_start <= cue.start_seconds
         )
-        cursor = end
-    duration_seconds = max(track.duration_seconds, cursor)
-    if duration_seconds > 3600:
+        grouped_cues[scene_index].append(cue)
+
+    scene_durations = []
+    local_cues = [[] for _ in scenes]
+    audio_root = Path(
+        os.environ.get("STORYRIG_AUDIO_ROOT", ".storyrig/audio")
+    ).resolve()
+    for scene_index, scene in enumerate(scenes):
+        cursor = 0.0
+        scene_start = original_offsets[scene_index]
+        for cue in sorted(
+            grouped_cues[scene_index],
+            key=lambda item: (item.start_seconds, item.end_seconds, item.id),
+        ):
+            duration = cue.audio_duration_seconds
+            if duration is None and cue.audio_file:
+                audio_path = (audio_root / cue.audio_file).resolve()
+                if audio_root not in audio_path.parents or not audio_path.is_file():
+                    raise ValueError(
+                        f"Dialogue audio file is missing or unsafe: {cue.id}"
+                    )
+                with wave.open(str(audio_path), "rb") as audio_file:
+                    frames = audio_file.getnframes()
+                    sample_rate = audio_file.getframerate()
+                    if frames <= 0 or sample_rate <= 0:
+                        raise ValueError(
+                            f"Dialogue audio file is invalid: {cue.id}"
+                        )
+                    duration = frames / sample_rate
+            if duration is None:
+                duration = cue.end_seconds - cue.start_seconds
+            preferred_start = cue.start_seconds - scene_start
+            local_start = max(preferred_start, cursor)
+            local_end = local_start + duration
+            local_cues[scene_index].append(
+                (cue, round(local_start, 6), round(local_end, 6), duration)
+            )
+            cursor = local_end
+        scene_durations.append(max(scene.duration_seconds, ceil(cursor)))
+
+    # Preserve any existing tail after the final scene as part of that scene.
+    expanded_total = sum(scene_durations)
+    if track.duration_seconds > original_total:
+        scene_durations[-1] += ceil(track.duration_seconds - original_total)
+        expanded_total = sum(scene_durations)
+    if expanded_total > 3600:
         raise ValueError(
             "Audio-driven dialogue timing would exceed the 3600-second project limit."
         )
-    return track.model_copy(
+    if any(duration > 900 for duration in scene_durations):
+        raise ValueError(
+            "Audio-driven timing would exceed the 900-second scene limit; "
+            "split the affected scene."
+        )
+
+    expanded_scenes = [
+        scene.model_copy(update={"duration_seconds": duration})
+        for scene, duration in zip(scenes, scene_durations)
+    ]
+    expanded_offsets = []
+    offset = 0
+    for duration in scene_durations:
+        expanded_offsets.append(offset)
+        offset += duration
+
+    retimed_cues = []
+    for scene_index, entries in enumerate(local_cues):
+        for cue, local_start, local_end, duration in entries:
+            retimed_cues.append(
+                cue.model_copy(
+                    update={
+                        "start_seconds": round(
+                            expanded_offsets[scene_index] + local_start, 6
+                        ),
+                        "end_seconds": round(
+                            expanded_offsets[scene_index] + local_end, 6
+                        ),
+                        "audio_duration_seconds": duration,
+                    }
+                )
+            )
+    retimed_cues.sort(
+        key=lambda item: (item.start_seconds, item.end_seconds, item.id)
+    )
+    retimed_track = track.model_copy(
         update={
-            "cues": retimed,
-            "duration_seconds": round(duration_seconds, 6),
+            "cues": retimed_cues,
+            "duration_seconds": max(float(offset), track.duration_seconds),
         }
     )
+    return retimed_track, expanded_scenes
 
 
 def _serialize(workflow: ProductionWorkflow) -> dict[str, object]:
@@ -911,7 +975,9 @@ def _execute_prepare(workflow_id: str) -> None:
             )
             should_retime_dialogue = synthesized_count > 0 or has_measured_dialogue
             if track is not None and track.cues and should_retime_dialogue:
-                audio_timed_track = _retime_dialogue_track_to_audio(track)
+                audio_timed_track, audio_timed_scenes = (
+                    _retime_dialogue_track_to_audio(track, draft.scenes)
+                )
                 if audio_timed_track != track:
                     saved = dialogue_store.save(
                         workflow.story_id,
@@ -922,38 +988,10 @@ def _execute_prepare(workflow_id: str) -> None:
                     dialogue_record = saved
                     track = DialogueTrack.model_validate(saved["track"])
 
-                # The director's scene durations are estimates. If actual speech
-                # runs longer, extend the final scene so the compiled animation and
-                # MP4 timeline include every spoken sample instead of truncating it.
-                original_scene_duration = sum(
-                    scene.duration_seconds for scene in draft.scenes
-                )
-                required_duration = max(
-                    original_scene_duration, track.duration_seconds
-                )
-                if required_duration > original_scene_duration:
-                    from math import ceil
-
-                    final_scene = draft.scenes[-1].model_copy(
-                        update={
-                            "duration_seconds": min(
-                                900,
-                                draft.scenes[-1].duration_seconds
-                                + ceil(required_duration - original_scene_duration),
-                            )
-                        }
-                    )
-                    expanded_scenes = [*draft.scenes[:-1], final_scene]
+                if audio_timed_scenes != draft.scenes:
                     expanded_draft = draft.model_copy(
-                        update={"scenes": expanded_scenes}
+                        update={"scenes": audio_timed_scenes}
                     )
-                    if sum(
-                        scene.duration_seconds for scene in expanded_draft.scenes
-                    ) < required_duration:
-                        raise ValueError(
-                            "Audio-driven timing exceeds the maximum scene duration; "
-                            "split the story into additional scenes."
-                        )
                     updated_project = _director_store().update(
                         workflow.story_id,
                         brief,
