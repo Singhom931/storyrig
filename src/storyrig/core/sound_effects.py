@@ -375,8 +375,12 @@ def generate_scene_sound_effects(
                 step_index += 1
                 step_time += step_interval
         elif effect:
-            effect_position = _interpolate_position(
-                start_position, end_position, 0.5
+            # Impacts and falls occur at the authored target; transitional
+            # whooshes are distributed through the movement path.
+            effect_position = (
+                end_position
+                if effect in {"impact", "fall"}
+                else _interpolate_position(start_position, end_position, 0.5)
             )
             cues.append({
                 "kind": effect,
