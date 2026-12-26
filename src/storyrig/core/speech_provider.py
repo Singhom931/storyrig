@@ -1,13 +1,54 @@
 from __future__ import annotations
 
+import io
 import os
 import re
 import shutil
 import subprocess
 import tempfile
+import wave
 from pathlib import Path
 
 from storyrig.core.dialogue import SpeechAudioFormat, SpeechSynthesisRequest
+
+
+
+def normalize_streaming_wav(audio: bytes) -> bytes:
+    """Repair the unknown-length data sentinel emitted by streaming WAV writers."""
+    if len(audio) < 12 or audio[:4] != b"RIFF" or audio[8:12] != b"WAVE":
+        raise ValueError("Audio payload is not a valid RIFF/WAVE file.")
+    normalized = bytearray(audio)
+    offset = 12
+    repaired = False
+    while offset + 8 <= len(normalized):
+        chunk_id = bytes(normalized[offset : offset + 4])
+        chunk_size = int.from_bytes(normalized[offset + 4 : offset + 8], "little")
+        data_offset = offset + 8
+        if chunk_id == b"data" and chunk_size == 0xFFFFFFFF:
+            actual_size = len(normalized) - data_offset
+            if actual_size > 0xFFFFFFFF:
+                raise ValueError("WAV data chunk exceeds the RIFF size limit.")
+            normalized[offset + 4 : offset + 8] = actual_size.to_bytes(4, "little")
+            repaired = True
+            break
+        next_offset = data_offset + chunk_size + (chunk_size & 1)
+        if next_offset <= offset or next_offset > len(normalized):
+            break
+        offset = next_offset
+    if repaired:
+        normalized[4:8] = (len(normalized) - 8).to_bytes(4, "little")
+    return bytes(normalized)
+
+
+def measure_wav_duration(audio: bytes) -> float:
+    """Measure WAV duration after repairing streaming writers' unknown data size."""
+    normalized = normalize_streaming_wav(audio)
+    with wave.open(io.BytesIO(normalized), "rb") as audio_file:
+        frames = audio_file.getnframes()
+        sample_rate = audio_file.getframerate()
+        if frames <= 0 or sample_rate <= 0:
+            raise ValueError("WAV audio must contain frames and a valid sample rate.")
+        return frames / sample_rate
 
 
 class EspeakNGProvider:
@@ -87,7 +128,7 @@ class EspeakNGProvider:
             raise RuntimeError("Generated speech exceeds the configured output limit.")
         if len(audio) < 44 or audio[:4] != b"RIFF" or audio[8:12] != b"WAVE":
             raise RuntimeError("eSpeak NG returned an invalid WAV audio payload.")
-        return audio
+        return normalize_streaming_wav(audio)
 
 
 class PiperProvider:
