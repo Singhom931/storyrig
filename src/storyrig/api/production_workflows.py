@@ -187,7 +187,9 @@ def _execute_prepare(workflow_id: str) -> None:
                 )
                 dialogue_record = saved
                 track = DialogueTrack.model_validate(saved["track"])
-                author_detail = f"Authored {len(cues)} dialogue cues from the approved-schema story draft."
+                author_detail = (
+                    f"Authored {len(cues)} dialogue cues from the story draft."
+                )
                 store.update(
                     workflow_id,
                     stage_updates={
