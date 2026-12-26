@@ -313,10 +313,61 @@ def validate_story_draft(brief: StoryBrief, draft: StoryDraft) -> list[str]:
     return errors
 
 
+def _normalize_provider_action_fields(raw: object) -> object:
+    """Repair common mutually-exclusive action fields in untrusted model output.
+
+    Character-target references take precedence over a simultaneous absolute target.
+    Pickup reach targets remain unchanged; handover reach targets use their dedicated
+    field; reach targets on unrelated actions are discarded. All other provider data
+    remains untouched and is still subject to strict Pydantic validation.
+    """
+    if not isinstance(raw, dict):
+        return raw
+
+    normalized = dict(raw)
+    scenes = raw.get("scenes")
+    if not isinstance(scenes, list):
+        return normalized
+
+    normalized_scenes: list[object] = []
+    for scene in scenes:
+        if not isinstance(scene, dict):
+            normalized_scenes.append(scene)
+            continue
+        scene_copy = dict(scene)
+        actions = scene.get("actions")
+        if isinstance(actions, list):
+            normalized_actions: list[object] = []
+            for action in actions:
+                if not isinstance(action, dict):
+                    normalized_actions.append(action)
+                    continue
+                action_copy = dict(action)
+                if (
+                    action_copy.get("target_actor_id") is not None
+                    and action_copy.get("target") is not None
+                ):
+                    action_copy.pop("target", None)
+
+                if action_copy.get("reach_target") is not None:
+                    if action_copy.get("prop_action") == "handover":
+                        action_copy.setdefault(
+                            "handover_reach_target", action_copy["reach_target"]
+                        )
+                        action_copy.pop("reach_target", None)
+                    elif action_copy.get("prop_action") != "pickup":
+                        action_copy.pop("reach_target", None)
+                normalized_actions.append(action_copy)
+            scene_copy["actions"] = normalized_actions
+        normalized_scenes.append(scene_copy)
+    normalized["scenes"] = normalized_scenes
+    return normalized
+
+
 def generate_story_draft(brief: StoryBrief, provider: DirectorProvider) -> StoryDraft:
     """Generate and validate a draft, overriding any provider-supplied approval status."""
     raw = provider.generate(brief, output_schema=StoryDraft.model_json_schema())
-    draft = StoryDraft.model_validate(raw)
+    draft = StoryDraft.model_validate(_normalize_provider_action_fields(raw))
     errors = validate_story_draft(brief, draft)
     if errors:
         raise ValueError("Invalid story draft: " + " ".join(errors))
