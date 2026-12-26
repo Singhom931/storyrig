@@ -176,7 +176,6 @@ def _retime_dialogue_track_to_audio(track, scenes):
     return retimed_track, expanded_scenes
 
 
-
 def _inspect_wav_quality(path: Path) -> dict[str, object]:
     """Return bounded PCM signal metrics and non-blocking warnings for a WAV file."""
     try:
