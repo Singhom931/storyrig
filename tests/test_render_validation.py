@@ -1,0 +1,143 @@
+from __future__ import annotations
+
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from storyrig.render.validation import validate_mp4_output
+
+
+def _probe_payload(
+    *,
+    codec="h264",
+    width=320,
+    height=180,
+    frames=48,
+    duration=2.0,
+    audio=True,
+):
+    streams = [
+        {
+            "codec_type": "video",
+            "codec_name": codec,
+            "width": width,
+            "height": height,
+            "nb_read_frames": str(frames),
+        }
+    ]
+    if audio:
+        streams.append({"codec_type": "audio", "codec_name": "aac"})
+    return json.dumps({"format": {"duration": str(duration)}, "streams": streams})
+
+
+def _run_probe(monkeypatch, stdout, returncode=0, stderr=""):
+    captured = {}
+
+    def fake_run(command, **kwargs):
+        captured["command"] = command
+        captured["kwargs"] = kwargs
+        return SimpleNamespace(returncode=returncode, stdout=stdout, stderr=stderr)
+
+    monkeypatch.setattr("storyrig.render.validation.subprocess.run", fake_run)
+    return captured
+
+
+def test_validates_mp4_streams_dimensions_frames_duration_and_audio(tmp_path, monkeypatch):
+    captured = _run_probe(monkeypatch, _probe_payload())
+    result = validate_mp4_output(
+        tmp_path / "story.mp4",
+        width=320,
+        height=180,
+        fps=24,
+        frame_count=48,
+        duration_seconds=2,
+        expect_audio=True,
+        ffprobe_path="ffprobe-test",
+    )
+
+    assert result == {
+        "duration_seconds": 2.0,
+        "frame_count": 48,
+        "width": 320,
+        "height": 180,
+        "audio_stream_count": 1,
+    }
+    assert "-count_frames" in captured["command"]
+    assert captured["kwargs"]["timeout"] == 120
+
+
+def test_accepts_even_padding_for_odd_requested_dimensions(tmp_path, monkeypatch):
+    _run_probe(
+        monkeypatch,
+        _probe_payload(width=322, height=182, frames=2, duration=1, audio=False),
+    )
+    result = validate_mp4_output(
+        tmp_path / "odd-size.mp4",
+        width=321,
+        height=181,
+        fps=2,
+        frame_count=2,
+        duration_seconds=1,
+        expect_audio=False,
+        ffprobe_path="ffprobe-test",
+    )
+    assert (result["width"], result["height"]) == (322, 182)
+
+
+@pytest.mark.parametrize(
+    ("payload", "message"),
+    [
+        (_probe_payload(codec="mpeg4"), "codec is not H.264"),
+        (_probe_payload(width=640), "dimensions do not match"),
+        (_probe_payload(frames=47), "frame count mismatch"),
+        (_probe_payload(duration=3), "duration mismatch"),
+        (_probe_payload(audio=False), "missing its expected audio"),
+        (_probe_payload(audio=True), "unexpectedly contains an audio"),
+    ],
+)
+def test_rejects_mismatched_or_missing_mp4_content(
+    tmp_path, monkeypatch, payload, message
+):
+    _run_probe(monkeypatch, payload)
+    expect_audio = "unexpectedly" not in message
+    with pytest.raises(RuntimeError, match=message):
+        validate_mp4_output(
+            tmp_path / "invalid.mp4",
+            width=320,
+            height=180,
+            fps=24,
+            frame_count=48,
+            duration_seconds=2,
+            expect_audio=expect_audio,
+            ffprobe_path="ffprobe-test",
+        )
+
+
+def test_rejects_ffprobe_failure(tmp_path, monkeypatch):
+    _run_probe(monkeypatch, "", returncode=1, stderr="moov atom not found")
+    with pytest.raises(RuntimeError, match="moov atom not found"):
+        validate_mp4_output(
+            tmp_path / "corrupt.mp4",
+            width=320,
+            height=180,
+            fps=24,
+            frame_count=48,
+            duration_seconds=2,
+            expect_audio=False,
+            ffprobe_path="ffprobe-test",
+        )
+
+
+def test_rejects_unavailable_ffprobe(tmp_path, monkeypatch):
+    monkeypatch.setattr("storyrig.render.validation.shutil.which", lambda _: None)
+    with pytest.raises(RuntimeError, match="FFprobe is required"):
+        validate_mp4_output(
+            tmp_path / "story.mp4",
+            width=320,
+            height=180,
+            fps=24,
+            frame_count=48,
+            duration_seconds=2,
+            expect_audio=False,
+        )
