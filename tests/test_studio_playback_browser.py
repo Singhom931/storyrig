@@ -388,7 +388,7 @@ def test_story_audio_continues_across_scene_cut_during_full_story_preview() -> N
         "var storyPlaybackAnchorTime=7.65,storyPlaybackStartedAt=0,storyPlaybackLastFrameAt=-1000;"
         "var storyPlaybackFrameBusy=false,storyPlaybackTicking=false;"
         "var storySeekSequence=0,storyCameraState=null,storyCameraTime=null,storyCameraSceneId=null;"
-        "var storyCameraSceneId=null,scenePreviewUrl=null,selectedProjectSceneId=null,sceneState=null;"
+        "var scenePreviewUrl=null,selectedProjectSceneId=null,sceneState=null;"
         "var frameCalls=[];"
         "function $(id){return document.getElementById(id);}"
         "function storyPlaybackMedia(){return window.fixtureMedia;}"
