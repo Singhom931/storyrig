@@ -89,7 +89,9 @@ def test_scene_preview_auto_camera_fits_all_characters():
     camera = root.find(f".//{SVG}g[@data-camera-framing='true']")
 
     assert camera is not None
-    assert 0.25 < float(camera.attrib["transform"].split("scale(")[1][:-1]) < 0.5
+    zoom = float(camera.attrib["transform"].split("scale(")[1][:-1])
+    assert 0.4 < zoom < 0.5
+    assert camera.attrib["transform"].startswith("translate(216.")
     assert len(root.findall(f".//{SVG}svg[@data-character-id]")) == 2
 
 
