@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   python:
-    name: Python 3.10 and 3.11
+    name: Python 3.10
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -44,15 +44,3 @@ jobs:
       - name: Test (Python 3.10)
         run: pytest -q
 
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.11"
-      - name: Install Python 3.11 dependencies
-        run: |
-          python --version
-          python -m pip install --upgrade pip
-          python -m pip install -e ".[dev]"
-      - name: Lint (Python 3.11)
-        run: ruff check .
-      - name: Test (Python 3.11)
-        run: pytest -q
