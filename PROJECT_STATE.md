@@ -5,11 +5,13 @@ Last updated: 2026-12-27
 ## Repository
 - GitHub: https://github.com/Singhom931/storyrig
 - Default branch: main
-- Active development branch: feat/studio-audio-quality-preflight-ui (follow-up to merged PR #118); PR #118 is merged and the main-branch CI run is pending.
+- Active development branch: `main` after PR #121; PR #122 carries a documentation-only project-state refresh. Post-merge main CI run #1596 passed on `93d697b1822af105c18b475e99da77f9347f1bee`.
 - Architecture: Python-first engine; TypeScript is reserved for the future browser studio.
 
 ## Current status
-- PR #118 added read-only, bounded WAV signal diagnostics to the final production preflight; Studio follow-up surfaces per-file metrics and advisory warnings without changing the human approval gate.
+- PR #121 is merged: automatic camera framing now includes rotated loose-prop bounds using a rotated-rectangle AABB, with regression coverage at 0°, 30°, 45°, 90°, and 135°. Manual camera overrides and the human approval gate are unchanged.
+- PR #120 is merged: real-browser coverage validates long-story audio synchronization at late timeline offsets in Chromium, Firefox, and WebKit.
+- PR #119 and PR #118 are merged: Studio displays bounded, read-only WAV quality metrics and advisory silence/clipping warnings without changing the human approval gate.
 - M0 foundation is merged.
 - PR #2 (character rig and SVG preview) was squash-merged into main: https://github.com/Singhom931/storyrig/pull/2
 - PRs #39–#43 and #54–#60, #62–#63 are merged into main. PR #61 was superseded and closed unmerged.
