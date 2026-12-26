@@ -53,6 +53,12 @@ jobs:
         run: ruff check .
       - name: Test (Python 3.10)
         run: pytest -q
+      - name: Install TypeScript Studio dependencies
+        working-directory: frontend
+        run: npm install --no-audit --no-fund
+      - name: Type-check and test TypeScript Studio client
+        working-directory: frontend
+        run: npm test
       - name: Test Studio playback runtime (Node.js 20)
         run: node --test tests/js/story_playback.test.mjs
 

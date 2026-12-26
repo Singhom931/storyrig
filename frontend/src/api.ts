@@ -1,0 +1,119 @@
+import type {
+  DirectorProject,
+  ProjectList,
+  ProjectListOptions,
+  SceneCompositionSnapshot,
+  SceneCompositionUpdate,
+} from "./types";
+
+export class StoryRigApiError extends Error {
+  readonly status: number;
+  readonly detail: unknown;
+
+  constructor(status: number, detail: unknown) {
+    const message =
+      typeof detail === "string"
+        ? detail
+        : detail === undefined
+          ? `StoryRig API request failed (${status})`
+          : JSON.stringify(detail);
+    super(message);
+    this.name = "StoryRigApiError";
+    this.status = status;
+    this.detail = detail;
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Small, dependency-free client for the existing versioned StoryRig API. */
+export class StoryRigApi {
+  private readonly baseUrl: string;
+  private readonly fetchImpl: typeof fetch;
+
+  constructor(baseUrl = "/api/v1", fetchImpl: typeof fetch = fetch) {
+    this.baseUrl = baseUrl.replace(/\/$/, "");
+    this.fetchImpl = fetchImpl;
+  }
+
+  async listProjects(options: ProjectListOptions = {}): Promise<ProjectList> {
+    const query = new URLSearchParams();
+    if (options.limit !== undefined) query.set("limit", String(options.limit));
+    if (options.offset !== undefined) query.set("offset", String(options.offset));
+    if (options.status) query.set("status", options.status);
+    if (options.query) query.set("q", options.query);
+    const serializedQuery = query.toString();
+    const suffix = serializedQuery ? `?${serializedQuery}` : "";
+    const payload = await this.request<unknown>(`/director/projects${suffix}`);
+    if (!isRecord(payload) || !Array.isArray(payload.projects)) {
+      throw new TypeError("Unexpected StoryRig project-list response.");
+    }
+    return payload as unknown as ProjectList;
+  }
+
+  async getProject(storyId: string): Promise<DirectorProject> {
+    const payload = await this.request<unknown>(
+      `/director/projects/${encodeURIComponent(storyId)}`,
+    );
+    if (!isRecord(payload) || !isRecord(payload.project)) {
+      throw new TypeError("Unexpected StoryRig project response.");
+    }
+    return payload.project as unknown as DirectorProject;
+  }
+
+  async getSceneCompositions(storyId: string): Promise<SceneCompositionSnapshot> {
+    const payload = await this.request<unknown>(
+      `/director/projects/${encodeURIComponent(storyId)}/scenes`,
+    );
+    if (!isRecord(payload)) {
+      throw new TypeError("Unexpected StoryRig scene-composition response.");
+    }
+    return payload as SceneCompositionSnapshot;
+  }
+
+  saveSceneCompositions(
+    storyId: string,
+    update: SceneCompositionUpdate,
+  ): Promise<SceneCompositionSnapshot> {
+    return this.request<SceneCompositionSnapshot>(
+      `/director/projects/${encodeURIComponent(storyId)}/scenes`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(update),
+      },
+    );
+  }
+
+  private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const response = await this.fetchImpl(`${this.baseUrl}${path}`, {
+      ...init,
+      headers: {
+        Accept: "application/json",
+        ...init.headers,
+      },
+    });
+    if (!response.ok) {
+      let detail: unknown;
+      try {
+        const body: unknown = await response.json();
+        detail = isRecord(body) && "detail" in body ? body.detail : body;
+      } catch {
+        detail = response.statusText;
+      }
+      throw new StoryRigApiError(response.status, detail);
+    }
+    if (response.status === 204) return undefined as T;
+    return (await response.json()) as T;
+  }
+}
+
+export type {
+  DirectorProject,
+  ProjectList,
+  ProjectListOptions,
+  SceneCompositionSnapshot,
+  SceneCompositionUpdate,
+} from "./types";
