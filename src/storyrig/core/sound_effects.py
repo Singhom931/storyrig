@@ -101,30 +101,31 @@ def generate_scene_sound_effects(
     noise = random.Random(seed)
 
     cues: list[dict[str, object]] = []
-    elapsed = 0.0
+    actor_offsets: dict[str, float] = {}
     for action in getattr(scene, "actions", []) or []:
+        actor_id = str(getattr(action, "actor_id", "default"))
+        action_start = actor_offsets.get(actor_id, 0.0)
+        action_duration = float(getattr(action, "duration_seconds", 1))
         motion = str(getattr(action, "motion", "") or "")
         prop_action = str(getattr(action, "prop_action", "") or "")
         effect = _MOTION_EFFECTS.get(motion)
         if effect:
             cues.append({
                 "kind": effect,
-                "start_seconds": round(elapsed, 3),
+                "start_seconds": round(action_start, 3),
                 "duration_seconds": min(
-                    0.9, max(0.22, float(getattr(action, "duration_seconds", 1)) * 0.45)
+                    0.9, max(0.22, action_duration * 0.45)
                 ),
                 "motion": motion,
             })
         if prop_action in {"pickup", "release", "throw"}:
             cues.append({
                 "kind": prop_action,
-                "start_seconds": round(
-                    elapsed + float(getattr(action, "duration_seconds", 1)) * 0.7, 3
-                ),
+                "start_seconds": round(action_start + action_duration * 0.7, 3),
                 "duration_seconds": 0.32,
                 "motion": motion,
             })
-        elapsed += float(getattr(action, "duration_seconds", 1))
+        actor_offsets[actor_id] = action_start + action_duration
 
     frame_count = int(round(duration_seconds * _SAMPLE_RATE))
     destination = Path(output_path)
