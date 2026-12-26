@@ -34,6 +34,14 @@ _AMBIENCE_KEYWORDS = {
     "castle": "interior",
     "cave": "cave",
     "cavern": "cave",
+    "city": "city",
+    "street": "city",
+    "traffic": "city",
+    "road": "city",
+    "town": "city",
+    "desert": "wind",
+    "mountain": "wind",
+    "snow": "wind",
 }
 _MOTION_EFFECTS = {
     "walk": "footsteps",
@@ -87,11 +95,10 @@ def generate_scene_sound_effects(
 
     scene_text = " ".join(
         str(getattr(scene, field, "") or "")
-        for field in ("title", "summary", "dramatic_purpose")
+        for field in ("title", "summary", "dramatic_purpose", "location_id")
     ).casefold()
-    words = set(re.findall(r"[a-z]+", scene_text))
     ambience = next(
-        (effect for keyword, effect in _AMBIENCE_KEYWORDS.items() if keyword in words),
+        (effect for keyword, effect in _AMBIENCE_KEYWORDS.items() if keyword in scene_text),
         "interior",
     )
     digest = hashlib.sha256(
@@ -182,6 +189,9 @@ def generate_scene_sound_effects(
                 elif ambience == "cave":
                     sample += math.sin(2 * math.pi * 62 * time_seconds) * 0.009
                     sample += random_value * 0.004
+                elif ambience == "city":
+                    sample += random_value * 0.012
+                    sample += math.sin(2 * math.pi * 72 * time_seconds) * 0.006
                 else:
                     sample += random_value * 0.003
 
