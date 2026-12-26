@@ -511,3 +511,98 @@ def test_production_workflow_generation_budget_caps_failed_provider_attempts(
         "opening": "provider temporarily unavailable"
     }
     assert len(calls) == 1
+
+
+
+def test_production_workflow_can_opt_in_to_fill_only_missing_scene_dialogue(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "director.sqlite3"
+    audio_root = tmp_path / "audio"
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    monkeypatch.setenv(
+        "STORYRIG_PRODUCTION_WORKFLOW_DB", str(tmp_path / "workflows.sqlite3")
+    )
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
+    monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(audio_root))
+    _create_pending_project(database, with_dialogue=True)
+    provider_calls = []
+
+    class FakeDirectorProvider:
+        def generate(self, brief, *, output_schema):
+            from storyrig.core.director import DirectorDialogueLine, StoryDraft
+
+            provider_calls.append(brief.story_id)
+            stored = DirectorDraftStore(database).get(brief.story_id)
+            original = StoryDraft.model_validate(stored.draft)
+            generated_scenes = [
+                scene.model_copy(
+                    update={
+                        "dialogue": [
+                            DirectorDialogueLine(
+                                speaker_id=scene.character_ids[0],
+                                text=f"AI line for {scene.scene_id}.",
+                                start_seconds=0.5,
+                                end_seconds=5.5,
+                            )
+                        ]
+                    }
+                )
+                for scene in original.scenes
+            ]
+            return original.model_copy(update={"scenes": generated_scenes}).model_dump(
+                mode="json"
+            )
+
+    class FakeSpeechProvider:
+        def synthesize(self, request):
+            return _make_wav()
+
+    monkeypatch.setattr(
+        "storyrig.api.production_workflows.create_director_provider_from_env",
+        lambda: FakeDirectorProvider(),
+    )
+    monkeypatch.setattr(
+        "storyrig.api.routes.create_speech_provider_from_env",
+        lambda: FakeSpeechProvider(),
+    )
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/director/projects/workflow-forest/production-workflows",
+            json={"generate_missing_dialogue": True},
+        )
+        assert response.status_code == 202
+        workflow_id = response.json()["id"]
+        deadline = time.monotonic() + 8
+        while time.monotonic() < deadline:
+            current = client.get(
+                f"/api/v1/director/projects/workflow-forest/production-workflows/{workflow_id}"
+            )
+            if current.json()["status"] in {"awaiting_approval", "failed"}:
+                break
+            time.sleep(0.05)
+
+    payload = current.json()
+    assert payload["status"] == "awaiting_approval", payload
+    author_stage = next(
+        item for item in payload["stages"] if item["id"] == "author_dialogue"
+    )
+    assert author_stage["status"] == "completed"
+    assert author_stage["ai_generated_scene_ids"] == ["arrival"]
+    assert author_stage["ai_generated_cue_count"] == 1
+    assert len(provider_calls) == 1
+
+    from storyrig.api.routes import _dialogue_store
+
+    saved = _dialogue_store().get("workflow-forest")
+    cues = saved["track"]["cues"]
+    assert [cue["text"] for cue in cues] == [
+        "The old gate is finally here.",
+        "AI line for arrival.",
+    ]
+    assert cues[1]["start_seconds"] == 6.5
+    assert cues[1]["end_seconds"] == 11.5
+    # AI enrichment is saved as editable dialogue; the pending story draft is untouched.
+    original = DirectorDraftStore(database).get("workflow-forest")
+    assert original.draft["scenes"][1]["dialogue"] == []
