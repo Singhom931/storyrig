@@ -57,6 +57,7 @@
 - [x] Explicit physical materials for registered props, listener-relative distance attenuation, and environment-dependent procedural reverb
 - [ ] End-to-end production orchestrator with richer AI-directed dialogue/audio preparation
 - [x] Deterministic scene-aware selection of registered landscape assets during production preparation, preserving manual scenes and falling back safely when no strong match exists
+- [x] Structured per-scene background asset requirements (biome, time of day, weather, story terms) with contextual library ranking and workflow diagnostics
 - [ ] Rich AI-directed environment and asset generation for autonomous visual storytelling
 - [ ] TypeScript visual studio for character, scene, and timeline editing
 - [x] Visual timeline keyframe selection and drag-to-reposition editing
