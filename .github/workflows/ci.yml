@@ -70,6 +70,6 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev,browser-test]"
       - name: Install Chromium
-        run: python -m playwright install --with-deps chromium
+        run: python -m playwright install --with-deps chromium firefox webkit
       - name: Test real browser audio synchronization
         run: pytest -q tests/test_studio_playback_browser.py
