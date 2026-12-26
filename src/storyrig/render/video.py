@@ -63,14 +63,19 @@ def export_scene_video(
     destination = Path(output_path).resolve()
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary_output = destination.with_name(f".{destination.name}.tmp.mp4")
+    video_frames = [
+        frame
+        for frame in sequence["frames"]
+        if float(frame["time_seconds"]) < float(sequence["duration_seconds"]) - 1e-9
+    ]
     try:
         with tempfile.TemporaryDirectory(prefix="storyrig-video-") as working:
             workdir = Path(working)
-            total_frames = len(sequence["frames"])
+            total_frames = len(video_frames)
             total_units = total_frames + 1
             if progress_callback is not None:
                 progress_callback(0, total_units)
-            for frame in sequence["frames"]:
+            for frame in video_frames:
                 raise_if_cancelled(cancel_check)
                 index = int(frame["index"])
                 svg = _resolve_asset_urls(str(frame["svg"]), Path(asset_root))
@@ -106,7 +111,7 @@ def export_scene_video(
                 command.extend(["-i", str(audio_path)])
             command.extend([
                 "-frames:v",
-                str(sequence["frame_count"]),
+                str(len(video_frames)),
                 "-vf",
                 "pad=ceil(iw/2)*2:ceil(ih/2)*2",
             ])
@@ -118,11 +123,11 @@ def export_scene_video(
                     "-map", "[aout]",
                     "-c:a", "aac",
                     "-b:a", "192k",
-                    "-t", str(sequence["duration_seconds"]),
                 ])
             else:
                 command.append("-an")
             command.extend([
+                "-t", str(sequence["duration_seconds"]),
                 "-c:v",
                 "libx264",
                 "-pix_fmt",
@@ -185,7 +190,7 @@ def export_scene_video(
         "path": destination,
         "sha256": digest,
         "size_bytes": destination.stat().st_size,
-        "frame_count": sequence["frame_count"],
+        "frame_count": len(video_frames),
         "fps": request.fps,
         "width": request.scene.width,
         "height": request.scene.height,

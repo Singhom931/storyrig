@@ -68,14 +68,14 @@ def test_video_export_encodes_png_sequence_with_bounded_h264_settings(
     )
 
     command = captured["command"]
-    assert result["frame_count"] == 3
+    assert result["frame_count"] == 2
     assert result["fps"] == 2
     assert result["size_bytes"] == len(b"fake-mp4")
     assert output.read_bytes() == b"fake-mp4"
     assert command[command.index("-framerate") + 1] == "2"
     assert command[command.index("-c:v") + 1] == "libx264"
     assert command[command.index("-pix_fmt") + 1] == "yuv420p"
-    assert command[command.index("-frames:v") + 1] == "3"
+    assert command[command.index("-frames:v") + 1] == "2"
     assert command[command.index("-fs") + 1] == str(512 * 1024 * 1024)
     assert "pad=ceil(iw/2)*2:ceil(ih/2)*2" in command
     assert captured["kwargs"]["text"] is True
@@ -296,7 +296,7 @@ def test_video_export_with_real_ffmpeg_when_available(tmp_path):
     assert output.stat().st_size > 0
     assert output.read_bytes()[4:8] == b"ftyp"
     assert result["path"] == output.resolve()
-    assert result["frame_count"] == 3
+    assert result["frame_count"] == 2
     assert result["size_bytes"] == output.stat().st_size
     assert len(str(result["sha256"])) == 64
 
@@ -544,3 +544,18 @@ def test_audio_filter_graph_keeps_static_volume_compatibility():
         "[1:a]adelay=0:all=1,volume=0.7500[a0];"
         "[a0]amix=inputs=1:duration=longest:dropout_transition=0[aout]"
     )
+
+
+
+def test_video_frame_times_exclude_the_scene_end_boundary():
+    request = make_request()
+    assert request.frame_times == [0.0, 0.5, 1.0]
+    assert request.video_frame_times == [0.0, 0.5]
+
+    fractional = request.model_copy(
+        update={
+            "timeline": AnimationTimeline(id="fractional", duration_seconds=1.1)
+        }
+    )
+    assert fractional.frame_times == [0.0, 0.5, 1.0, 1.1]
+    assert fractional.video_frame_times == [0.0, 0.5, 1.0]

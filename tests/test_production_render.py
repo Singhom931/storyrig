@@ -170,7 +170,7 @@ def test_exports_scene_segments_and_concatenates_one_production_mp4(
 
     assert result["scene_count"] == 2
     assert result["frame_count"] == sum(
-        len(request.frame_times)
+        len(request.video_frame_times)
         for request in build_production_render_requests(make_manifest(), compositions())
     )
     assert result["duration_seconds"] == 10
@@ -374,3 +374,129 @@ def test_production_export_sidechain_ducks_music_under_project_dialogue(
     assert "[2:a]adelay=3500:all=1,volume=1.0000[track1]" in graph
     assert "[track0][sidechain]sidechaincompress=threshold=0.0300:" in graph
     assert "ratio=7.00:attack=25.0:release=400.0[ducked0]" in graph
+
+
+
+def test_real_ffmpeg_export_produces_playable_multiscene_mp4_with_audio(tmp_path):
+    import json
+    import math
+    import shutil
+    import struct
+    import subprocess
+    import wave
+
+    ffmpeg = shutil.which("ffmpeg")
+    ffprobe = shutil.which("ffprobe")
+    if not ffmpeg or not ffprobe:
+        pytest.skip("FFmpeg and ffprobe are required for the real encoder integration test.")
+
+    from storyrig.render.production import export_production_video
+    from storyrig.render.scene_svg import AudioTrack
+
+    draft = StoryDraft(
+        story_id="real_mp4_export",
+        title="Real MP4 export",
+        scenes=[
+            DirectorSceneDraft(
+                scene_id="opening",
+                title="Opening",
+                summary="The first scene.",
+                dramatic_purpose="Establish the opening image.",
+                duration_seconds=1,
+                character_ids=["hero"],
+            ),
+            DirectorSceneDraft(
+                scene_id="ending",
+                title="Ending",
+                summary="The second scene.",
+                dramatic_purpose="Complete the short sequence.",
+                duration_seconds=1,
+                character_ids=["hero"],
+            ),
+        ],
+    )
+    manifest = compile_production_manifest(
+        approve_story_draft(draft, approved_by="test-editor", confirmation=True)
+    )
+    scene_requests = {
+        "opening": ScenePreviewRequest(
+            id="opening",
+            title="Opening",
+            width=320,
+            height=180,
+            background_color="#DCE8F2",
+        ),
+        "ending": ScenePreviewRequest(
+            id="ending",
+            title="Ending",
+            width=320,
+            height=180,
+            background_color="#F2E8DC",
+        ),
+    }
+
+    audio_root = tmp_path / "audio"
+    audio_root.mkdir()
+    audio_path = audio_root / "score.wav"
+    sample_rate = 48_000
+    sample_count = sample_rate * 2
+    with wave.open(str(audio_path), "wb") as audio_file:
+        audio_file.setnchannels(1)
+        audio_file.setsampwidth(2)
+        audio_file.setframerate(sample_rate)
+        samples = b"".join(
+            struct.pack(
+                "<h",
+                int(1800 * math.sin(2 * math.pi * 440 * index / sample_rate)),
+            )
+            for index in range(sample_count)
+        )
+        audio_file.writeframes(samples)
+
+    output = tmp_path / "assembled-story.mp4"
+    result = export_production_video(
+        manifest,
+        scene_requests,
+        str(output),
+        cache_root=str(tmp_path / "cache"),
+        asset_root=str(tmp_path / "assets"),
+        audio_root=str(audio_root),
+        audio_tracks=[AudioTrack(file="score.wav", role="music", volume=0.25)],
+        ffmpeg_path=ffmpeg,
+        timeout_seconds=120,
+    )
+
+    probe = subprocess.run(
+        [
+            ffprobe,
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration:stream=codec_type,codec_name,width,height,nb_frames",
+            "-of",
+            "json",
+            str(output),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    metadata = json.loads(probe.stdout)
+    video_streams = [
+        stream for stream in metadata["streams"] if stream["codec_type"] == "video"
+    ]
+    audio_streams = [
+        stream for stream in metadata["streams"] if stream["codec_type"] == "audio"
+    ]
+
+    assert output.is_file() and output.stat().st_size > 0
+    assert result["scene_count"] == 2
+    assert result["frame_count"] == 48
+    assert result["duration_seconds"] == 2
+    assert len(video_streams) == 1
+    assert video_streams[0]["codec_name"] == "h264"
+    assert (video_streams[0]["width"], video_streams[0]["height"]) == (320, 180)
+    assert int(video_streams[0]["nb_frames"]) == result["frame_count"]
+    assert len(audio_streams) == 1
+    assert audio_streams[0]["codec_name"] == "aac"
+    assert 1.9 <= float(metadata["format"]["duration"]) <= 2.1

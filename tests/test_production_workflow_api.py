@@ -571,23 +571,26 @@ def test_production_workflow_can_opt_in_to_fill_only_missing_scene_dialogue(
         lambda: FakeSpeechProvider(),
     )
 
-    with TestClient(app) as client:
-        response = client.post(
-            "/api/v1/director/projects/workflow-forest/production-workflows",
-            json={"generate_missing_dialogue": True},
-        )
-        assert response.status_code == 202
-        workflow_id = response.json()["id"]
-        deadline = time.monotonic() + 8
-        while time.monotonic() < deadline:
-            current = client.get(
-                f"/api/v1/director/projects/workflow-forest/production-workflows/{workflow_id}"
-            )
-            if current.json()["status"] in {"awaiting_approval", "failed"}:
-                break
-            time.sleep(0.05)
+    from storyrig.api.production_workflows import (
+        ProductionWorkflowRequest,
+        _execute_prepare,
+        read_production_workflow,
+        submit_production_workflow,
+    )
 
-    payload = current.json()
+    # Run the worker synchronously here: the module-level executor is shared
+    # across TestClient lifespans and can race with per-test database overrides.
+    monkeypatch.setattr(
+        "storyrig.api.production_workflows._schedule_prepare",
+        lambda workflow_id: True,
+    )
+    submitted = submit_production_workflow(
+        "workflow-forest",
+        ProductionWorkflowRequest(generate_missing_dialogue=True),
+    )
+    workflow_id = submitted["id"]
+    _execute_prepare(workflow_id)
+    payload = read_production_workflow("workflow-forest", workflow_id)
     assert payload["status"] == "awaiting_approval", payload
     author_stage = next(
         item for item in payload["stages"] if item["id"] == "author_dialogue"
