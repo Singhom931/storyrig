@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import hashlib
 import math
-import re
 import wave
 from pathlib import Path
 
@@ -102,15 +101,15 @@ def generate_story_soundtrack(
                 pad = sum(
                     math.sin(2 * math.pi * frequency * time_seconds + phase)
                     for frequency, phase in zip(frequencies, (0.0, 0.018, -0.014), strict=True)
-                ) * 0.018
+                ) * 0.045
                 pad += math.sin(
                     2 * math.pi * (frequencies[0] * 0.5) * time_seconds
-                ) * 0.012
+                ) * 0.028
 
                 bass_envelope = math.exp(-beat_phase * 5.5)
                 bass = math.sin(
                     2 * math.pi * bass_notes[chord_index] * time_seconds
-                ) * 0.045 * bass_envelope
+                ) * 0.10 * bass_envelope
 
                 subdivision = int((time_seconds % beat_seconds) / (beat_seconds / 2))
                 arp_index = (beat_index * 2 + subdivision) % 3
@@ -118,7 +117,7 @@ def generate_story_soundtrack(
                 arp_envelope = math.exp(-arp_phase * 4.2)
                 arp = math.sin(
                     2 * math.pi * frequencies[arp_index] * 2 * time_seconds
-                ) * 0.018 * arp_envelope
+                ) * 0.045 * arp_envelope
 
                 melody_step = (beat_index // 2 + chord_index + (seed >> 8) % 7) % len(scale)
                 melody_active = beat_index % 2 == 0
@@ -128,7 +127,7 @@ def generate_story_soundtrack(
                     melody_envelope = math.exp(-beat_phase * 3.2)
                     melody = math.sin(
                         2 * math.pi * melody_frequency * time_seconds
-                    ) * 0.012 * melody_envelope
+                    ) * 0.032 * melody_envelope
 
                 fade_in = min(1.0, time_seconds / 2.5)
                 remaining = duration_seconds - time_seconds
