@@ -151,3 +151,8 @@ For stories with distinct speakers, configure several already-downloaded Piper m
 ```
 
 Set `STORYRIG_TTS_PROVIDER=piper` and `STORYRIG_PIPER_VOICES` before starting the server. Each voice ID is routed to its own local model, appears in the existing voice catalog, and can be assigned through the existing speaker presets or cue-level override. Unknown IDs fail explicitly rather than falling back to another character's voice. The older single-model `STORYRIG_PIPER_MODEL` configuration remains supported when no registry is set. StoryRig does not download models; install them yourself, keep their model/config files together as required by Piper, and check each model's license before distribution.
+
+
+## Production audio quality preflight
+
+The final preparation stage verifies every referenced dialogue and production-audio file before the project reaches the approval gate. For WAV assets, it also performs a read-only PCM signal inspection and records duration, channel count, sample rate, peak level, RMS level, and clipping ratio in the `check_audio` stage. Near-silent or potentially clipped WAV files are reported as warnings for review in Studio; the check never changes source audio and does not bypass or block the existing human approval step. Compressed audio formats still receive path/existence validation but are not included in PCM signal metrics.
