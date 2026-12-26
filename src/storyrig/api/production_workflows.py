@@ -192,7 +192,8 @@ def _execute_prepare(workflow_id: str) -> None:
                                 creator="StoryRig image provider",
                                 notes=(
                                     f"Generated for story {workflow.story_id}, "
-                                    f"scene {scene.scene_id}; review provider terms before distribution."
+                                    f"scene {scene.scene_id}; "
+                                    "review provider terms before distribution."
                                 ),
                             ),
                             license=AssetLicense(
