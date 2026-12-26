@@ -166,3 +166,81 @@ def test_studio_audio_sync_uses_real_chromium_audio_element() -> None:
             )
         finally:
             browser.close()
+
+
+
+def test_story_clock_and_audio_continue_while_scene_frame_is_pending() -> None:
+    playwright_api = pytest.importorskip("playwright.sync_api")
+    html = studio_page().body.decode()
+    script_match = re.search(r"<script>([\\s\\S]*?)</script>", html)
+    assert script_match, "Studio page must contain its playback script"
+    script = script_match.group(1)
+    functions = "\\n".join(
+        _extract_function(script, name)
+        for name in (
+            "storyPlaybackPlayer",
+            "syncStoryPlaybackAudio",
+            "storyPlaybackTick",
+        )
+    )
+    audio_uri = _wav_data_uri()
+    harness = (
+        "<!doctype html><html><body><button id='start'>Start</button><script>"
+        "var storyPlaybackAudioPlayers=new Map();"
+        "var storyPlaybackTimer=1;"
+        "var storyTimelineData={duration_seconds:60};"
+        "var storyPlaybackAnchorTime=10.5;"
+        "var storyPlaybackStartedAt=performance.now()-500;"
+        "var storyPlaybackLastFrameAt=0;"
+        "var storyPlaybackFrameBusy=false;"
+        "var storyPlaybackTicking=false;"
+        "function $(id){return document.getElementById(id);}"
+        "function storyPlaybackSetPosition(time){window.storyPosition=time;}"
+        "function seekStoryTimeline(time){window.requestedFrame=time;"
+        "return new Promise(resolve=>{window.resolveFrame=resolve;});}"
+        "function pauseStoryPlayback(){}"
+        + functions
+        + "window.fixtureMedia=["
+        + "{key:'dialogue:line-1',url:"
+        + repr(audio_uri)
+        + ",start:9.5,end:20,sourceStart:0,volume:1},"
+        + "{key:'audio:music',url:"
+        + repr(audio_uri)
+        + ",start:10,end:30,sourceStart:0.25,volume:0.4}];"
+        + "document.getElementById('start').addEventListener('click',function(){"
+        + "storyPlaybackTick();});</script></body></html>"
+    )
+    harness = harness.replace(
+        "var storyPlaybackAudioPlayers=new Map();",
+        "var storyPlaybackAudioPlayers=new Map();"
+        "var storyPlaybackMedia=function(){return window.fixtureMedia;};",
+    )
+
+    with playwright_api.sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        try:
+            page = browser.new_page()
+            page.set_content(harness)
+            page.click("#start")
+            page.wait_for_function(
+                "() => {const audio=window.storyPlaybackAudioPlayers.get('audio:music');"
+                "return audio && !audio.paused && audio.readyState>=1 && "
+                "window.storyPlaybackFrameBusy===undefined || "
+                "window.requestedFrame!==undefined;}"
+            )
+            initial = page.evaluate(
+                "(() => ({position:window.storyPosition,frame:window.requestedFrame,"
+                "audio:window.storyPlaybackAudioPlayers.get('audio:music').currentTime,"
+                "busy:storyPlaybackFrameBusy}))()"
+            )
+            assert initial["position"] > 10.8
+            assert initial["frame"] > 10.8
+            assert initial["busy"] is True
+            page.wait_for_timeout(350)
+            later = page.evaluate(
+                "window.storyPlaybackAudioPlayers.get('audio:music').currentTime"
+            )
+            assert later > initial["audio"] + 0.2
+            assert page.evaluate("typeof window.resolveFrame") == "function"
+        finally:
+            browser.close()
