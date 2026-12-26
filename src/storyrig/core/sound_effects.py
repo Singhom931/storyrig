@@ -5,6 +5,7 @@ import math
 import random
 import re
 import wave
+from collections.abc import Mapping
 from pathlib import Path
 
 _SAMPLE_RATE = 22_050
@@ -147,19 +148,40 @@ def _surface_for_action(action: object, scene: object, scene_text: str) -> str:
     return location_surface or _matching_keyword(scene_text, _SURFACE_KEYWORDS) or "ground"
 
 
-def _material_for_action(action: object) -> str:
+def _material_for_action(
+    action: object, prop_definitions: Mapping[str, object] | None = None
+) -> str:
     text = " ".join(
         str(getattr(action, field, "") or "")
         for field in ("prop_id", "description")
     )
+    prop_id = str(getattr(action, "prop_id", "") or "")
+    definition = (prop_definitions or {}).get(prop_id)
+    registered_material = str(getattr(definition, "material", "") or "")
+    if registered_material in _MATERIAL_PROFILES:
+        return registered_material
     return _matching_keyword(text.replace("_", " "), _MATERIAL_KEYWORDS) or "generic"
 
 
-def _pan_for_position(position: tuple[float, float], scene_width: float) -> float:
+def _pan_for_position(
+    position: tuple[float, float], listener: tuple[float, float], scene_width: float
+) -> float:
     x_position = position[0]
     if not math.isfinite(x_position):
         return 0.0
-    return max(-1.0, min(1.0, (2.0 * x_position / scene_width) - 1.0))
+    return max(-1.0, min(1.0, 2.0 * (x_position - listener[0]) / scene_width))
+
+
+def _distance_gain(
+    position: tuple[float, float],
+    listener: tuple[float, float],
+    scene_width: float,
+    scene_height: float,
+) -> float:
+    distance = math.hypot(position[0] - listener[0], position[1] - listener[1])
+    radius = max(1.0, math.hypot(scene_width, scene_height) * 0.5)
+    normalized = min(1.0, distance / radius)
+    return max(0.25, 1.0 - 0.72 * normalized)
 
 
 def _position_for_action_target(
@@ -245,6 +267,9 @@ def generate_scene_sound_effects(
     scene: object,
     duration_seconds: float,
     output_path: str | Path,
+    prop_definitions: Mapping[str, object] | None = None,
+    scene_width: float | None = None,
+    scene_height: float | None = None,
 ) -> dict[str, object]:
     """Render deterministic ambience and action cues that follow authored movement paths."""
     if not math.isfinite(duration_seconds) or not 1 <= duration_seconds <= _MAX_DURATION_SECONDS:
@@ -271,9 +296,29 @@ def generate_scene_sound_effects(
             "interior",
         ),
     )
-    scene_width = float(getattr(scene, "width", _DEFAULT_SCENE_WIDTH) or _DEFAULT_SCENE_WIDTH)
+    scene_width = float(
+        scene_width
+        if scene_width is not None
+        else (getattr(scene, "width", _DEFAULT_SCENE_WIDTH) or _DEFAULT_SCENE_WIDTH)
+    )
+    scene_height = float(
+        scene_height
+        if scene_height is not None
+        else (getattr(scene, "height", 1080) or 1080)
+    )
     if not math.isfinite(scene_width) or scene_width <= 0:
         scene_width = _DEFAULT_SCENE_WIDTH
+    if not math.isfinite(scene_height) or scene_height <= 0:
+        scene_height = 1080.0
+    listener_value = getattr(scene, "listener_position", None)
+    try:
+        listener = (
+            float(listener_value.x), float(listener_value.y)
+        ) if listener_value is not None else (scene_width * 0.5, scene_height * 0.5)
+    except (TypeError, ValueError, AttributeError):
+        listener = (scene_width * 0.5, scene_height * 0.5)
+    if not all(math.isfinite(value) for value in listener):
+        listener = (scene_width * 0.5, scene_height * 0.5)
 
     digest = hashlib.sha256(
         (str(getattr(scene, "scene_id", "")) + scene_text).encode("utf-8")
@@ -293,7 +338,7 @@ def generate_scene_sound_effects(
         start_position = actor_positions.get(actor_id, (0.0, 0.0))
         end_position = _position_for_action_target(action, start_position)
         surface = _surface_for_action(action, scene, scene_text)
-        material = _material_for_action(action)
+        material = _material_for_action(action, prop_definitions)
         effect = _MOTION_EFFECTS.get(motion)
 
         if effect == "footsteps" and getattr(action, "target", None) is not None:
@@ -319,7 +364,10 @@ def generate_scene_sound_effects(
                     "actor_id": actor_id,
                     "surface": surface,
                     "material": "generic",
-                    "pan": _pan_for_position(step_position, scene_width),
+                    "pan": _pan_for_position(step_position, listener, scene_width),
+                    "distance_gain": _distance_gain(
+                        step_position, listener, scene_width, scene_height
+                    ),
                     "position_x": round(step_position[0], 3),
                     "position_y": round(step_position[1], 3),
                     "_seed": seed + action_index * 97 + step_index * 13,
@@ -327,8 +375,12 @@ def generate_scene_sound_effects(
                 step_index += 1
                 step_time += step_interval
         elif effect:
-            effect_position = _interpolate_position(
-                start_position, end_position, 0.5
+            # Impacts and falls occur at the authored target; transitional
+            # whooshes are distributed through the movement path.
+            effect_position = (
+                end_position
+                if effect in {"impact", "fall"}
+                else _interpolate_position(start_position, end_position, 0.5)
             )
             cues.append({
                 "kind": effect,
@@ -338,7 +390,10 @@ def generate_scene_sound_effects(
                 "actor_id": actor_id,
                 "surface": surface if effect == "footsteps" else "ground",
                 "material": "generic",
-                "pan": _pan_for_position(effect_position, scene_width),
+                "pan": _pan_for_position(effect_position, listener, scene_width),
+                "distance_gain": _distance_gain(
+                    effect_position, listener, scene_width, scene_height
+                ),
                 "position_x": round(effect_position[0], 3),
                 "position_y": round(effect_position[1], 3),
                 "_seed": seed + action_index * 97,
@@ -364,7 +419,10 @@ def generate_scene_sound_effects(
                 "prop_id": str(getattr(action, "prop_id", "") or ""),
                 "surface": "ground",
                 "material": material,
-                "pan": _pan_for_position(prop_position, scene_width),
+                "pan": _pan_for_position(prop_position, listener, scene_width),
+                "distance_gain": _distance_gain(
+                    prop_position, listener, scene_width, scene_height
+                ),
                 "position_x": round(prop_position[0], 3),
                 "position_y": round(prop_position[1], 3),
                 "_seed": seed + action_index * 97 + 41,
@@ -378,6 +436,23 @@ def generate_scene_sound_effects(
     destination = Path(output_path)
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_name(destination.name + ".tmp")
+
+    reverb_settings = {
+        "cave": (0.22, 0.42),
+        "interior": (0.13, 0.28),
+        "city": (0.07, 0.16),
+        "village": (0.05, 0.12),
+        "forest": (0.04, 0.10),
+        "water": (0.06, 0.12),
+        "fire": (0.04, 0.08),
+        "wind": (0.03, 0.06),
+        "rain": (0.04, 0.08),
+    }
+    reverb_wet, reverb_feedback = reverb_settings.get(ambience, (0.13, 0.28))
+    delay_frames = max(1, int(_SAMPLE_RATE * (0.105 if ambience == "cave" else 0.075)))
+    delay_left = [0.0] * delay_frames
+    delay_right = [0.0] * delay_frames
+    delay_index = 0
 
     with wave.open(str(temporary), "wb") as audio:
         audio.setnchannels(2)
@@ -454,11 +529,19 @@ def generate_scene_sound_effects(
                     pan = float(cue["pan"])
                     left_gain = math.cos((pan + 1.0) * math.pi / 4.0)
                     right_gain = math.sin((pan + 1.0) * math.pi / 4.0)
-                    left_sample += event * left_gain
-                    right_sample += event * right_gain
+                    attenuation = float(cue.get("distance_gain", 1.0))
+                    left_sample += event * left_gain * attenuation
+                    right_sample += event * right_gain * attenuation
 
-                left_sample = max(-0.95, min(0.95, left_sample * 0.72))
-                right_sample = max(-0.95, min(0.95, right_sample * 0.72))
+                delayed_left = delay_left[delay_index]
+                delayed_right = delay_right[delay_index]
+                wet_left = left_sample + delayed_left * reverb_wet
+                wet_right = right_sample + delayed_right * reverb_wet
+                delay_left[delay_index] = left_sample + delayed_left * reverb_feedback
+                delay_right[delay_index] = right_sample + delayed_right * reverb_feedback
+                delay_index = (delay_index + 1) % delay_frames
+                left_sample = max(-0.95, min(0.95, wet_left * 0.72))
+                right_sample = max(-0.95, min(0.95, wet_right * 0.72))
                 block.extend(int(left_sample * 32767).to_bytes(2, "little", signed=True))
                 block.extend(int(right_sample * 32767).to_bytes(2, "little", signed=True))
             audio.writeframesraw(block)
@@ -475,5 +558,11 @@ def generate_scene_sound_effects(
         "channels": 2,
         "ambience": ambience,
         "cues": public_cues,
-        "generator": "storyrig-procedural-sfx-v2",
+        "generator": "storyrig-procedural-sfx-v3",
+        "listener_position": {"x": listener[0], "y": listener[1]},
+        "reverb": {
+            "wet": reverb_wet,
+            "feedback": reverb_feedback,
+            "delay_ms": round(delay_frames * 1000 / _SAMPLE_RATE, 2),
+        },
     }
