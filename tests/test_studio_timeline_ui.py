@@ -658,3 +658,14 @@ def test_studio_exposes_opt_in_ai_production_preparation_controls():
     assert "max_generated_images:Number($('productionMaxGeneratedImages').value)" in html
     assert "generate_missing_dialogue:$('productionGenerateDialogue').checked" in html
     assert "AI generation is opt-in" in html
+
+
+def test_studio_uses_live_production_workflow_events_with_polling_fallback():
+    html = studio_page().body.decode()
+    assert "async function watchProductionPreparation(storyId,workflowId)" in html
+    assert "new EventSource(url+'/events')" in html
+    assert "source.addEventListener('workflow'" in html
+    assert "source.onerror=()=>finish(null)" in html
+    assert "if(live)return live" in html
+    assert "for(let attempt=0;attempt<600;attempt++)" in html
+    assert "await watchProductionPreparation(storyId,job.id)" in html
