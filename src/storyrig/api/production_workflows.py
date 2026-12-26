@@ -176,6 +176,63 @@ def _retime_dialogue_track_to_audio(track, scenes):
     return retimed_track, expanded_scenes
 
 
+
+def _inspect_wav_quality(path: Path) -> dict[str, object]:
+    """Return bounded PCM signal metrics and non-blocking warnings for a WAV file."""
+    try:
+        with wave.open(str(path), "rb") as audio:
+            channels = audio.getnchannels()
+            sample_width = audio.getsampwidth()
+            frame_rate = audio.getframerate()
+            frame_count = audio.getnframes()
+            if sample_width not in {1, 2, 3, 4} or frame_rate <= 0:
+                raise wave.Error("Unsupported PCM sample format.")
+            scale = float(1 << (sample_width * 8 - 1))
+            sample_count = 0
+            square_total = 0.0
+            peak = 0.0
+            clipped = 0
+            while chunk := audio.readframes(4096):
+                for offset in range(0, len(chunk), sample_width):
+                    raw = chunk[offset : offset + sample_width]
+                    if len(raw) != sample_width:
+                        continue
+                    sample = (
+                        int(raw[0]) - 128
+                        if sample_width == 1
+                        else int.from_bytes(raw, "little", signed=True)
+                    )
+                    level = abs(sample) / scale
+                    peak = max(peak, level)
+                    square_total += (sample / scale) ** 2
+                    clipped += level >= 0.999
+                    sample_count += 1
+    except (OSError, wave.Error) as exc:
+        return {
+            "file": path.name,
+            "status": "unavailable",
+            "warnings": [f"WAV signal inspection unavailable: {exc}"],
+        }
+
+    rms = (square_total / sample_count) ** 0.5 if sample_count else 0.0
+    clipped_ratio = clipped / sample_count if sample_count else 0.0
+    warnings = []
+    if not sample_count or rms < 0.001:
+        warnings.append("Audio is silent or near-silent.")
+    if clipped_ratio >= 0.001:
+        warnings.append("Audio contains a potentially clipped signal.")
+    return {
+        "file": path.name,
+        "status": "inspected",
+        "duration_seconds": round(frame_count / frame_rate, 3),
+        "channels": channels,
+        "sample_rate_hz": frame_rate,
+        "peak": round(peak, 6),
+        "rms": round(rms, 6),
+        "clipped_sample_ratio": round(clipped_ratio, 6),
+        "warnings": warnings,
+    }
+
 def _serialize(workflow: ProductionWorkflow) -> dict[str, object]:
     completed = sum(stage.get("status") in {"completed", "skipped"} for stage in workflow.stages)
     total = len(workflow.stages)
@@ -1072,16 +1129,54 @@ def _execute_prepare(workflow_id: str) -> None:
                 missing_audio.append(audio_track["file"])
         if missing_audio:
             raise ValueError("Missing audio files: " + ", ".join(sorted(set(missing_audio))))
+
+        # Signal inspection is deliberately advisory: unusual levels should be
+        # visible to the editor, but must not silently rewrite audio or block review.
+        audio_candidates: dict[str, Path] = {}
+        if dialogue_record["track"] is not None:
+            for cue in track.cues:
+                if cue.audio_file and cue.audio_file.lower().endswith(".wav"):
+                    audio_candidates[cue.audio_file] = (audio_root / cue.audio_file).resolve()
+        for audio_track in mix["tracks"]:
+            audio_file = audio_track["file"]
+            if audio_file.lower().endswith(".wav"):
+                audio_candidates[audio_file] = (audio_root / audio_file).resolve()
+        quality_metrics = [
+            _inspect_wav_quality(path) for _, path in sorted(audio_candidates.items())
+        ]
+        quality_warnings = [
+            f"{metric['file']}: {warning}"
+            for metric in quality_metrics
+            for warning in metric.get("warnings", [])
+        ]
+        unavailable_count = sum(
+            metric["status"] == "unavailable" for metric in quality_metrics
+        )
         audio_detail = (
             "Dialogue audio and soundtrack references validated."
             if dialogue_record["track"] is not None or mix["tracks"]
             else "No dialogue or soundtrack authored; rendering will use silent audio."
         )
+        if quality_warnings:
+            audio_detail += f" {len(quality_warnings)} audio quality warning(s) need review."
+        elif quality_metrics:
+            audio_detail += f" Signal inspection passed for {len(quality_metrics)} WAV file(s)."
+        else:
+            audio_detail += " No WAV files were available for signal-level inspection."
         store.update(
             workflow_id,
             status="awaiting_approval",
             stage_updates={
-                "check_audio": {"status": "completed", "detail": audio_detail},
+                "check_audio": {
+                    "status": "completed",
+                    "detail": audio_detail,
+                    "quality_status": (
+                        "warnings" if quality_warnings else
+                        "partial" if unavailable_count else "passed"
+                    ),
+                    "quality_metrics": quality_metrics,
+                    "quality_warnings": quality_warnings,
+                },
                 "approval_gate": {
                     "status": "waiting",
                     "detail": "Review the project in Studio and approve it to start MP4 rendering.",
