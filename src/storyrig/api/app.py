@@ -43,6 +43,7 @@ app = FastAPI(
     title="StoryRig API",
     version=__version__,
     description="API for procedural 2D storytelling, characters, and scene plans.",
+    lifespan=lifespan,
 )
 app.include_router(router)
 app.include_router(render_jobs_router)
