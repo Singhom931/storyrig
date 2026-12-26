@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from typing import Any
 
+from storyrig.animation.timeline import AnimationTimeline
 from storyrig.core.dialogue import DialogueTrack
 from storyrig.core.director import StoryDraft
-from storyrig.animation.timeline import AnimationTimeline
 
 
 def build_story_timeline(
