@@ -235,3 +235,9 @@ Last updated: 2026-12-26
 - Follow-up work persists allowlisted render result metadata (scene/frame counts, dimensions, frame rate, duration, and quality report) in the render-job SQLite store, exposes it through the render-job API, and displays the quality summary and warnings in Studio after an approved production render completes.
 - The result metadata schema is migrated additively for existing render-job databases; old jobs retain a null result payload.
 - Human approval remains mandatory before production rendering.
+
+
+## Real production MP4 integration coverage (2026-12-26)
+- Expanded the real FFmpeg/ffprobe integration test from a two-second/two-scene smoke test to a 30-second, three-scene H.264/AAC export at 320×180 and 12 fps.
+- The test validates the assembled duration, 360 encoded frames, frame rate, stream codecs, and the production media-quality report, including no clipping or warnings for the clean fixture.
+- The test uses an explicitly approved fixture draft; production workflow approval remains a separate required human action.
