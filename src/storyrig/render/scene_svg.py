@@ -235,11 +235,12 @@ class SceneRenderRequest(BaseModel):
 
     @property
     def frame_times(self) -> list[float]:
-        intervals = int(self.timeline.duration_seconds * self.fps)
-        times = [index / self.fps for index in range(intervals + 1)]
-        if times[-1] < self.timeline.duration_seconds - 1e-9:
-            times.append(self.timeline.duration_seconds)
-        return times
+        import math
+
+        frame_count = max(
+            1, math.ceil(self.timeline.duration_seconds * self.fps - 1e-9)
+        )
+        return [index / self.fps for index in range(frame_count)]
 
     @model_validator(mode="after")
     def validate_frame_budget(self) -> SceneRenderRequest:
