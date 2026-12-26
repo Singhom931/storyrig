@@ -50,9 +50,22 @@ def _retime_dialogue_track_to_audio(track):
         track.cues,
         key=lambda item: (item.start_seconds, item.end_seconds, item.id),
     ):
-        duration = cue.audio_duration_seconds or (
-            cue.end_seconds - cue.start_seconds
-        )
+        duration = cue.audio_duration_seconds
+        if duration is None and cue.audio_file:
+            audio_root = Path(
+                os.environ.get("STORYRIG_AUDIO_ROOT", ".storyrig/audio")
+            ).resolve()
+            audio_path = (audio_root / cue.audio_file).resolve()
+            if audio_root not in audio_path.parents or not audio_path.is_file():
+                raise ValueError(f"Dialogue audio file is missing or unsafe: {cue.id}")
+            with wave.open(str(audio_path), "rb") as audio_file:
+                frames = audio_file.getnframes()
+                sample_rate = audio_file.getframerate()
+                if frames <= 0 or sample_rate <= 0:
+                    raise ValueError(f"Dialogue audio file is invalid: {cue.id}")
+                duration = frames / sample_rate
+        if duration is None:
+            duration = cue.end_seconds - cue.start_seconds
         start = max(cue.start_seconds, cursor)
         end = start + duration
         retimed.append(
@@ -875,8 +888,8 @@ def _execute_prepare(workflow_id: str) -> None:
                         expected_version=version,
                         cue_ids=cue_ids,
                         synthesized_by="production-orchestrator",
-                        allow_timing_overflow=True,
                     ),
+                    allow_timing_overflow=True,
                 )
                 version = int(result["version"])
                 synthesized_count += int(result["synthesized_count"])
