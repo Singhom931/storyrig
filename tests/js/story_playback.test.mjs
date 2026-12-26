@@ -1,0 +1,259 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import test from "node:test";
+import vm from "node:vm";
+
+const html = execFileSync(
+  "python",
+  ["-c", "from storyrig.studio import studio_page; import sys; sys.stdout.write(studio_page().body.decode())"],
+  {
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      PYTHONPATH: ["src", process.env.PYTHONPATH].filter(Boolean).join(path.delimiter),
+    },
+  },
+);
+const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+assert.ok(script, "Studio must expose its inline playback script");
+
+function extractFunction(source, name) {
+  const marker = \`function \${name}(\`;
+  const start = source.indexOf(marker);
+  assert.notEqual(start, -1, \`missing Studio function: \${name}\`);
+  const open = source.indexOf("{", start);
+  let depth = 0;
+  let quote = null;
+  let escaped = false;
+  let lineComment = false;
+  let blockComment = false;
+
+  for (let index = open; index < source.length; index += 1) {
+    const char = source[index];
+    const next = source[index + 1];
+    if (lineComment) {
+      if (char === "\n") lineComment = false;
+      continue;
+    }
+    if (blockComment) {
+      if (char === "*" && next === "/") {
+        blockComment = false;
+        index += 1;
+      }
+      continue;
+    }
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === quote) quote = null;
+      continue;
+    }
+    if (char === "/" && next === "/") {
+      lineComment = true;
+      index += 1;
+    } else if (char === "/" && next === "*") {
+      blockComment = true;
+      index += 1;
+    } else if (char === "'" || char === '"' || char === "\`") {
+      quote = char;
+    } else if (char === "{") {
+      depth += 1;
+    } else if (char === "}") {
+      depth -= 1;
+      if (depth === 0) return source.slice(start, index + 1);
+    }
+  }
+  assert.fail(\`unterminated Studio function: \${name}\`);
+}
+
+class FakeAudio {
+  constructor() {
+    this.preload = "";
+    this.src = "";
+    this.volume = 1;
+    this.currentTime = 0;
+    this.readyState = 1;
+    this.paused = true;
+    this.dataset = {};
+    this.playCalls = 0;
+    this.pauseCalls = 0;
+  }
+  play() {
+    this.playCalls += 1;
+    this.paused = false;
+    return Promise.resolve();
+  }
+  pause() {
+    this.pauseCalls += 1;
+    this.paused = true;
+  }
+}
+
+function makeHarness(names) {
+  const elements = new Map();
+  const context = vm.createContext({
+    Audio: FakeAudio,
+    api: "/api/v1/director/projects",
+    clearInterval() {},
+    encodeURIComponent,
+    performance: { now: () => 2500 },
+    setInterval: () => 17,
+    s: { p: { story_id: "story 1" } },
+    storyPlaybackAudioPlayers: new Map(),
+    storyTimelineData: null,
+    $: (id) => {
+      if (!elements.has(id)) {
+        elements.set(id, {
+          value: "0",
+          textContent: "",
+          disabled: false,
+        });
+      }
+      return elements.get(id);
+    },
+  });
+  const declarations = names.map((name) => extractFunction(script, name)).join("\n");
+  vm.runInContext(declarations, context);
+  return { context, elements };
+}
+
+test("story playback media maps dialogue and trimmed production audio to story time", () => {
+  const { context } = makeHarness(["storyPlaybackMedia"]);
+  context.storyTimelineData = {
+    tracks: {
+      dialogue: [
+        {
+          id: "line one",
+          audio_file: "line.wav",
+          start_seconds: 1,
+          end_seconds: 3,
+        },
+      ],
+      production_audio: [
+        {
+          id: "music",
+          file: "mix.wav",
+          start_seconds: 4,
+          end_seconds: 9,
+          source_start_seconds: 1.5,
+          volume: 0.6,
+        },
+      ],
+    },
+  };
+
+  const media = context.storyPlaybackMedia();
+  assert.equal(media.length, 2);
+  assert.equal(media[0].key, "dialogue:line one");
+  assert.equal(media[0].start, 1);
+  assert.equal(media[0].end, 3);
+  assert.equal(media[0].url, "/api/v1/director/projects/story%201/dialogue/cues/line%20one/audio");
+  assert.deepEqual(
+    { key: media[1].key, start: media[1].start, end: media[1].end,
+      sourceStart: media[1].sourceStart, volume: media[1].volume },
+    { key: "audio:music", start: 4, end: 9, sourceStart: 1.5, volume: 0.6 },
+  );
+});
+
+test("audio playback honors active windows, source trim offsets, volume and drift tolerance", () => {
+  const { context } = makeHarness(["storyPlaybackPlayer", "storyPlaybackMedia", "syncStoryPlaybackAudio"]);
+  context.storyTimelineData = {
+    tracks: {
+      dialogue: [],
+      production_audio: [
+        {
+          id: "music",
+          file: "mix.wav",
+          start_seconds: 4,
+          end_seconds: 9,
+          source_start_seconds: 1.5,
+          volume: 0.6,
+        },
+      ],
+    },
+  };
+
+  context.syncStoryPlaybackAudio(3.99, true);
+  const player = context.storyPlaybackAudioPlayers.get("audio:music");
+  assert.ok(player);
+  assert.equal(player.paused, true, "audio must stay paused before its story-time window");
+
+  context.syncStoryPlaybackAudio(5.25, true);
+  assert.equal(player.currentTime, 2.75, "trim offset plus elapsed story time determines source time");
+  assert.equal(player.volume, 0.6);
+  assert.equal(player.playCalls, 1);
+
+  context.syncStoryPlaybackAudio(5.4, true);
+  assert.equal(player.currentTime, 2.75, "sub-threshold drift must not trigger a seek");
+
+  context.syncStoryPlaybackAudio(9, true);
+  assert.equal(player.paused, true, "the audio end boundary is exclusive");
+});
+
+test("paused synchronization stops existing players without creating new media", () => {
+  const { context } = makeHarness(["syncStoryPlaybackAudio"]);
+  const player = new FakeAudio();
+  player.paused = false;
+  context.storyPlaybackAudioPlayers.set("audio:old", player);
+  context.syncStoryPlaybackAudio(5, false);
+  assert.equal(player.paused, true);
+  assert.equal(context.storyPlaybackAudioPlayers.size, 1);
+});
+
+test("pause invalidates pending frame work and clears retry-blocked audio state", () => {
+  const { context, elements } = makeHarness([
+    "syncStoryPlaybackAudio",
+    "pauseStoryPlayback",
+  ]);
+  const player = new FakeAudio();
+  player.dataset.playBlocked = "1";
+  player.dataset.playPending = "1";
+  context.storyPlaybackAudioPlayers.set("audio:music", player);
+  context.storyTimelineData = { duration_seconds: 12 };
+  context.storySeekSequence = 41;
+  context.storyPlaybackTimer = 9;
+  let cleared = null;
+  context.clearInterval = (timer) => { cleared = timer; };
+
+  context.pauseStoryPlayback();
+
+  assert.equal(context.storySeekSequence, 42);
+  assert.equal(cleared, 9);
+  assert.equal(context.storyPlaybackTimer, null);
+  assert.equal(player.paused, true);
+  assert.equal("playBlocked" in player.dataset, false);
+  assert.equal("playPending" in player.dataset, false);
+  assert.equal(elements.get("storyTimelinePause").disabled, true);
+  assert.equal(elements.get("storyTimelinePlay").disabled, false);
+});
+
+test("playback clock advances independently while frame rendering is throttled", async () => {
+  const { context } = makeHarness(["storyPlaybackTick"]);
+  context.storyTimelineData = { duration_seconds: 12 };
+  context.storyPlaybackTimer = 1;
+  context.storyPlaybackAnchorTime = 2;
+  context.storyPlaybackStartedAt = 500;
+  context.storyPlaybackFrameBusy = true;
+  context.storyPlaybackLastFrameAt = 0;
+  const positions = [];
+  const audioTimes = [];
+  let frameCalls = 0;
+  context.storyPlaybackSetPosition = (time) => positions.push(time);
+  context.syncStoryPlaybackAudio = (time, playing) => audioTimes.push({ time, playing });
+  context.seekStoryTimeline = async () => { frameCalls += 1; };
+
+  context.storyPlaybackTick();
+
+  assert.deepEqual(positions, [4]);
+  assert.deepEqual(audioTimes, [{ time: 4, playing: true }]);
+  assert.equal(frameCalls, 0, "a busy frame must not block the story clock or audio sync");
+
+  context.storyPlaybackFrameBusy = false;
+  context.storyPlaybackTick();
+  assert.equal(frameCalls, 1);
+  assert.equal(context.storyPlaybackFrameBusy, true);
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(context.storyPlaybackFrameBusy, false);
+});
