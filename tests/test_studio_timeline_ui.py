@@ -973,3 +973,5 @@ def test_studio_surfaces_production_workflow_audio_quality_diagnostics_safely():
     assert "metric.dc_offset" in html
     assert "DC offset" in html
     assert "partial inspection" in html
+    assert "metric.truncated_data===true" in html
+    assert "TRUNCATED WAV DATA" in html
