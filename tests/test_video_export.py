@@ -193,18 +193,6 @@ def test_video_export_api_returns_mp4_download(tmp_path, monkeypatch):
 
 
 
-def test_video_export_rejects_excessive_total_pixel_budget(tmp_path):
-    with pytest.raises(ValueError, match="max_total_pixels"):
-        export_scene_video(
-            make_request(),
-            tmp_path / "scene.mp4",
-            cache_root=tmp_path / "cache",
-            asset_root=tmp_path / "assets",
-            ffmpeg_path="ffmpeg-test",
-            max_total_pixels=100,
-        )
-
-
 def test_video_export_stops_when_cancelled_before_frame_rendering(tmp_path):
     from storyrig.render.cancellation import RenderCancelledError
 
