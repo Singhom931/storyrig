@@ -35,7 +35,7 @@ def test_story_soundtrack_writes_non_silent_stereo_wav(tmp_path):
     )
 
     assert result["mood"] == "major"
-    assert result["generator"] == "storyrig-procedural-v1"
+    assert result["generator"] == "storyrig-procedural-v2"
     assert output.is_file()
     with wave.open(str(output), "rb") as audio:
         assert audio.getnchannels() == 2
@@ -70,8 +70,8 @@ def test_story_soundtrack_changes_mood_and_intensity_between_scenes(tmp_path):
     scenes = [
         SimpleNamespace(
             scene_id="quiet-dawn",
-            title="Quiet dawn",
-            summary="A gentle morning settles over the village.",
+            title="Hopeful quiet dawn",
+            summary="A gentle, hopeful morning settles over the village.",
             dramatic_purpose="Let the heroes reflect on their journey.",
             duration_seconds=4,
         ),
