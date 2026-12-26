@@ -351,9 +351,10 @@ def _normalize_provider_action_fields(raw: object) -> object:
 
                 if action_copy.get("reach_target") is not None:
                     if action_copy.get("prop_action") == "handover":
-                        action_copy.setdefault(
-                            "handover_reach_target", action_copy["reach_target"]
-                        )
+                        if action_copy.get("handover_reach_target") is None:
+                            action_copy["handover_reach_target"] = action_copy[
+                                "reach_target"
+                            ]
                         action_copy.pop("reach_target", None)
                     elif action_copy.get("prop_action") != "pickup":
                         action_copy.pop("reach_target", None)
