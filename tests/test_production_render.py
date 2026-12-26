@@ -207,21 +207,6 @@ def test_production_export_requires_matching_scene_dimensions(tmp_path):
         )
 
 
-def test_production_export_enforces_aggregate_pixel_budget(tmp_path):
-    from storyrig.render.production import export_production_video
-
-    with pytest.raises(ValueError, match="Production export requires"):
-        export_production_video(
-            make_manifest(),
-            compositions(),
-            str(tmp_path / "story.mp4"),
-            cache_root=str(tmp_path / "cache"),
-            asset_root=str(tmp_path / "assets"),
-            ffmpeg_path="ffmpeg-test",
-            max_total_pixels=100,
-        )
-
-
 def test_production_export_mixes_project_audio_once_after_scene_concatenation(
     tmp_path, monkeypatch
 ):

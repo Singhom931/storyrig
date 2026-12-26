@@ -179,25 +179,6 @@ def _validate_audio_track_files(tracks: list[AudioTrack]) -> None:
 
 
 
-def _production_max_total_pixels(value: int | str | None = None) -> int:
-    configured = (
-        os.environ.get("STORYRIG_PRODUCTION_MAX_TOTAL_PIXELS", "300000000")
-        if value is None
-        else value
-    )
-    try:
-        maximum = int(configured)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(
-            "STORYRIG_PRODUCTION_MAX_TOTAL_PIXELS must be a positive integer."
-        ) from exc
-    if maximum < 1:
-        raise ValueError(
-            "STORYRIG_PRODUCTION_MAX_TOTAL_PIXELS must be a positive integer."
-        )
-    return maximum
-
-
 def _serialize_job(job: RenderJob) -> dict[str, object]:
     return {
         "id": job.id,
@@ -260,20 +241,6 @@ def _execute_render_job(job_id: str) -> None:
             scene_requests = {request.scene.id: request.scene for request in requests}
             for request in requests:
                 _validate_scene_assets(request.scene)
-            max_total_pixels = _production_max_total_pixels(
-                job.request.get("max_total_pixels")
-            )
-            total_pixels = sum(
-                request.scene.width
-                * request.scene.height
-                * len(request.video_frame_times)
-                for request in requests
-            )
-            if total_pixels > max_total_pixels:
-                raise ValueError(
-                    f"Production export requires {total_pixels} pixels, exceeding "
-                    f"max_total_pixels={max_total_pixels}."
-                )
             total_units = (
                 sum(len(request.video_frame_times) + 1 for request in requests) + 1
             )
@@ -304,7 +271,6 @@ def _execute_render_job(job_id: str) -> None:
                 asset_root=str(_asset_root()),
                 audio_tracks=audio_tracks,
                 audio_root=str(Path(os.environ.get("STORYRIG_AUDIO_ROOT", ".storyrig/audio"))),
-                max_total_pixels=max_total_pixels,
                 fps=render_fps,
                 progress_callback=report_progress,
                 cancel_check=cancel_check,
@@ -444,18 +410,6 @@ def submit_production_render_job(
         )
         for request in requests:
             _validate_scene_assets(request.scene)
-        max_total_pixels = _production_max_total_pixels()
-        total_pixels = sum(
-            request.scene.width
-            * request.scene.height
-            * len(request.video_frame_times)
-            for request in requests
-        )
-        if total_pixels > max_total_pixels:
-            raise ValueError(
-                f"Production export requires {total_pixels} pixels, exceeding "
-                f"max_total_pixels={max_total_pixels}."
-            )
         audio_database = os.environ.get(
             "STORYRIG_DIRECTOR_DB", ".storyrig/director.sqlite3"
         )
@@ -494,7 +448,6 @@ def submit_production_render_job(
         "audio_tracks": [
             track.model_dump(mode="json") for track in audio_tracks
         ],
-        "max_total_pixels": max_total_pixels,
         "render_profile": submission.render_profile,
     }
     job = _store().create("mp4", payload)

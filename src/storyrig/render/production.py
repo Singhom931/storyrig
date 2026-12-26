@@ -63,7 +63,6 @@ def export_production_video(
     audio_root: str | None = None,
     ffmpeg_path: str | None = None,
     max_bytes: int = 512 * 1024 * 1024,
-    max_total_pixels: int = 120_000_000,
     timeout_seconds: int = 900,
     fps: int = 24,
     progress_callback=None,
@@ -83,7 +82,7 @@ def export_production_video(
     from storyrig.render.validation import validate_mp4_output
     from storyrig.render.video import export_scene_video
 
-    if max_bytes < 1 or max_total_pixels < 1 or timeout_seconds < 1:
+    if max_bytes < 1 or timeout_seconds < 1:
         raise ValueError("Production export limits must be positive.")
     executable = ffmpeg_path or shutil.which("ffmpeg")
     if not executable:
@@ -116,16 +115,6 @@ def export_production_video(
         )
 
     frame_counts = [len(item.video_frame_times) for item in requests]
-    total_pixels = sum(
-        item.scene.width * item.scene.height * count
-        for item, count in zip(requests, frame_counts, strict=True)
-    )
-    if total_pixels > max_total_pixels:
-        raise ValueError(
-            f"Production export requires {total_pixels} pixels, exceeding "
-            f"max_total_pixels={max_total_pixels}."
-        )
-
     destination = Path(output_path).resolve()
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary_output = destination.with_name(f".{destination.name}.tmp.mp4")
@@ -167,7 +156,6 @@ def export_production_video(
                     asset_root=asset_root,
                     ffmpeg_path=str(executable),
                     max_bytes=max_bytes,
-                    max_total_pixels=max_total_pixels,
                     timeout_seconds=max(1, int(remaining_timeout)),
                     progress_callback=report_segment,
                     cancel_check=cancel_check,
