@@ -451,3 +451,9 @@ Last updated: 2026-12-26
 - The selected environment image and vector-shape resize handles can be adjusted with arrow keys; Shift+Arrow applies 10-unit increments.
 - Resizing respects scene-edge limits for rectangles/images and ellipse radii, updates the unsaved composition, refreshes the preview, and restores focus to the corresponding resize handle.
 - Preview requests retain the scene-selection sequence guard; saving and production rendering remain explicit separate actions.
+
+
+## Specific accessible names for environment stage handles (2026-12-27)
+- Environment shape move handles announce the shape type and its one-based position in the shape list, rather than only saying rectangle or ellipse.
+- Resize handles identify the exact image layer or vector shape they resize; image move handles retain the layer ID in their accessible name.
+- Added Studio HTML regression coverage for all dynamic names. This is a presentation/accessibility-only change and does not modify scene data or production approval state.
