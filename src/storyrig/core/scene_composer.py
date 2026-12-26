@@ -119,7 +119,11 @@ def compose_story_scenes(draft: StoryDraft) -> dict[str, ScenePreviewRequest]:
             position = scene.starting_positions.get(
                 character_id, Vec2(x=default_x, y=560)
             )
-            default_facing = "right" if position.x <= 640 else "left"
+            default_facing = (
+                "right"
+                if character_id in scene.starting_positions or default_x <= 640
+                else "left"
+            )
             facing = scene.starting_facings.get(character_id, default_facing)
             name = character_id.replace("_", " ").replace("-", " ").title()
             definition = CharacterDefinition(
