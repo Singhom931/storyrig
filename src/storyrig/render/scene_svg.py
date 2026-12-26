@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from html import escape
+from math import cos, radians, sin
 from pathlib import PurePosixPath
 from typing import Annotated, Literal
 
@@ -11,7 +12,12 @@ from storyrig.animation.timeline import AnimationTimeline, sample_timeline
 from storyrig.core.ik import IKConstraint, apply_ik_constraints
 from storyrig.core.models import CharacterDefinition, Vec2
 from storyrig.core.outfits import MaterialDefinition, OutfitDefinition
-from storyrig.core.props import GripPose, PropAttachment, PropDefinition
+from storyrig.core.props import (
+    GripPose,
+    PropAttachment,
+    PropDefinition,
+    evaluate_prop_attachment,
+)
 from storyrig.core.rig import CharacterRig, RigPose, evaluate_rig, evaluate_sockets
 from storyrig.render.rig_svg import render_rig_svg
 
@@ -404,6 +410,186 @@ def render_scene_svg(
     )
 
 
+
+
+def _sample_character_state(
+    character: ScenePreviewCharacter,
+    timeline: AnimationTimeline,
+    time_seconds: float,
+) -> tuple[Vec2, str, RigPose]:
+    """Resolve one actor's root, facing, and constrained rig pose at an exact time."""
+    sampled = sample_timeline(timeline, time_seconds, time_seconds - 1.0)
+    channels = sampled["channels"]
+    assert isinstance(channels, dict)
+    prefix = f"actor.{character.definition.id}."
+    actor_channels = {
+        key.removeprefix(prefix): value
+        for key, value in channels.items()
+        if key.startswith(prefix)
+    }
+    shared = {
+        key: value
+        for key, value in channels.items()
+        if key in {"root.x", "root.y"} or key.startswith("joint.")
+    }
+    mapped_pose = rig_pose_from_channels({**shared, **actor_channels})
+    position = Vec2(
+        x=actor_channels.get("position.x", character.position.x),
+        y=actor_channels.get("position.y", character.position.y),
+    )
+    facing_value = actor_channels.get("facing")
+    facing = (
+        "left" if facing_value < 0 else "right"
+    ) if facing_value is not None else character.facing
+    pose = RigPose(
+        root_position=Vec2(
+            x=character.pose.root_position.x + mapped_pose.root_position.x,
+            y=character.pose.root_position.y + mapped_pose.root_position.y,
+        ),
+        angle_overrides={
+            **character.pose.angle_overrides,
+            **mapped_pose.angle_overrides,
+        },
+    )
+    constraints = [
+        constraint.model_copy(
+            update={
+                "target": Vec2(
+                    x=actor_channels.get(f"ik.{constraint.id}.x", constraint.target.x),
+                    y=actor_channels.get(f"ik.{constraint.id}.y", constraint.target.y),
+                )
+            }
+        )
+        for constraint in character.ik_constraints
+    ]
+    configured_ids = {constraint.id for constraint in constraints}
+    segments = {segment.id: segment for segment in character.rig.segments}
+    evaluated = {
+        segment.id: segment for segment in evaluate_rig(character.rig, pose)
+    }
+    for socket in character.rig.sockets:
+        reach_id = f"director_{socket.id}"
+        if (
+            reach_id in configured_ids
+            or f"ik.{reach_id}.x" not in actor_channels
+            or f"ik.{reach_id}.y" not in actor_channels
+        ):
+            continue
+        end_segment = segments[socket.segment_id]
+        mid_segment = segments.get(end_segment.parent_id)
+        root_segment = (
+            segments.get(mid_segment.parent_id) if mid_segment is not None else None
+        )
+        if mid_segment is None or root_segment is None:
+            continue
+        constraints.append(
+            IKConstraint(
+                id=reach_id,
+                root_segment_id=root_segment.id,
+                mid_segment_id=mid_segment.id,
+                target=Vec2(
+                    x=evaluated[mid_segment.id].end.x
+                    + actor_channels[f"ik.{reach_id}.x"],
+                    y=evaluated[mid_segment.id].end.y
+                    + actor_channels[f"ik.{reach_id}.y"],
+                ),
+            )
+        )
+    return position, facing, apply_ik_constraints(character.rig, pose, constraints)
+
+
+def _grip_pose_by_id(
+    character: ScenePreviewCharacter, grip_pose_id: str | None
+) -> GripPose | None:
+    if not grip_pose_id:
+        return None
+    return next(
+        (
+            grip
+            for grip in (
+                *character.grip_pose_library.values(),
+                *character.grip_poses.values(),
+            )
+            if grip.id == grip_pose_id
+        ),
+        None,
+    )
+
+
+def _handover_attachment(
+    *,
+    giver: ScenePreviewCharacter,
+    receiver: ScenePreviewCharacter,
+    prop_id: str,
+    giver_socket_id: str,
+    receiver_socket_id: str,
+    giver_grip_pose_id: str | None,
+    receiver_grip_pose_id: str | None,
+    timeline: AnimationTimeline,
+    time_seconds: float,
+) -> PropAttachment:
+    """Preserve the prop's world transform when its logical owner changes."""
+    giver_position, giver_facing, giver_pose = _sample_character_state(
+        giver, timeline, time_seconds
+    )
+    receiver_position, receiver_facing, receiver_pose = _sample_character_state(
+        receiver, timeline, time_seconds
+    )
+    giver_attachment = next(
+        (
+            item
+            for item in giver.prop_attachments
+            if item.prop_id == prop_id and item.socket_id == giver_socket_id
+        ),
+        PropAttachment(prop_id=prop_id, socket_id=giver_socket_id),
+    )
+    giver_grip = _grip_pose_by_id(giver, giver_grip_pose_id)
+    giver_transform = evaluate_prop_attachment(
+        giver.rig, giver_attachment, giver_pose, giver_grip
+    )
+    giver_sign = -1.0 if giver_facing == "left" else 1.0
+    world_position = Vec2(
+        x=giver_position.x + giver_sign * giver_transform.position.x,
+        y=giver_position.y + giver_transform.position.y,
+    )
+    world_angle = giver_sign * giver_transform.angle_degrees
+
+    receiver_sockets = {
+        socket.id: socket
+        for socket in evaluate_sockets(receiver.rig, receiver_pose)
+    }
+    receiver_socket = receiver_sockets.get(receiver_socket_id)
+    if receiver_socket is None:
+        raise ValueError(
+            f"Character '{receiver.definition.id}' has no attachment socket "
+            f"'{receiver_socket_id}'"
+        )
+    receiver_grip = _grip_pose_by_id(receiver, receiver_grip_pose_id)
+    receiver_sign = -1.0 if receiver_facing == "left" else 1.0
+    local_target = Vec2(
+        x=receiver_sign * (world_position.x - receiver_position.x),
+        y=world_position.y - receiver_position.y,
+    )
+    delta_x = local_target.x - receiver_socket.position.x
+    delta_y = local_target.y - receiver_socket.position.y
+    angle = radians(receiver_socket.angle_degrees)
+    offset = Vec2(
+        x=delta_x * cos(angle) + delta_y * sin(angle),
+        y=-delta_x * sin(angle) + delta_y * cos(angle),
+    )
+    attachment_angle = (
+        receiver_sign * world_angle
+        - receiver_socket.angle_degrees
+        - (receiver_grip.wrist_angle_degrees if receiver_grip else 0.0)
+    )
+    return PropAttachment(
+        prop_id=prop_id,
+        socket_id=receiver_socket_id,
+        offset=offset,
+        angle_degrees=attachment_angle,
+    )
+
+
 def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
     """Sample a timeline, apply actor-scoped channels, and render one SVG frame.
 
@@ -428,6 +614,10 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
     characters: list[ScenePreviewCharacter] = []
     held_props: dict[str, tuple[str, str]] = {}
     held_prop_grips: dict[str, str] = {}
+    handover_attachments: dict[str, PropAttachment] = {}
+    scene_characters = {
+        item.definition.id: item for item in request.scene.characters
+    }
     for event in sorted(request.timeline.events, key=lambda item: item.time_seconds):
         if event.time_seconds > request.time_seconds:
             break
@@ -442,13 +632,29 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
             if grip_pose_id:
                 held_prop_grips[prop_id] = grip_pose_id
         elif event.name == "prop.handed_over":
-            held_props[prop_id] = (
-                str(event.payload.get("to_actor_id", "")),
-                str(event.payload.get("to_socket_id", "right_hand")),
+            giver_id = held_props.get(prop_id, (actor_id, socket_id))[0]
+            giver = scene_characters.get(giver_id)
+            receiver_id = str(event.payload.get("to_actor_id", ""))
+            receiver = scene_characters.get(receiver_id)
+            receiver_socket_id = str(
+                event.payload.get("to_socket_id", "right_hand")
             )
-            grip_pose_id = str(event.payload.get("to_grip_pose_id", ""))
-            if grip_pose_id:
-                held_prop_grips[prop_id] = grip_pose_id
+            receiver_grip_id = str(event.payload.get("to_grip_pose_id", "")) or None
+            if giver is not None and receiver is not None:
+                handover_attachments[prop_id] = _handover_attachment(
+                    giver=giver,
+                    receiver=receiver,
+                    prop_id=prop_id,
+                    giver_socket_id=socket_id,
+                    receiver_socket_id=receiver_socket_id,
+                    giver_grip_pose_id=held_prop_grips.get(prop_id),
+                    receiver_grip_pose_id=receiver_grip_id,
+                    timeline=request.timeline,
+                    time_seconds=event.time_seconds,
+                )
+            held_props[prop_id] = (receiver_id, receiver_socket_id)
+            if receiver_grip_id:
+                held_prop_grips[prop_id] = receiver_grip_id
             else:
                 held_prop_grips.pop(prop_id, None)
         else:
@@ -538,12 +744,18 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
                     ),
                 )
             )
+        held_prop_ids = set(held_props)
+        base_attachments = [
+            attachment
+            for attachment in character.prop_attachments
+            if attachment.prop_id not in held_prop_ids
+        ]
         dynamic_attachments = [
-            PropAttachment(prop_id=prop_id, socket_id=socket_id)
+            handover_attachments.get(prop_id)
+            or PropAttachment(prop_id=prop_id, socket_id=socket_id)
             for prop_id, (owner_id, socket_id) in held_props.items()
             if owner_id == character.definition.id
             and prop_id in character.prop_definitions
-            and prop_id not in {item.prop_id for item in character.prop_attachments}
         ]
         active_grips = dict(character.grip_poses)
         for prop_id, (owner_id, socket_id) in held_props.items():
@@ -569,7 +781,7 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
         characters.append(
             character.model_copy(
                 update={
-                    "prop_attachments": [*character.prop_attachments, *dynamic_attachments],
+                    "prop_attachments": [*base_attachments, *dynamic_attachments],
                     "grip_poses": active_grips,
                     "position": position,
                     "facing": facing,
