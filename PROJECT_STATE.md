@@ -5,7 +5,7 @@ Last updated: 2026-12-27
 ## Repository
 - GitHub: https://github.com/Singhom931/storyrig
 - Default branch: main
-- Active development branch: `main` after PR #127. Latest main commit: `13ab567cd2a0be6aa72c9c5fe3de14e33678e33c`; post-merge CI run #1610 is queued at the time of this update.
+- Active development branch: `main` after PR #129. Latest main commit: `273f4c39c365d030b54a848f5d6e317e8dbea234`; post-merge CI run #1614 is running at the time of this update.
 - Architecture: Python-first engine; TypeScript is reserved for the future browser studio.
 
 ## Current status
@@ -13,7 +13,9 @@ Last updated: 2026-12-27
 ### Latest merged increments (2026-12-27)
 - PR #125 merged as `bf0523a00b11d538d9c3664b9ff74e92a1544bea`: bounded WAV preflight now detects a data chunk that ends before its declared frame count, without mistaking bounded inspection of long files for truncation. Exact-head CI #1605 and post-merge main CI #1608 passed.
 - PR #126 merged as `7177ceaec8457aedbabcbda1cd2faa9f23edd9e5`: browser audio validation now has explicit job, browser-engine installation, and real-browser test timeouts. Exact-head CI #1606 and post-merge main CI #1607 passed.
-- PR #127 merged as `13ab567cd2a0be6aa72c9c5fe3de14e33678e33c`: Studio labels files with truncated WAV payloads using an explicit `TRUNCATED WAV DATA` marker while retaining the advisory warning. Exact-head CI #1609 passed both Python 3.10 and cross-browser audio preview jobs. Post-merge main CI #1610 was queued when this update was prepared.
+- PR #127 merged as `13ab567cd2a0be6aa72c9c5fe3de14e33678e33c`: Studio labels files with truncated WAV payloads using an explicit `TRUNCATED WAV DATA` marker while retaining the advisory warning. Exact-head CI #1609 and post-merge main CI #1610 passed both Python 3.10 and cross-browser audio preview jobs.
+- PR #128 merged as `e2918bb65e3cfeec0ed71b2a2003aa502e3632e1`: refreshed this project-state record after PR #127. Exact-head CI #1611 and post-merge main CI #1612 passed both jobs.
+- PR #129 merged as `273f4c39c365d030b54a848f5d6e317e8dbea234`: malformed RIFF headers and truncated WAV format chunks now produce unavailable/advisory diagnostics instead of failing production preparation. Regression tests cover incomplete RIFF and format chunks. Exact-head CI #1613 passed both jobs; post-merge main CI #1614 is running.
 - These audio diagnostics remain read-only and advisory: they do not modify source media, block review, or bypass the explicit human approval gate.
 
 - PR #123 is merged: bounded WAV preflight now reports the maximum absolute per-channel mean DC offset and advisory warnings at 5% full scale. Exact-head CI #1601 and post-merge main CI #1602 passed both jobs.
