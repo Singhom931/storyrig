@@ -102,7 +102,35 @@ def _scene_sample(
             2 * math.pi * melody_frequency * time_seconds
         ) * melody_level * intensity * melody_envelope
 
-    return pad + bass + arp + pulse + melody
+    character_motifs = plan["character_motifs"]
+    motif_sample = 0.0
+    local_half_beats = local_time / (beat_seconds * 0.5)
+    motif_step = int(local_half_beats) % 4
+    motif_phase = local_half_beats - int(local_half_beats)
+    motif_envelope = math.exp(-motif_phase * 4.5)
+    for motif in character_motifs.values():
+        motif_frequency = _midi_frequency(motif[motif_step])
+        motif_sample += (
+            math.sin(2 * math.pi * motif_frequency * time_seconds)
+            * 0.014
+            * intensity
+            * motif_envelope
+        )
+
+    return pad + bass + arp + pulse + melody + motif_sample
+
+def _character_motif(character_id: str, *, root: int, scale: tuple[int, ...]) -> tuple[int, ...]:
+    """Create a stable four-note identity motif for one story character."""
+    digest = hashlib.sha256(character_id.encode("utf-8")).digest()
+    return tuple(
+        76 + root + scale[digest[index] % len(scale)]
+        for index in range(4)
+    )
+
+
+def _note_label(note: int) -> str:
+    return f"{_NOTE_NAMES[note % 12]}{note // 12 - 1}"
+
 
 def _story_text(title: str, tone: str, scenes: list[object]) -> str:
     parts = [title, tone]
@@ -219,11 +247,35 @@ def generate_story_soundtrack(
         melody_notes = [
             _midi_frequency(72 + root + degree) for degree in scale
         ]
+        character_ids = sorted(
+            {
+                str(character_id)
+                for character_id in (getattr(scene, "character_ids", []) or [])
+                if str(character_id).strip()
+            }
+        )[:3]
+        character_motifs = {
+            character_id: _character_motif(
+                character_id, root=root, scale=scale
+            )
+            for character_id in character_ids
+        }
+        motif_metadata = [
+            {
+                "character_id": character_id,
+                "notes": [
+                    _note_label(note) for note in character_motifs[character_id]
+                ],
+            }
+            for character_id in character_ids
+        ]
         instruments = (
             ["warm_pad", "soft_melody"]
             if intensity < 0.75
             else ["warm_pad", "bass", "plucked_arp", "melody"]
         )
+        if character_ids:
+            instruments.append("character_leitmotif")
         if intensity >= 1.0:
             instruments.extend(["rhythmic_arp", "low_pulse"])
         transition_seconds = (
@@ -236,6 +288,7 @@ def generate_story_soundtrack(
                 "mood": scene_mood,
                 "intensity": intensity,
                 "instruments": instruments,
+                "character_motifs": character_motifs,
                 "transition_seconds": transition_seconds,
                 "chords": chord_notes,
                 "bass": bass_notes,
@@ -251,6 +304,7 @@ def generate_story_soundtrack(
                 "mood": scene_mood,
                 "intensity": intensity,
                 "instruments": instruments,
+                "character_motifs": motif_metadata,
                 "transition_seconds": round(transition_seconds, 3),
             }
         )
@@ -322,5 +376,5 @@ def generate_story_soundtrack(
         "tempo_bpm": bpm,
         "sections": section_metadata,
         "transition": "linear-crossfade",
-        "generator": "storyrig-procedural-v3",
+        "generator": "storyrig-procedural-v4",
     }
