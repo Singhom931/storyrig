@@ -20,12 +20,17 @@ textarea{min-height:420px;font:12px/1.5 ui-monospace,monospace;resize:vertical}#
 #notice{padding:10px;background:#22344b;border-radius:7px;white-space:pre-wrap}.audio-track-row{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:8px;border:1px solid #344154;border-radius:7px}.audio-track-row.selected{border-color:#91baff;background:#22344b}.audio-track-actions{display:flex;gap:6px}.error{color:#ffaaaa}.good{color:#8ce0ac}
 .empty{text-align:center;padding:70px;color:#a9b6c8}[hidden]{display:none!important}
 @media(max-width:850px){.layout{grid-template-columns:1fr}aside{border:0;border-bottom:1px solid #344154}.projects{max-height:220px}.editors{grid-template-columns:1fr}textarea{min-height:280px}}
+.skip-link{position:absolute;left:12px;top:-60px;z-index:1000;padding:10px 14px;border-radius:7px;background:#eaf0f8;color:#10151d;font-weight:700}
+.skip-link:focus{top:12px}
+:focus-visible{outline:3px solid #91baff;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 </style>
+<a class="skip-link" href="#main-content">Skip to main content</a>
 <header><b>StoryRig / Studio</b><span class="muted">Story director workspace · <a href="/create" style="color:#91baff;text-decoration:none">Open Creator ↗</a></span></header>
 <div class="layout"><aside class="stack"><h2>Projects</h2><input id="q" placeholder="Search story ID or title"><select id="status"><option value="">All statuses</option><option>pending_approval</option><option>approved</option></select>
 <div class="row"><button id="refresh">Refresh</button><button id="prev">←</button><button id="next">→</button></div><div id="count" class="muted"></div><div id="list" class="projects"></div>
 <div class="panel"><h2>Import package</h2><input id="file" type="file" accept="application/json"><button id="import">Import JSON</button></div></aside>
-<main><div id="empty" class="empty">Choose a project or import a StoryRig JSON package.</div><section id="work" hidden>
+<main id="main-content" tabindex="-1"><div id="empty" class="empty">Choose a project or import a StoryRig JSON package.</div><section id="work" hidden>
 <div class="row" style="justify-content:space-between"><div><h1 id="title"></h1><div id="meta" class="muted"></div></div><button id="export">Export JSON</button></div>
 <div class="toolbar"><button id="save">Save new version</button><button id="branch">Branch</button><button id="history">Refresh history</button><button id="approve">Approve</button></div>
 <div id="notice" role="status" aria-live="polite">Ready.</div>
