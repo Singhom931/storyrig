@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+
 # isort: skip_file
 
 from storyrig.core.director import StoryDraft
@@ -32,6 +34,13 @@ _SKIN_COLORS = (
     "#E4B58A",
     "#8F604A",
 )
+
+
+def _character_skin_color(character_id: str) -> str:
+    """Choose a stable palette entry so a character keeps its look across scenes."""
+    digest = hashlib.sha256(character_id.encode("utf-8")).digest()
+    palette_index = int.from_bytes(digest[:4], "big") % len(_SKIN_COLORS)
+    return _SKIN_COLORS[palette_index]
 
 
 def _scene_palette(scene) -> tuple[str, str, str, str]:
@@ -109,7 +118,7 @@ def compose_story_scenes(draft: StoryDraft) -> dict[str, ScenePreviewRequest]:
             definition = CharacterDefinition(
                 id=character_id,
                 name=name,
-                skin_color=_SKIN_COLORS[index % len(_SKIN_COLORS)],
+                skin_color=_character_skin_color(character_id),
             )
             characters.append(
                 ScenePreviewCharacter(

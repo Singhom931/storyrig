@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 from storyrig.api.app import app
 from storyrig.core.director import DirectorSceneDraft, StoryBrief, StoryDraft
 from storyrig.core.director_store import DirectorDraftStore
+from storyrig.core.scene_composer import compose_story_scenes
 from storyrig.core.scene_compositions import SceneCompositionStore
 from storyrig.render.scene_svg import ScenePreviewRequest
 
@@ -156,3 +157,42 @@ def test_studio_exposes_autonomous_scene_composition_control():
     assert 'id="sceneAutoCompose"' in html
     assert "async function autoComposeProjectScenes()" in html
     assert "/scenes/auto-compose" in html
+
+
+
+def test_auto_composition_keeps_character_appearance_stable_across_scene_order():
+    draft = StoryDraft(
+        story_id="stable-cast",
+        title="The Changing Formation",
+        scenes=[
+            DirectorSceneDraft(
+                scene_id="first",
+                title="First scene",
+                summary="The hero and guide enter together.",
+                dramatic_purpose="Introduce both characters.",
+                duration_seconds=6,
+                character_ids=["hero", "guide"],
+            ),
+            DirectorSceneDraft(
+                scene_id="second",
+                title="Second scene",
+                summary="The guide moves ahead of the hero.",
+                dramatic_purpose="Change the staging without changing identities.",
+                duration_seconds=6,
+                character_ids=["guide", "hero"],
+            ),
+        ],
+    )
+
+    compositions = compose_story_scenes(draft)
+    appearances = {
+        scene_id: {
+            character.definition.id: character.definition.model_dump()
+            for character in composition.characters
+        }
+        for scene_id, composition in compositions.items()
+    }
+
+    assert appearances["first"]["hero"] == appearances["second"]["hero"]
+    assert appearances["first"]["guide"] == appearances["second"]["guide"]
+    assert appearances["first"]["hero"]["skin_color"] != appearances["first"]["guide"]["skin_color"]
