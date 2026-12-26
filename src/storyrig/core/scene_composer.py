@@ -3,6 +3,7 @@ from __future__ import annotations
 # isort: skip_file
 
 from storyrig.core.director import StoryDraft
+from storyrig.core.environment_directives import infer_scene_environment
 from storyrig.core.models import CharacterDefinition, Vec2
 from storyrig.core.rig import build_default_rig
 from storyrig.render.scene_svg import (
@@ -34,21 +35,60 @@ _SKIN_COLORS = (
 
 
 def _scene_palette(scene) -> tuple[str, str, str, str]:
-    text = " ".join(
-        part or ""
-        for part in (scene.title, scene.summary, scene.location_id)
-    ).casefold()
-    if any(word in text for word in ("desert", "dune", "sand", "oasis")):
-        return _PALETTES["desert"]
-    if any(word in text for word in ("beach", "ocean", "sea", "island", "river", "lake")):
-        return _PALETTES["water"]
-    if any(word in text for word in ("night", "moon", "cave", "dark", "underground")):
+    directive = infer_scene_environment(scene)
+    if directive.time_of_day == "night" or directive.biome == "cavern":
         return _PALETTES["night"]
-    if any(word in text for word in ("forest", "wood", "jungle", "grove")):
-        return _PALETTES["forest"]
-    if any(word in text for word in ("castle", "city", "village", "kingdom", "town")):
-        return _PALETTES["stone"]
-    return _PALETTES["default"]
+    palette_by_biome = {
+        "forest": "forest",
+        "grassland": "forest",
+        "desert": "desert",
+        "coastal": "water",
+        "snow": "water",
+        "urban": "stone",
+    }
+    return _PALETTES[palette_by_biome.get(directive.biome, "default")]
+
+
+def _weather_shapes(scene) -> list[EnvironmentShape]:
+    directive = infer_scene_environment(scene)
+    if directive.weather in {"rain", "storm"}:
+        color = "#A9C7D8" if directive.weather == "rain" else "#D7DCE8"
+        return [
+            EnvironmentShape(
+                kind="line",
+                x=45 + index * 91,
+                y=90 + (index * 47) % 310,
+                width=57 + index * 91,
+                height=114 + (index * 47) % 310,
+                stroke=color,
+                stroke_width=3 if directive.weather == "storm" else 2,
+            )
+            for index in range(14)
+        ]
+    if directive.weather == "snow":
+        return [
+            EnvironmentShape(
+                kind="circle",
+                x=35 + (index * 137) % 1210,
+                y=70 + (index * 83) % 440,
+                radius=3 + index % 3,
+                fill="#F7FBFF",
+            )
+            for index in range(18)
+        ]
+    if directive.weather == "fog":
+        return [
+            EnvironmentShape(
+                kind="ellipse",
+                x=120 + index * 340,
+                y=430 + (index % 2) * 38,
+                radius_x=210,
+                radius_y=34,
+                fill="#E8EEF0",
+            )
+            for index in range(3)
+        ]
+    return []
 
 
 def compose_story_scenes(draft: StoryDraft) -> dict[str, ScenePreviewRequest]:
@@ -106,8 +146,21 @@ def compose_story_scenes(draft: StoryDraft) -> dict[str, ScenePreviewRequest]:
                     x=1050,
                     y=150,
                     radius=44,
-                    fill=sun,
+                    fill=(
+                        "#E9E0B3"
+                        if infer_scene_environment(scene).time_of_day == "night"
+                        else sun
+                    ),
                 ),
+                *(
+                    [
+                        EnvironmentShape(kind="circle", x=x, y=y, radius=2, fill="#F7F1D5")
+                        for x, y in ((180, 105), (350, 185), (780, 95), (920, 245), (1120, 310))
+                    ]
+                    if infer_scene_environment(scene).time_of_day == "night"
+                    else []
+                ),
+                *_weather_shapes(scene),
             ],
         )
         compositions[scene.scene_id] = ScenePreviewRequest(
