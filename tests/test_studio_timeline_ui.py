@@ -958,3 +958,16 @@ def test_studio_timeline_markers_support_keyboard_time_editing():
         "event,item,'event',duration,marker))"
     ) in html
     assert "ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight" in html
+
+
+def test_studio_surfaces_production_workflow_audio_quality_diagnostics_safely():
+    html = studio_page().body.decode()
+    assert 'id="productionDiagnostics"' in html
+    assert "function renderProductionAudioDiagnostics(workflow)" in html
+    assert "item.textContent=String(metric.file||'WAV file')" in html
+    assert "item.textContent=String(warning)" in html
+    assert "renderProductionAudioDiagnostics(current)" in html
+    assert "renderProductionAudioDiagnostics(detail)" in html
+    assert "quality_metrics" in html
+    assert "clipped_sample_ratio" in html
+    assert "partial inspection" in html
