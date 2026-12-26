@@ -888,3 +888,21 @@ def test_environment_resize_handles_support_keyboard_editing_and_focus_restore()
     )
     assert "target?.focus()" in html
     assert "await renderScenePreview(sequence)" in html
+
+
+
+def test_environment_stage_handles_have_specific_accessible_names():
+    html = studio_page().body.decode()
+    assert (
+        "marker.setAttribute('aria-label','Move environment '+"
+        "(shape.kind==='rect'?'rectangle':'ellipse')+' '+(index+1))"
+        in html
+    )
+    assert (
+        "const targetName=isImage?'image layer '+identity:"
+        "(shape.kind==='rect'?'rectangle':'ellipse')+' '+(identity+1)"
+        in html
+    )
+    assert "handle.title='Resize '+targetName" in html
+    assert "handle.setAttribute('aria-label',handle.title)" in html
+    assert "marker.setAttribute('aria-label','Move environment image layer '+layer.id)" in html
