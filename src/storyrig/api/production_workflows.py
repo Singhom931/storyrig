@@ -835,6 +835,7 @@ def _execute_prepare(workflow_id: str) -> None:
                         expected_version=version,
                         cue_ids=cue_ids,
                         synthesized_by="production-orchestrator",
+                        allow_timing_overflow=True,
                     ),
                 )
                 version = int(result["version"])
