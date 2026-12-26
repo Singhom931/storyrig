@@ -1,3 +1,6 @@
+import re
+import xml.etree.ElementTree as ET
+
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
@@ -1767,16 +1770,13 @@ def test_prop_handover_transfers_ownership_and_rendered_attachment():
     assert after["held_props_by_actor"] == {"keeper": ["lantern"]}
     assert 'data-grip="lantern_receive"' in after["svg"]
 
-    import re
-    import xml.etree.ElementTree as ET
-
     def rendered_prop_position(svg_text, actor_id):
         root = ET.fromstring(svg_text)
         character_svg = root.find(f".//*[@data-character-id='{actor_id}']")
         prop = character_svg.find(f".//*[@data-prop-id='lantern']")
         character_x = float(character_svg.attrib["x"])
         character_y = float(character_svg.attrib["y"])
-        match = re.search(r"translate\\(([-0-9.]+) ([-0-9.]+)\\)", prop.attrib["transform"])
+        match = re.search(r"translate\(([-0-9.]+) ([-0-9.]+)\)", prop.attrib["transform"])
         assert match is not None
         return (
             character_x + float(match.group(1)),
