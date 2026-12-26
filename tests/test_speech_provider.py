@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import json
 import subprocess
 import wave
 
@@ -279,7 +280,6 @@ def test_multi_voice_piper_rejects_unknown_and_invalid_registry_entries(tmp_path
 
 
 def test_piper_factory_prefers_explicit_multi_voice_registry(tmp_path, monkeypatch):
-    import json
     from storyrig.core.speech_provider import (
         MultiVoicePiperProvider,
         create_speech_provider_from_env,
