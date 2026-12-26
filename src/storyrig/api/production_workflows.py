@@ -115,9 +115,10 @@ def _execute_prepare(workflow_id: str) -> None:
             },
         )
 
+        from pathlib import Path
+
         from storyrig.api.routes import _dialogue_store, _production_audio_mix_store
         from storyrig.core.dialogue import DialogueTrack
-        from pathlib import Path
 
         audio_root = Path(os.environ.get("STORYRIG_AUDIO_ROOT", ".storyrig/audio")).resolve()
         missing_audio: list[str] = []
