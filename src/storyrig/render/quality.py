@@ -14,9 +14,9 @@ _BLACK_RE = re.compile(
     r"black_duration:(?P<duration>-?\d+(?:\.\d+)?)"
 )
 _SILENCE_RE = re.compile(
-    r"(?s)silence_start:\\s*(?P<start>-?\\d+(?:\\.\\d+)?).*?"
-    r"silence_end:\\s*(?P<end>-?\\d+(?:\\.\\d+)?)"
-    r"\\s*\\|\\s*silence_duration:\\s*(?P<duration>-?\\d+(?:\\.\\d+)?)"
+    r"(?s)silence_start:\s*(?P<start>-?\d+(?:\.\d+)?).*?"
+    r"silence_end:\s*(?P<end>-?\d+(?:\.\d+)?)"
+    r"\s*\|\s*silence_duration:\s*(?P<duration>-?\d+(?:\.\d+)?)"
 )
 _PEAK_RE = re.compile(r"Peak level dB:\s*(?P<peak>-?\d+(?:\.\d+)?|-inf)", re.I)
 
