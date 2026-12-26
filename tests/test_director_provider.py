@@ -326,6 +326,10 @@ def test_both_director_providers_receive_the_registered_motion_vocabulary(monkey
     assert "registered motion ID" in captured["system"]
     assert all(motion in captured["system"] for motion in MOTIONS)
     assert "description" in captured["system"]
+    assert "starting_positions" in captured["system"]
+    assert "1280x720 scene coordinate space" in captured["system"]
+    assert "starting_facings" in captured["system"]
+    assert "distinct, readable positions" in captured["system"]
 
     chatgpt_capture = {}
 
@@ -344,3 +348,7 @@ def test_both_director_providers_receive_the_registered_motion_vocabulary(monkey
     assert "registered motion ID" in chatgpt_capture["prompt"]
     assert all(motion in chatgpt_capture["prompt"] for motion in MOTIONS)
     assert "description" in chatgpt_capture["prompt"]
+    assert "starting_positions" in chatgpt_capture["prompt"]
+    assert "1280x720 scene coordinate space" in chatgpt_capture["prompt"]
+    assert "starting_facings" in chatgpt_capture["prompt"]
+    assert "distinct, readable positions" in chatgpt_capture["prompt"]
