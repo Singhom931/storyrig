@@ -309,9 +309,21 @@ def retry_production_workflow(story_id: str, workflow_id: str) -> dict[str, obje
         raise HTTPException(status_code=404, detail="Production workflow not found.")
     if workflow.status != "failed":
         raise HTTPException(status_code=409, detail="Only failed workflows can be retried.")
-    project = __import__("storyrig.api.routes", fromlist=["_director_store"])._director_store().get(story_id)
-    if project.status != "pending_approval":
-        raise HTTPException(status_code=409, detail="A failed render must be retried after review; project is already approved.")
+    from storyrig.api.routes import _director_store
+
+    project = _director_store().get(story_id)
+    if project.status == "approved":
+        try:
+            _start_render(workflow_id)
+        except Exception as exc:
+            failed = _store().update(
+                workflow_id,
+                status="failed",
+                error=f"{type(exc).__name__}: {exc}",
+                stage_updates={"render_mp4": {"status": "failed", "error": str(exc)}},
+            )
+            raise HTTPException(status_code=503, detail=failed.error) from exc
+        return _serialize(_store().get(workflow_id))
     updates = {stage["id"]: {"status": "queued"} for stage in workflow.stages}
     workflow = _store().update(
         workflow_id,
