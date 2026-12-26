@@ -28,7 +28,7 @@ def test_scene_sound_effects_render_deterministic_ambience_and_motion_cues(tmp_p
     result = generate_scene_sound_effects(**args, output_path=first)
     generate_scene_sound_effects(**args, output_path=second)
 
-    assert result["generator"] == "storyrig-procedural-sfx-v2"
+    assert result["generator"] == "storyrig-procedural-sfx-v3"
     assert result["ambience"] == "rain"
     assert [cue["kind"] for cue in result["cues"]] == [
         "footsteps", "whoosh", "impact", "throw"
@@ -260,3 +260,100 @@ def test_next_action_continues_from_previous_actor_position(tmp_path):
     assert footsteps[0]["position_x"] < footsteps[2]["position_x"]
     assert footsteps[3]["position_x"] > footsteps[-1]["position_x"]
     assert footsteps[3]["pan"] > footsteps[-1]["pan"]
+
+
+
+def test_registered_prop_material_overrides_name_heuristics(tmp_path):
+    from storyrig.core.props import PropDefinition
+
+    scene = SimpleNamespace(
+        scene_id="registered-prop",
+        title="A character picks up an iron sword.",
+        width=1920,
+        height=1080,
+        actions=[
+            SimpleNamespace(
+                actor_id="hero",
+                motion="idle",
+                duration_seconds=1,
+                prop_action="pickup",
+                prop_id="heirloom",
+                description="Picks up the heirloom.",
+                target=SimpleNamespace(x=960, y=540),
+            )
+        ],
+    )
+    result = generate_scene_sound_effects(
+        scene=scene,
+        duration_seconds=2,
+        output_path=tmp_path / "registered.wav",
+        prop_definitions={
+            "heirloom": PropDefinition(
+                id="heirloom", name="Heirloom", material="glass"
+            )
+        },
+    )
+    cue = next(item for item in result["cues"] if item["kind"] == "pickup")
+    assert cue["material"] == "glass"
+
+
+def test_distance_attenuation_reduces_gain_away_from_listener(tmp_path):
+    scene = SimpleNamespace(
+        scene_id="distance",
+        title="A character makes two impacts",
+        width=1920,
+        height=1080,
+        listener_position=SimpleNamespace(x=960, y=540),
+        actions=[
+            SimpleNamespace(
+                actor_id="near",
+                motion="punch",
+                duration_seconds=1,
+                target=SimpleNamespace(x=960, y=540),
+            ),
+            SimpleNamespace(
+                actor_id="far",
+                motion="punch",
+                duration_seconds=1,
+                target=SimpleNamespace(x=0, y=0),
+            ),
+        ],
+    )
+    result = generate_scene_sound_effects(
+        scene=scene,
+        duration_seconds=2,
+        output_path=tmp_path / "distance.wav",
+    )
+    near, far = result["cues"]
+    assert near["distance_gain"] == pytest.approx(1.0)
+    assert far["distance_gain"] < near["distance_gain"]
+    assert result["listener_position"] == {"x": 960.0, "y": 540.0}
+
+
+def test_cave_reverb_is_stronger_than_open_air_reverb(tmp_path):
+    def render(location: str, name: str):
+        return generate_scene_sound_effects(
+            scene=SimpleNamespace(
+                scene_id="acoustic-space",
+                title="A character punches.",
+                location_id=location,
+                actions=[
+                    SimpleNamespace(
+                        actor_id="hero",
+                        motion="punch",
+                        duration_seconds=1,
+                        target=SimpleNamespace(x=960, y=540),
+                    )
+                ],
+            ),
+            duration_seconds=2,
+            output_path=tmp_path / name,
+        )
+
+    cave = render("cave", "cave.wav")
+    forest = render("forest", "forest.wav")
+    assert cave["reverb"]["wet"] > forest["reverb"]["wet"]
+    assert cave["reverb"]["feedback"] > forest["reverb"]["feedback"]
+    assert (tmp_path / "cave.wav").read_bytes() != (
+        tmp_path / "forest.wav"
+    ).read_bytes()
