@@ -2,8 +2,12 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
 
 from storyrig.core.assets import AssetRecord
+from storyrig.core.environment_directives import infer_scene_environment
 
 _STOP_WORDS = {
     "a", "an", "and", "are", "at", "by", "for", "from", "in", "into",
@@ -18,6 +22,20 @@ _SYNONYMS = {
     "city": {"city", "town", "village", "street", "urban", "market"},
     "night": {"night", "moon", "dark", "cave", "underground"},
 }
+_ROLE_TAGS = {"background", "environment", "landscape", "backdrop"}
+
+
+class SceneAssetRequirements(BaseModel):
+    """Structured, deterministic requirements for choosing a scene background."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    asset_role: Literal["background"] = "background"
+    biome: str = "generic"
+    time_of_day: str = "day"
+    weather: str = "clear"
+    match_terms: list[str] = Field(default_factory=list, max_length=64)
+    preferred_tags: list[str] = Field(default_factory=list, max_length=16)
 
 
 def _tokens(value: str) -> set[str]:
@@ -27,24 +45,49 @@ def _tokens(value: str) -> set[str]:
     }
 
 
-def _scene_terms(scene: object) -> set[str]:
+def infer_scene_asset_requirements(scene: object) -> SceneAssetRequirements:
+    """Translate story/environment direction into bounded asset-library search hints."""
     text = " ".join(
         str(getattr(scene, field, "") or "")
         for field in ("title", "summary", "dramatic_purpose", "location_id")
     )
+    directive = infer_scene_environment(scene)
     terms = _tokens(text)
     for group in _SYNONYMS.values():
         if terms.intersection(group):
             terms.update(group)
-    return terms
+
+    if directive.biome in _SYNONYMS:
+        terms.update(_SYNONYMS[directive.biome])
+    elif directive.biome != "generic":
+        terms.add(directive.biome)
+    if directive.time_of_day != "day":
+        terms.add(directive.time_of_day)
+    if directive.weather != "clear":
+        terms.add(directive.weather)
+
+    preferred = list(dict.fromkeys([
+        *_ROLE_TAGS,
+        directive.biome,
+        directive.time_of_day,
+        directive.weather,
+    ]))
+    return SceneAssetRequirements(
+        biome=directive.biome,
+        time_of_day=directive.time_of_day,
+        weather=directive.weather,
+        match_terms=sorted(terms)[:64],
+        preferred_tags=preferred[:16],
+    )
 
 
 def select_scene_background_asset(
     scene: object, assets: Iterable[AssetRecord]
 ) -> AssetRecord | None:
     """Choose the strongest relevant landscape asset without guessing on weak matches."""
-    scene_terms = _scene_terms(scene)
-    if not scene_terms:
+    requirements = infer_scene_asset_requirements(scene)
+    match_terms = set(requirements.match_terms)
+    if not match_terms:
         return None
 
     ranked: list[tuple[int, str, AssetRecord]] = []
@@ -52,17 +95,25 @@ def select_scene_background_asset(
         tags = set(asset.tags)
         is_landscape = (
             asset.width >= asset.height * 1.2
-            or bool(tags.intersection({"background", "environment", "landscape", "backdrop"}))
+            or bool(tags.intersection(_ROLE_TAGS))
         )
         if not is_landscape:
             continue
         name_terms = _tokens(asset.name)
         tag_terms = set().union(*(_tokens(tag) for tag in tags)) if tags else set()
-        name_matches = scene_terms.intersection(name_terms)
-        tag_matches = scene_terms.intersection(tag_terms)
+        name_matches = match_terms.intersection(name_terms)
+        tag_matches = match_terms.intersection(tag_terms)
         score = len(name_matches) * 3 + len(tag_matches) * 2
-        if tags.intersection({"background", "environment", "landscape", "backdrop"}):
+
+        if requirements.biome in tags:
+            score += 5
+        if requirements.time_of_day in tags and requirements.time_of_day != "day":
+            score += 3
+        if requirements.weather in tags and requirements.weather != "clear":
+            score += 3
+        if tags.intersection(_ROLE_TAGS):
             score += 2
+
         if score >= 3:
             ranked.append((score, asset.id, asset))
     if not ranked:
