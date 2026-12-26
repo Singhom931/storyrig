@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import math
+import re
 import wave
 from pathlib import Path
 
@@ -50,11 +51,17 @@ def generate_story_soundtrack(
         raise ValueError("At least one scene is required to compose a soundtrack.")
 
     story_text = _story_text(title, tone, scenes)
-    normalized = story_text.casefold()
+    story_words = set(re.findall(r"[a-z]+", story_text.casefold()))
+    tone_words = set(re.findall(r"[a-z]+", tone.casefold()))
     digest = hashlib.sha256(story_text.encode("utf-8")).digest()
     seed = int.from_bytes(digest[:8], "big")
-    mood = "minor" if any(word in normalized for word in _MINOR_WORDS) else "major"
-    if any(word in normalized for word in _MAJOR_WORDS):
+    if tone_words.intersection(_MINOR_WORDS):
+        mood = "minor"
+    elif tone_words.intersection(_MAJOR_WORDS):
+        mood = "major"
+    elif story_words.intersection(_MINOR_WORDS):
+        mood = "minor"
+    else:
         mood = "major"
     root = seed % 12
     bpm = 82 + seed % 23
