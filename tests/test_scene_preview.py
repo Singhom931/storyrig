@@ -19,6 +19,7 @@ from storyrig.render.scene_svg import (
     camera_viewport_bounds,
     render_scene_frame,
     render_scene_svg,
+    resolve_camera_framing,
 )
 
 client = TestClient(app)
@@ -902,9 +903,22 @@ def test_scene_frame_smooths_auto_camera_follow_and_respects_dead_zone():
             ]
         }
     )
-    target_x = camera_viewport_bounds(target_scene)["x"]
+    target_x = resolve_camera_framing(target_scene)[0]
     smoothed_x = smoothed["camera_state"]["x"]
     assert min(start_x, target_x) < smoothed_x < max(start_x, target_x)
+
+    nearby = render_scene_frame(
+        SceneFrameRequest(
+            scene=scene,
+            timeline=timeline,
+            time_seconds=0.01,
+            previous_time_seconds=0,
+            previous_camera=initial["camera_state"],
+            camera_smoothing_seconds=1,
+            camera_dead_zone=0.1,
+        )
+    )
+    assert nearby["camera_state"]["x"] == pytest.approx(start_x)
 
 
 def test_manual_camera_override_ignores_previous_auto_camera_state():
