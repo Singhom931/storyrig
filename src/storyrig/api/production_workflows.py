@@ -964,8 +964,8 @@ def stream_production_workflow_events(
             if current.updated_at != last_updated_at:
                 payload = json.dumps(_serialize(current), ensure_ascii=False)
                 yield (
-                    f"event: workflow\\nid: {current.updated_at}\\n"
-                    f"data: {payload}\\n\\n"
+                    f"event: workflow\nid: {current.updated_at}\n"
+                    f"data: {payload}\n\n"
                 )
                 last_updated_at = current.updated_at
             if current.status in {"awaiting_approval", "completed", "failed"}:
