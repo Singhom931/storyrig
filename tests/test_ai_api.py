@@ -5,7 +5,10 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from storyrig.api.app import app
+from storyrig.core.director import DirectorSceneDraft, StoryBrief, StoryDraft
 from storyrig.core.director_provider import ChatGPTWebDirectorProvider
+from storyrig.core.director_store import DirectorDraftStore
+from storyrig.core.scene_compositions import SceneCompositionStore
 
 
 class FakeClient:
@@ -168,3 +171,106 @@ def test_ai_generate_accepts_markdown_fenced_json(monkeypatch):
 
     assert response.status_code == 200
     assert response.json()["output"] == {"title": "A small adventure"}
+
+
+
+def _create_scene_image_project(database):
+    brief = StoryBrief(
+        story_id="image-story",
+        title="The Forest Gate",
+        premise="A traveler discovers a gate in a forest.",
+        genre="fantasy",
+        tone="wonder",
+        target_duration_seconds=8,
+        desired_scene_count=1,
+        cast_ids=["hero"],
+        location_ids=["forest"],
+    )
+    draft = StoryDraft(
+        story_id="image-story",
+        title="The Forest Gate",
+        scenes=[
+            DirectorSceneDraft(
+                scene_id="opening",
+                title="Forest discovery",
+                summary="A traveler discovers a hidden gate in a forest.",
+                dramatic_purpose="Reveal a magical discovery.",
+                duration_seconds=8,
+                character_ids=["hero"],
+                location_id="forest",
+            )
+        ],
+    )
+    DirectorDraftStore(database).create(brief, draft, actor="test")
+
+
+def test_ai_scene_image_generation_attaches_background_and_preserves_characters(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "director.sqlite3"
+    asset_root = tmp_path / "assets"
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(asset_root))
+    _create_scene_image_project(database)
+    image = BytesIO()
+    Image.new("RGB", (64, 36), "green").save(image, format="PNG")
+    provider_calls = []
+
+    class FakeImageProvider:
+        def generate(self, prompt):
+            provider_calls.append(prompt)
+            assert "2D geometric side-view" in prompt
+            return image.getvalue()
+
+    monkeypatch.setattr(
+        "storyrig.api.ai.create_image_provider_from_env",
+        lambda: FakeImageProvider(),
+    )
+    response = TestClient(app).post(
+        "/api/v1/ai/images/generate-for-scene",
+        json={
+            "story_id": "image-story",
+            "scene_id": "opening",
+            "expected_version": 0,
+        },
+    )
+
+    assert response.status_code == 201, response.text
+    payload = response.json()
+    assert payload["asset"]["provenance"]["source_kind"] == "ai_generated"
+    assert payload["composition_version"] == 1
+    assert len(provider_calls) == 1
+    saved = SceneCompositionStore(database).get("image-story")
+    scene = saved["scene_requests"]["opening"]
+    assert scene["characters"][0]["definition"]["id"] == "hero"
+    image_shapes = [
+        shape
+        for layer in scene["environment_layers"]
+        for shape in layer["shapes"]
+        if shape["kind"] == "image"
+    ]
+    assert image_shapes[0]["asset_id"] == payload["asset"]["id"]
+
+
+def test_ai_scene_image_generation_rejects_stale_version_before_provider(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "director.sqlite3"
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    _create_scene_image_project(database)
+    calls = []
+    monkeypatch.setattr(
+        "storyrig.api.ai.create_image_provider_from_env",
+        lambda: calls.append("provider") or None,
+    )
+    response = TestClient(app).post(
+        "/api/v1/ai/images/generate-for-scene",
+        json={
+            "story_id": "image-story",
+            "scene_id": "opening",
+            "expected_version": 1,
+        },
+    )
+
+    assert response.status_code == 409
+    assert calls == []
