@@ -157,6 +157,8 @@ def test_studio_persists_scene_compositions_and_renders_approved_production():
     assert "story_id:s.p.story_id" in html
     assert "/api/v1/render-jobs/production" in html
     assert "Download production MP4" in html
+    assert "function appendProductionQualityReport(host,report)" in html
+    assert "No quality warnings detected." in html
 
 
 def test_studio_supports_independent_project_scene_compositions():

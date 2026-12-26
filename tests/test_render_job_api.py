@@ -351,8 +351,19 @@ def test_production_render_job_api_queues_multiscene_mp4_and_downloads(
             "path": path,
             "sha256": "production-hash",
             "size_bytes": path.stat().st_size,
-            "scene_count": len(scene_requests),
             "frame_count": 2,
+            "scene_count": len(scene_requests),
+            "fps": 24,
+            "width": 320,
+            "height": 180,
+            "duration_seconds": 1,
+            "quality": {
+                "black_segments": [],
+                "silence_segments": [],
+                "peak_level_dbfs": -2.0,
+                "clipping_detected": False,
+                "warnings": [],
+            },
         }
 
     monkeypatch.setattr(
@@ -368,6 +379,9 @@ def test_production_render_job_api_queues_multiscene_mp4_and_downloads(
 
         assert completed["kind"] == "mp4"
         assert completed["progress"] == 1
+        assert completed["result"]["scene_count"] == 1
+        assert completed["result"]["quality"]["peak_level_dbfs"] == -2.0
+        assert completed["result"]["quality"]["warnings"] == []
         download = client.get(completed["download_url"])
         assert download.status_code == 200
         assert download.headers["content-type"] == "video/mp4"

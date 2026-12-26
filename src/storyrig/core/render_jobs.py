@@ -41,6 +41,7 @@ class RenderJob:
     result_path: str | None
     result_sha256: str | None
     result_size_bytes: int | None
+    result: dict[str, Any] | None
     error: str | None
     cancel_requested: bool
 
@@ -81,6 +82,7 @@ class RenderJobStore:
                     result_size_bytes INTEGER CHECK (
                         result_size_bytes IS NULL OR result_size_bytes >= 0
                     ),
+                    result_json TEXT,
                     error TEXT,
                     cancel_requested INTEGER NOT NULL DEFAULT 0 CHECK (cancel_requested IN (0, 1))
                 )
@@ -108,6 +110,7 @@ class RenderJobStore:
                         result_size_bytes INTEGER CHECK (
                             result_size_bytes IS NULL OR result_size_bytes >= 0
                         ),
+                        result_json TEXT,
                         error TEXT,
                         cancel_requested INTEGER NOT NULL DEFAULT 0 CHECK (
                             cancel_requested IN (0, 1)
@@ -126,6 +129,11 @@ class RenderJobStore:
                     FROM render_jobs_legacy
                 """)
                 connection.execute("DROP TABLE render_jobs_legacy")
+            columns = {
+                row["name"] for row in connection.execute("PRAGMA table_info(render_jobs)")
+            }
+            if "result_json" not in columns:
+                connection.execute("ALTER TABLE render_jobs ADD COLUMN result_json TEXT")
             connection.execute(
                 "CREATE INDEX IF NOT EXISTS idx_render_jobs_created "
                 "ON render_jobs(created_at DESC)"
@@ -163,6 +171,7 @@ class RenderJobStore:
             result_path=row["result_path"],
             result_sha256=row["result_sha256"],
             result_size_bytes=row["result_size_bytes"],
+            result=(json.loads(row["result_json"]) if row["result_json"] else None),
             error=row["error"],
             cancel_requested=bool(row["cancel_requested"]),
         )
@@ -293,15 +302,25 @@ class RenderJobStore:
         result_path: str,
         result_sha256: str,
         result_size_bytes: int,
+        result_data: dict[str, Any] | None = None,
     ) -> RenderJob:
         if not result_path or not result_sha256 or result_size_bytes < 0:
             raise RenderJobError("Completed jobs require result metadata.")
+        try:
+            result_json = (
+                json.dumps(result_data, ensure_ascii=False, sort_keys=True)
+                if result_data is not None
+                else None
+            )
+        except (TypeError, ValueError) as exc:
+            raise RenderJobError("Render job result must be JSON serializable.") from exc
         return self._finish(
             job_id,
             status="completed",
             result_path=result_path,
             result_sha256=result_sha256,
             result_size_bytes=result_size_bytes,
+            result_json=result_json,
             error=None,
         )
 
@@ -314,6 +333,7 @@ class RenderJobStore:
             result_path=None,
             result_sha256=None,
             result_size_bytes=None,
+            result_json=None,
             error=error[:2000],
         )
 
@@ -325,6 +345,7 @@ class RenderJobStore:
         result_path: str | None,
         result_sha256: str | None,
         result_size_bytes: int | None,
+        result_json: str | None,
         error: str | None,
     ) -> RenderJob:
         now = self._now()
@@ -334,7 +355,7 @@ class RenderJobStore:
                 """
                 UPDATE render_jobs
                 SET status = ?, result_path = ?, result_sha256 = ?,
-                    result_size_bytes = ?, error = ?, updated_at = ?
+                    result_size_bytes = ?, result_json = ?, error = ?, updated_at = ?
                 WHERE id = ? AND status = 'running' AND cancel_requested = 0
                 """,
                 (
@@ -342,6 +363,7 @@ class RenderJobStore:
                     result_path,
                     result_sha256,
                     result_size_bytes,
+                    result_json,
                     error,
                     now,
                     job_id,
