@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import math
 import random
+import re
 import wave
 from pathlib import Path
 
@@ -88,7 +89,7 @@ def generate_scene_sound_effects(
         str(getattr(scene, field, "") or "")
         for field in ("title", "summary", "dramatic_purpose")
     ).casefold()
-    words = set(scene_text.replace("-", " ").split())
+    words = set(re.findall(r"[a-z]+", scene_text))
     ambience = next(
         (effect for keyword, effect in _AMBIENCE_KEYWORDS.items() if keyword in words),
         "interior",
