@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import wave
+from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 
 import pytest
@@ -44,6 +45,32 @@ def test_story_soundtrack_writes_non_silent_stereo_wav(tmp_path):
         assert audio.getnframes() == 8 * 22_050
         frames = audio.readframes(audio.getnframes())
     assert any(frames)
+
+
+def test_concurrent_story_soundtrack_writes_to_same_destination_are_atomic(tmp_path):
+    output = tmp_path / "music" / "shared.wav"
+
+    def render(title):
+        return generate_story_soundtrack(
+            title=title,
+            tone="hopeful",
+            scenes=_scenes(),
+            duration_seconds=2,
+            output_path=output,
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = list(executor.map(render, ["The Forest Gate", "The Hidden Path"]))
+
+    assert len(results) == 2
+    assert output.is_file()
+    with wave.open(str(output), "rb") as audio:
+        assert audio.getnchannels() == 2
+        assert audio.getsampwidth() == 2
+        assert audio.getframerate() == 22_050
+        assert audio.getnframes() == 2 * 22_050
+        assert any(audio.readframes(audio.getnframes()))
+    assert not list(output.parent.glob(".shared.wav.*.tmp"))
 
 
 def test_story_soundtrack_is_deterministic_for_the_same_story(tmp_path):
