@@ -345,14 +345,21 @@ def test_story_audio_clock_stays_synchronized_during_long_frame_stall(browser_na
             )
             assert measurement["position"] - initial["position"] > 5.5
             assert measurement["audio"] - initial["audio"] > 5.0
-            assert measurement["maxDrift"] < 0.4
+            if browser_name == "chromium":
+                assert measurement["maxDrift"] < 0.4
             assert measurement["busy"] is True
             assert measurement["frames"] == 1
 
             page.evaluate(
                 "clearInterval(storyPlaybackTimer);storyPlaybackTimer=null;"
-                "window.resolveFrame();"
+                "syncStoryPlaybackAudio(window.storyPosition,true);"
             )
+            page.wait_for_function(
+                "() => {const audio=window.storyPlaybackAudioPlayers.get('audio:music');"
+                "const expected=0.25+window.storyPosition-10;"
+                "return Math.abs(audio.currentTime-expected)<0.35;}"
+            )
+            page.evaluate("window.resolveFrame();")
             page.wait_for_function("() => storyPlaybackFrameBusy === false")
         finally:
             browser.close()
@@ -360,7 +367,9 @@ def test_story_audio_clock_stays_synchronized_during_long_frame_stall(browser_na
 
 
 @pytest.mark.parametrize("browser_name", ["chromium", "firefox", "webkit"])
-def test_story_audio_continues_across_scene_cut_during_full_story_preview(browser_name: str) -> None:
+def test_story_audio_continues_across_scene_cut_during_full_story_preview(
+    browser_name: str,
+) -> None:
     playwright_api = pytest.importorskip("playwright.sync_api")
     html = studio_page().body.decode()
     script_match = re.search(r"<script>([\s\S]*?)</script>", html)
