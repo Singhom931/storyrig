@@ -68,7 +68,12 @@ def _execute_prepare(workflow_id: str) -> None:
         from storyrig.core.director import StoryBrief, StoryDraft, validate_story_draft
         from storyrig.core.scene_composer import compose_story_scenes
         from storyrig.core.visual_asset_selection import select_scene_background_asset
-        from storyrig.render.scene_svg import EnvironmentShape, ScenePreviewRequest
+        from storyrig.render.scene_svg import (
+            AudioDucking,
+            AudioTrack,
+            EnvironmentShape,
+            ScenePreviewRequest,
+        )
 
         project = _director_store().get(workflow.story_id)
         if project.status != "pending_approval":
@@ -169,11 +174,86 @@ def _execute_prepare(workflow_id: str) -> None:
             _production_audio_mix_store,
             _synthesize_director_dialogue_batch_impl,
         )
+        from storyrig.core.soundtrack import generate_story_soundtrack
         from storyrig.core.dialogue import (
             DialogueCue,
             DialogueSpeaker,
             DialogueTrack,
         )
+
+        failure_stage = "generate_soundtrack"
+        store.update(
+            workflow_id,
+            stage_updates={"generate_soundtrack": {"status": "running"}},
+        )
+        audio_mix_store = _production_audio_mix_store()
+        mix_record = audio_mix_store.get(workflow.story_id)
+        mix_tracks = [
+            AudioTrack.model_validate(item) for item in mix_record["tracks"]
+        ]
+        existing_music = [item for item in mix_tracks if item.role == "music"]
+        if existing_music:
+            store.update(
+                workflow_id,
+                stage_updates={
+                    "generate_soundtrack": {
+                        "status": "skipped",
+                        "preserved_tracks": [item.file for item in existing_music],
+                        "detail": "Preserved the existing soundtrack track(s).",
+                    }
+                },
+            )
+        else:
+            soundtrack_duration = sum(scene.duration_seconds for scene in draft.scenes)
+            audio_root = Path(
+                os.environ.get("STORYRIG_AUDIO_ROOT", ".storyrig/audio")
+            ).resolve()
+            safe_story_id = re.sub(r"[^a-zA-Z0-9_-]", "-", workflow.story_id)[:64]
+            soundtrack_file = f"soundtracks/{safe_story_id}-procedural.wav"
+            soundtrack_path = audio_root / soundtrack_file
+            score = generate_story_soundtrack(
+                title=draft.title,
+                tone=brief.tone,
+                scenes=list(draft.scenes),
+                duration_seconds=soundtrack_duration,
+                output_path=soundtrack_path,
+            )
+            generated_track = AudioTrack(
+                file=soundtrack_file,
+                start_seconds=0,
+                volume=0.34,
+                role="music",
+                ducking=AudioDucking(
+                    threshold=0.04,
+                    ratio=8,
+                    attack_ms=20,
+                    release_ms=300,
+                ),
+            )
+            saved_mix = audio_mix_store.save(
+                workflow.story_id,
+                [*mix_tracks, generated_track],
+                expected_version=mix_record["version"],
+                actor="production-orchestrator",
+            )
+            store.update(
+                workflow_id,
+                stage_updates={
+                    "generate_soundtrack": {
+                        "status": "completed",
+                        "file": soundtrack_file,
+                        "duration_seconds": score["duration_seconds"],
+                        "mood": score["mood"],
+                        "key": score["key"],
+                        "tempo_bpm": score["tempo_bpm"],
+                        "mix_version": saved_mix["version"],
+                        "detail": (
+                            f"Generated an original {score['mood']} score in "
+                            f"{score['key']} at {score['tempo_bpm']} BPM."
+                        ),
+                    }
+                },
+            )
 
         dialogue_store = _dialogue_store()
         dialogue_record = dialogue_store.get(workflow.story_id)
