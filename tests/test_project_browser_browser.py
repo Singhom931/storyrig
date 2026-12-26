@@ -46,7 +46,15 @@ def test_project_browser_search_pagination_and_detail_are_safe_in_browser() -> N
                 };
                 """
             )
-            page.set_content(html)
+            page.route(
+                "http://storyrig.test/projects",
+                lambda route: route.fulfill(
+                    status=200,
+                    content_type="text/html",
+                    body=html,
+                ),
+            )
+            page.goto("http://storyrig.test/projects")
             page.get_by_role("status").wait_for()
             page.wait_for_function(
                 "() => document.querySelectorAll('#projects article').length === 12"
