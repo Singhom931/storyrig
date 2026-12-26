@@ -147,7 +147,7 @@ def test_compile_dialogue_visemes_uses_local_rhubarb_timestamps(
     )
     track = DialogueTrack(id="dialogue", duration_seconds=8, cues=[cue])
 
-    clips = compile_dialogue_viseme_clips(track)
+    clips = compile_dialogue_viseme_clips(track, use_rhubarb=True)
 
     assert len(clips) == 1
     assert calls[0][0][0] == "rhubarb"
