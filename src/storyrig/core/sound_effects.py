@@ -301,22 +301,29 @@ def generate_scene_sound_effects(
     scene_text = " ".join(
         (visual_text, dialogue_text, action_text)
     ).casefold()
-    location_text = str(getattr(scene, "location_id", "") or "").casefold()
-    ambience = _matching_keyword(location_text, _AMBIENCE_KEYWORDS)
-    ambience_source = "location" if ambience else None
-    if ambience is None:
-        for source, evidence in (
-            ("scene", visual_text),
-            ("dialogue", dialogue_text),
-            ("action", action_text),
-        ):
-            ambience = _matching_keyword(evidence, _AMBIENCE_KEYWORDS)
-            if ambience is not None:
-                ambience_source = source
+    ambience_evidence = (
+        ("location", str(getattr(scene, "location_id", "") or "").replace("_", " ")),
+        ("scene", visual_text),
+        ("dialogue", dialogue_text),
+        ("action", action_text),
+    )
+    ambience_layers: list[dict[str, str]] = []
+    for source, evidence in ambience_evidence:
+        words = set(re.findall(r"[a-z]+", evidence.casefold()))
+        for keyword, effect in _AMBIENCE_KEYWORDS.items():
+            if keyword not in words or any(
+                layer["ambience"] == effect for layer in ambience_layers
+            ):
+                continue
+            ambience_layers.append({"ambience": effect, "source": source})
+            if len(ambience_layers) == 3:
                 break
-    if ambience is None:
-        ambience = "interior"
-        ambience_source = "fallback"
+        if len(ambience_layers) == 3:
+            break
+    if not ambience_layers:
+        ambience_layers = [{"ambience": "interior", "source": "fallback"}]
+    ambience = ambience_layers[0]["ambience"]
+    ambience_source = ambience_layers[0]["source"]
     scene_width = float(
         scene_width
         if scene_width is not None
@@ -488,31 +495,50 @@ def generate_scene_sound_effects(
             for frame_index in range(chunk_start, chunk_end):
                 time_seconds = frame_index / _SAMPLE_RATE
                 sample = 0.0
-                random_value = noise.random() * 2.0 - 1.0
-                if ambience == "rain":
-                    sample += random_value * 0.035
-                elif ambience == "wind":
-                    sample += random_value * 0.018
-                    sample += math.sin(2 * math.pi * 0.22 * time_seconds) * 0.018
-                elif ambience == "forest":
-                    sample += random_value * 0.012
-                    sample += math.sin(2 * math.pi * 880 * time_seconds) * 0.004
-                elif ambience == "water":
-                    sample += random_value * 0.025
-                    sample += math.sin(2 * math.pi * 95 * time_seconds) * 0.012
-                elif ambience == "fire":
-                    sample += random_value * 0.022
-                elif ambience == "village":
-                    sample += random_value * 0.009
-                    sample += math.sin(2 * math.pi * 170 * time_seconds) * 0.004
-                elif ambience == "cave":
-                    sample += math.sin(2 * math.pi * 62 * time_seconds) * 0.009
-                    sample += random_value * 0.004
-                elif ambience == "city":
-                    sample += random_value * 0.012
-                    sample += math.sin(2 * math.pi * 72 * time_seconds) * 0.006
-                else:
-                    sample += random_value * 0.003
+                for layer_index, layer in enumerate(ambience_layers):
+                    layer_name = layer["ambience"]
+                    random_value = noise.random() * 2.0 - 1.0
+                    layer_gain = (
+                        1.0
+                        if len(ambience_layers) == 1
+                        else (0.68 if layer_index == 0 else 0.42 / layer_index)
+                    )
+                    if layer_name == "rain":
+                        sample += random_value * 0.035 * layer_gain
+                    elif layer_name == "wind":
+                        sample += (
+                            random_value * 0.018
+                            + math.sin(2 * math.pi * 0.22 * time_seconds) * 0.018
+                        ) * layer_gain
+                    elif layer_name == "forest":
+                        sample += (
+                            random_value * 0.012
+                            + math.sin(2 * math.pi * 880 * time_seconds) * 0.004
+                        ) * layer_gain
+                    elif layer_name == "water":
+                        sample += (
+                            random_value * 0.025
+                            + math.sin(2 * math.pi * 95 * time_seconds) * 0.012
+                        ) * layer_gain
+                    elif layer_name == "fire":
+                        sample += random_value * 0.022 * layer_gain
+                    elif layer_name == "village":
+                        sample += (
+                            random_value * 0.009
+                            + math.sin(2 * math.pi * 170 * time_seconds) * 0.004
+                        ) * layer_gain
+                    elif layer_name == "cave":
+                        sample += (
+                            math.sin(2 * math.pi * 62 * time_seconds) * 0.009
+                            + random_value * 0.004
+                        ) * layer_gain
+                    elif layer_name == "city":
+                        sample += (
+                            random_value * 0.012
+                            + math.sin(2 * math.pi * 72 * time_seconds) * 0.006
+                        ) * layer_gain
+                    else:
+                        sample += random_value * 0.003 * layer_gain
 
                 while (
                     cue_index < len(cues)
@@ -579,6 +605,7 @@ def generate_scene_sound_effects(
         "channels": 2,
         "ambience": ambience,
         "ambience_source": ambience_source,
+        "ambience_layers": [dict(layer) for layer in ambience_layers],
         "cues": public_cues,
         "generator": "storyrig-procedural-sfx-v3",
         "listener_position": {"x": listener[0], "y": listener[1]},
