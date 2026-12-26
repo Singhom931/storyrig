@@ -738,6 +738,7 @@ def test_studio_story_timeline_scrubbing_renders_global_animation_frames():
 
 def test_story_timeline_preview_carries_camera_state_and_resets_on_cuts_or_reverse_seeks():
     html = studio_page().body.decode()
+    assert "pauseStoryPlayback();storySeekSequence++;storyCameraState=null;" in html
     assert (
         "let storySeekSequence=0,storyCameraState=null,storyCameraTime=null,"
         "storyCameraSceneId=null"
