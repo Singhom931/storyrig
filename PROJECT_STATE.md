@@ -425,3 +425,9 @@ Last updated: 2026-12-26
 - Added explicit accessible names to the project search, approval-status filter, JSON package import, and story brief/draft editors.
 - Added Studio HTML regression coverage for all five controls so their purpose is exposed to assistive technology independently of visual placement.
 - Accessibility-only markup and test changes; no project data, timeline, production output, or approval state is modified.
+
+
+## Studio project pagination accessibility (2026-12-27)
+- Added explicit accessible names to the icon-only previous/next project pagination controls.
+- Added Studio HTML regression coverage for both navigation controls.
+- Accessibility-only markup and test changes; no project data, timeline, production output, or approval state is modified.

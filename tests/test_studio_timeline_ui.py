@@ -827,3 +827,9 @@ def test_studio_project_and_json_controls_have_accessible_names():
     assert (
         '<textarea id="draft" aria-label="Story draft JSON" spellcheck="false">'
     ) in html
+
+
+def test_studio_project_pagination_buttons_have_accessible_names():
+    html = studio_page().body.decode()
+    assert '<button id="prev" aria-label="Previous projects">←</button>' in html
+    assert '<button id="next" aria-label="Next projects">→</button>' in html
