@@ -5,10 +5,17 @@ Last updated: 2026-12-27
 ## Repository
 - GitHub: https://github.com/Singhom931/storyrig
 - Default branch: main
-- Active development branch: `main` after PR #123. PR #123 is merged as `3368d94ec65806cda23b13883e574cb7e9a053ad`; post-merge main CI run #1602 passed.
+- Active development branch: `main` after PR #127. Latest main commit: `13ab567cd2a0be6aa72c9c5fe3de14e33678e33c`; post-merge CI run #1610 is queued at the time of this update.
 - Architecture: Python-first engine; TypeScript is reserved for the future browser studio.
 
 ## Current status
+
+### Latest merged increments (2026-12-27)
+- PR #125 merged as `bf0523a00b11d538d9c3664b9ff74e92a1544bea`: bounded WAV preflight now detects a data chunk that ends before its declared frame count, without mistaking bounded inspection of long files for truncation. Exact-head CI #1605 and post-merge main CI #1608 passed.
+- PR #126 merged as `7177ceaec8457aedbabcbda1cd2faa9f23edd9e5`: browser audio validation now has explicit job, browser-engine installation, and real-browser test timeouts. Exact-head CI #1606 and post-merge main CI #1607 passed.
+- PR #127 merged as `13ab567cd2a0be6aa72c9c5fe3de14e33678e33c`: Studio labels files with truncated WAV payloads using an explicit `TRUNCATED WAV DATA` marker while retaining the advisory warning. Exact-head CI #1609 passed both Python 3.10 and cross-browser audio preview jobs. Post-merge main CI #1610 was queued when this update was prepared.
+- These audio diagnostics remain read-only and advisory: they do not modify source media, block review, or bypass the explicit human approval gate.
+
 - PR #123 is merged: bounded WAV preflight now reports the maximum absolute per-channel mean DC offset and advisory warnings at 5% full scale. Exact-head CI #1601 and post-merge main CI #1602 passed both jobs.
 - PR #122 is merged as `0887a92a81d47dc31c44f32c77a9c952cd88c105`; exact-head CI #1598 and post-merge main CI #1599 passed both jobs.
 - PR #121 is merged: automatic camera framing now includes rotated loose-prop bounds using a rotated-rectangle AABB, with regression coverage at 0°, 30°, 45°, 90°, and 135°. Manual camera overrides and the human approval gate are unchanged.
