@@ -13,6 +13,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_asset
+from storyrig.core.director_provider import create_director_provider_from_env
 from storyrig.core.image_provider import create_image_provider_from_env
 from storyrig.core.production_workflows import (
     ProductionWorkflow,
@@ -73,7 +74,13 @@ def _execute_prepare(workflow_id: str) -> None:
             _validate_scene_assets,
         )
         from storyrig.core.asset_registry import list_image_assets
-        from storyrig.core.director import StoryBrief, StoryDraft, validate_story_draft
+        from storyrig.core.director import (
+            DirectorSceneDraft,
+            StoryBrief,
+            StoryDraft,
+            generate_story_draft,
+            validate_story_draft,
+        )
         from storyrig.core.scene_composer import compose_story_scenes
         from storyrig.core.scene_visual_briefs import build_scene_visual_brief
         from storyrig.core.visual_asset_selection import (
@@ -477,6 +484,16 @@ def _execute_prepare(workflow_id: str) -> None:
             if dialogue_record["track"] is not None
             else None
         )
+        dialogue_stage_options = next(
+            stage for stage in workflow.stages if stage["id"] == "author_dialogue"
+        )
+        generate_missing_dialogue = bool(
+            dialogue_stage_options.get("generate_missing_dialogue", False)
+        )
+        dialogue_scenes = list(draft.scenes)
+        ai_generated_scene_ids: list[str] = []
+        ai_generated_cue_count = 0
+        dialogue_generation_error = None
 
         failure_stage = "author_dialogue"
         store.update(
@@ -487,9 +504,50 @@ def _execute_prepare(workflow_id: str) -> None:
         )
 
         if track is None:
+            missing_dialogue_scenes = [
+                scene for scene in draft.scenes if not scene.dialogue
+            ]
+            if generate_missing_dialogue and missing_dialogue_scenes:
+                try:
+                    provider = create_director_provider_from_env()
+                    if provider is None:
+                        raise RuntimeError(
+                            "Story director provider is not configured; set "
+                            "STORYRIG_LLM_MODEL or complete guided AI setup."
+                        )
+                    generated_draft = generate_story_draft(brief, provider)
+                    generated_scenes = {
+                        scene.scene_id: scene for scene in generated_draft.scenes
+                    }
+                    for scene_index, scene in enumerate(dialogue_scenes):
+                        generated_scene = generated_scenes.get(scene.scene_id)
+                        if (
+                            not scene.dialogue
+                            and generated_scene is not None
+                            and generated_scene.dialogue
+                        ):
+                            validated_scene = DirectorSceneDraft.model_validate(
+                                {
+                                    **scene.model_dump(mode="python"),
+                                    "dialogue": [
+                                        line.model_dump(mode="python")
+                                        for line in generated_scene.dialogue
+                                    ],
+                                }
+                            )
+                            dialogue_scenes[scene_index] = validated_scene
+                            ai_generated_scene_ids.append(scene.scene_id)
+                            ai_generated_cue_count += len(validated_scene.dialogue)
+                except Exception as exc:
+                    # Keep the authored draft usable when an optional AI provider
+                    # is unavailable; report the failure instead of blocking prep.
+                    dialogue_generation_error = (
+                        f"{type(exc).__name__}: {exc}"
+                    )[:500]
+
             scene_lines = [
                 (scene_index, line_index, scene, line)
-                for scene_index, scene in enumerate(draft.scenes)
+                for scene_index, scene in enumerate(dialogue_scenes)
                 for line_index, line in enumerate(scene.dialogue)
             ]
             if scene_lines:
@@ -506,7 +564,7 @@ def _execute_prepare(workflow_id: str) -> None:
                 ]
                 cues = []
                 scene_offset = 0.0
-                for scene_index, scene in enumerate(draft.scenes):
+                for scene_index, scene in enumerate(dialogue_scenes):
                     for line_index, line in enumerate(scene.dialogue):
                         cues.append(
                             DialogueCue(
@@ -533,26 +591,42 @@ def _execute_prepare(workflow_id: str) -> None:
                 )
                 dialogue_record = saved
                 track = DialogueTrack.model_validate(saved["track"])
-                author_detail = (
-                    f"Authored {len(cues)} dialogue cues from the story draft."
-                )
+                author_detail = f"Prepared {len(cues)} dialogue cues from the story draft."
+                if ai_generated_cue_count:
+                    author_detail += (
+                        f" AI filled {ai_generated_cue_count} lines across "
+                        f"{len(ai_generated_scene_ids)} previously silent scenes."
+                    )
+                if dialogue_generation_error:
+                    author_detail += " AI dialogue generation failed; authored lines were retained."
                 store.update(
                     workflow_id,
                     stage_updates={
                         "author_dialogue": {
                             "status": "completed",
                             "cue_count": len(cues),
+                            "ai_generation_enabled": generate_missing_dialogue,
+                            "ai_generated_scene_ids": ai_generated_scene_ids,
+                            "ai_generated_cue_count": ai_generated_cue_count,
+                            "generation_error": dialogue_generation_error,
                             "detail": author_detail,
                         }
                     },
                 )
             else:
+                detail = "The story draft contains no spoken lines."
+                if dialogue_generation_error:
+                    detail += f" AI dialogue generation unavailable: {dialogue_generation_error}"
                 store.update(
                     workflow_id,
                     stage_updates={
                         "author_dialogue": {
                             "status": "skipped",
-                            "detail": "The story draft contains no spoken lines.",
+                            "ai_generation_enabled": generate_missing_dialogue,
+                            "ai_generated_scene_ids": ai_generated_scene_ids,
+                            "ai_generated_cue_count": ai_generated_cue_count,
+                            "generation_error": dialogue_generation_error,
+                            "detail": detail,
                         }
                     },
                 )
@@ -562,6 +636,9 @@ def _execute_prepare(workflow_id: str) -> None:
                 stage_updates={
                     "author_dialogue": {
                         "status": "skipped",
+                        "ai_generation_enabled": generate_missing_dialogue,
+                        "ai_generated_scene_ids": [],
+                        "ai_generated_cue_count": 0,
                         "detail": "Preserved the existing manually authored dialogue track.",
                     }
                 },
@@ -818,10 +895,11 @@ def _refresh(workflow: ProductionWorkflow) -> ProductionWorkflow:
 
 
 class ProductionWorkflowRequest(BaseModel):
-    """Explicitly bounded opt-in for paid AI background generation."""
+    """Explicit opt-ins for bounded AI scene backgrounds and missing dialogue."""
 
     generate_missing_backgrounds: bool = False
     max_generated_images: int = Field(default=3, ge=1, le=10)
+    generate_missing_dialogue: bool = False
 
 
 @router.post("", status_code=202)
@@ -846,6 +924,7 @@ def submit_production_workflow(
         story_id,
         generate_missing_backgrounds=request.generate_missing_backgrounds,
         max_generated_images=request.max_generated_images,
+        generate_missing_dialogue=request.generate_missing_dialogue,
     )
     _schedule_prepare(workflow.id)
     return _serialize(workflow)

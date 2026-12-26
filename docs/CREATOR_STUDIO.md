@@ -96,3 +96,9 @@ Production preparation remains provider-free by default. To allow it to generate
 The generation budget is bounded to 1–10 images per workflow (default 3). Existing hand-authored scene compositions and suitable registered library backgrounds are preserved and take precedence. Only scenes without a saved composition and without a sufficiently relevant library background are candidates. Each generated image uses that scene's validated visual brief, is registered with AI provenance and provider-terms metadata, and is attached as a background while retaining vector scenery and characters.
 
 If image generation is not configured or a provider request or image validation fails, preparation records the scene-specific failure and keeps its deterministic vector scenery; the rest of production preparation continues. A request is made at most once per candidate scene and is not automatically retried. The workflow still stops at the existing human approval gate before rendering. AI generation may incur provider charges.
+
+
+
+## Opt-in AI dialogue enrichment
+
+Production preparation can fill dialogue only for scenes whose story draft has no spoken lines. Set `generate_missing_dialogue` to `true` in the production-workflow request body. StoryRig uses the configured story director provider once, validates the returned draft against the original brief, and copies dialogue only into previously silent scenes. Existing authored scene dialogue is never replaced, and an existing manual dialogue track takes precedence over generation. Generated lines are saved as a normal editable dialogue revision, synthesized through the configured TTS provider, and remain subject to the existing human approval gate. If the story director provider is unavailable or returns invalid output, the workflow records the failure and continues with authored dialogue; AI dialogue generation is disabled by default and may incur provider charges.

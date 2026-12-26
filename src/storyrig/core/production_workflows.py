@@ -104,6 +104,7 @@ class ProductionWorkflowStore:
         *,
         generate_missing_backgrounds: bool = False,
         max_generated_images: int = 3,
+        generate_missing_dialogue: bool = False,
     ) -> ProductionWorkflow:
         if not story_id.strip() or len(story_id) > 64:
             raise ProductionWorkflowError("Story ID must contain 1 to 64 characters.")
@@ -122,7 +123,11 @@ class ProductionWorkflowStore:
             },
             {"id": "generate_soundtrack", "status": "queued"},
             {"id": "generate_sound_effects", "status": "queued"},
-            {"id": "author_dialogue", "status": "queued"},
+            {
+                "id": "author_dialogue",
+                "status": "queued",
+                "generate_missing_dialogue": generate_missing_dialogue,
+            },
             {"id": "synthesize_dialogue", "status": "queued"},
             {"id": "check_audio", "status": "queued"},
             {"id": "approval_gate", "status": "queued"},

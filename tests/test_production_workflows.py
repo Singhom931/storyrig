@@ -81,3 +81,14 @@ def test_production_workflow_store_rejects_unbounded_image_budget(tmp_path):
     store = ProductionWorkflowStore(tmp_path / "production-workflows.sqlite3")
     with pytest.raises(ValueError, match="between 1 and 10"):
         store.create("forest-gate", generate_missing_backgrounds=True, max_generated_images=11)
+
+
+
+def test_production_workflow_store_persists_ai_dialogue_opt_in(tmp_path):
+    store = ProductionWorkflowStore(tmp_path / "production-workflows.sqlite3")
+    workflow = store.create(
+        "forest-gate",
+        generate_missing_dialogue=True,
+    )
+    stage = next(item for item in workflow.stages if item["id"] == "author_dialogue")
+    assert stage["generate_missing_dialogue"] is True
