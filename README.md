@@ -197,3 +197,8 @@ Procedural effects support explicit physical material metadata on registered pro
 ### Scene-aware production asset selection
 
 During production preparation, StoryRig derives a bounded asset requirement for each generated scene from its story text and validated environment direction. Requirements include the background role, biome, time of day, weather, and normalized story terms. The library selector ranks landscape assets using both asset names and registered tags, giving stronger weight to explicit environment metadata and stable asset IDs for tie-breaking. The production workflow records these requirements alongside selected asset IDs so editors can inspect why a scene received (or did not receive) a library background. Existing hand-authored scenes remain untouched, and weak matches continue to use the procedural vector scenery fallback. Asset provenance and license metadata remain attached to each registered asset.
+
+
+### Prompt-ready scene visual briefs
+
+Autonomous production preparation now derives a validated, provider-neutral visual brief for every scene and records it in the `select_visual_assets` stage. Each brief includes the scene environment, mood, 16:9 side-view composition, restrained palette, explicit cast, stable character/location continuity anchors, and exclusions that prevent text/watermarks, unlisted characters, and style drift. The brief is deterministic and editable; it is a safe handoff contract for a future image-generation adapter, not a claim that images are currently generated or fetched. Existing hand-authored scene compositions remain preserved.
