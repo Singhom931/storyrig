@@ -372,3 +372,60 @@ def test_background_dialogue_synthesis_job_persists_progress_and_result(
         assert listed.status_code == 200
         assert listed.json()["jobs"][0]["id"] == job["id"]
         assert client.get(url + "/wrong-project").status_code == 404
+
+
+def test_dialogue_synthesis_job_stream_emits_terminal_snapshot(
+    tmp_path, monkeypatch
+):
+    from storyrig.core.dialogue_jobs import DialogueSynthesisJobStore
+
+    monkeypatch.setenv(
+        "STORYRIG_DIALOGUE_JOB_DB", str(tmp_path / "dialogue-jobs.sqlite3")
+    )
+    store = DialogueSynthesisJobStore(tmp_path / "dialogue-jobs.sqlite3")
+    job = store.create("dialogue-synthesis-story", {"expected_version": 1})
+    cancelled = store.cancel(job.id)
+    assert cancelled.status == "cancelled"
+
+    with TestClient(app) as client:
+        response = client.get(
+            "/api/v1/director/projects/dialogue-synthesis-story/"
+            f"dialogue/synthesis-jobs/{job.id}/events"
+        )
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/event-stream")
+    assert response.headers["cache-control"] == "no-cache"
+    assert "event: dialogue-job\n" in response.text
+    event_data = next(
+        line.removeprefix("data: ")
+        for line in response.text.splitlines()
+        if line.startswith("data: ")
+    )
+    import json
+
+    payload = json.loads(event_data)
+    assert payload["id"] == job.id
+    assert payload["story_id"] == "dialogue-synthesis-story"
+    assert payload["status"] == "cancelled"
+
+
+def test_dialogue_synthesis_job_stream_is_scoped_to_story(
+    tmp_path, monkeypatch
+):
+    from storyrig.core.dialogue_jobs import DialogueSynthesisJobStore
+
+    monkeypatch.setenv(
+        "STORYRIG_DIALOGUE_JOB_DB", str(tmp_path / "dialogue-jobs.sqlite3")
+    )
+    job = DialogueSynthesisJobStore(
+        tmp_path / "dialogue-jobs.sqlite3"
+    ).create("dialogue-synthesis-story", {"expected_version": 1})
+
+    with TestClient(app) as client:
+        response = client.get(
+            "/api/v1/director/projects/not-the-story/"
+            f"dialogue/synthesis-jobs/{job.id}/events"
+        )
+
+    assert response.status_code == 404
