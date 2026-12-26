@@ -413,11 +413,27 @@ async function autoComposeProjectScenes(){
 }
 function renderProductionAudioDiagnostics(workflow){
  const host=$('productionDiagnostics');
- const stage=(workflow?.stages||[]).find(item=>item.name==='check_audio'||item.id==='check_audio');
- if(!stage||(!Array.isArray(stage.quality_metrics)&&!Array.isArray(stage.quality_warnings))){
+ const stages=workflow?.stages||[];
+ const stage=stages.find(item=>item.name==='check_audio'||item.id==='check_audio');
+ const dialogueStage=stages.find(item=>item.name==='author_dialogue'||item.id==='author_dialogue');
+ const coverage=dialogueStage?.scene_coverage;
+ const hasAudioDiagnostics=stage&&(Array.isArray(stage.quality_metrics)||Array.isArray(stage.quality_warnings));
+ if(!hasAudioDiagnostics&&!coverage){
   host.replaceChildren();host.hidden=true;return;
  }
  host.replaceChildren();host.hidden=false;
+ if(coverage){
+  const coverageHeading=document.createElement('strong');coverageHeading.textContent='Dialogue scene coverage';host.append(coverageHeading);
+  const covered=Number(coverage.covered_scene_count||0),total=Number(coverage.scene_count||0);
+  const coverageStatus=document.createElement('div');
+  coverageStatus.textContent='Spoken dialogue in '+covered+' of '+total+' scenes ('+(Number(coverage.coverage_ratio||0)*100).toFixed(1)+'%).';
+  host.append(coverageStatus);
+  const silent=Array.isArray(coverage.silent_scene_ids)?coverage.silent_scene_ids:[];
+  if(silent.length){
+   const silentLabel=document.createElement('div');silentLabel.className='muted';silentLabel.textContent='Scenes without dialogue cues: '+silent.map(String).join(', ');host.append(silentLabel);
+  }
+ }
+ if(!hasAudioDiagnostics)return;
  const heading=document.createElement('strong');heading.textContent='Dialogue & soundtrack signal check';host.append(heading);
  const status=document.createElement('div');
  status.textContent='Status: '+(stage.quality_status||'not reported')+(stage.detail?' · '+stage.detail:'');
