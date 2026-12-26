@@ -274,3 +274,57 @@ def test_ai_scene_image_generation_rejects_stale_version_before_provider(
 
     assert response.status_code == 409
     assert calls == []
+
+
+
+def test_ai_scene_image_generation_cleans_asset_when_composition_changes_during_generation(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "director.sqlite3"
+    asset_root = tmp_path / "assets"
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(asset_root))
+    _create_scene_image_project(database)
+    image = BytesIO()
+    Image.new("RGB", (64, 36), "green").save(image, format="PNG")
+
+    class FakeImageProvider:
+        def generate(self, prompt):
+            return image.getvalue()
+
+    original_save = SceneCompositionStore.save
+
+    def concurrent_edit_then_save(store, story_id, scene_requests, *, expected_version, actor):
+        original_save(
+            store,
+            story_id,
+            {"opening": {"id": "opening", "concurrent_edit": True}},
+            expected_version=expected_version,
+            actor="concurrent-editor",
+        )
+        return original_save(
+            store,
+            story_id,
+            scene_requests,
+            expected_version=expected_version,
+            actor=actor,
+        )
+
+    monkeypatch.setattr(
+        "storyrig.api.ai.create_image_provider_from_env",
+        lambda: FakeImageProvider(),
+    )
+    monkeypatch.setattr(SceneCompositionStore, "save", concurrent_edit_then_save)
+    response = TestClient(app).post(
+        "/api/v1/ai/images/generate-for-scene",
+        json={
+            "story_id": "image-story",
+            "scene_id": "opening",
+            "expected_version": 0,
+        },
+    )
+
+    assert response.status_code == 409
+    assert list(asset_root.iterdir()) == []
+    saved = original_save
+    assert SceneCompositionStore(database).get("image-story")["version"] == 1
