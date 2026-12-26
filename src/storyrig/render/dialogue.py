@@ -50,6 +50,8 @@ _VISEME_BY_CHAR = {
 
 def compile_dialogue_viseme_clips(
     track: DialogueTrack | None,
+    *,
+    timeline_duration: float | None = None,
 ) -> list[TimelineClip]:
     """Create deterministic text-informed mouth-shape animation for dialogue.
 
@@ -60,7 +62,14 @@ def compile_dialogue_viseme_clips(
         return []
     clips: list[TimelineClip] = []
     for cue in sorted(track.cues, key=lambda item: (item.start_seconds, item.id)):
-        duration = cue.end_seconds - cue.start_seconds
+        cue_end = (
+            min(cue.end_seconds, timeline_duration)
+            if timeline_duration is not None
+            else cue.end_seconds
+        )
+        if cue.start_seconds >= cue_end:
+            continue
+        duration = cue_end - cue.start_seconds
         characters = list(cue.text.strip())
         if not characters:
             continue
