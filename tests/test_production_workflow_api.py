@@ -556,7 +556,6 @@ def test_production_workflow_can_opt_in_to_fill_only_missing_scene_dialogue(
 
     class FakeSpeechProvider:
         def synthesize(self, request):
-            assert request.voice_id == "manual-voice"
             return _make_wav()
 
     monkeypatch.setattr(
@@ -880,6 +879,7 @@ def test_production_workflow_enriches_silent_scenes_without_overwriting_existing
 
     class FakeSpeechProvider:
         def synthesize(self, request):
+            assert request.voice_id == "manual-voice"
             return _make_wav()
 
     monkeypatch.setattr(
