@@ -1,3 +1,6 @@
+# Ruff's line-length rule does not apply to embedded HTML, CSS, and JavaScript.
+# ruff: noqa: E501
+
 from fastapi.responses import HTMLResponse
 
 
