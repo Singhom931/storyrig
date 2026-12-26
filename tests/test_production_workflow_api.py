@@ -223,7 +223,7 @@ def test_production_workflow_preserves_existing_manual_dialogue_and_audio(
     manual_track = DialogueTrack(
         id="editor-dialogue",
         duration_seconds=12,
-        speakers=[DialogueSpeaker(id="hero", name="Hero", voice_id="manual-voice")],
+        speakers=[DialogueSpeaker(id="hero", name="Hero", voice_id="en")],
         cues=[
             DialogueCue(
                 id="manual-line",
@@ -827,7 +827,7 @@ def test_production_workflow_enriches_silent_scenes_without_overwriting_existing
     manual_track = DialogueTrack(
         id="editor-dialogue",
         duration_seconds=12,
-        speakers=[DialogueSpeaker(id="hero", name="Hero", voice_id="en")],
+        speakers=[DialogueSpeaker(id="hero", name="Hero", voice_id="manual-voice")],
         cues=[
             DialogueCue(
                 id="manual-line",
