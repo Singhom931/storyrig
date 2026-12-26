@@ -806,3 +806,126 @@ def test_failed_production_workflow_retry_resets_preparation_and_keeps_render_bl
     assert stages["synthesize_dialogue"].get("error") is None
     assert stages["author_dialogue"]["generate_missing_dialogue"] is True
     assert stages["select_visual_assets"]["max_generated_images"] == 2
+
+
+def test_production_workflow_enriches_silent_scenes_without_overwriting_existing_track(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "director.sqlite3"
+    audio_root = tmp_path / "audio"
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    monkeypatch.setenv(
+        "STORYRIG_PRODUCTION_WORKFLOW_DB", str(tmp_path / "workflows.sqlite3")
+    )
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
+    monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(audio_root))
+    _create_pending_project(database)
+
+    manual_audio = audio_root / "dialogue" / "manual.wav"
+    manual_audio.parent.mkdir(parents=True)
+    manual_audio.write_bytes(_make_wav())
+    manual_track = DialogueTrack(
+        id="editor-dialogue",
+        duration_seconds=12,
+        speakers=[DialogueSpeaker(id="hero", name="Hero", voice_id="en")],
+        cues=[
+            DialogueCue(
+                id="manual-line",
+                speaker_id="hero",
+                text="Keep this exact line.",
+                start_seconds=1,
+                end_seconds=5,
+                voice_id="en",
+                audio_file="dialogue/manual.wav",
+            )
+        ],
+    )
+    from storyrig.api.routes import _dialogue_store
+
+    before = _dialogue_store().save(
+        "workflow-forest",
+        manual_track,
+        expected_version=0,
+        actor="human-editor",
+    )
+    provider_calls = []
+
+    class FakeDirectorProvider:
+        def generate(self, brief, *, output_schema):
+            from storyrig.core.director import DirectorDialogueLine, StoryDraft
+
+            provider_calls.append(brief.story_id)
+            original = StoryDraft.model_validate(
+                DirectorDraftStore(database).get(brief.story_id).draft
+            )
+            generated_scenes = [
+                scene.model_copy(
+                    update={
+                        "dialogue": [
+                            DirectorDialogueLine(
+                                speaker_id=scene.character_ids[0],
+                                text=f"AI line for {scene.scene_id}.",
+                                start_seconds=0.5,
+                                end_seconds=2.5,
+                            )
+                        ]
+                    }
+                )
+                for scene in original.scenes
+            ]
+            return original.model_copy(update={"scenes": generated_scenes}).model_dump(
+                mode="json"
+            )
+
+    class FakeSpeechProvider:
+        def synthesize(self, request):
+            return _make_wav()
+
+    monkeypatch.setattr(
+        "storyrig.api.production_workflows.create_director_provider_from_env",
+        lambda: FakeDirectorProvider(),
+    )
+    monkeypatch.setattr(
+        "storyrig.api.routes.create_speech_provider_from_env",
+        lambda: FakeSpeechProvider(),
+    )
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/director/projects/workflow-forest/production-workflows",
+            json={"generate_missing_dialogue": True},
+        )
+        assert response.status_code == 202
+        workflow_id = response.json()["id"]
+        deadline = time.monotonic() + 8
+        while time.monotonic() < deadline:
+            current = client.get(
+                f"/api/v1/director/projects/workflow-forest/production-workflows/{workflow_id}"
+            )
+            if current.json()["status"] in {"awaiting_approval", "failed"}:
+                break
+            time.sleep(0.05)
+
+    payload = current.json()
+    assert payload["status"] == "awaiting_approval", payload
+    author_stage = next(
+        item for item in payload["stages"] if item["id"] == "author_dialogue"
+    )
+    assert author_stage["status"] == "completed"
+    assert author_stage["ai_generated_scene_ids"] == ["arrival"]
+    assert author_stage["ai_generated_cue_count"] == 1
+    assert len(provider_calls) == 1
+
+    saved = _dialogue_store().get("workflow-forest")
+    cues = saved["track"]["cues"]
+    manual = next(cue for cue in cues if cue["id"] == "manual-line")
+    generated = next(cue for cue in cues if cue["id"] != "manual-line")
+    assert manual["text"] == "Keep this exact line."
+    assert manual["audio_file"] == "dialogue/manual.wav"
+    assert generated["text"] == "AI line for arrival."
+    assert generated["start_seconds"] == 6.5
+    assert generated["end_seconds"] == 8.5
+    assert generated["audio_file"].startswith("dialogue/")
+    assert (audio_root / manual["audio_file"]).is_file()
+    assert (audio_root / generated["audio_file"]).is_file()
+    assert saved["version"] == before["version"] + 2
