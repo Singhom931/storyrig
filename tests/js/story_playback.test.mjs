@@ -415,3 +415,152 @@ test("late scene preview cannot overwrite the latest selected scene", async () =
   assert.equal(harness.stage.imageSrc, "blob:frame B");
   assert.equal(harness.elements.get("projectSceneSelect").value, "scene-b");
 });
+
+
+function makeStorySeekHarness() {
+  const elements = new Map();
+  const stage = {
+    imageAlt: null,
+    imageSrc: null,
+    replaceChildren(image) {
+      this.imageAlt = image.alt;
+      this.imageSrc = image.src;
+    },
+  };
+  const calls = [];
+  const pending = [];
+  const context = vm.createContext({
+    Blob: class FakeBlob {
+      constructor(parts) { this.value = parts.join(""); }
+    },
+    URL: {
+      createObjectURL: (blob) => "blob:" + blob.value,
+      revokeObjectURL: () => {},
+    },
+    document: { createElement: () => ({ alt: "", src: "" }) },
+    storyPlaybackTimer: null,
+    storyPlaybackTicking: false,
+    storySeekSequence: 0,
+    storyCameraState: null,
+    storyCameraTime: null,
+    storyCameraSceneId: null,
+    scenePreviewUrl: null,
+    sceneState: null,
+    selectedProjectSceneId: null,
+    storyTimelineData: {
+      duration_seconds: 13,
+      preview_timeline: { id: "preview", duration_seconds: 13 },
+      scenes: [
+        { scene_id: "scene-a", title: "Scene A", start_seconds: 0, end_seconds: 8, duration_seconds: 8 },
+        { scene_id: "scene-b", title: "Scene B", start_seconds: 8, end_seconds: 13, duration_seconds: 5 },
+      ],
+    },
+    selectProjectScene: async (sceneId) => {
+      context.selectedProjectSceneId = sceneId;
+      context.sceneState = { id: sceneId, title: sceneId };
+    },
+    readScene: () => ({ ...context.sceneState }),
+    call: (_url, options) => {
+      const request = JSON.parse(options.body);
+      const response = deferred();
+      calls.push(request);
+      pending.push(response);
+      return response.promise;
+    },
+    drawCameraOverview: () => {},
+    updateStoryTimelinePlayhead: () => {},
+    $: (id) => {
+      if (id === "sceneStage") return stage;
+      if (!elements.has(id)) elements.set(id, { value: "", textContent: "" });
+      return elements.get(id);
+    },
+  });
+  vm.runInContext(extractFunction(script, "seekStoryTimeline"), context);
+  return { context, calls, pending, stage, elements };
+}
+
+test("full-story preview resets camera at an exact scene cut and carries it within the new scene", async () => {
+  const harness = makeStorySeekHarness();
+
+  const beforeCut = harness.context.seekStoryTimeline(7.99);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(harness.calls[0].time_seconds, 7.99);
+  assert.equal(harness.calls[0].previous_time_seconds, -1);
+  assert.equal(harness.calls[0].previous_camera, null);
+  harness.pending[0].resolve({
+    svg: "frame before cut",
+    camera_state: { x: 120, y: 80, zoom: 1.2 },
+    camera_viewport: { x: 0, y: 0, width: 800, height: 450 },
+    character_positions: [],
+    loose_prop_positions: [],
+  });
+  await beforeCut;
+  assert.equal(harness.context.storyCameraSceneId, "scene-a");
+  assert.equal(harness.context.storyCameraTime, 7.99);
+
+  const atCut = harness.context.seekStoryTimeline(8);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(harness.calls[1].time_seconds, 8);
+  assert.equal(harness.calls[1].previous_time_seconds, -1);
+  assert.equal(harness.calls[1].previous_camera, null);
+  harness.pending[1].resolve({
+    svg: "first frame after cut",
+    camera_state: { x: 900, y: 120, zoom: 0.8 },
+    camera_viewport: { x: 500, y: 0, width: 800, height: 450 },
+    character_positions: [],
+    loose_prop_positions: [],
+  });
+  await atCut;
+  assert.equal(harness.context.storyCameraSceneId, "scene-b");
+  assert.equal(harness.context.storyCameraTime, 8);
+  assert.equal(harness.stage.imageSrc, "blob:first frame after cut");
+
+  const withinNewScene = harness.context.seekStoryTimeline(8.5);
+  assert.equal(harness.calls[2].time_seconds, 8.5);
+  assert.equal(harness.calls[2].previous_time_seconds, 8);
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(harness.calls[2].previous_camera)),
+    { x: 900, y: 120, zoom: 0.8 },
+  );
+  harness.pending[2].resolve({
+    svg: "second frame after cut",
+    camera_state: { x: 940, y: 125, zoom: 0.82 },
+    camera_viewport: { x: 540, y: 5, width: 780, height: 438 },
+    character_positions: [],
+    loose_prop_positions: [],
+  });
+  await withinNewScene;
+  assert.equal(harness.context.storyCameraTime, 8.5);
+  assert.equal(harness.stage.imageSrc, "blob:second frame after cut");
+});
+
+test("late frame from the previous scene cannot restore its camera after a cut", async () => {
+  const harness = makeStorySeekHarness();
+
+  const previousSceneRequest = harness.context.seekStoryTimeline(7.9);
+  await new Promise((resolve) => setImmediate(resolve));
+  const nextSceneRequest = harness.context.seekStoryTimeline(8);
+  await new Promise((resolve) => setImmediate(resolve));
+  harness.pending[1].resolve({
+    svg: "new scene frame",
+    camera_state: { x: 900, y: 100, zoom: 0.9 },
+    camera_viewport: { x: 500, y: 0, width: 800, height: 450 },
+    character_positions: [],
+    loose_prop_positions: [],
+  });
+  await nextSceneRequest;
+
+  harness.pending[0].resolve({
+    svg: "stale previous scene frame",
+    camera_state: { x: 100, y: 50, zoom: 1.4 },
+    camera_viewport: { x: 0, y: 0, width: 800, height: 450 },
+    character_positions: [],
+    loose_prop_positions: [],
+  });
+  await previousSceneRequest;
+
+  assert.equal(harness.context.storyCameraSceneId, "scene-b");
+  assert.equal(harness.context.storyCameraTime, 8);
+  assert.equal(harness.context.storyCameraState.x, 900);
+  assert.equal(harness.stage.imageSrc, "blob:new scene frame");
+});
