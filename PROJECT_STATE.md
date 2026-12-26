@@ -469,3 +469,9 @@ Last updated: 2026-12-26
 - Added executable Node.js tests for the Studio's actual environment-position clamp helper.
 - Verifies rectangle and image top-left coordinates respect scene dimensions and object sizes, while ellipse centers respect both radii at every edge.
 - This supplements the existing pointer-handler integration assertions with direct runtime checks of the geometry calculation; no project data or production approval state is changed.
+
+
+## Bounded environment pointer resizing (2026-12-27)
+- Pointer-based environment resize now shares the same scene-bound size calculation as keyboard resizing.
+- Rectangles and images cannot grow beyond the right/bottom scene edges; ellipses cannot grow beyond the nearest horizontal/vertical edge from their center.
+- Added executable Node.js coverage for maximum dimensions and the minimum one-unit size across all three geometry cases. Changes remain unsaved until explicitly saved; production approval remains unchanged.
