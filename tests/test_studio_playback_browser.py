@@ -96,7 +96,7 @@ def test_studio_audio_sync_uses_real_chromium_audio_element() -> None:
         + ",start:9.5,end:11.5,sourceStart:0,volume:1},"
         + "{key:'audio:music',url:"
         + repr(audio_uri)
-        + ",start:10,end:12,sourceStart:0.25,volume:0.4}];"
+        + ",start:10,end:16,sourceStart:0.25,volume:0.4}];"
         + "document.getElementById('start').addEventListener('click',function(){"
         + "syncStoryPlaybackAudio(10.5,true);});</script></body></html>"
     )
@@ -133,14 +133,34 @@ def test_studio_audio_sync_uses_real_chromium_audio_element() -> None:
                 "window.storyPlaybackAudioPlayers.get('audio:music').currentTime;"
             )
             assert corrected_time == pytest.approx(0.75, abs=0.12)
-            page.evaluate("syncStoryPlaybackAudio(11.75,true)")
-            page.wait_for_function(
-                "() => window.storyPlaybackAudioPlayers.get('dialogue:line-1').paused"
+            playback = page.evaluate(
+                """async () => {
+                    const audio = window.storyPlaybackAudioPlayers.get('audio:music');
+                    const voice = window.storyPlaybackAudioPlayers.get('dialogue:line-1');
+                    const started = performance.now();
+                    let maxDrift = 0;
+                    for (let sample = 0; sample < 10; sample += 1) {
+                        await new Promise(resolve => setTimeout(resolve, 150));
+                        const elapsed = (performance.now() - started) / 1000;
+                        const storyTime = 10.5 + elapsed;
+                        syncStoryPlaybackAudio(storyTime, true);
+                        const expectedAudioTime = 0.75 + elapsed;
+                        maxDrift = Math.max(
+                            maxDrift,
+                            Math.abs(audio.currentTime - expectedAudioTime)
+                        );
+                    }
+                    return {
+                        maxDrift,
+                        dialoguePaused: voice.paused,
+                        musicPaused: audio.paused
+                    };
+                }"""
             )
-            assert page.evaluate(
-                "window.storyPlaybackAudioPlayers.get('audio:music').paused"
-            ) is False
-            page.evaluate("syncStoryPlaybackAudio(12,true)")
+            assert playback["maxDrift"] < 0.28
+            assert playback["dialoguePaused"] is True
+            assert playback["musicPaused"] is False
+            page.evaluate("syncStoryPlaybackAudio(16,true)")
             page.wait_for_function(
                 "() => window.storyPlaybackAudioPlayers.get('audio:music').paused"
             )
