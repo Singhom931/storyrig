@@ -86,6 +86,7 @@ from storyrig.render.scene_svg import (
     ScenePreviewCharacter,
     ScenePreviewRequest,
     SceneRenderRequest,
+    camera_viewport_bounds,
     render_scene_frame,
     render_scene_sequence,
     render_scene_svg,
@@ -389,7 +390,11 @@ def preview_scene(request: ScenePreviewRequest) -> dict[str, object]:
         svg = render_scene_svg(request)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return {"scene_id": request.id, "svg": svg}
+    return {
+        "scene_id": request.id,
+        "svg": svg,
+        "camera_viewport": camera_viewport_bounds(request),
+    }
 
 
 @router.post("/scenes/frame", tags=["scenes", "animation"])

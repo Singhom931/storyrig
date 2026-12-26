@@ -16,6 +16,7 @@ from storyrig.render.scene_svg import (
     SceneFrameRequest,
     ScenePreviewCharacter,
     ScenePreviewRequest,
+    camera_viewport_bounds,
     render_scene_frame,
     render_scene_svg,
 )
@@ -179,6 +180,8 @@ def test_scene_preview_api_returns_svg():
 
     assert response.status_code == 200
     assert response.json()["scene_id"] == "api_scene"
+    assert response.json()["camera_viewport"]["zoom"] == pytest.approx(1.35)
+    assert response.json()["camera_viewport"]["width"] == pytest.approx(1280 / 1.35)
     assert ET.fromstring(response.json()["svg"]).tag == f"{SVG}svg"
 
 
@@ -773,3 +776,70 @@ def test_dialogue_viseme_channels_animate_character_mouth_in_scene_frames():
     assert mouth is not None
     assert mouth.attrib["data-mouth-open"] == "0.500"
     assert mouth.attrib["data-mouth-round"] == "0.500"
+
+
+
+def test_camera_viewport_bounds_reports_world_space_rectangle():
+    request = ScenePreviewRequest(
+        id="camera_overview",
+        title="Camera overview",
+        width=800,
+        height=450,
+        camera_mode="manual",
+        camera_x=20,
+        camera_y=200,
+        camera_zoom=0.5,
+    )
+
+    viewport = camera_viewport_bounds(request)
+
+    assert viewport == {
+        "x": -380,
+        "y": -250,
+        "width": 1600,
+        "height": 900,
+        "zoom": 0.5,
+    }
+
+
+def test_scene_frame_includes_camera_viewport_after_timeline_camera_changes():
+    timeline = AnimationTimeline(
+        id="camera_overview_timeline",
+        duration_seconds=1,
+        clips=[
+            TimelineClip(
+                id="camera_overview_clip",
+                clip=MotionClip(
+                    id="camera_overview_motion",
+                    duration_seconds=1,
+                    tracks=[
+                        AnimationTrack(
+                            channel="camera.zoom",
+                            keyframes=[
+                                MotionKeyframe(time_seconds=0, value=0.5),
+                                MotionKeyframe(time_seconds=1, value=1),
+                            ],
+                        )
+                    ],
+                ),
+                start_seconds=0,
+            )
+        ],
+    )
+    frame = render_scene_frame(
+        SceneFrameRequest(
+            scene=ScenePreviewRequest(
+                id="camera_overview_scene",
+                title="Camera overview",
+                width=800,
+                height=450,
+                camera_mode="manual",
+            ),
+            timeline=timeline,
+            time_seconds=0,
+        )
+    )
+
+    assert frame["camera_viewport"]["zoom"] == pytest.approx(0.5)
+    assert frame["camera_viewport"]["width"] == pytest.approx(1600)
+    assert frame["camera_viewport"]["height"] == pytest.approx(900)
