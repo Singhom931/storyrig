@@ -1093,6 +1093,11 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
         }
     )
     camera_x, camera_y, camera_zoom = resolve_camera_framing(frame_scene)
+    target_camera_x, target_camera_y, target_camera_zoom = (
+        camera_x,
+        camera_y,
+        camera_zoom,
+    )
     if (
         frame_scene.camera_mode != "manual"
         and request.previous_camera is not None
@@ -1120,6 +1125,11 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
         # Zooming out is a safety correction: delaying it can crop actors when
         # the cast spreads. Zooming back in remains eased for a calmer regroup.
         camera_zoom = min(camera_zoom, smoothed_zoom)
+        if target_camera_zoom < previous.zoom:
+            # A wider view is only safe if its center also follows the new cast
+            # bounds; otherwise the previous center can still crop an actor.
+            camera_x = target_camera_x
+            camera_y = target_camera_y
         frame_scene = frame_scene.model_copy(
             update={
                 "camera_x": camera_x,
