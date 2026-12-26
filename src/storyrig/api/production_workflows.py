@@ -634,15 +634,156 @@ def _execute_prepare(workflow_id: str) -> None:
                     },
                 )
         else:
+            default_voice = os.environ.get("STORYRIG_TTS_VOICE", "en").strip() or "en"
+            scene_offsets: list[tuple[float, float]] = []
+            scene_cursor = 0.0
+            for scene in draft.scenes:
+                scene_end = scene_cursor + scene.duration_seconds
+                scene_offsets.append((scene_cursor, scene_end))
+                scene_cursor = scene_end
+
+            existing_cue_ids = {cue.id for cue in track.cues}
+            existing_speaker_ids = {speaker.id for speaker in track.speakers}
+            missing_dialogue_scenes = [
+                (index, scene)
+                for index, scene in enumerate(draft.scenes)
+                if not scene.dialogue
+                and not any(
+                    cue.start_seconds < scene_offsets[index][1]
+                    and cue.end_seconds > scene_offsets[index][0]
+                    for cue in track.cues
+                )
+            ]
+            if generate_missing_dialogue and missing_dialogue_scenes:
+                try:
+                    provider = create_director_provider_from_env()
+                    if provider is None:
+                        raise RuntimeError(
+                            "Story director provider is not configured; set "
+                            "STORYRIG_LLM_MODEL or complete guided AI setup."
+                        )
+                    generated_draft = generate_story_draft(brief, provider)
+                    generated_scenes = {
+                        scene.scene_id: scene for scene in generated_draft.scenes
+                    }
+                    appended_cues = []
+                    appended_speakers = []
+                    for scene_index, scene in missing_dialogue_scenes:
+                        generated_scene = generated_scenes.get(scene.scene_id)
+                        if generated_scene is None or not generated_scene.dialogue:
+                            continue
+                        validated_scene = DirectorSceneDraft.model_validate(
+                            {
+                                **scene.model_dump(mode="python"),
+                                "dialogue": [
+                                    line.model_dump(mode="python")
+                                    for line in generated_scene.dialogue
+                                ],
+                            }
+                        )
+                        scene_start, _ = scene_offsets[scene_index]
+                        for line_index, line in enumerate(validated_scene.dialogue):
+                            speaker_id = line.speaker_id
+                            if speaker_id not in existing_speaker_ids:
+                                appended_speakers.append(
+                                    DialogueSpeaker(
+                                        id=speaker_id,
+                                        name=speaker_id,
+                                        voice_id=default_voice,
+                                    )
+                                )
+                                existing_speaker_ids.add(speaker_id)
+                            cue_id = f"ai-line-{scene_index + 1}-{line_index + 1}"[:64]
+                            suffix = 2
+                            while cue_id in existing_cue_ids:
+                                cue_id = (
+                                    f"ai-line-{scene_index + 1}-{line_index + 1}-{suffix}"
+                                )[:64]
+                                suffix += 1
+                            existing_cue_ids.add(cue_id)
+                            speaker = next(
+                                (
+                                    item for item in track.speakers
+                                    if item.id == speaker_id
+                                ),
+                                next(
+                                    (
+                                        item for item in appended_speakers
+                                        if item.id == speaker_id
+                                    ),
+                                    None,
+                                ),
+                            )
+                            appended_cues.append(
+                                DialogueCue(
+                                    id=cue_id,
+                                    speaker_id=speaker_id,
+                                    text=line.text,
+                                    start_seconds=scene_start + line.start_seconds,
+                                    end_seconds=scene_start + line.end_seconds,
+                                    voice_id=(
+                                        speaker.voice_id if speaker and speaker.voice_id
+                                        else default_voice
+                                    ),
+                                )
+                            )
+                        if validated_scene.dialogue:
+                            ai_generated_scene_ids.append(scene.scene_id)
+                            ai_generated_cue_count += len(validated_scene.dialogue)
+
+                    if appended_cues:
+                        enriched_track = track.model_copy(
+                            update={
+                                "duration_seconds": max(
+                                    track.duration_seconds, scene_cursor
+                                ),
+                                "speakers": [*track.speakers, *appended_speakers],
+                                "cues": sorted(
+                                    [*track.cues, *appended_cues],
+                                    key=lambda cue: (
+                                        cue.start_seconds, cue.end_seconds, cue.id
+                                    ),
+                                ),
+                            }
+                        )
+                        saved = dialogue_store.save(
+                            workflow.story_id,
+                            enriched_track,
+                            expected_version=dialogue_record["version"],
+                            actor="production-orchestrator",
+                        )
+                        dialogue_record = saved
+                        track = DialogueTrack.model_validate(saved["track"])
+                except Exception as exc:
+                    # Optional AI enrichment must never replace or block manual cues.
+                    dialogue_generation_error = (
+                        f"{type(exc).__name__}: {exc}"
+                    )[:500]
+
+            detail = (
+                f"Preserved {len(track.cues) - ai_generated_cue_count} existing "
+                "manual dialogue cues."
+            )
+            if ai_generated_cue_count:
+                detail += (
+                    f" AI filled {ai_generated_cue_count} lines across "
+                    f"{len(ai_generated_scene_ids)} previously silent scenes."
+                )
+            elif generate_missing_dialogue and missing_dialogue_scenes:
+                detail += " No new dialogue was added."
+            if dialogue_generation_error:
+                detail += " AI dialogue generation failed; existing dialogue was retained."
             store.update(
                 workflow_id,
                 stage_updates={
                     "author_dialogue": {
-                        "status": "skipped",
+                        "status": "completed" if ai_generated_cue_count else "skipped",
+                        "cue_count": len(track.cues),
                         "ai_generation_enabled": generate_missing_dialogue,
-                        "ai_generated_scene_ids": [],
-                        "ai_generated_cue_count": 0,
-                        "detail": "Preserved the existing manually authored dialogue track.",
+                        "ai_generated_scene_ids": ai_generated_scene_ids,
+                        "ai_generated_cue_count": ai_generated_cue_count,
+                        "generation_error": dialogue_generation_error,
+                        "detail": detail,
                     }
                 },
             )
