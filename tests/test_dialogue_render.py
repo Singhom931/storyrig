@@ -196,3 +196,44 @@ def test_compile_dialogue_viseme_clips_keeps_rounded_keyframes_within_duration()
         for animation_track in clips[0].clip.tracks
         for frame in animation_track.keyframes
     )
+
+
+
+def test_motion_clip_snaps_tiny_keyframe_overflow_to_duration():
+    from storyrig.animation.clips import AnimationTrack, MotionClip, MotionKeyframe
+
+    duration = 0.009999999999999998
+    clip = MotionClip(
+        id="fractional-boundary",
+        duration_seconds=duration,
+        tracks=[
+            AnimationTrack(
+                channel="mouth_open",
+                keyframes=[
+                    MotionKeyframe(time_seconds=0, value=0),
+                    MotionKeyframe(time_seconds=0.01, value=1),
+                ],
+            )
+        ],
+    )
+
+    assert clip.tracks[0].keyframes[-1].time_seconds == duration
+
+
+def test_motion_clip_rejects_keyframes_materially_beyond_duration():
+    from storyrig.animation.clips import AnimationTrack, MotionClip, MotionKeyframe
+
+    with pytest.raises(ValueError, match="Track keyframes cannot exceed clip duration"):
+        MotionClip(
+            id="invalid-duration",
+            duration_seconds=1.0,
+            tracks=[
+                AnimationTrack(
+                    channel="mouth_open",
+                    keyframes=[
+                        MotionKeyframe(time_seconds=0, value=0),
+                        MotionKeyframe(time_seconds=1.001, value=1),
+                    ],
+                )
+            ],
+        )
