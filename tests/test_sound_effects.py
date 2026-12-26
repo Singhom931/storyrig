@@ -191,3 +191,70 @@ def test_spatial_sound_effects_are_deterministic(tmp_path):
     assert hashlib.sha256(first.read_bytes()).digest() == hashlib.sha256(
         second.read_bytes()
     ).digest()
+
+
+
+def test_footsteps_pan_continuously_along_authored_character_path(tmp_path):
+    scene = SimpleNamespace(
+        scene_id="moving-runner",
+        title="A runner crosses the bridge",
+        summary="The runner sprints from left to right.",
+        width=1920,
+        actions=[
+            SimpleNamespace(
+                actor_id="runner",
+                motion="run",
+                duration_seconds=1.2,
+                target=SimpleNamespace(x=1920, y=540),
+                description="Runs over wooden floorboards.",
+            )
+        ],
+    )
+    result = generate_scene_sound_effects(
+        scene=scene,
+        duration_seconds=2,
+        output_path=tmp_path / "moving-runner.wav",
+    )
+    footsteps = [cue for cue in result["cues"] if cue["kind"] == "footsteps"]
+    assert len(footsteps) == 4
+    pans = [cue["pan"] for cue in footsteps]
+    assert pans == sorted(pans)
+    assert pans[0] < 0
+    assert pans[-1] > 0
+    assert [cue["position_x"] for cue in footsteps] == sorted(
+        cue["position_x"] for cue in footsteps
+    )
+    assert all(cue["surface"] == "wood" for cue in footsteps)
+
+
+def test_next_action_continues_from_previous_actor_position(tmp_path):
+    scene = SimpleNamespace(
+        scene_id="two-moves",
+        title="A character crosses the room",
+        summary="The character walks to the door and then runs back.",
+        width=1920,
+        actions=[
+            SimpleNamespace(
+                actor_id="hero",
+                motion="walk",
+                duration_seconds=1,
+                target=SimpleNamespace(x=1500, y=500),
+                description="Walks over stone.",
+            ),
+            SimpleNamespace(
+                actor_id="hero",
+                motion="run",
+                duration_seconds=1,
+                target=SimpleNamespace(x=0, y=500),
+                description="Runs over stone.",
+            ),
+        ],
+    )
+    result = generate_scene_sound_effects(
+        scene=scene,
+        duration_seconds=2,
+        output_path=tmp_path / "two-moves.wav",
+    )
+    footsteps = [cue for cue in result["cues"] if cue["kind"] == "footsteps"]
+    assert footsteps[0]["position_x"] < footsteps[-1]["position_x"]
+    assert footsteps[-1]["pan"] < footsteps[0]["pan"]
