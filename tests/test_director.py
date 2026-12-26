@@ -1913,7 +1913,6 @@ def test_stored_project_approval_includes_saved_dialogue_viseme_clips(
     }
 
 
-
 def test_new_director_motions_compile_into_actor_scoped_timeline_clips():
     draft = make_draft(
         scenes=[
