@@ -80,3 +80,19 @@ For example, `environment.backdrop.x` moves the layer whose ID is `backdrop`. Ke
 The **Environment animation** panel adds direct controls for image and vector layers. Select a layer, choose horizontal offset, vertical offset, opacity, or uniform scale, and move the playhead. The value field follows the interpolated value at that time when keys already exist; otherwise it starts from the layer's saved opacity or the neutral offset/scale. Enter a value and choose **Record environment keyframe**. Studio writes the corresponding `environment.<layer_id>.<property>` channel into the active timeline. Opacity is limited to 0–1 and scale to 0.01–100.
 
 For a multi-clip timeline, the key is written in source time to the currently selected clip. For a single-clip timeline, it is recorded at the global playhead. The existing timeline save, revision history, undo/redo, and scene-frame preview paths are reused.
+
+
+## Opt-in production background generation
+
+Production preparation remains provider-free by default. To allow it to generate missing scene backgrounds, submit the production workflow with an explicit JSON body:
+
+```json
+{
+  "generate_missing_backgrounds": true,
+  "max_generated_images": 3
+}
+```
+
+The generation budget is bounded to 1–10 images per workflow (default 3). Existing hand-authored scene compositions and suitable registered library backgrounds are preserved and take precedence. Only scenes without a saved composition and without a sufficiently relevant library background are candidates. Each generated image uses that scene's validated visual brief, is registered with AI provenance and provider-terms metadata, and is attached as a background while retaining vector scenery and characters.
+
+If image generation is not configured or a provider request or image validation fails, preparation records the scene-specific failure and keeps its deterministic vector scenery; the rest of production preparation continues. A request is made at most once per candidate scene and is not automatically retried. The workflow still stops at the existing human approval gate before rendering. AI generation may incur provider charges.

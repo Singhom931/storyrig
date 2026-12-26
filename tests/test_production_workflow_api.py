@@ -389,3 +389,125 @@ def test_production_workflow_applies_matching_asset_to_generated_scenes(
         if shape["kind"] == "image"
     ]
     assert image_shapes[0]["asset_id"] == "forest-background"
+
+
+
+def test_production_workflow_generates_only_opted_in_bounded_scene_backgrounds(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "director.sqlite3"
+    asset_root = tmp_path / "assets"
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    monkeypatch.setenv("STORYRIG_PRODUCTION_WORKFLOW_DB", str(tmp_path / "workflows.sqlite3"))
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(asset_root))
+    monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(tmp_path / "audio"))
+    _create_pending_project(database)
+    generated = io.BytesIO()
+    Image.new("RGB", (64, 36), "forestgreen").save(generated, format="PNG")
+    calls = []
+
+    class FakeImageProvider:
+        def generate(self, prompt):
+            calls.append(prompt)
+            assert "2D geometric side-view" in prompt
+            return generated.getvalue()
+
+    monkeypatch.setattr(
+        "storyrig.api.production_workflows.create_image_provider_from_env",
+        lambda: FakeImageProvider(),
+    )
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/director/projects/workflow-forest/production-workflows",
+            json={
+                "generate_missing_backgrounds": True,
+                "max_generated_images": 1,
+            },
+        )
+        assert response.status_code == 202
+        workflow_id = response.json()["id"]
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            current = client.get(
+                f"/api/v1/director/projects/workflow-forest/production-workflows/{workflow_id}"
+            )
+            if current.json()["status"] in {"awaiting_approval", "failed"}:
+                break
+            time.sleep(0.05)
+
+    payload = current.json()
+    assert payload["status"] == "awaiting_approval", payload
+    stage = next(item for item in payload["stages"] if item["id"] == "select_visual_assets")
+    assert stage["generated_count"] == 1
+    assert len(stage["generated_assets"]) == 1
+    assert stage["generation_budget"] == 1
+    assert len(calls) == 1
+    from storyrig.api.routes import _scene_composition_store
+
+    compositions = _scene_composition_store().get("workflow-forest")["scene_requests"]
+    image_scene_ids = [
+        scene_id
+        for scene_id, composition in compositions.items()
+        if any(
+            shape["kind"] == "image"
+            for layer in composition["environment_layers"]
+            for shape in layer["shapes"]
+        )
+    ]
+    assert len(image_scene_ids) == 1
+    asset_id = stage["generated_assets"][image_scene_ids[0]]
+    assert (asset_root / asset_id / "original.png").is_file()
+
+
+
+def test_production_workflow_generation_budget_caps_failed_provider_attempts(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "director.sqlite3"
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    monkeypatch.setenv("STORYRIG_PRODUCTION_WORKFLOW_DB", str(tmp_path / "workflows.sqlite3"))
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
+    monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(tmp_path / "audio"))
+    _create_pending_project(database)
+    calls = []
+
+    class FailingImageProvider:
+        def generate(self, prompt):
+            calls.append(prompt)
+            raise RuntimeError("provider temporarily unavailable")
+
+    monkeypatch.setattr(
+        "storyrig.api.production_workflows.create_image_provider_from_env",
+        lambda: FailingImageProvider(),
+    )
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/director/projects/workflow-forest/production-workflows",
+            json={
+                "generate_missing_backgrounds": True,
+                "max_generated_images": 1,
+            },
+        )
+        assert response.status_code == 202
+        workflow_id = response.json()["id"]
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            current = client.get(
+                f"/api/v1/director/projects/workflow-forest/production-workflows/{workflow_id}"
+            )
+            if current.json()["status"] in {"awaiting_approval", "failed"}:
+                break
+            time.sleep(0.05)
+
+    payload = current.json()
+    assert payload["status"] == "awaiting_approval", payload
+    stage = next(item for item in payload["stages"] if item["id"] == "select_visual_assets")
+    assert stage["generation_budget"] == 1
+    assert stage["generation_attempts"] == 1
+    assert stage["generated_count"] == 0
+    assert stage["generation_failures"] == {
+        "opening": "provider temporarily unavailable"
+    }
+    assert len(calls) == 1

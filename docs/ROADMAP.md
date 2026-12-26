@@ -60,7 +60,7 @@
 - [x] Structured per-scene background asset requirements (biome, time of day, weather, story terms) with contextual library ranking and workflow diagnostics
 - [x] Prompt-ready visual briefs with fixed 2D side-view style, per-scene palette/mood, cast and location continuity anchors, and safe exclusions
 - [x] Explicit per-scene AI background generation from validated visual briefs, with version-checked composition attachment and preserved manual artwork
-- [ ] Bounded multi-scene visual generation in the production workflow, with per-project opt-in and budget controls
+- [x] Bounded multi-scene visual generation in production preparation, with per-workflow opt-in, a 1–10 image budget, fallback diagnostics, and preserved manual artwork
 - [ ] TypeScript visual studio for character, scene, and timeline editing
 - [x] Visual timeline keyframe selection and drag-to-reposition editing
 - [x] Timeline track visibility toggles and draggable/editable event markers

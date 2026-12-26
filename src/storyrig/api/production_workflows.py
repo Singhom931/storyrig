@@ -2,11 +2,18 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
+import tempfile
+import uuid
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from threading import BoundedSemaphore
 
 from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
 
+from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_asset
+from storyrig.core.image_provider import create_image_provider_from_env
 from storyrig.core.production_workflows import (
     ProductionWorkflow,
     ProductionWorkflowNotFound,
@@ -76,6 +83,7 @@ def _execute_prepare(workflow_id: str) -> None:
         from storyrig.render.scene_svg import (
             AudioDucking,
             AudioTrack,
+            EnvironmentLayer,
             EnvironmentShape,
             ScenePreviewRequest,
         )
@@ -123,8 +131,18 @@ def _execute_prepare(workflow_id: str) -> None:
         asset_root = os.environ.get("STORYRIG_ASSET_ROOT", ".storyrig/assets")
         available_assets = list_image_assets(asset_root)
         selected_assets: dict[str, str] = {}
+        generated_assets: dict[str, str] = {}
+        generation_failures: dict[str, str] = {}
         asset_requirements: dict[str, dict[str, object]] = {}
         visual_briefs: dict[str, dict[str, object]] = {}
+        selection_stage = next(
+            stage for stage in workflow.stages if stage["id"] == "select_visual_assets"
+        )
+        generation_enabled = bool(selection_stage.get("generate_missing_backgrounds", False))
+        generation_budget = int(selection_stage.get("max_generated_images", 3))
+        image_provider = None
+        provider_attempted = False
+        generation_attempts = 0
         for scene in draft.scenes:
             visual_briefs[scene.scene_id] = build_scene_visual_brief(scene).model_dump(mode="json")
             if scene.scene_id in existing:
@@ -132,32 +150,111 @@ def _execute_prepare(workflow_id: str) -> None:
             requirements = infer_scene_asset_requirements(scene)
             asset_requirements[scene.scene_id] = requirements.model_dump(mode="json")
             asset = select_scene_background_asset(scene, available_assets)
+            if (
+                asset is None
+                and generation_enabled
+                and generation_attempts < generation_budget
+            ):
+                generation_attempts += 1
+                try:
+                    if not provider_attempted:
+                        provider_attempted = True
+                        image_provider = create_image_provider_from_env()
+                    if image_provider is None:
+                        raise RuntimeError("Image generation provider is unavailable.")
+                    visual_brief = build_scene_visual_brief(scene)
+                    image_bytes = image_provider.generate(visual_brief.prompt)
+                    root = Path(asset_root)
+                    root.mkdir(parents=True, exist_ok=True)
+                    temporary_path = None
+                    try:
+                        with tempfile.NamedTemporaryFile(
+                            dir=root, prefix=".workflow-generated-", suffix=".png", delete=False
+                        ) as temporary:
+                            temporary_path = Path(temporary.name)
+                            temporary.write(image_bytes)
+                        asset = import_image_asset(
+                            temporary_path,
+                            root,
+                            asset_id=uuid.uuid4().hex,
+                            name=f"{scene.title[:120]} background",
+                            tags=[
+                                "ai-generated",
+                                "background",
+                                "landscape",
+                                f"scene-{scene.scene_id}",
+                                requirements.biome,
+                                requirements.time_of_day,
+                                requirements.weather,
+                                "2d-geometric-side-view",
+                            ],
+                            provenance=AssetProvenance(
+                                source_kind="ai_generated",
+                                creator="StoryRig image provider",
+                                notes=(
+                                    f"Generated for story {workflow.story_id}, "
+                                    f"scene {scene.scene_id}; "
+                                    "review provider terms before distribution."
+                                ),
+                            ),
+                            license=AssetLicense(
+                                license_name="Provider terms apply",
+                                usage_notes=(
+                                    "Confirm the image provider's terms and usage rights "
+                                    "before distribution."
+                                ),
+                            ),
+                        )
+                    finally:
+                        if temporary_path is not None:
+                            temporary_path.unlink(missing_ok=True)
+                    generated_assets[scene.scene_id] = asset.id
+                    available_assets.append(asset)
+                except (RuntimeError, ValueError, OSError) as exc:
+                    generation_failures[scene.scene_id] = str(exc)[:500]
+                    asset = None
             if asset is None:
                 continue
             composition = merged[scene.scene_id]
+            image_shape = EnvironmentShape(
+                kind="image", x=0, y=0, width=composition.width,
+                height=composition.height, asset_id=asset.id,
+            )
             layers = list(composition.environment_layers)
             if layers:
                 first_layer = layers[0]
-                image_shape = EnvironmentShape(
-                    kind="image", x=0, y=0, width=composition.width,
-                    height=composition.height, asset_id=asset.id,
-                )
                 layers[0] = first_layer.model_copy(
                     update={"shapes": [image_shape, *first_layer.shapes]}
                 )
-                merged[scene.scene_id] = composition.model_copy(
-                    update={"environment_layers": layers}
+            else:
+                layers.append(
+                    EnvironmentLayer(
+                        id="selected-background",
+                        z_index=-100,
+                        parallax_factor=0.5,
+                        shapes=[image_shape],
+                    )
                 )
-                selected_assets[scene.scene_id] = asset.id
-        for scene in merged.values():
-            _validate_scene_assets(scene)
-        if set(existing) != set(scene_ids):
-            composition_store.save(
-                workflow.story_id,
-                {key: value.model_dump(mode="json") for key, value in merged.items()},
-                expected_version=expected_version,
-                actor="production-orchestrator",
+            merged[scene.scene_id] = composition.model_copy(
+                update={"environment_layers": layers}
             )
+            selected_assets[scene.scene_id] = asset.id
+        try:
+            for scene in merged.values():
+                _validate_scene_assets(scene)
+            if set(existing) != set(scene_ids):
+                composition_store.save(
+                    workflow.story_id,
+                    {key: value.model_dump(mode="json") for key, value in merged.items()},
+                    expected_version=expected_version,
+                    actor="production-orchestrator",
+                )
+        except Exception:
+            # Generated files are not useful library entries unless the scene
+            # composition transaction successfully references them.
+            for asset_id in generated_assets.values():
+                shutil.rmtree(Path(asset_root) / asset_id, ignore_errors=True)
+            raise
         store.update(
             workflow_id,
             stage_updates={
@@ -167,8 +264,14 @@ def _execute_prepare(workflow_id: str) -> None:
                     "visual_briefs": visual_briefs,
                     "selected_assets": selected_assets,
                     "selected_count": len(selected_assets),
+                    "generated_assets": generated_assets,
+                    "generated_count": len(generated_assets),
+                    "generation_attempts": generation_attempts,
+                    "generation_failures": generation_failures,
+                    "generation_budget": generation_budget if generation_enabled else 0,
                     "detail": (
-                        f"Selected {len(selected_assets)} matching library backgrounds."
+                        f"Selected {len(selected_assets)} backgrounds, including "
+                        f"{len(generated_assets)} AI-generated assets."
                         if selected_assets
                         else (
                             "No sufficiently relevant landscape assets were found; "
@@ -178,8 +281,6 @@ def _execute_prepare(workflow_id: str) -> None:
                 }
             },
         )
-        from pathlib import Path
-
         from storyrig.api.routes import (
             DialogueBatchSynthesisRequest,
             _dialogue_store,
@@ -716,8 +817,19 @@ def _refresh(workflow: ProductionWorkflow) -> ProductionWorkflow:
     return workflow
 
 
+class ProductionWorkflowRequest(BaseModel):
+    """Explicitly bounded opt-in for paid AI background generation."""
+
+    generate_missing_backgrounds: bool = False
+    max_generated_images: int = Field(default=3, ge=1, le=10)
+
+
 @router.post("", status_code=202)
-def submit_production_workflow(story_id: str) -> dict[str, object]:
+def submit_production_workflow(
+    story_id: str,
+    request: ProductionWorkflowRequest | None = None,
+) -> dict[str, object]:
+    request = request or ProductionWorkflowRequest()
     from storyrig.api.routes import _director_store
     from storyrig.core.director_store import DirectorDraftNotFound
 
@@ -730,7 +842,11 @@ def submit_production_workflow(story_id: str) -> dict[str, object]:
             status_code=409,
             detail="Prepare production before approving the project.",
         )
-    workflow = _store().create(story_id)
+    workflow = _store().create(
+        story_id,
+        generate_missing_backgrounds=request.generate_missing_backgrounds,
+        max_generated_images=request.max_generated_images,
+    )
     _schedule_prepare(workflow.id)
     return _serialize(workflow)
 
