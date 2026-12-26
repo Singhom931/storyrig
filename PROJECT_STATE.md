@@ -241,3 +241,12 @@ Last updated: 2026-12-26
 - Expanded the real FFmpeg/ffprobe integration test from a two-second/two-scene smoke test to a 30-second, three-scene H.264/AAC export at 320×180 and 12 fps.
 - The test validates the assembled duration, 360 encoded frames, frame rate, stream codecs, and the production media-quality report, including no clipping or warnings for the clean fixture.
 - The test uses an explicitly approved fixture draft; production workflow approval remains a separate required human action.
+
+
+
+## Director action output normalization (2026-12-26)
+- Story director output is normalized before strict draft validation when it combines mutually exclusive target fields or uses a pickup reach target on another action type.
+- Character targets take precedence over simultaneous absolute positions; handover reach coordinates are mapped to the dedicated handover field; unrelated reach targets are removed.
+- Both director provider prompts now state these action constraints explicitly.
+- Regression tests cover character targeting, handovers, invalid reach targets, and preserving valid pickup targets. Unknown fields and unrelated schema violations remain rejected.
+- Human approval remains mandatory.
