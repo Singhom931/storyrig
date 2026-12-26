@@ -408,3 +408,51 @@ def test_action_description_can_direct_ambience_but_location_wins(tmp_path):
     )
     assert action_result["ambience"] == "rain"
     assert action_result["ambience_source"] == "action"
+
+
+def test_scene_ambience_layers_combine_location_and_weather_without_duplicates(tmp_path):
+    scene = SimpleNamespace(
+        scene_id="rainy-forest",
+        title="A rainy forest clearing",
+        summary="Rain falls through the trees.",
+        location_id="forest",
+        dialogue=[],
+        actions=[],
+    )
+    output = tmp_path / "layered-ambience.wav"
+    result = generate_scene_sound_effects(
+        scene=scene,
+        duration_seconds=2,
+        output_path=output,
+    )
+
+    assert result["ambience"] == "forest"
+    assert result["ambience_source"] == "location"
+    assert result["ambience_layers"] == [
+        {"ambience": "forest", "source": "location"},
+        {"ambience": "rain", "source": "scene"},
+    ]
+    assert output.is_file()
+
+
+def test_scene_ambience_layers_are_bounded_and_deterministic(tmp_path):
+    scene = SimpleNamespace(
+        scene_id="stormy-waterfront",
+        title="A stormy forest beside a river in a village",
+        summary="Wind and rain sweep across the shore.",
+        location_id="",
+        dialogue=[],
+        actions=[],
+    )
+    first = tmp_path / "layered-first.wav"
+    second = tmp_path / "layered-second.wav"
+    result = generate_scene_sound_effects(
+        scene=scene, duration_seconds=2, output_path=first
+    )
+    repeated = generate_scene_sound_effects(
+        scene=scene, duration_seconds=2, output_path=second
+    )
+
+    assert 1 <= len(result["ambience_layers"]) <= 3
+    assert result["ambience_layers"] == repeated["ambience_layers"]
+    assert first.read_bytes() == second.read_bytes()
