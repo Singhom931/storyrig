@@ -23,6 +23,7 @@ a{color:#a9bcff}
 header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
 h1{font-size:clamp(2rem,5vw,3rem);letter-spacing:-.05em;margin:0}
 .subtle{color:#aab3c5;line-height:1.5}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:26px 0 18px}
 input,select,button{font:inherit;color:inherit;background:#191f2b;border:1px solid #39445a;border-radius:9px;padding:10px 12px}
 input{flex:1;min-width:210px}
