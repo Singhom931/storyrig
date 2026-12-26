@@ -336,7 +336,7 @@ def generate_scene_sound_effects(
                 "duration_seconds": min(0.9, max(0.22, action_duration * 0.45)),
                 "motion": motion,
                 "actor_id": actor_id,
-                "surface": "ground",
+                "surface": surface if effect == "footsteps" else "ground",
                 "material": "generic",
                 "pan": _pan_for_position(effect_position, scene_width),
                 "position_x": round(effect_position[0], 3),
