@@ -319,8 +319,8 @@ Last updated: 2026-12-26
 - PR #85 adds camera-center containment during cast expansion: when zoom-out is required, the camera recenters on the complete cast bounds instead of easing from a stale center.
 - Remaining validation: rapid multi-character crossings, abrupt cuts, and real browser playback under variable frame cadence.
 
-## Production preparation concurrency guard (in progress)
-- Production workflow workers now atomically claim queued work in SQLite before preparing a project.
+## Production preparation concurrency guard (merged in PR #87)
+- PR #87 merged the atomic SQLite claim for queued production workflows before project preparation.
 - A second worker cannot claim the same workflow or another preparation for the same story while one is active; unrelated stories can prepare concurrently.
 - This prevents duplicate workers from racing on versioned scene/audio stores and causing stale-version failures.
 - The claim is durable across processes and releases naturally when the workflow reaches its next state; interrupted preparations remain recoverable through the existing startup recovery path.
