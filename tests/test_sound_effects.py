@@ -256,5 +256,6 @@ def test_next_action_continues_from_previous_actor_position(tmp_path):
         output_path=tmp_path / "two-moves.wav",
     )
     footsteps = [cue for cue in result["cues"] if cue["kind"] == "footsteps"]
-    assert footsteps[0]["position_x"] < footsteps[-1]["position_x"]
-    assert footsteps[-1]["pan"] < footsteps[0]["pan"]
+    assert footsteps[0]["position_x"] < footsteps[2]["position_x"]
+    assert footsteps[3]["position_x"] > footsteps[-1]["position_x"]
+    assert footsteps[3]["pan"] > footsteps[-1]["pan"]
