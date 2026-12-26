@@ -23,7 +23,11 @@ def normalize_streaming_wav(audio: bytes) -> bytes:
         chunk_id = bytes(normalized[offset : offset + 4])
         chunk_size = int.from_bytes(normalized[offset + 4 : offset + 8], "little")
         data_offset = offset + 8
-        if chunk_id == b"data" and chunk_size == 0xFFFFFFFF:
+        # eSpeak NG can emit 0x7FFFF000 (2 GiB minus 4 KiB) as its
+        # streaming data-size placeholder, in addition to the conventional
+        # 0xFFFFFFFF sentinel. Both mean that the final size must be derived
+        # from the bytes actually captured from the completed process.
+        if chunk_id == b"data" and chunk_size in {0xFFFFFFFF, 0x7FFFF000}:
             actual_size = len(normalized) - data_offset
             if actual_size > 0xFFFFFFFF:
                 raise ValueError("WAV data chunk exceeds the RIFF size limit.")
