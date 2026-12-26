@@ -274,6 +274,7 @@ def _execute_prepare(workflow_id: str) -> None:
         ]
         generated_effect_tracks = []
         effect_metadata = []
+        skipped_effect_scenes = []
         audio_root = Path(
             os.environ.get("STORYRIG_AUDIO_ROOT", ".storyrig/audio")
         ).resolve()
@@ -282,6 +283,10 @@ def _execute_prepare(workflow_id: str) -> None:
         for scene in draft.scenes:
             effects_file = f"sound-effects/{safe_story_id}-{scene.scene_id}.wav"
             if any(item.file == effects_file for item in latest_tracks):
+                scene_offset += scene.duration_seconds
+                continue
+            if len(latest_tracks) + len(generated_effect_tracks) >= 16:
+                skipped_effect_scenes.append(scene.scene_id)
                 scene_offset += scene.duration_seconds
                 continue
             effects_path = (audio_root / effects_file).resolve()
@@ -326,10 +331,15 @@ def _execute_prepare(workflow_id: str) -> None:
                 "generate_sound_effects": {
                     "status": "completed" if effect_metadata else "skipped",
                     "scenes": effect_metadata,
+                    "skipped_scenes": skipped_effect_scenes,
                     "mix_version": mix_version,
                     "detail": (
                         f"Generated ambience and action effects for {len(effect_metadata)} scenes."
-                        if effect_metadata else "Existing scene sound-effect tracks were preserved."
+                        if effect_metadata else (
+                            "Existing scene sound-effect tracks were preserved."
+                            if not skipped_effect_scenes
+                            else "No audio-mix slots remained for generated sound effects."
+                        )
                     ),
                 }
             },
