@@ -359,3 +359,10 @@ Last updated: 2026-12-26
 - Coverage checks story-time media mapping, dialogue and production-audio active windows, source-trim offsets, per-track volume, seek-drift tolerance, pause behavior, and the independence of the global story clock from a busy scene-frame renderer.
 - CI now runs these JavaScript runtime tests alongside the Python suite. This is deterministic runtime contract coverage, not a substitute for real-browser codec/autoplay/audio-device testing; browser-level latency and long-story drift validation remains open.
 - The tests and CI wiring do not alter saved stories, production output, or the explicit human approval gate.
+
+
+## Real-browser Story Studio audio preview test (2026-12-26)
+- Added an isolated Chromium CI job that loads the actual `storyPlaybackPlayer` and `syncStoryPlaybackAudio` functions extracted from the Studio page.
+- The browser test uses a generated PCM WAV fixture and a real HTMLAudioElement to exercise user-initiated playback, media readiness/decoding, source-trim positioning, track volume, drift correction, and the exclusive end boundary.
+- The existing dependency-free Node.js tests remain the fast playback-logic contract suite. The Chromium job is a first browser-level media test, not a full long-story audiovisual drift benchmark or production-render test.
+- This test does not write story data or alter the human approval gate.
