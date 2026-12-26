@@ -41,15 +41,18 @@ def _store() -> ProductionWorkflowStore:
 
 
 def _dialogue_scene_coverage(scenes, track) -> dict[str, object]:
-    """Summarize which scenes have at least one overlapping dialogue cue."""
+    """Summarize scene dialogue coverage and cues outside every scene interval."""
     scene_details = []
     scene_offset = 0.0
+    cues = list(track.cues if track is not None else [])
+    assigned_cue_indexes = set()
     for scene in scenes:
         scene_end = scene_offset + float(scene.duration_seconds)
-        cue_count = sum(
-            cue.start_seconds < scene_end and cue.end_seconds > scene_offset
-            for cue in (track.cues if track is not None else [])
-        )
+        cue_count = 0
+        for cue_index, cue in enumerate(cues):
+            if cue.start_seconds < scene_end and cue.end_seconds > scene_offset:
+                cue_count += 1
+                assigned_cue_indexes.add(cue_index)
         scene_details.append(
             {
                 "scene_id": scene.scene_id,
@@ -60,6 +63,11 @@ def _dialogue_scene_coverage(scenes, track) -> dict[str, object]:
         scene_offset = scene_end
     covered = sum(item["has_dialogue"] for item in scene_details)
     scene_count = len(scene_details)
+    unassigned_cue_ids = [
+        str(getattr(cue, "id", None) or cue_index + 1)
+        for cue_index, cue in enumerate(cues)
+        if cue_index not in assigned_cue_indexes
+    ]
     return {
         "scene_count": scene_count,
         "covered_scene_count": covered,
@@ -68,6 +76,8 @@ def _dialogue_scene_coverage(scenes, track) -> dict[str, object]:
             item["scene_id"] for item in scene_details if not item["has_dialogue"]
         ],
         "scenes": scene_details,
+        "unassigned_cue_count": len(unassigned_cue_ids),
+        "unassigned_cue_ids": unassigned_cue_ids,
     }
 
 

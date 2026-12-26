@@ -443,6 +443,13 @@ function renderProductionAudioDiagnostics(workflow){
   if(silent.length){
    const silentLabel=document.createElement('div');silentLabel.className='muted';silentLabel.textContent='Scenes without dialogue cues: '+silent.map(String).join(', ');host.append(silentLabel);
   }
+  const unassigned=Array.isArray(coverage.unassigned_cue_ids)?coverage.unassigned_cue_ids:[];
+  const unassignedCount=Number(coverage.unassigned_cue_count||unassigned.length||0);
+  if(unassignedCount>0){
+   const unassignedLabel=document.createElement('div');unassignedLabel.className='muted';
+   unassignedLabel.textContent='Dialogue cues outside all scene intervals: '+(unassigned.length?unassigned.map(String).join(', '):unassignedCount+' cue(s)');
+   host.append(unassignedLabel);
+  }
  }
  if(!hasAudioDiagnostics)return;
  const heading=document.createElement('strong');heading.textContent='Dialogue & soundtrack signal check';host.append(heading);

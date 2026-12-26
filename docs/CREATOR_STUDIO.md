@@ -173,3 +173,8 @@ Automatic scene framing includes the full rotated bounds of loose props as well 
 ## Dialogue scene coverage preflight
 
 After dialogue authoring and speech synthesis, production preparation records scene-level coverage in the `author_dialogue` stage. A scene is covered when at least one timed dialogue cue overlaps its story-time interval. Studio reports the covered-scene count, the dialogue-cue count for each scene, and the IDs of scenes with no dialogue cues, so intentional quiet scenes can be distinguished from dialogue that may still need authoring. This is an advisory editorial aid: it does not invent lines, alter authored dialogue, or change the human approval gate.
+
+
+### Dialogue cues outside scene intervals
+
+The dialogue coverage preflight also identifies timed cues that do not overlap any scene interval. Studio lists their cue IDs as an advisory diagnostic so orphaned dialogue can be corrected during review. Cues that overlap a scene remain assigned even when they extend across a scene boundary; this check does not move, delete, or retime dialogue and does not affect the human approval gate.

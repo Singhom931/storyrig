@@ -290,4 +290,28 @@ def test_dialogue_scene_coverage_handles_missing_track_and_empty_story():
         "coverage_ratio": 0.0,
         "silent_scene_ids": [],
         "scenes": [],
+        "unassigned_cue_count": 0,
+        "unassigned_cue_ids": [],
     }
+
+
+def test_dialogue_scene_coverage_reports_cues_outside_all_scene_intervals():
+    from types import SimpleNamespace
+
+    from storyrig.api.production_workflows import _dialogue_scene_coverage
+
+    scenes = [SimpleNamespace(scene_id="opening", duration_seconds=10)]
+    track = SimpleNamespace(
+        cues=[
+            SimpleNamespace(id="spoken", start_seconds=2, end_seconds=3),
+            SimpleNamespace(id="orphan-before", start_seconds=-3, end_seconds=-1),
+            SimpleNamespace(id="orphan-after", start_seconds=12, end_seconds=13),
+        ]
+    )
+
+    result = _dialogue_scene_coverage(scenes, track)
+
+    assert result["covered_scene_count"] == 1
+    assert result["scenes"][0]["cue_count"] == 1
+    assert result["unassigned_cue_count"] == 2
+    assert result["unassigned_cue_ids"] == ["orphan-before", "orphan-after"]

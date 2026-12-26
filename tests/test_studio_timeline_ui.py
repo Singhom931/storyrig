@@ -986,3 +986,6 @@ def test_studio_surfaces_dialogue_scene_coverage_safely():
     assert "scene.cue_count" in html
     assert "dialogue cue" in html
     assert "Scenes without dialogue cues:" in html
+    assert "coverage.unassigned_cue_ids" in html
+    assert "coverage.unassigned_cue_count" in html
+    assert "Dialogue cues outside all scene intervals:" in html
