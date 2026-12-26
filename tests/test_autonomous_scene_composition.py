@@ -241,8 +241,11 @@ def test_auto_composition_uses_deterministic_fallback_for_unblocked_characters()
                 summary="Two characters enter the scene.",
                 dramatic_purpose="Introduce the cast.",
                 duration_seconds=8,
-                character_ids=["hero", "guide"],
-                starting_positions={"hero": {"x": 300, "y": 560}},
+                character_ids=["hero", "guide", "scout"],
+                starting_positions={
+                    "hero": {"x": 300, "y": 560},
+                    "scout": {"x": 980, "y": 540},
+                },
                 starting_facings={"hero": "left"},
             )
         ],
@@ -253,6 +256,11 @@ def test_auto_composition_uses_deterministic_fallback_for_unblocked_characters()
 
     assert characters["hero"].position.x == 300
     assert characters["hero"].facing == "left"
-    assert characters["guide"].position.x == 1200
+    assert characters["guide"].position.x == 640
     assert characters["guide"].position.y == 560
-    assert characters["guide"].facing == "left"
+    assert characters["guide"].facing == "right"
+    assert characters["scout"].position.x == 980
+    assert characters["scout"].position.y == 540
+    # Explicitly positioned actors default to the same right-facing state
+    # used by the production timeline unless the director specifies a facing.
+    assert characters["scout"].facing == "right"
