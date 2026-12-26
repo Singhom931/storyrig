@@ -93,12 +93,16 @@ class DirectorSceneDraft(BaseModel):
         unknown_position_ids = sorted(set(self.starting_positions) - set(self.character_ids))
         if unknown_position_ids:
             raise ValueError(
-                f"Starting positions reference characters outside the scene cast: {unknown_position_ids}."
+                "Starting positions reference characters outside the scene cast: "
+                f"{unknown_position_ids}."
             )
-        unknown_facing_ids = sorted(set(self.starting_facings) - set(self.character_ids))
+        unknown_facing_ids = sorted(
+            set(self.starting_facings) - set(self.character_ids)
+        )
         if unknown_facing_ids:
             raise ValueError(
-                f"Starting facings reference characters outside the scene cast: {unknown_facing_ids}."
+                "Starting facings reference characters outside the scene cast: "
+                f"{unknown_facing_ids}."
             )
         return self
 
