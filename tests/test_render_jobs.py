@@ -280,9 +280,11 @@ def test_render_job_store_adds_result_column_to_existing_cancellable_database(tm
 
     assert restored.status == "queued"
     assert restored.result is None
-    columns = {
-        row["name"] for row in store._connect().execute("PRAGMA table_info(render_jobs)")
-    }
+    with store._connection() as connection:
+        columns = {
+            row["name"]
+            for row in connection.execute("PRAGMA table_info(render_jobs)")
+        }
     assert "result_json" in columns
 
 
