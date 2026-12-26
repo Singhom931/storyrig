@@ -13,17 +13,17 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_asset
+from storyrig.core.director import StoryDraft
 from storyrig.core.director_provider import (
     ChatGPTWebDirectorProvider,
     _parse_json_response,
     _strict_json_schema,
     create_director_provider_from_env,
 )
-from storyrig.core.image_provider import create_image_provider_from_env
-from storyrig.core.director import StoryDraft
 from storyrig.core.director_store import DirectorDraftConflict, DirectorDraftNotFound
-from storyrig.core.scene_compositions import SceneCompositionStore
+from storyrig.core.image_provider import create_image_provider_from_env
 from storyrig.core.scene_composer import compose_story_scenes
+from storyrig.core.scene_compositions import SceneCompositionStore
 from storyrig.core.scene_visual_briefs import build_scene_visual_brief
 from storyrig.render.scene_svg import EnvironmentLayer, EnvironmentShape, ScenePreviewRequest
 
