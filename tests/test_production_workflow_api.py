@@ -749,3 +749,60 @@ def test_production_workflow_event_stream_hides_other_story_workflows(
         )
 
     assert response.status_code == 404
+
+
+def test_failed_production_workflow_retry_resets_preparation_and_keeps_render_blocked(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "director.sqlite3"
+    workflow_database = tmp_path / "workflows.sqlite3"
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    monkeypatch.setenv("STORYRIG_PRODUCTION_WORKFLOW_DB", str(workflow_database))
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
+    monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(tmp_path / "audio"))
+    _create_pending_project(database)
+
+    from storyrig.core.production_workflows import ProductionWorkflowStore
+
+    store = ProductionWorkflowStore(workflow_database)
+    failed = store.create(
+        "workflow-forest",
+        generate_missing_dialogue=True,
+        max_generated_images=2,
+    )
+    store.update(
+        failed.id,
+        status="failed",
+        error="Speech provider unavailable.",
+        stage_updates={
+            "synthesize_dialogue": {
+                "status": "failed",
+                "error": "Speech provider unavailable.",
+            }
+        },
+    )
+    monkeypatch.setattr(
+        "storyrig.api.production_workflows._schedule_prepare",
+        lambda workflow_id: True,
+    )
+
+    with TestClient(app) as client:
+        response = client.post(
+            f"/api/v1/director/projects/workflow-forest/production-workflows/"
+            f"{failed.id}/retry"
+        )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["status"] == "queued"
+    assert payload["error"] is None
+    stages = {stage["id"]: stage for stage in payload["stages"]}
+    assert all(
+        stage["status"] == "queued"
+        for stage_id, stage in stages.items()
+        if stage_id != "render_mp4"
+    )
+    assert stages["render_mp4"]["status"] == "blocked"
+    assert stages["synthesize_dialogue"].get("error") is None
+    assert stages["author_dialogue"]["generate_missing_dialogue"] is True
+    assert stages["select_visual_assets"]["max_generated_images"] == 2
