@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+# isort: skip_file
+
 from storyrig.core.director import StoryDraft
 from storyrig.core.models import CharacterDefinition, Vec2
 from storyrig.core.rig import build_default_rig
