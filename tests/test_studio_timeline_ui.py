@@ -842,3 +842,28 @@ def test_scene_stage_character_and_ik_handles_support_keyboard_movement():
     assert "c.position.x+direction[0]*step" in html
     assert "const step=event.shiftKey?10:1" in html
     assert "await renderScenePreview(sequence)" in html
+
+
+def test_environment_handles_support_keyboard_movement_and_focus():
+    html = studio_page().body.decode()
+    assert (
+        "async function moveEnvironmentHandleWithKeyboard(event,shape,isImage,identity)"
+        in html
+    )
+    assert "const step=event.shiftKey?10:1" in html
+    assert "shape.x=Math.max(minX,Math.min(maxX,shape.x+direction[0]*step))" in html
+    assert "shape.y=Math.max(minY,Math.min(maxY,shape.y+direction[1]*step))" in html
+    assert "marker.dataset.environmentShapeIndex=String(index)" in html
+    assert "marker.dataset.environmentLayerId=layer.id" in html
+    assert (
+        "marker.addEventListener('keydown',event=>"
+        "moveEnvironmentHandleWithKeyboard(event,shape,false,index))"
+        in html
+    )
+    assert (
+        "marker.addEventListener('keydown',event=>"
+        "moveEnvironmentHandleWithKeyboard(event,shape,true,layer.id))"
+        in html
+    )
+    assert "target?.focus()" in html
+    assert "await renderScenePreview(sequence)" in html
