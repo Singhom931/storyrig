@@ -22,7 +22,6 @@ def _draft() -> StoryDraft:
                 character_ids=["maya"],
                 dialogue=[
                     DirectorDialogueLine(
-                        id="opening-line",
                         speaker_id="maya",
                         text="Hello.",
                         start_seconds=1,
@@ -93,7 +92,7 @@ def test_story_timeline_offsets_scene_dialogue_and_orders_tracks() -> None:
     ]
     cues = result["tracks"]["dialogue"]
     assert [(cue["id"], cue["start_seconds"]) for cue in cues] == [
-        ("opening-line", 1),
+        ("opening-dialogue-1", 1),
         ("global-line", 9),
     ]
     assert cues[0]["scene_id"] == "opening"
