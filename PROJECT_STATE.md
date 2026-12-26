@@ -259,3 +259,10 @@ Last updated: 2026-12-26
 - Human approval remains mandatory.
 
 
+
+
+## Director-authored scene blocking (2026-12-26)
+- Autonomous starter compositions now use each scene's validated `starting_positions` and `starting_facings` instead of always placing characters in a generic evenly spaced formation.
+- Characters without authored blocking retain the existing deterministic layout and facing fallback; recurring identity and manual scene compositions remain unchanged.
+- Regression tests cover explicit multi-character staging and mixed explicit/default blocking.
+- Human approval remains mandatory before production rendering.
