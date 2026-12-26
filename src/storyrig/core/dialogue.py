@@ -29,6 +29,7 @@ class DialogueCue(BaseModel):
     voice_id: str | None = Field(default=None, min_length=1, max_length=128)
     speaking_rate: float | None = Field(default=None, ge=0.5, le=2.0)
     audio_file: str | None = Field(default=None, min_length=1, max_length=240)
+    audio_duration_seconds: float | None = Field(default=None, gt=0, le=86_400)
 
     @field_validator("text")
     @classmethod
