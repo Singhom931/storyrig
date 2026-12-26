@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import pytest
 
+from storyrig.core.dialogue import DialogueCue, DialogueTrack
 from storyrig.core.director import (
     DirectorSceneDraft,
     StoryDraft,
     approve_story_draft,
 )
 from storyrig.core.production import compile_production_manifest
+from storyrig.render.dialogue import compile_dialogue_viseme_clips
 from storyrig.render.production import build_production_render_requests
 from storyrig.render.scene_svg import ScenePreviewRequest
 
@@ -500,3 +502,55 @@ def test_real_ffmpeg_export_produces_playable_multiscene_mp4_with_audio(tmp_path
     assert len(audio_streams) == 1
     assert audio_streams[0]["codec_name"] == "aac"
     assert 1.9 <= float(metadata["format"]["duration"]) <= 2.1
+
+
+
+def test_dialogue_visemes_survive_scene_local_production_timeline_slicing():
+    manifest = make_manifest()
+    dialogue = DialogueTrack(
+        id="dialogue",
+        duration_seconds=10,
+        cues=[
+            DialogueCue(
+                id="cross_scene_line",
+                speaker_id="hero",
+                text="A long hello",
+                start_seconds=3.5,
+                end_seconds=5.5,
+            )
+        ],
+    )
+    manifest = manifest.model_copy(
+        update={
+            "timeline": manifest.timeline.model_copy(
+                update={
+                    "clips": [
+                        *manifest.timeline.clips,
+                        *compile_dialogue_viseme_clips(
+                            dialogue,
+                            timeline_duration=manifest.duration_seconds,
+                        ),
+                    ]
+                }
+            )
+        }
+    )
+
+    requests = build_production_render_requests(manifest, compositions(), fps=12)
+    opening_clip = next(
+        item for item in requests[0].timeline.clips
+        if item.id == "viseme_cross_scene_line"
+    )
+    ending_clip = next(
+        item for item in requests[1].timeline.clips
+        if item.id == "viseme_cross_scene_line"
+    )
+
+    assert opening_clip.start_seconds == 3.5
+    assert opening_clip.clip.duration_seconds == 0.5
+    assert ending_clip.start_seconds == 0
+    assert ending_clip.clip.duration_seconds == 1.5
+    assert all(
+        track.channel.startswith("actor.hero.face.")
+        for track in opening_clip.clip.tracks
+    )
