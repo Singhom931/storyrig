@@ -1,14 +1,15 @@
 # StoryRig project state
 
-Last updated: 2026-12-26
+Last updated: 2026-12-27
 
 ## Repository
 - GitHub: https://github.com/Singhom931/storyrig
 - Default branch: main
-- Active development branch: main (no open pull requests as of 2026-12-26)
+- Active development branch: feat/studio-audio-quality-preflight-ui (follow-up to merged PR #118); PR #118 is merged and the main-branch CI run is pending.
 - Architecture: Python-first engine; TypeScript is reserved for the future browser studio.
 
 ## Current status
+- PR #118 added read-only, bounded WAV signal diagnostics to the final production preflight; Studio follow-up surfaces per-file metrics and advisory warnings without changing the human approval gate.
 - M0 foundation is merged.
 - PR #2 (character rig and SVG preview) was squash-merged into main: https://github.com/Singhom931/storyrig/pull/2
 - PRs #39–#43 and #54–#60, #62–#63 are merged into main. PR #61 was superseded and closed unmerged.
