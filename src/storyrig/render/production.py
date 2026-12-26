@@ -112,7 +112,7 @@ def export_production_video(
             "All production scenes must use the same width, height, and fps."
         )
 
-    frame_counts = [len(item.frame_times) for item in requests]
+    frame_counts = [len(item.video_frame_times) for item in requests]
     total_pixels = sum(
         item.scene.width * item.scene.height * count
         for item, count in zip(requests, frame_counts, strict=True)
