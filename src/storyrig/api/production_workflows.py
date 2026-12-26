@@ -446,6 +446,7 @@ def _execute_prepare(workflow_id: str) -> None:
                 "file": effects_file,
                 "start_seconds": scene_offset,
                 "ambience": effects["ambience"],
+                "ambience_source": effects["ambience_source"],
                 "cues": effects["cues"],
             })
             scene_offset += scene.duration_seconds
