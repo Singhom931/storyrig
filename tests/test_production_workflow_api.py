@@ -113,7 +113,7 @@ def _make_wav(duration_seconds=1.25):
         audio.setnchannels(1)
         audio.setsampwidth(2)
         audio.setframerate(16000)
-        audio.writeframes(b"\\x00\\x00" * int(16000 * duration_seconds))
+        audio.writeframes(b"\x00\x00" * int(16000 * duration_seconds))
     return output.getvalue()
 
 
