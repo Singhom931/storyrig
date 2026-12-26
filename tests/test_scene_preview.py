@@ -1114,3 +1114,80 @@ def test_auto_camera_recenters_immediately_when_cast_expansion_requires_zoom_out
     assert frame["camera_state"]["x"] == pytest.approx(target_x)
     assert frame["camera_state"]["y"] == pytest.approx(target_y)
     assert frame["camera_state"]["zoom"] == pytest.approx(target_zoom)
+
+def test_auto_camera_contains_cast_during_rapid_multi_character_crossings():
+    scene = ScenePreviewRequest(
+        id="camera_rapid_crossings",
+        title="Camera rapid crossings",
+        width=800,
+        height=450,
+        characters=[
+            make_character("hero", x=100),
+            make_character("friend", x=900),
+        ],
+    )
+    timeline = AnimationTimeline(
+        id="camera_rapid_crossings_timeline",
+        duration_seconds=1,
+        clips=[
+            TimelineClip(
+                id="camera_rapid_crossings_clip",
+                clip=MotionClip(
+                    id="camera_rapid_crossings_motion",
+                    duration_seconds=1,
+                    tracks=[
+                        AnimationTrack(
+                            channel="actor.hero.position.x",
+                            keyframes=[
+                                MotionKeyframe(time_seconds=0, value=100),
+                                MotionKeyframe(time_seconds=1, value=900),
+                            ],
+                        ),
+                        AnimationTrack(
+                            channel="actor.friend.position.x",
+                            keyframes=[
+                                MotionKeyframe(time_seconds=0, value=900),
+                                MotionKeyframe(time_seconds=1, value=100),
+                            ],
+                        ),
+                    ],
+                ),
+                start_seconds=0,
+            )
+        ],
+    )
+
+    previous_camera = None
+    previous_time = -1
+    for sample_time in (0, 0.25, 0.5, 0.75, 1):
+        frame = render_scene_frame(
+            SceneFrameRequest(
+                scene=scene,
+                timeline=timeline,
+                time_seconds=sample_time,
+                previous_time_seconds=previous_time,
+                previous_camera=previous_camera,
+                camera_smoothing_seconds=0.35,
+                camera_dead_zone=0.06,
+            )
+        )
+        camera = frame["camera_state"]
+        viewport = camera_viewport_bounds(
+            scene.model_copy(
+                update={
+                    "camera_mode": "manual",
+                    "camera_x": camera["x"],
+                    "camera_y": camera["y"],
+                    "camera_zoom": camera["zoom"],
+                }
+            )
+        )
+
+        for position in frame["character_positions"].values():
+            assert position["x"] - 160 >= viewport["x"] - 1e-6
+            assert position["x"] + 160 <= viewport["x"] + viewport["width"] + 1e-6
+            assert position["y"] - 180 >= viewport["y"] - 1e-6
+            assert position["y"] + 180 <= viewport["y"] + viewport["height"] + 1e-6
+
+        previous_camera = camera
+        previous_time = sample_time
