@@ -525,6 +525,7 @@ def _handover_attachment(
     receiver_socket_id: str,
     giver_grip_pose_id: str | None,
     receiver_grip_pose_id: str | None,
+    giver_attachment_override: PropAttachment | None,
     timeline: AnimationTimeline,
     time_seconds: float,
 ) -> PropAttachment:
@@ -535,7 +536,7 @@ def _handover_attachment(
     receiver_position, receiver_facing, receiver_pose = _sample_character_state(
         receiver, timeline, time_seconds
     )
-    giver_attachment = next(
+    giver_attachment = giver_attachment_override or next(
         (
             item
             for item in giver.prop_attachments
@@ -649,6 +650,7 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
                     receiver_socket_id=receiver_socket_id,
                     giver_grip_pose_id=held_prop_grips.get(prop_id),
                     receiver_grip_pose_id=receiver_grip_id,
+                    giver_attachment_override=handover_attachments.get(prop_id),
                     timeline=request.timeline,
                     time_seconds=event.time_seconds,
                 )
