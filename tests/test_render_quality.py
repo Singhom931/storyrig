@@ -1,0 +1,93 @@
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import pytest
+
+from storyrig.render.quality import analyze_mp4_quality
+
+
+def _run(monkeypatch, stderr, returncode=0):
+    captured = {}
+
+    def fake_run(command, **kwargs):
+        captured["command"] = command
+        captured["kwargs"] = kwargs
+        return SimpleNamespace(returncode=returncode, stderr=stderr, stdout="")
+
+    monkeypatch.setattr("storyrig.render.quality.subprocess.run", fake_run)
+    return captured
+
+
+def test_reports_black_frames_silence_and_clipping(tmp_path, monkeypatch):
+    captured = _run(
+        monkeypatch,
+        "[blackdetect] black_start:1 black_end:2 black_duration:1.0\n"
+        "[silencedetect] silence_start:3.0\n"
+        "[silencedetect] silence_end:4.0 | silence_duration:1.0\n"
+        "Peak level dB: 0.000000\n",
+    )
+    result = analyze_mp4_quality(
+        tmp_path / "story.mp4",
+        expect_audio=True,
+        ffmpeg_path="ffmpeg-test",
+    )
+
+    assert result["black_segments"] == [
+        {"start_seconds": 1.0, "end_seconds": 2.0, "duration_seconds": 1.0}
+    ]
+    assert result["silence_segments"] == [
+        {"start_seconds": 3.0, "end_seconds": 4.0, "duration_seconds": 1.0}
+    ]
+    assert result["peak_level_dbfs"] == 0.0
+    assert result["clipping_detected"] is True
+    assert len(result["warnings"]) == 3
+    assert "-vf" in captured["command"]
+    assert "-af" in captured["command"]
+    assert captured["kwargs"]["timeout"] == 300
+
+
+def test_ignores_short_black_and_silence_and_safe_peak(tmp_path, monkeypatch):
+    _run(
+        monkeypatch,
+        "black_start:1 black_end:1.2 black_duration:0.2\n"
+        "silence_start:2 silence_end:2.2 | silence_duration:0.2\n"
+        "Peak level dB: -1.250000\n",
+    )
+    result = analyze_mp4_quality(
+        tmp_path / "story.mp4",
+        expect_audio=True,
+        ffmpeg_path="ffmpeg-test",
+    )
+    assert result["black_segments"] == []
+    assert result["silence_segments"] == []
+    assert result["clipping_detected"] is False
+    assert result["warnings"] == []
+
+
+def test_skips_audio_filters_when_audio_is_not_expected(tmp_path, monkeypatch):
+    captured = _run(monkeypatch, "black_start:0 black_end:1 black_duration:1")
+    result = analyze_mp4_quality(
+        tmp_path / "silent.mp4",
+        expect_audio=False,
+        ffmpeg_path="ffmpeg-test",
+    )
+    assert "-af" not in captured["command"]
+    assert result["silence_segments"] == []
+    assert result["peak_level_dbfs"] is None
+
+
+def test_decode_failure_is_fatal(tmp_path, monkeypatch):
+    _run(monkeypatch, "Invalid data found when processing input", returncode=1)
+    with pytest.raises(RuntimeError, match="Invalid data found"):
+        analyze_mp4_quality(
+            tmp_path / "broken.mp4",
+            expect_audio=False,
+            ffmpeg_path="ffmpeg-test",
+        )
+
+
+def test_requires_ffmpeg(tmp_path, monkeypatch):
+    monkeypatch.setattr("storyrig.render.quality.shutil.which", lambda _: None)
+    with pytest.raises(RuntimeError, match="FFmpeg is required"):
+        analyze_mp4_quality(tmp_path / "story.mp4", expect_audio=False)
