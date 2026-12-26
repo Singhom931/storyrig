@@ -943,3 +943,18 @@ def test_environment_numeric_edits_use_scene_bound_geometry_clamp():
         "values.width,values.height)"
         in html
     )
+
+def test_studio_timeline_markers_support_keyboard_time_editing():
+    html = studio_page().body.decode()
+    assert "function moveTimelineMarkerWithKeyboard(event,item,kind,duration,marker)" in html
+    assert "const step=event.shiftKey?1:0.05" in html
+    assert "kind==='event'" in html
+    assert (
+        "marker.addEventListener('keydown',event=>moveTimelineMarkerWithKeyboard("
+        "event,frame,'keyframe',duration,marker))"
+    ) in html
+    assert (
+        "marker.addEventListener('keydown',event=>moveTimelineMarkerWithKeyboard("
+        "event,item,'event',duration,marker))"
+    ) in html
+    assert "ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight" in html

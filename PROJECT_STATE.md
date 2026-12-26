@@ -486,3 +486,8 @@ Last updated: 2026-12-26
 - Expanded the real-browser Story Studio playback regression suite to run against Chromium, Firefox, and WebKit using the same production Studio functions and generated WAV fixtures.
 - CI installs all three browser engines and runs the existing audio-start, track timing/drift, long frame-stall, and scene-cut continuity checks in each engine.
 - This validates browser-engine behavior in CI; it does not replace testing on physical devices, operating-system audio stacks, or a full-length production render.
+
+## Keyboard-accessible timeline marker editing
+- Animation keyframes and event markers can be moved with Left/Right arrow keys in 0.05-second increments; holding Shift moves by one second.
+- Keyboard movement respects the timeline duration, updates the visible marker and editor state, and records each adjustment in the existing undo history.
+- Added Studio HTML integration coverage for both marker types. Pointer dragging remains available.
