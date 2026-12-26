@@ -418,9 +418,11 @@ def test_dialogue_synthesis_job_stream_is_scoped_to_story(
     monkeypatch.setenv(
         "STORYRIG_DIALOGUE_JOB_DB", str(tmp_path / "dialogue-jobs.sqlite3")
     )
-    job = DialogueSynthesisJobStore(
+    store = DialogueSynthesisJobStore(
         tmp_path / "dialogue-jobs.sqlite3"
-    ).create("dialogue-synthesis-story", {"expected_version": 1})
+    )
+    job = store.create("dialogue-synthesis-story", {"expected_version": 1})
+    store.cancel(job.id)
 
     with TestClient(app) as client:
         response = client.get(
