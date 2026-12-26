@@ -66,7 +66,7 @@ footer{margin-top:22px;color:#7f91aa;font-size:11px;line-height:1.6}
 <div id="result" hidden>
 <div class="result-head"><h2 id="resultTitle">Generation result</h2><span class="pill" id="resultType">Draft</span></div>
 <div id="resultActions" class="actions"></div>
-<pre id="output"></pre>
+<details><summary style="cursor:pointer;color:#9bc5ff;margin:10px 0">View full generated JSON</summary><pre id="output"></pre></details>
 </div>
 <footer>StoryRig sends your prompt to the locally configured AI provider. Generated content is a draft until you review it. This page does not generate image files; visual concepts and image prompts are text outputs.</footer>
 </section>
@@ -109,10 +109,16 @@ async function post(path,body){
  if(!response.ok){const detail=data.detail;throw new Error(typeof detail==="string"?detail:JSON.stringify(detail||data));}
  return data;
 }
+let latestResult=null;
 function showResult(title,type,value,actions){
+ latestResult={title,type,value};
  $("result").hidden=false;$("resultTitle").textContent=title;$("resultType").textContent=type;
  $("output").textContent=typeof value==="string"?value:JSON.stringify(value,null,2);
  $("resultActions").replaceChildren();
+ const copy=document.createElement("button");copy.type="button";copy.textContent="Copy JSON";
+ copy.onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(latestResult.value,null,2));copy.textContent="Copied ✓";}catch(e){$("status").textContent="Clipboard access was blocked. Select the JSON below and copy it manually.";}};$("resultActions").append(copy);
+ const download=document.createElement("button");download.type="button";download.textContent="Download JSON";
+ download.onclick=()=>{const blob=new Blob([JSON.stringify(latestResult.value,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=(latestResult.value&&latestResult.value.story_id?latestResult.value.story_id:"storyrig-result")+".json";a.click();URL.revokeObjectURL(url);};$("resultActions").append(download);
  (actions||[]).forEach(item=>{const a=document.createElement("a");a.href=item.href;a.textContent=item.label;a.style.padding="10px 13px";a.style.border="1px solid #405675";a.style.borderRadius="8px";a.style.display="inline-block";$("resultActions").append(a);});
 }
 async function createVideo(prompt){
@@ -150,6 +156,8 @@ async function createVideo(prompt){
   approval_status:generated.draft.approval_status,
   scenes:generated.draft.scenes,
   project_version:project.version,
+  saved_project_id:project.story_id,
+  saved_in:"Local StoryRig director database (.storyrig/director.sqlite3 by default)",
   next_step:"Open Studio, refresh the project list, select this story, review its scenes and approve when ready."
  },[{label:"Open StoryRig Studio →",href:"/studio"}]);
  $("status").textContent="Story draft generated and saved. It is pending your review; no approval or video render has happened yet.";
