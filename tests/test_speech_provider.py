@@ -205,6 +205,7 @@ def test_espeak_provider_repairs_unknown_streaming_wav_length(monkeypatch):
     from storyrig.core.speech_provider import measure_wav_duration
 
     instance = provider()
+    instance.max_output_bytes = 20_000
 
     class Result:
         returncode = 0
