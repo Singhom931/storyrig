@@ -150,6 +150,8 @@ def test_dialogue_audio_preview_returns_not_found_without_audio(tmp_path, monkey
 
 def test_dialogue_voice_catalog_api_returns_local_voices(monkeypatch):
     class VoiceProvider:
+        provider_name = "piper"
+
         def list_voices(self):
             return [{"id": "en-us", "language": "en", "name": "English (America)",
                      "age_gender": "--/M", "priority": 5}]
@@ -159,6 +161,7 @@ def test_dialogue_voice_catalog_api_returns_local_voices(monkeypatch):
     with TestClient(app) as client:
         response = client.get("/api/v1/dialogue/voices")
     assert response.status_code == 200
+    assert response.json()["provider"] == "piper"
     assert response.json()["count"] == 1
     assert response.json()["voices"][0]["id"] == "en-us"
 

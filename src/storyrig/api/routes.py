@@ -1773,12 +1773,17 @@ def download_asset_file(asset_id: str) -> FileResponse:
 
 @router.get("/dialogue/voices", tags=["dialogue", "catalog"])
 def list_dialogue_voices() -> dict[str, object]:
-    """List locally installed eSpeak NG voices; no project or credentials required."""
+    """List voices from the configured local TTS provider; no credentials required."""
     try:
-        voices = create_speech_provider_from_env().list_voices()
+        provider = create_speech_provider_from_env()
+        voices = provider.list_voices()
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
-    return {"provider": "espeak-ng", "voices": voices, "count": len(voices)}
+    return {
+        "provider": getattr(provider, "provider_name", "espeak-ng"),
+        "voices": voices,
+        "count": len(voices),
+    }
 
 
 @router.get(
