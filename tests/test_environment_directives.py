@@ -59,3 +59,28 @@ def test_unknown_scene_uses_safe_generic_defaults():
 def test_environment_directive_rejects_unregistered_values():
     with pytest.raises(ValueError):
         SceneEnvironmentDirective(biome="underwater")
+
+def test_scene_composer_renders_weather_and_night_direction():
+    from storyrig.core.director import StoryDraft
+    from storyrig.core.scene_composer import compose_story_scenes
+
+    draft = StoryDraft(
+        story_id="storm-scene",
+        title="A stormy night",
+        scenes=[
+            {
+                "scene_id": "stormy",
+                "title": "A storm over the forest",
+                "summary": "Rain and lightning flash through the trees at night.",
+                "dramatic_purpose": "Create danger.",
+                "duration_seconds": 8,
+                "character_ids": ["hero"],
+            }
+        ],
+    )
+    scene = compose_story_scenes(draft)["stormy"]
+    shapes = scene.environment_layers[0].shapes
+
+    assert scene.background_color == "#202B49"
+    assert sum(shape.kind == "line" for shape in shapes) == 14
+    assert sum(shape.kind == "circle" and shape.fill == "#F7F1D5" for shape in shapes) == 5
