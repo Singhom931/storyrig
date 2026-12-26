@@ -232,7 +232,7 @@ def _inspect_wav_quality(path: Path) -> dict[str, object]:
         "status": "inspected",
         "duration_seconds": round(frame_count / frame_rate, 3),
         "inspected_duration_seconds": round((inspection_frames - remaining_frames) / frame_rate, 3),
-        "inspection_complete": frame_count <= frame_rate * 60,
+        "inspection_complete": remaining_frames == 0 and frame_count <= frame_rate * 60,
         "channels": channels,
         "sample_rate_hz": frame_rate,
         "peak": round(peak, 6),
