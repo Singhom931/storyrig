@@ -731,7 +731,7 @@ def test_studio_story_timeline_scrubbing_renders_global_animation_frames():
     assert "let storySeekSequence=0" in html
     assert "async function seekStoryTimeline(time)" in html
     assert "storyTimelineData.preview_timeline" in html
-    assert "time_seconds:target,previous_time_seconds:-1" in html
+    assert "time_seconds:target,previous_time_seconds:previousTime" in html
     assert "drawCameraOverview(sceneRequest,frame.camera_viewport" in html
     assert "Rendered '+scene.title+' at '+local.toFixed(2)+'s scene time" in html
 
