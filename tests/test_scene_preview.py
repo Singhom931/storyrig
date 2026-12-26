@@ -106,7 +106,7 @@ def test_auto_camera_frames_socket_attached_props(facing: str, direction: int):
             "prop_attachments": [
                 PropAttachment(
                     prop_id="long_prop",
-                    socket_id="hand_r",
+                    socket_id="right_hand",
                     offset=Vec2(x=700, y=-60),
                 )
             ],
