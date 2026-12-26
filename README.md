@@ -193,3 +193,7 @@ Procedural sound effects use deterministic built-in synthesis. Footsteps adapt t
 
 
 Procedural effects support explicit physical material metadata on registered props (`generic`, `metal`, `wood`, `glass`, `stone`, or `cloth`), with descriptive keyword inference as a fallback. Scene audio uses an optional listener position for stereo perspective and distance attenuation. Generated effects also receive deterministic scene-dependent delay/feedback: enclosed halls and caves sound more reverberant than outdoor environments. The production workflow resolves registered prop materials from each saved scene composition (character-held and loose props) and passes the actual composition dimensions to the sound generator.
+
+### Scene-aware production asset selection
+
+During production preparation, StoryRig derives a bounded asset requirement for each generated scene from its story text and validated environment direction. Requirements include the background role, biome, time of day, weather, and normalized story terms. The library selector ranks landscape assets using both asset names and registered tags, giving stronger weight to explicit environment metadata and stable asset IDs for tie-breaking. The production workflow records these requirements alongside selected asset IDs so editors can inspect why a scene received (or did not receive) a library background. Existing hand-authored scenes remain untouched, and weak matches continue to use the procedural vector scenery fallback. Asset provenance and license metadata remain attached to each registered asset.
