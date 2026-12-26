@@ -104,6 +104,28 @@ class DirectorSceneDraft(BaseModel):
                 "Starting facings reference characters outside the scene cast: "
                 f"{unknown_facing_ids}."
             )
+        for action in self.actions:
+            target_actor_id = action.target_actor_id
+            if target_actor_id is None:
+                continue
+            if action.actor_id not in self.character_ids:
+                raise ValueError(
+                    f"Interaction actor '{action.actor_id}' must be present "
+                    "in the scene cast."
+                )
+            if target_actor_id not in self.character_ids:
+                raise ValueError(
+                    f"Interaction target '{target_actor_id}' must be present "
+                    "in the scene cast."
+                )
+            missing_positions = sorted(
+                {action.actor_id, target_actor_id} - set(self.starting_positions)
+            )
+            if missing_positions:
+                raise ValueError(
+                    "Character interactions require starting positions for both "
+                    f"participants: {missing_positions}."
+                )
         return self
 
 
@@ -273,6 +295,14 @@ def validate_story_draft(brief: StoryBrief, draft: StoryDraft) -> list[str]:
                 errors.append(
                     f"Scene {index} action {action_index} uses unknown motion "
                     f"'{action.motion}'."
+                )
+            if (
+                action.target_actor_id is not None
+                and action.target_actor_id not in scene.character_ids
+            ):
+                errors.append(
+                    f"Scene {index} action {action_index} references interaction target "
+                    f"'{action.target_actor_id}' who is not assigned to the scene."
                 )
             if action.duration_seconds > scene.duration_seconds:
                 errors.append(
@@ -472,6 +502,101 @@ def compile_approved_timeline(draft: StoryDraft) -> AnimationTimeline:
                     },
                 )
             )
+
+            if action.target_actor_id is not None:
+                target_actor_id = action.target_actor_id
+                actor_position = actor_positions[action.actor_id]
+                target_position = actor_positions[target_actor_id]
+                delta_x = target_position.x - actor_position.x
+                direction = 1.0 if delta_x >= 0 else -1.0
+                approach_x = (
+                    target_position.x - direction * action.approach_distance
+                    if abs(delta_x) > action.approach_distance
+                    else actor_position.x
+                )
+                approach_position = Vec2(x=approach_x, y=target_position.y)
+                end_offset = actor_offset + action.duration_seconds
+                actor_keys = position_keys.setdefault(
+                    action.actor_id, {0.0: actor_position}
+                )
+                actor_keys[actor_offset] = actor_position
+                actor_keys[end_offset] = approach_position
+                actor_positions[action.actor_id] = approach_position
+
+                previous_actor_facing = actor_facings.get(
+                    action.actor_id, 1.0
+                )
+                previous_target_facing = actor_facings.get(target_actor_id, 1.0)
+                actor_direction_keys = facing_keys.setdefault(
+                    action.actor_id, {0.0: previous_actor_facing}
+                )
+                target_direction_keys = facing_keys.setdefault(
+                    target_actor_id, {0.0: previous_target_facing}
+                )
+                if actor_offset > 0:
+                    turn_time = actor_offset - min(1e-6, actor_offset / 2)
+                    actor_direction_keys[turn_time] = previous_actor_facing
+                    target_direction_keys[turn_time] = previous_target_facing
+                actor_direction_keys[actor_offset] = direction
+                actor_direction_keys[end_offset] = direction
+                target_direction_keys[actor_offset] = -direction
+                target_direction_keys[end_offset] = -direction
+                actor_facings[action.actor_id] = direction
+                actor_facings[target_actor_id] = -direction
+
+                events.append(
+                    TimelineEvent(
+                        id=f"interaction_{scene.scene_id}_{index}",
+                        time_seconds=action_start,
+                        name="character.interaction",
+                        payload={
+                            "scene_id": scene.scene_id,
+                            "actor_id": action.actor_id,
+                            "target_actor_id": target_actor_id,
+                            "approach_distance": action.approach_distance,
+                            "approach_x": approach_position.x,
+                            "approach_y": approach_position.y,
+                            "reaction_motion": action.target_reaction or "",
+                        },
+                    )
+                )
+                if action.target_reaction is not None:
+                    reaction_clip = build_motion_clip(
+                        action.target_reaction,
+                        duration_seconds=action.duration_seconds,
+                    )
+                    reaction_tracks = [
+                        track.model_copy(
+                            update={
+                                "channel": (
+                                    f"actor.{target_actor_id}.{track.channel}"
+                                )
+                            }
+                        )
+                        for track in reaction_clip.tracks
+                    ]
+                    clips.append(
+                        TimelineClip(
+                            id=f"reaction_{scene.scene_id}_{index}",
+                            clip=reaction_clip.model_copy(
+                                update={"tracks": reaction_tracks}
+                            ),
+                            start_seconds=action_start,
+                        )
+                    )
+                    events.append(
+                        TimelineEvent(
+                            id=f"reaction_{scene.scene_id}_{index}",
+                            time_seconds=action_start,
+                            name="character.reaction",
+                            payload={
+                                "scene_id": scene.scene_id,
+                                "actor_id": target_actor_id,
+                                "initiator_id": action.actor_id,
+                                "motion": action.target_reaction,
+                            },
+                        )
+                    )
 
             if action.reach_target is not None:
                 reach_id = f"director_{action.prop_socket_id}"
