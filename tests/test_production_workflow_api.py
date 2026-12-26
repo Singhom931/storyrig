@@ -683,7 +683,7 @@ def test_ai_dialogue_enrichment_revalidates_lines_against_original_scene(
         item for item in payload["stages"] if item["id"] == "author_dialogue"
     )
     assert author_stage["ai_generated_scene_ids"] == []
-    assert "end_seconds" in author_stage["generation_error"]
+    assert "exceeds its scene duration" in author_stage["generation_error"]
     from storyrig.api.routes import _dialogue_store
 
     cues = _dialogue_store().get("workflow-forest")["track"]["cues"]
