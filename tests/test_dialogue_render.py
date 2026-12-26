@@ -172,3 +172,27 @@ def test_compile_dialogue_visemes_uses_local_rhubarb_timestamps(
         frame.time_seconds == 0.8 and frame.value == 1.0
         for frame in round_frames
     )
+
+
+
+def test_compile_dialogue_viseme_clips_keeps_rounded_keyframes_within_duration():
+    from storyrig.render.dialogue import compile_dialogue_viseme_clips
+
+    # 0.011 - 0.001 is represented as 0.009999999999999998 by
+    # binary floating point. Rounding that duration to six decimals would
+    # produce a keyframe just beyond MotionClip.duration_seconds.
+    cue = make_cue("fractional", 0.001, None).model_copy(
+        update={"speaker_id": "hero", "text": "A", "end_seconds": 0.011}
+    )
+    track = DialogueTrack(id="dialogue", duration_seconds=1, cues=[cue])
+
+    clips = compile_dialogue_viseme_clips(track)
+
+    assert len(clips) == 1
+    duration = clips[0].clip.duration_seconds
+    assert duration == cue.end_seconds - cue.start_seconds
+    assert all(
+        frame.time_seconds <= duration
+        for animation_track in clips[0].clip.tracks
+        for frame in animation_track.keyframes
+    )
