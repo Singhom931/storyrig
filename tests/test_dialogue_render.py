@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from storyrig.core.dialogue import DialogueCue, DialogueTrack
@@ -105,3 +107,66 @@ def test_compile_dialogue_viseme_clips_clamps_to_timeline_duration():
     assert clips[0].start_seconds == 6
     assert clips[0].clip.duration_seconds == 1
     assert compile_dialogue_viseme_clips(track, timeline_duration=6) == []
+
+
+
+def test_compile_dialogue_visemes_uses_local_rhubarb_timestamps(
+    tmp_path, monkeypatch
+):
+    import subprocess
+
+    from storyrig.render.dialogue import compile_dialogue_viseme_clips
+
+    audio_root = tmp_path / "audio"
+    audio_file = audio_root / "dialogue" / "line.wav"
+    audio_file.parent.mkdir(parents=True)
+    audio_file.write_bytes(b"fake wav")
+    monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(audio_root))
+    monkeypatch.setenv("STORYRIG_RHUBARB_PATH", "rhubarb")
+    calls = []
+
+    output = {
+        "metadata": {"duration": 1.0},
+        "mouthCues": [
+            {"start": 0.0, "end": 0.1, "value": "X"},
+            {"start": 0.1, "end": 0.4, "value": "D"},
+            {"start": 0.4, "end": 0.8, "value": "F"},
+            {"start": 0.8, "end": 1.0, "value": "X"},
+        ],
+    }
+
+    def fake_run(command, **kwargs):
+        calls.append((command, kwargs))
+        return subprocess.CompletedProcess(
+            command, 0, stdout=json.dumps(output), stderr=""
+        )
+
+    monkeypatch.setattr("storyrig.render.dialogue.subprocess.run", fake_run)
+    cue = make_cue("rhubarb-line", 2, "dialogue/line.wav").model_copy(
+        update={"speaker_id": "hero", "text": "Say hello", "end_seconds": 4}
+    )
+    track = DialogueTrack(id="dialogue", duration_seconds=8, cues=[cue])
+
+    clips = compile_dialogue_viseme_clips(track)
+
+    assert len(clips) == 1
+    assert calls[0][0][0] == "rhubarb"
+    assert "--exportFormat" in calls[0][0]
+    assert "--dialogFile" in calls[0][0]
+    assert calls[0][0][-1] == str(audio_file.resolve())
+    channels = {
+        item.channel: item.keyframes for item in clips[0].clip.tracks
+    }
+    open_frames = channels["actor.hero.face.mouth_open"]
+    round_frames = channels["actor.hero.face.mouth_round"]
+    assert [(frame.time_seconds, frame.value) for frame in open_frames] == [
+        (0, 0.0),
+        (0.2, 0.95),
+        (0.8, 0.28),
+        (1.6, 0.0),
+        (2, 0.0),
+    ]
+    assert any(
+        frame.time_seconds == 0.8 and frame.value == 1.0
+        for frame in round_frames
+    )
