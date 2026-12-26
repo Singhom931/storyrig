@@ -88,7 +88,6 @@ def generate_story_soundtrack(
         audio.setsampwidth(2)
         audio.setframerate(_SAMPLE_RATE)
         chunk_frames = 4096
-        frames: list[bytes] = []
         for chunk_start in range(0, frame_count, chunk_frames):
             block = bytearray()
             chunk_end = min(frame_count, chunk_start + chunk_frames)
@@ -140,8 +139,7 @@ def generate_story_soundtrack(
                 right = max(-1.0, min(1.0, (pad + bass + arp * 0.92 + melody * 1.04) * envelope))
                 block.extend(int(left * 32767).to_bytes(2, "little", signed=True))
                 block.extend(int(right * 32767).to_bytes(2, "little", signed=True))
-            frames.append(bytes(block))
-        audio.writeframes(b"".join(frames))
+            audio.writeframesraw(block)
 
     temporary.replace(destination)
     return {
