@@ -63,7 +63,7 @@ def _dialogue_scene_coverage(scenes, track) -> dict[str, object]:
     return {
         "scene_count": scene_count,
         "covered_scene_count": covered,
-        "coverage_ratio": round(covered / scene_count, 4) if scene_count else 0.0,
+        "coverage_ratio": covered / scene_count if scene_count else 0.0,
         "silent_scene_ids": [
             item["scene_id"] for item in scene_details if not item["has_dialogue"]
         ],
