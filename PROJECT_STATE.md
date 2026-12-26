@@ -310,9 +310,9 @@ Last updated: 2026-12-26
 - Follow-up validation should focus on real browser playback latency, audio drift under slow frame rendering, and scene transitions in long stories.
 
 
-## Temporal camera follow (in progress)
-- Added a frame-to-frame camera state to scene-frame preview requests and responses.
-- Auto camera follow now supports time-based exponential smoothing and a configurable center dead zone, while preserving the manual camera override.
+## Temporal camera follow (merged; validation continuing)
+- PR #82 merged frame-to-frame camera state into scene-frame preview requests and responses.
+- Automatic camera follow supports time-based exponential smoothing and a configurable center dead zone, while preserving the manual camera override.
 - Studio timeline preview carries camera state between consecutive frames and resets it on seeks or scene changes.
-- Regression tests cover eased camera movement and manual override behavior. This is a preview-only camera state; it does not mutate saved scene composition.
-- Follow-up validation should cover rapid multi-character crossings, abrupt cuts, and browser playback at variable frame cadence.
+- PR #83 adds regression coverage for frame-cadence invariance and stale-camera reset behavior. The feature remains preview-only and does not mutate saved scene composition.
+- Remaining validation: rapid multi-character crossings, abrupt cuts, and real browser playback under variable frame cadence.
