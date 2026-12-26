@@ -1773,7 +1773,7 @@ def test_prop_handover_transfers_ownership_and_rendered_attachment():
     def rendered_prop_position(svg_text, actor_id):
         root = ET.fromstring(svg_text)
         character_svg = root.find(f".//*[@data-character-id='{actor_id}']")
-        prop = character_svg.find(f".//*[@data-prop-id='lantern']")
+        prop = character_svg.find(".//*[@data-prop-id='lantern']")
         character_x = float(character_svg.attrib["x"])
         character_y = float(character_svg.attrib["y"])
         match = re.search(r"translate\(([-0-9.]+) ([-0-9.]+)\)", prop.attrib["transform"])
