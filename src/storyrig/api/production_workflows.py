@@ -251,6 +251,7 @@ def _execute_prepare(workflow_id: str) -> None:
                         "mood": score["mood"],
                         "key": score["key"],
                         "tempo_bpm": score["tempo_bpm"],
+                        "sections": score["sections"],
                         "mix_version": saved_mix["version"],
                         "detail": (
                             f"Generated an original {score['mood']} score in "
