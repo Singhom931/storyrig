@@ -1,3 +1,4 @@
+from storyrig.animation.clips import AnimationTrack, MotionKeyframe
 from storyrig.animation.timeline import AnimationTimeline, TimelineClip, TimelineEvent
 from storyrig.core.dialogue import DialogueCue, DialogueTrack
 from storyrig.core.director import (
@@ -112,7 +113,12 @@ def test_story_timeline_includes_animation_clips_and_events() -> None:
                 clip={
                     "id": "walk-source",
                     "duration_seconds": 2,
-                    "tracks": [],
+                    "tracks": [
+                        AnimationTrack(
+                            channel="maya.root.x",
+                            keyframes=[MotionKeyframe(time_seconds=0, value=0)],
+                        )
+                    ],
                 },
             )
         ],
