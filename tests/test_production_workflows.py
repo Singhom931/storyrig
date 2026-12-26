@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from storyrig.core.production_workflows import ProductionWorkflowStore
 
 
@@ -77,7 +79,5 @@ def test_production_workflow_store_persists_ai_generation_opt_in_and_budget(tmp_
 
 def test_production_workflow_store_rejects_unbounded_image_budget(tmp_path):
     store = ProductionWorkflowStore(tmp_path / "production-workflows.sqlite3")
-    import pytest
-
     with pytest.raises(ValueError, match="between 1 and 10"):
         store.create("forest-gate", generate_missing_backgrounds=True, max_generated_images=11)
