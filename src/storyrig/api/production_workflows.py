@@ -297,6 +297,7 @@ def _execute_prepare(workflow_id: str) -> None:
                 scene=scene,
                 duration_seconds=scene.duration_seconds,
                 output_path=effects_path,
+                prop_definitions=getattr(scene, "prop_definitions", {}),
             )
             generated_effect_tracks.append(
                 AudioTrack(
