@@ -86,6 +86,22 @@ def test_story_timeline_api_combines_scene_and_project_dialogue(tmp_path, monkey
         )
         assert dialogue.status_code == 200
 
+        animation = client.put(
+            "/api/v1/director/projects/story-timeline-api/timeline",
+            json={
+                "timeline": {
+                    "id": "global-animation",
+                    "duration_seconds": 8,
+                    "clips": [],
+                    "transitions": [],
+                    "events": [],
+                },
+                "expected_version": 0,
+                "updated_by": "test",
+            },
+        )
+        assert animation.status_code == 200
+
         response = client.get(
             "/api/v1/director/projects/story-timeline-api/story-timeline"
         )
@@ -105,6 +121,8 @@ def test_story_timeline_api_combines_scene_and_project_dialogue(tmp_path, monkey
     ]
     assert result["versions"]["dialogue"] == 1
     assert result["versions"]["production_audio"] == 0
+    assert result["preview_timeline"]["id"] == "global-animation"
+    assert result["preview_timeline"]["duration_seconds"] == 12
 
 
 def test_story_timeline_api_returns_not_found_for_unknown_project(tmp_path, monkeypatch):
