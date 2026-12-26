@@ -881,6 +881,10 @@ def test_environment_resize_handles_support_keyboard_editing_and_focus_restore()
     assert "Math.max(1,Math.min(maxHeight,size.height+(direction[1]*step)))" in html
     assert "handle.dataset.environmentResizeIdentity=String(identity)" in html
     assert "handle.dataset.environmentResizeType=isImage?'image':'shape'" in html
-    assert "handle.addEventListener('keydown',event=>resizeEnvironmentHandleWithKeyboard(event,shape,isImage,identity))" in html
+    assert (
+        "handle.addEventListener('keydown',event=>"
+        "resizeEnvironmentHandleWithKeyboard(event,shape,isImage,identity))"
+        in html
+    )
     assert "target?.focus()" in html
     assert "await renderScenePreview(sequence)" in html
