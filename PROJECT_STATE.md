@@ -228,3 +228,10 @@ Last updated: 2026-12-26
 1. Add render profiles and resolution/frame-rate controls so longer stories can trade output quality against render time and pixel budget.
 2. Expand director-driven blocking and registered motion coverage so characters perform more of the authored story actions across scene transitions.
 3. Add production quality checks for missing/blank frames, audio gaps/clipping, and output continuity before marking a render complete.
+
+
+## Production media quality reporting (2026-12-26)
+- PR #57 merged as `23103bfbafd31a7842663aeb63f24da8a582226e`; production MP4 exports now run FFmpeg decode analysis for sustained black frames, sustained silence, and near-clipping audio peaks. Creative black/silence findings are warnings; decode failures remain fatal.
+- Follow-up work persists allowlisted render result metadata (scene/frame counts, dimensions, frame rate, duration, and quality report) in the render-job SQLite store, exposes it through the render-job API, and displays the quality summary and warnings in Studio after an approved production render completes.
+- The result metadata schema is migrated additively for existing render-job databases; old jobs retain a null result payload.
+- Human approval remains mandatory before production rendering.
