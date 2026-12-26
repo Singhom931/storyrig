@@ -153,7 +153,7 @@ class ScenePreviewRequest(BaseModel):
     camera_zoom: Annotated[float, Field(ge=0.5, le=2)] = 0.88
     camera_mode: Literal["auto", "manual"] = "auto"
     camera_padding: Annotated[float, Field(ge=0, le=0.5)] = 0.16
-    camera_min_zoom: Annotated[float, Field(ge=0.25, le=1.5)] = 0.5
+    camera_min_zoom: Annotated[float, Field(ge=0.1, le=1.5)] = 0.25
     camera_max_zoom: Annotated[float, Field(ge=0.5, le=2)] = 1.35
     environment_layers: list[EnvironmentLayer] = Field(default_factory=list)
     loose_props: list[ScenePreviewProp] = Field(default_factory=list)
@@ -401,7 +401,7 @@ def render_scene_svg(
     if request.ground_y is not None:
         ground = (
             f'<line data-ground="true" x1="{camera_x:.3f}" '
-            f'y1="{request.ground_y:.3f}" x2="{camera_x + request.width:.3f}" '
+            f'y1="{request.ground_y:.3f}" x2="{camera_x + request.width / zoom:.3f}" '
             f'y2="{request.ground_y:.3f}" stroke="{request.ground_color}" stroke-width="3"/>'
         )
         drawables.append((-1_000_000, 0, ground))
