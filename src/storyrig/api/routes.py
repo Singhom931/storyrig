@@ -69,7 +69,7 @@ from storyrig.core.ik import IKConstraint
 from storyrig.core.models import CharacterDefinition, ScenePlan, Vec2
 from storyrig.core.production_audio import ProductionAudioMixStore
 from storyrig.core.rig import build_default_rig
-from storyrig.core.scene_composer import compose_story_scenes
+from storyrig.core.scene_composer import compose_story_scenes\nfrom storyrig.core.story_timeline import build_story_timeline
 from storyrig.core.scene_compositions import SceneCompositionStore
 from storyrig.core.speech_provider import create_speech_provider_from_env
 from storyrig.core.story_parser import StoryTextParseRequest, parse_story_text
@@ -1115,6 +1115,49 @@ def get_director_project_timeline(story_id: str) -> dict[str, object]:
         return _director_store().get_timeline(story_id)
     except DirectorDraftNotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get(
+    "/director/projects/{story_id}/story-timeline",
+    tags=["director", "animation", "dialogue", "production"],
+)
+def get_director_project_story_timeline(story_id: str) -> dict[str, object]:
+    """Return a read-only global-time index for every project media lane."""
+    try:
+        project = _director_store().get(story_id)
+        draft = StoryDraft.model_validate(project.draft)
+        timeline_record = _director_store().get_timeline(story_id)
+        dialogue_record = _dialogue_store().get(story_id)
+        audio_record = _production_audio_mix_store().get(story_id)
+        animation_timeline = (
+            AnimationTimeline.model_validate(timeline_record["timeline"])
+            if timeline_record["timeline"] is not None
+            else None
+        )
+        dialogue_track = (
+            DialogueTrack.model_validate(dialogue_record["track"])
+            if dialogue_record["track"] is not None
+            else None
+        )
+        return build_story_timeline(
+            draft,
+            animation_timeline=animation_timeline,
+            dialogue_track=dialogue_track,
+            production_audio_tracks=audio_record["tracks"],
+            versions={
+                "draft": project.version,
+                "animation": timeline_record["version"],
+                "dialogue": dialogue_record["version"],
+                "production_audio": audio_record["version"],
+            },
+        )
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Stored story timeline data is invalid: {exc}",
+        ) from exc
 
 
 @router.put("/director/projects/{story_id}/timeline", tags=["director", "animation"])
