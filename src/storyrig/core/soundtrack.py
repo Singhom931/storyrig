@@ -28,6 +28,82 @@ def _midi_frequency(note: int) -> float:
     return 440.0 * (2.0 ** ((note - 69) / 12.0))
 
 
+
+def _scene_sample(
+    plan: dict[str, object],
+    *,
+    time_seconds: float,
+    beat_seconds: float,
+    bar_seconds: float,
+    seed: int,
+    scene_index: int,
+) -> float:
+    """Render one arrangement layer stack at a point in the score."""
+    local_time = time_seconds - float(plan["start"])
+    intensity = float(plan["intensity"])
+    chord_notes = plan["chords"]
+    bass_notes = plan["bass"]
+    melody_notes = plan["melody"]
+    beat_index = int(time_seconds / beat_seconds)
+    beat_phase = (time_seconds / beat_seconds) - beat_index
+    local_bar_index = int(local_time / bar_seconds)
+    chord_index = (local_bar_index + scene_index) % 4
+    frequencies = chord_notes[chord_index]
+
+    pad = sum(
+        math.sin(2 * math.pi * frequency * time_seconds + phase)
+        for frequency, phase in zip(
+            frequencies, (0.0, 0.018, -0.014), strict=True
+        )
+    ) * 0.045 * intensity
+    pad += math.sin(
+        2 * math.pi * (frequencies[0] * 0.5) * time_seconds
+    ) * 0.028 * intensity
+
+    bass = 0.0
+    arp = 0.0
+    pulse = 0.0
+    if intensity >= 0.75:
+        bass_envelope = math.exp(-beat_phase * 5.5)
+        bass = math.sin(
+            2 * math.pi * bass_notes[chord_index] * time_seconds
+        ) * 0.10 * intensity * bass_envelope
+
+        subdivision_length = beat_seconds / (
+            2 if intensity >= 1.0 else 1
+        )
+        subdivision = int(
+            (time_seconds % beat_seconds) / subdivision_length
+        )
+        arp_index = (
+            beat_index * (2 if intensity >= 1.0 else 1) + subdivision
+        ) % 3
+        arp_phase = (time_seconds % subdivision_length) / subdivision_length
+        arp_envelope = math.exp(-arp_phase * 4.2)
+        arp = math.sin(
+            2 * math.pi * frequencies[arp_index] * 2 * time_seconds
+        ) * 0.045 * intensity * arp_envelope
+
+    if intensity >= 1.0:
+        pulse = math.sin(2 * math.pi * 48 * time_seconds) * (
+            0.055 * math.exp(-beat_phase * 18)
+        )
+
+    melody_step = (
+        beat_index // 2 + chord_index + (seed >> 8) % 7
+    ) % len(melody_notes)
+    melody_active = beat_index % (1 if intensity >= 1.0 else 2) == 0
+    melody = 0.0
+    if melody_active:
+        melody_frequency = melody_notes[melody_step]
+        melody_envelope = math.exp(-beat_phase * 3.2)
+        melody_level = 0.022 if intensity < 0.75 else 0.032
+        melody = math.sin(
+            2 * math.pi * melody_frequency * time_seconds
+        ) * melody_level * intensity * melody_envelope
+
+    return pad + bass + arp + pulse + melody
+
 def _story_text(title: str, tone: str, scenes: list[object]) -> str:
     parts = [title, tone]
     for scene in scenes:
@@ -143,12 +219,24 @@ def generate_story_soundtrack(
         melody_notes = [
             _midi_frequency(72 + root + degree) for degree in scale
         ]
+        instruments = (
+            ["warm_pad", "soft_melody"]
+            if intensity < 0.75
+            else ["warm_pad", "bass", "plucked_arp", "melody"]
+        )
+        if intensity >= 1.0:
+            instruments.extend(["rhythmic_arp", "low_pulse"])
+        transition_seconds = (
+            0.0 if scene_index == 0 else min(1.25, scene_duration * 0.5)
+        )
         scene_plans.append(
             {
                 "start": scene_start,
                 "end": scene_start + scene_duration,
                 "mood": scene_mood,
                 "intensity": intensity,
+                "instruments": instruments,
+                "transition_seconds": transition_seconds,
                 "chords": chord_notes,
                 "bass": bass_notes,
                 "melody": melody_notes,
@@ -162,6 +250,8 @@ def generate_story_soundtrack(
                 "end_seconds": round(scene_start + scene_duration, 3),
                 "mood": scene_mood,
                 "intensity": intensity,
+                "instruments": instruments,
+                "transition_seconds": round(transition_seconds, 3),
             }
         )
         scene_start += scene_duration
@@ -188,70 +278,35 @@ def generate_story_soundtrack(
                 ):
                     scene_index += 1
                 plan = scene_plans[scene_index]
-                local_time = time_seconds - float(plan["start"])
-                intensity = float(plan["intensity"])
-                chord_notes = plan["chords"]
-                bass_notes = plan["bass"]
-                melody_notes = plan["melody"]
-                beat_index = int(time_seconds / beat_seconds)
-                beat_phase = (time_seconds / beat_seconds) - beat_index
-                local_bar_index = int(local_time / bar_seconds)
-                chord_index = (local_bar_index + scene_index) % 4
-                frequencies = chord_notes[chord_index]
-
-                pad = sum(
-                    math.sin(2 * math.pi * frequency * time_seconds + phase)
-                    for frequency, phase in zip(
-                        frequencies, (0.0, 0.018, -0.014), strict=True
-                    )
-                ) * 0.045 * intensity
-                pad += math.sin(
-                    2 * math.pi * (frequencies[0] * 0.5) * time_seconds
-                ) * 0.028 * intensity
-
-                bass_envelope = math.exp(-beat_phase * 5.5)
-                bass = math.sin(
-                    2 * math.pi * bass_notes[chord_index] * time_seconds
-                ) * 0.10 * intensity * bass_envelope
-
-                subdivision_length = beat_seconds / (
-                    2 if intensity >= 1.0 else 1
+                sample = _scene_sample(
+                    plan,
+                    time_seconds=time_seconds,
+                    beat_seconds=beat_seconds,
+                    bar_seconds=bar_seconds,
+                    seed=seed,
+                    scene_index=scene_index,
                 )
-                subdivision = int(
-                    (time_seconds % beat_seconds) / subdivision_length
-                )
-                arp_index = (beat_index * (2 if intensity >= 1.0 else 1) + subdivision) % 3
-                arp_phase = (time_seconds % subdivision_length) / subdivision_length
-                arp_envelope = math.exp(-arp_phase * 4.2)
-                arp = math.sin(
-                    2 * math.pi * frequencies[arp_index] * 2 * time_seconds
-                ) * 0.045 * intensity * arp_envelope
-
-                melody_step = (
-                    beat_index // 2 + chord_index + (seed >> 8) % 7
-                ) % len(melody_notes)
-                melody_active = beat_index % (1 if intensity >= 1.0 else 2) == 0
-                melody = 0.0
-                if melody_active:
-                    melody_frequency = melody_notes[melody_step]
-                    melody_envelope = math.exp(-beat_phase * 3.2)
-                    melody = math.sin(
-                        2 * math.pi * melody_frequency * time_seconds
-                    ) * 0.032 * intensity * melody_envelope
+                transition_seconds = float(plan["transition_seconds"])
+                if scene_index > 0 and transition_seconds > 0:
+                    local_time = time_seconds - float(plan["start"])
+                    if local_time < transition_seconds:
+                        previous_sample = _scene_sample(
+                            scene_plans[scene_index - 1],
+                            time_seconds=time_seconds,
+                            beat_seconds=beat_seconds,
+                            bar_seconds=bar_seconds,
+                            seed=seed,
+                            scene_index=scene_index - 1,
+                        )
+                        blend = max(0.0, min(1.0, local_time / transition_seconds))
+                        sample = previous_sample * (1.0 - blend) + sample * blend
 
                 fade_in = min(1.0, time_seconds / 2.5)
                 remaining = duration_seconds - time_seconds
                 fade_out = min(1.0, remaining / 3.5)
                 envelope = min(fade_in, fade_out)
-                sample = (pad + bass + arp + melody) * envelope
-                left = max(-1.0, min(1.0, sample * 0.96))
-                right = max(
-                    -1.0,
-                    min(
-                        1.0,
-                        (pad + bass + arp * 0.92 + melody * 1.04) * envelope,
-                    ),
-                )
+                left = max(-1.0, min(1.0, sample * envelope * 0.96))
+                right = max(-1.0, min(1.0, sample * envelope * 1.04))
                 block.extend(int(left * 32767).to_bytes(2, "little", signed=True))
                 block.extend(int(right * 32767).to_bytes(2, "little", signed=True))
             audio.writeframesraw(block)
@@ -266,5 +321,6 @@ def generate_story_soundtrack(
         "key": f"{_NOTE_NAMES[root]} {'minor' if overall_mood == 'minor' else 'major'}",
         "tempo_bpm": bpm,
         "sections": section_metadata,
-        "generator": "storyrig-procedural-v2",
+        "transition": "linear-crossfade",
+        "generator": "storyrig-procedural-v3",
     }
