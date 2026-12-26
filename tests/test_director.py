@@ -5,6 +5,7 @@ from pydantic import ValidationError
 from storyrig.animation.timeline import sample_timeline
 from storyrig.api.app import app
 from storyrig.core.director import (
+    DirectorDialogueLine,
     DirectorSceneDraft,
     DraftApprovalStatus,
     StoryBrief,
@@ -112,6 +113,43 @@ def test_draft_validation_checks_scene_count_and_references():
     assert any("exactly 2 scenes" in error for error in errors)
     assert any("unknown cast IDs" in error for error in errors)
     assert any("unknown location" in error for error in errors)
+
+
+def test_scene_dialogue_requires_a_present_speaker_and_valid_timing():
+    with pytest.raises(ValidationError, match="must be present in the scene cast"):
+        DirectorSceneDraft(
+            scene_id="bad-scene",
+            title="Bad scene",
+            summary="A scene with an invalid speaker.",
+            dramatic_purpose="Validate speaker references.",
+            duration_seconds=10,
+            character_ids=["courier"],
+            dialogue=[
+                DirectorDialogueLine(
+                    speaker_id="stranger",
+                    text="Hello.",
+                    start_seconds=1,
+                    end_seconds=3,
+                )
+            ],
+        )
+    with pytest.raises(ValidationError, match="exceeds its scene duration"):
+        DirectorSceneDraft(
+            scene_id="late-line",
+            title="Late line",
+            summary="A scene with an out-of-range line.",
+            dramatic_purpose="Validate line timing.",
+            duration_seconds=10,
+            character_ids=["courier"],
+            dialogue=[
+                DirectorDialogueLine(
+                    speaker_id="courier",
+                    text="Too late.",
+                    start_seconds=8,
+                    end_seconds=11,
+                )
+            ],
+        )
 
 
 def test_provider_output_is_schema_validated_and_forced_pending_approval():

@@ -51,6 +51,7 @@ def _serialize(workflow: ProductionWorkflow) -> dict[str, object]:
 
 def _execute_prepare(workflow_id: str) -> None:
     store = _store()
+    failure_stage = "validate"
     try:
         workflow = store.get(workflow_id)
         store.update(
@@ -75,6 +76,7 @@ def _execute_prepare(workflow_id: str) -> None:
         errors = validate_story_draft(brief, draft)
         if errors:
             raise ValueError("Story validation failed: " + " ".join(errors))
+        failure_stage = "compose_scenes"
         store.update(
             workflow_id,
             stage_updates={"validate": {"status": "completed", "detail": "Story draft validated."},
@@ -103,6 +105,29 @@ def _execute_prepare(workflow_id: str) -> None:
                 expected_version=expected_version,
                 actor="production-orchestrator",
             )
+        from pathlib import Path
+
+        from storyrig.api.routes import (
+            DialogueBatchSynthesisRequest,
+            _dialogue_store,
+            _production_audio_mix_store,
+            _synthesize_director_dialogue_batch_impl,
+        )
+        from storyrig.core.dialogue import (
+            DialogueCue,
+            DialogueSpeaker,
+            DialogueTrack,
+        )
+
+        dialogue_store = _dialogue_store()
+        dialogue_record = dialogue_store.get(workflow.story_id)
+        track = (
+            DialogueTrack.model_validate(dialogue_record["track"])
+            if dialogue_record["track"] is not None
+            else None
+        )
+
+        failure_stage = "author_dialogue"
         store.update(
             workflow_id,
             stage_updates={
@@ -111,18 +136,185 @@ def _execute_prepare(workflow_id: str) -> None:
                     "generated_scene_ids": [key for key in scene_ids if key not in existing],
                     "preserved_scene_ids": [key for key in scene_ids if key in existing],
                 },
-                "check_audio": {"status": "running"},
+                "author_dialogue": {"status": "running"},
             },
         )
 
-        from pathlib import Path
+        if track is None:
+            scene_lines = [
+                (scene_index, line_index, scene, line)
+                for scene_index, scene in enumerate(draft.scenes)
+                for line_index, line in enumerate(scene.dialogue)
+            ]
+            if scene_lines:
+                duration = sum(scene.duration_seconds for scene in draft.scenes)
+                if duration > 3600:
+                    raise ValueError(
+                        "Automatically authored dialogue cannot exceed 3600 seconds."
+                    )
+                default_voice = os.environ.get("STORYRIG_TTS_VOICE", "en").strip() or "en"
+                speaker_ids = sorted({line.speaker_id for _, _, _, line in scene_lines})
+                speakers = [
+                    DialogueSpeaker(id=speaker_id, name=speaker_id, voice_id=default_voice)
+                    for speaker_id in speaker_ids
+                ]
+                cues = []
+                scene_offset = 0.0
+                for scene_index, scene in enumerate(draft.scenes):
+                    for line_index, line in enumerate(scene.dialogue):
+                        cues.append(
+                            DialogueCue(
+                                id=f"line-{scene_index + 1}-{line_index + 1}",
+                                speaker_id=line.speaker_id,
+                                text=line.text,
+                                start_seconds=scene_offset + line.start_seconds,
+                                end_seconds=scene_offset + line.end_seconds,
+                                voice_id=default_voice,
+                            )
+                        )
+                    scene_offset += scene.duration_seconds
+                generated_track = DialogueTrack(
+                    id=("dialogue-" + workflow.story_id)[:64],
+                    duration_seconds=duration,
+                    speakers=speakers,
+                    cues=cues,
+                )
+                saved = dialogue_store.save(
+                    workflow.story_id,
+                    generated_track,
+                    expected_version=dialogue_record["version"],
+                    actor="production-orchestrator",
+                )
+                dialogue_record = saved
+                track = DialogueTrack.model_validate(saved["track"])
+                author_detail = (
+                    f"Authored {len(cues)} dialogue cues from the story draft."
+                )
+                store.update(
+                    workflow_id,
+                    stage_updates={
+                        "author_dialogue": {
+                            "status": "completed",
+                            "cue_count": len(cues),
+                            "detail": author_detail,
+                        }
+                    },
+                )
+            else:
+                store.update(
+                    workflow_id,
+                    stage_updates={
+                        "author_dialogue": {
+                            "status": "skipped",
+                            "detail": "The story draft contains no spoken lines.",
+                        }
+                    },
+                )
+        else:
+            store.update(
+                workflow_id,
+                stage_updates={
+                    "author_dialogue": {
+                        "status": "skipped",
+                        "detail": "Preserved the existing manually authored dialogue track.",
+                    }
+                },
+            )
 
-        from storyrig.api.routes import _dialogue_store, _production_audio_mix_store
-        from storyrig.core.dialogue import DialogueTrack
+        failure_stage = "synthesize_dialogue"
+        store.update(
+            workflow_id,
+            stage_updates={"synthesize_dialogue": {"status": "running"}},
+        )
+        synthesized_count = 0
+        if track is not None and track.cues:
+            # Fill only missing voice assignments; existing editorial choices win.
+            default_voice = os.environ.get("STORYRIG_TTS_VOICE", "en").strip() or "en"
+            speaker_voices = {
+                speaker.id: speaker.voice_id or default_voice
+                for speaker in track.speakers
+            }
+            updated_speakers = [
+                speaker.model_copy(update={"voice_id": speaker_voices[speaker.id]})
+                for speaker in track.speakers
+            ]
+            updated_cues = [
+                cue.model_copy(
+                    update={
+                        "voice_id": cue.voice_id
+                        or speaker_voices.get(cue.speaker_id, default_voice)
+                    }
+                )
+                for cue in track.cues
+            ]
+            if updated_speakers != track.speakers or updated_cues != track.cues:
+                saved = dialogue_store.save(
+                    workflow.story_id,
+                    track.model_copy(update={"speakers": updated_speakers, "cues": updated_cues}),
+                    expected_version=dialogue_record["version"],
+                    actor="production-orchestrator",
+                )
+                dialogue_record = saved
+                track = DialogueTrack.model_validate(saved["track"])
 
+            pending_cues = [cue.id for cue in track.cues if not cue.audio_file]
+            version = dialogue_record["version"]
+            for offset in range(0, len(pending_cues), 25):
+                cue_ids = pending_cues[offset : offset + 25]
+                result = _synthesize_director_dialogue_batch_impl(
+                    workflow.story_id,
+                    DialogueBatchSynthesisRequest(
+                        expected_version=version,
+                        cue_ids=cue_ids,
+                        synthesized_by="production-orchestrator",
+                    ),
+                )
+                version = int(result["version"])
+                synthesized_count += int(result["synthesized_count"])
+                if result["failed_count"] or result["skipped_count"]:
+                    raise ValueError(
+                        "Dialogue synthesis did not complete for every cue: "
+                        + str(result["results"])
+                    )
+                track = DialogueTrack.model_validate(result["track"])
+                dialogue_record = {
+                    "track": result["track"],
+                    "version": version,
+                    "updated_at": dialogue_store.get(workflow.story_id)["updated_at"],
+                }
+            store.update(
+                workflow_id,
+                stage_updates={
+                    "synthesize_dialogue": {
+                        "status": "completed",
+                        "synthesized_count": synthesized_count,
+                        "detail": (
+                            f"Synthesized {synthesized_count} dialogue cues."
+                            if synthesized_count
+                            else "All dialogue cues already had audio."
+                        ),
+                    }
+                },
+            )
+        else:
+            store.update(
+                workflow_id,
+                stage_updates={
+                    "synthesize_dialogue": {
+                        "status": "skipped",
+                        "detail": "No dialogue cues require speech synthesis.",
+                    }
+                },
+            )
+
+        failure_stage = "check_audio"
+        store.update(
+            workflow_id,
+            stage_updates={"check_audio": {"status": "running"}},
+        )
         audio_root = Path(os.environ.get("STORYRIG_AUDIO_ROOT", ".storyrig/audio")).resolve()
         missing_audio: list[str] = []
-        dialogue_record = _dialogue_store().get(workflow.story_id)
+        dialogue_record = dialogue_store.get(workflow.story_id)
         if dialogue_record["track"] is not None:
             track = DialogueTrack.model_validate(dialogue_record["track"])
             for cue in track.cues:
@@ -130,6 +322,8 @@ def _execute_prepare(workflow_id: str) -> None:
                     audio_path = (audio_root / cue.audio_file).resolve()
                     if audio_root not in audio_path.parents or not audio_path.is_file():
                         missing_audio.append(cue.id)
+                elif track.cues:
+                    missing_audio.append(cue.id)
         mix = _production_audio_mix_store().get(workflow.story_id)
         for audio_track in mix["tracks"]:
             candidate = (audio_root / audio_track["file"]).resolve()
@@ -138,7 +332,7 @@ def _execute_prepare(workflow_id: str) -> None:
         if missing_audio:
             raise ValueError("Missing audio files: " + ", ".join(sorted(set(missing_audio))))
         audio_detail = (
-            "Saved dialogue and soundtrack references validated."
+            "Dialogue audio and soundtrack references validated."
             if dialogue_record["track"] is not None or mix["tracks"]
             else "No dialogue or soundtrack authored; rendering will use silent audio."
         )
@@ -159,7 +353,7 @@ def _execute_prepare(workflow_id: str) -> None:
                 workflow_id,
                 status="failed",
                 error=f"{type(exc).__name__}: {exc}",
-                stage_updates={"validate": {"status": "failed", "error": str(exc)}},
+                stage_updates={failure_stage: {"status": "failed", "error": str(exc)}},
             )
         except Exception:
             pass

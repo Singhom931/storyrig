@@ -45,6 +45,25 @@ class StoryBrief(BaseModel):
         return self
 
 
+class DirectorDialogueLine(BaseModel):
+    """A spoken line timed relative to the start of its scene."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    speaker_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    text: str = Field(min_length=1, max_length=5000)
+    start_seconds: float = Field(ge=0, le=900)
+    end_seconds: float = Field(gt=0, le=900)
+
+    @model_validator(mode="after")
+    def validate_line(self) -> DirectorDialogueLine:
+        if not self.text.strip():
+            raise ValueError("Dialogue text must not be blank.")
+        if self.end_seconds <= self.start_seconds:
+            raise ValueError("Dialogue line end_seconds must be after start_seconds.")
+        return self
+
+
 class DirectorSceneDraft(BaseModel):
     """One proposed scene; fields are descriptive and never executable code."""
 
@@ -58,6 +77,18 @@ class DirectorSceneDraft(BaseModel):
     character_ids: list[str] = Field(min_length=1, max_length=20)
     location_id: str | None = None
     actions: list[SceneAction] = Field(default_factory=list, max_length=40)
+    dialogue: list[DirectorDialogueLine] = Field(default_factory=list, max_length=40)
+
+    @model_validator(mode="after")
+    def validate_dialogue(self) -> DirectorSceneDraft:
+        for line in self.dialogue:
+            if line.speaker_id not in self.character_ids:
+                raise ValueError(
+                    f"Dialogue speaker '{line.speaker_id}' must be present in the scene cast."
+                )
+            if line.end_seconds > self.duration_seconds:
+                raise ValueError("Dialogue line exceeds its scene duration.")
+        return self
 
 
 class StoryDraft(BaseModel):

@@ -1,15 +1,23 @@
 from __future__ import annotations
 
+import io
 import time
+import wave
 
 from fastapi.testclient import TestClient
 
 from storyrig.api.app import app
-from storyrig.core.director import DirectorSceneDraft, StoryBrief, StoryDraft
+from storyrig.core.dialogue import DialogueCue, DialogueSpeaker, DialogueTrack
+from storyrig.core.director import (
+    DirectorDialogueLine,
+    DirectorSceneDraft,
+    StoryBrief,
+    StoryDraft,
+)
 from storyrig.core.director_store import DirectorDraftStore
 
 
-def _create_pending_project(database):
+def _create_pending_project(database, *, with_dialogue=False):
     brief = StoryBrief(
         story_id="workflow-forest",
         title="The Forest Gate",
@@ -33,6 +41,18 @@ def _create_pending_project(database):
                 duration_seconds=6,
                 character_ids=["hero", "guide"],
                 location_id="forest",
+                dialogue=(
+                    [
+                        DirectorDialogueLine(
+                            speaker_id="hero",
+                            text="The old gate is finally here.",
+                            start_seconds=0.5,
+                            end_seconds=5.5,
+                        )
+                    ]
+                    if with_dialogue
+                    else []
+                ),
             ),
             DirectorSceneDraft(
                 scene_id="arrival",
@@ -77,10 +97,145 @@ def test_production_workflow_prepares_scenes_and_waits_for_approval(
 
     payload = current.json()
     assert payload["status"] == "awaiting_approval", payload
-    assert payload["progress"] == 0.6
+    assert payload["progress"] == 5 / 7
     assert payload["stages"][0]["status"] == "completed"
     assert payload["stages"][1]["status"] == "completed"
-    assert payload["stages"][2]["status"] == "completed"
-    assert payload["stages"][3]["status"] == "waiting"
-    assert payload["stages"][4]["status"] == "blocked"
+    assert payload["stages"][2]["status"] == "skipped"
+    assert payload["stages"][3]["status"] == "skipped"
+    assert payload["stages"][4]["status"] == "completed"
+    assert payload["stages"][5]["status"] == "waiting"
+    assert payload["stages"][6]["status"] == "blocked"
     assert payload["render_job_id"] is None
+
+
+def _make_wav(duration_seconds=1.25):
+    output = io.BytesIO()
+    with wave.open(output, "wb") as audio:
+        audio.setnchannels(1)
+        audio.setsampwidth(2)
+        audio.setframerate(16000)
+        audio.writeframes(b"\x00\x00" * int(16000 * duration_seconds))
+    return output.getvalue()
+
+
+class _FakeSpeechProvider:
+    def synthesize(self, request):
+        assert request.voice_id == "en"
+        assert request.text == "The old gate is finally here."
+        return _make_wav()
+
+
+def test_production_workflow_authors_and_synthesizes_draft_dialogue(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "director.sqlite3"
+    audio_root = tmp_path / "audio"
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    monkeypatch.setenv("STORYRIG_PRODUCTION_WORKFLOW_DB", str(tmp_path / "workflows.sqlite3"))
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
+    monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(audio_root))
+    monkeypatch.setattr(
+        "storyrig.api.routes.create_speech_provider_from_env",
+        lambda: _FakeSpeechProvider(),
+    )
+    _create_pending_project(database, with_dialogue=True)
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/director/projects/workflow-forest/production-workflows"
+        )
+        assert response.status_code == 202
+        workflow_id = response.json()["id"]
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            current = client.get(
+                f"/api/v1/director/projects/workflow-forest/production-workflows/{workflow_id}"
+            )
+            if current.json()["status"] in {"awaiting_approval", "failed"}:
+                break
+            time.sleep(0.05)
+
+    payload = current.json()
+    assert payload["status"] == "awaiting_approval", payload
+    assert payload["stages"][2]["status"] == "completed"
+    assert payload["stages"][2]["cue_count"] == 1
+    assert payload["stages"][3]["status"] == "completed"
+    assert payload["stages"][3]["synthesized_count"] == 1
+    assert payload["stages"][4]["status"] == "completed"
+
+    from storyrig.api.routes import _dialogue_store
+
+    saved = _dialogue_store().get("workflow-forest")
+    cue = saved["track"]["cues"][0]
+    assert cue["text"] == "The old gate is finally here."
+    assert cue["audio_file"].startswith("dialogue/")
+    assert (audio_root / cue["audio_file"]).is_file()
+    assert saved["version"] == 2
+
+
+
+def test_production_workflow_preserves_existing_manual_dialogue_and_audio(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "director.sqlite3"
+    audio_root = tmp_path / "audio"
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    monkeypatch.setenv(
+        "STORYRIG_PRODUCTION_WORKFLOW_DB", str(tmp_path / "workflows.sqlite3")
+    )
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
+    monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(audio_root))
+    _create_pending_project(database)
+
+    audio_file = audio_root / "dialogue" / "manual.wav"
+    audio_file.parent.mkdir(parents=True)
+    audio_file.write_bytes(_make_wav())
+    manual_track = DialogueTrack(
+        id="editor-dialogue",
+        duration_seconds=12,
+        speakers=[DialogueSpeaker(id="hero", name="Hero", voice_id="en")],
+        cues=[
+            DialogueCue(
+                id="manual-line",
+                speaker_id="hero",
+                text="Keep this exact line.",
+                start_seconds=1,
+                end_seconds=5,
+                voice_id="en",
+                audio_file="dialogue/manual.wav",
+            )
+        ],
+    )
+    from storyrig.api.routes import _dialogue_store
+
+    saved_before = _dialogue_store().save(
+        "workflow-forest",
+        manual_track,
+        expected_version=0,
+        actor="human-editor",
+    )
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/director/projects/workflow-forest/production-workflows"
+        )
+        assert response.status_code == 202
+        workflow_id = response.json()["id"]
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            current = client.get(
+                f"/api/v1/director/projects/workflow-forest/production-workflows/{workflow_id}"
+            )
+            if current.json()["status"] in {"awaiting_approval", "failed"}:
+                break
+            time.sleep(0.05)
+
+    payload = current.json()
+    assert payload["status"] == "awaiting_approval", payload
+    assert payload["stages"][2]["status"] == "skipped"
+    assert "manually authored" in payload["stages"][2]["detail"]
+    assert payload["stages"][3]["status"] == "completed"
+    saved_after = _dialogue_store().get("workflow-forest")
+    assert saved_after["version"] == saved_before["version"]
+    assert saved_after["track"] == saved_before["track"]
+    assert (audio_root / "dialogue" / "manual.wav").is_file()
