@@ -60,3 +60,24 @@ def test_production_workflow_store_keeps_approval_waiting_jobs_on_recovery(tmp_p
 
     assert store.recover_interrupted() == 0
     assert store.get(workflow.id).status == "awaiting_approval"
+
+
+
+def test_production_workflow_store_persists_ai_generation_opt_in_and_budget(tmp_path):
+    store = ProductionWorkflowStore(tmp_path / "production-workflows.sqlite3")
+    workflow = store.create(
+        "forest-gate",
+        generate_missing_backgrounds=True,
+        max_generated_images=4,
+    )
+    stage = next(item for item in workflow.stages if item["id"] == "select_visual_assets")
+    assert stage["generate_missing_backgrounds"] is True
+    assert stage["max_generated_images"] == 4
+
+
+def test_production_workflow_store_rejects_unbounded_image_budget(tmp_path):
+    store = ProductionWorkflowStore(tmp_path / "production-workflows.sqlite3")
+    import pytest
+
+    with pytest.raises(ValueError, match="between 1 and 10"):
+        store.create("forest-gate", generate_missing_backgrounds=True, max_generated_images=11)
