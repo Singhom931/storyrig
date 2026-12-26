@@ -159,7 +159,7 @@ def test_prop_interaction_uses_material_and_reports_spatial_pan(tmp_path):
     cue = result["cues"][0]
     assert cue["kind"] == "pickup"
     assert cue["material"] == "metal"
-    assert cue["pan"] == 0.4
+    assert cue["pan"] == pytest.approx(0.4)
     assert cue["position_x"] == 1344.0
     with wave.open(str(output), "rb") as audio:
         audio.setpos(int(0.7 * 22_050))
