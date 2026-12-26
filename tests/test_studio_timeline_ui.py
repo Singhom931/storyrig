@@ -949,6 +949,12 @@ def test_studio_timeline_markers_support_keyboard_time_editing():
     assert "function moveTimelineMarkerWithKeyboard(event,item,kind,duration,marker)" in html
     assert "const step=event.shiftKey?1:0.05" in html
     assert "kind==='event'" in html
-    assert "marker.addEventListener('keydown',event=>moveTimelineMarkerWithKeyboard(event,frame,'keyframe',duration,marker))" in html
-    assert "marker.addEventListener('keydown',event=>moveTimelineMarkerWithKeyboard(event,item,'event',duration,marker))" in html
+    assert (
+        "marker.addEventListener('keydown',event=>moveTimelineMarkerWithKeyboard("
+        "event,frame,'keyframe',duration,marker))"
+    ) in html
+    assert (
+        "marker.addEventListener('keydown',event=>moveTimelineMarkerWithKeyboard("
+        "event,item,'event',duration,marker))"
+    ) in html
     assert "ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight" in html
