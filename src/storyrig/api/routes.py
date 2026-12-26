@@ -698,6 +698,19 @@ def approve_persisted_director_project(
         approved_draft = StoryDraft.model_validate(approved.draft)
         scenes = compile_approved_scenes(approved_draft)
         timeline = compile_approved_timeline(approved_draft)
+        dialogue_record = _dialogue_store().get(story_id)
+        if dialogue_record["track"] is not None:
+            from storyrig.render.dialogue import compile_dialogue_viseme_clips
+
+            dialogue_track = DialogueTrack.model_validate(dialogue_record["track"])
+            timeline = timeline.model_copy(
+                update={
+                    "clips": [
+                        *timeline.clips,
+                        *compile_dialogue_viseme_clips(dialogue_track),
+                    ]
+                }
+            )
         # Prepared autonomous workflows resume only after this persisted approval.
         from storyrig.api.production_workflows import notify_project_approved
 
