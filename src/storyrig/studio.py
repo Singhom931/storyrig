@@ -149,13 +149,19 @@ function applyEnvironmentShape(){
 function removeEnvironmentShape(){
  const layer=environmentShapeLayer();if(!layer||selectedEnvironmentShapeIndex===null)return;layer.shapes.splice(selectedEnvironmentShapeIndex,1);if(!layer.shapes.length)sceneState.environment_layers=sceneState.environment_layers.filter(item=>item!==layer);selectedEnvironmentShapeIndex=null;writeScene();populateEnvironmentShapeControls();drawSceneHandles();renderScenePreview();environmentShapeSay('Removed shape. Save project scenes to persist the change.');
 }
+function clampEnvironmentSize(shape,isImage,width,height){
+ const isRect=isImage||shape.kind==='rect';
+ const maxWidth=Math.max(1,isRect?sceneState.width-shape.x:Math.min(shape.x,sceneState.width-shape.x));
+ const maxHeight=Math.max(1,isRect?sceneState.height-shape.y:Math.min(shape.y,sceneState.height-shape.y));
+ return {width:Math.max(1,Math.min(maxWidth,width)),height:Math.max(1,Math.min(maxHeight,height))};
+}
 function addEnvironmentResizeHandle(stage,shape,isImage,identity){
  const handle=document.createElement('button');handle.type='button';handle.className='environment-resize-handle';const targetName=isImage?'image layer '+identity:(shape.kind==='rect'?'rectangle':'ellipse')+' '+(identity+1);handle.title='Resize '+targetName;handle.setAttribute('aria-label',handle.title);handle.setAttribute('aria-keyshortcuts','ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowUp Shift+ArrowDown Shift+ArrowLeft Shift+ArrowRight');handle.dataset.environmentResizeIdentity=String(identity);handle.dataset.environmentResizeType=isImage?'image':'shape';handle.addEventListener('keydown',event=>resizeEnvironmentHandleWithKeyboard(event,shape,isImage,identity));
  const dimensions=()=>isImage||shape.kind==='rect'?{width:shape.width,height:shape.height}:{width:shape.radius_x,height:shape.radius_y};
  const place=()=>{const size=dimensions(),x=shape.x+size.width,y=shape.y+size.height;handle.style.left=(x/sceneState.width*100)+'%';handle.style.top=(y/sceneState.height*100)+'%'};
  let resize=null;
  handle.addEventListener('pointerdown',event=>{event.preventDefault();event.stopPropagation();const size=dimensions();resize={id:event.pointerId,startX:event.clientX,startY:event.clientY,width:size.width,height:size.height};handle.setPointerCapture(event.pointerId)});
- handle.addEventListener('pointermove',event=>{if(!resize||resize.id!==event.pointerId)return;const rect=stage.getBoundingClientRect(),width=Math.max(1,resize.width+(event.clientX-resize.startX)*sceneState.width/rect.width),height=Math.max(1,resize.height+(event.clientY-resize.startY)*sceneState.height/rect.height);if(isImage||shape.kind==='rect'){shape.width=width;shape.height=height}else{shape.radius_x=width;shape.radius_y=height}place();if(isImage){$('environmentWidth').value=Math.round(width);$('environmentHeight').value=Math.round(height)}else{$('environmentShapeWidth').value=Math.round(width);$('environmentShapeHeight').value=Math.round(height)}});
+ handle.addEventListener('pointermove',event=>{if(!resize||resize.id!==event.pointerId)return;const rect=stage.getBoundingClientRect(),size=clampEnvironmentSize(shape,isImage,resize.width+(event.clientX-resize.startX)*sceneState.width/rect.width,resize.height+(event.clientY-resize.startY)*sceneState.height/rect.height),width=size.width,height=size.height;if(isImage||shape.kind==='rect'){shape.width=width;shape.height=height}else{shape.radius_x=width;shape.radius_y=height}place();if(isImage){$('environmentWidth').value=Math.round(width);$('environmentHeight').value=Math.round(height)}else{$('environmentShapeWidth').value=Math.round(width);$('environmentShapeHeight').value=Math.round(height)}});
  const finish=event=>{if(!resize||resize.id!==event.pointerId)return;resize=null;writeScene();if(isImage){populateEnvironmentLayerControls();environmentSay('Resized image layer. Save project scenes to persist the change.')}else{populateEnvironmentShapeControls();environmentShapeSay('Resized shape. Save project scenes to persist the change.')}renderScenePreview()};
  handle.addEventListener('pointerup',finish);handle.addEventListener('pointercancel',finish);place();stage.append(handle);
 }
@@ -165,10 +171,8 @@ async function resizeEnvironmentHandleWithKeyboard(event,shape,isImage,identity)
  event.preventDefault();
  const step=event.shiftKey?10:1,isRect=isImage||shape.kind==='rect';
  const size=isRect?{width:shape.width,height:shape.height}:{width:shape.radius_x,height:shape.radius_y};
- const maxWidth=Math.max(1,isRect?sceneState.width-shape.x:Math.min(shape.x,sceneState.width-shape.x));
- const maxHeight=Math.max(1,isRect?sceneState.height-shape.y:Math.min(shape.y,sceneState.height-shape.y));
- const width=Math.max(1,Math.min(maxWidth,size.width+(direction[0]*step)));
- const height=Math.max(1,Math.min(maxHeight,size.height+(direction[1]*step)));
+ const resized=clampEnvironmentSize(shape,isImage,size.width+(direction[0]*step),size.height+(direction[1]*step));
+ const width=resized.width,height=resized.height;
  if(isRect){shape.width=width;shape.height=height}else{shape.radius_x=width;shape.radius_y=height}
  if(isImage){selectedEnvironmentLayerId=identity;selectedEnvironmentStackLayerId=identity;selectedEnvironmentShapeIndex=null;environmentSay('Resized image layer. Save project scenes to persist the change.')}
  else{selectedEnvironmentShapeIndex=identity;selectedEnvironmentStackLayerId='environment-art';selectedEnvironmentLayerId=null;environmentShapeSay('Resized shape. Save project scenes to persist the change.')}
