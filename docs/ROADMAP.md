@@ -51,7 +51,7 @@
 - [x] Durable SQLite-backed production preparation workflows with stage progress, missing-scene composition, audio preflight, human approval gate, automatic MP4 handoff, retry, and restart recovery
 - [x] Automatic dialogue writing and TTS generation during production preparation
 - [x] Original deterministic procedural soundtrack generation with scene-specific harmony, adaptive instrumentation, smooth crossfades, recurring character leitmotifs, preservation of manual music, and dialogue ducking
-- [x] Deterministic scene-synchronized ambience and procedural action sound effects for footsteps, jumps, impacts, falls, and prop interactions; preserve manual effects tracks
+- [x] Deterministic scene-synchronized ambience and procedural action effects with surface-aware footsteps, material-specific prop interactions, stereo action panning, and manual effects-track preservation
 - [ ] End-to-end production orchestrator with richer AI-directed dialogue/audio preparation
 - [x] Deterministic scene-aware selection of registered landscape assets during production preparation, preserving manual scenes and falling back safely when no strong match exists
 - [ ] Rich AI-directed environment and asset generation for autonomous visual storytelling
