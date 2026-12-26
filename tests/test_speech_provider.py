@@ -225,3 +225,83 @@ def test_wav_duration_measurement_repairs_existing_streaming_files(sentinel):
 
     audio = _streaming_wav_with_unknown_data_size(sentinel)
     assert measure_wav_duration(audio) == pytest.approx(1.0)
+
+
+
+def test_multi_voice_piper_routes_each_character_to_its_installed_model(tmp_path, monkeypatch):
+    from storyrig.core.speech_provider import MultiVoicePiperProvider
+
+    maya_model = tmp_path / "maya.onnx"
+    orin_model = tmp_path / "orin.onnx"
+    maya_model.write_bytes(b"maya")
+    orin_model.write_bytes(b"orin")
+    monkeypatch.setattr("storyrig.core.speech_provider.shutil.which", lambda _: "/usr/bin/piper")
+    instance = MultiVoicePiperProvider({
+        "maya": {"model": str(maya_model), "language": "en", "name": "Maya"},
+        "orin": {"model": str(orin_model), "language": "en", "name": "Orin"},
+    })
+    used_models = []
+
+    class Success:
+        returncode = 0
+        stderr = b""
+
+    def fake_run(command, **kwargs):
+        used_models.append(command[command.index("--model") + 1])
+        with open(command[command.index("--output_file") + 1], "wb") as output:
+            output.write(b"RIFF" + b"\x00" * 4 + b"WAVE" + b"\x00" * 40)
+        return Success()
+
+    monkeypatch.setattr("storyrig.core.speech_provider.subprocess.run", fake_run)
+    assert instance.synthesize(request(voice_id="maya")).startswith(b"RIFF")
+    assert instance.synthesize(request(voice_id="orin")).startswith(b"RIFF")
+    assert used_models == [str(maya_model.resolve()), str(orin_model.resolve())]
+    assert [(voice["id"], voice["name"]) for voice in instance.list_voices()] == [
+        ("maya", "Maya"), ("orin", "Orin")
+    ]
+
+
+def test_multi_voice_piper_rejects_unknown_and_invalid_registry_entries(tmp_path, monkeypatch):
+    from storyrig.core.speech_provider import MultiVoicePiperProvider
+
+    model = tmp_path / "maya.onnx"
+    model.write_bytes(b"maya")
+    monkeypatch.setattr("storyrig.core.speech_provider.shutil.which", lambda _: "/usr/bin/piper")
+    instance = MultiVoicePiperProvider({"maya": {"model": str(model)}})
+    with pytest.raises(ValueError, match="not configured"):
+        instance.synthesize(request(voice_id="unknown"))
+    with pytest.raises(ValueError, match="requires a model path"):
+        MultiVoicePiperProvider({"maya": {"language": "en"}})
+    with pytest.raises(ValueError, match="invalid voice ID"):
+        MultiVoicePiperProvider({"../maya": {"model": str(model)}})
+    with pytest.raises(RuntimeError, match="model.*not found"):
+        MultiVoicePiperProvider({"orin": {"model": str(tmp_path / "missing.onnx")}})
+
+
+def test_piper_factory_prefers_explicit_multi_voice_registry(tmp_path, monkeypatch):
+    import json
+    from storyrig.core.speech_provider import (
+        MultiVoicePiperProvider,
+        create_speech_provider_from_env,
+    )
+
+    model = tmp_path / "maya.onnx"
+    model.write_bytes(b"maya")
+    monkeypatch.setattr("storyrig.core.speech_provider.shutil.which", lambda _: "/usr/bin/piper")
+    monkeypatch.setenv("STORYRIG_TTS_PROVIDER", "piper")
+    monkeypatch.setenv("STORYRIG_PIPER_VOICES", json.dumps({
+        "maya": {"model": str(model), "language": "en", "name": "Maya"}
+    }))
+    monkeypatch.delenv("STORYRIG_PIPER_MODEL", raising=False)
+    provider = create_speech_provider_from_env()
+    assert isinstance(provider, MultiVoicePiperProvider)
+    assert provider.list_voices()[0]["name"] == "Maya"
+
+
+def test_piper_factory_rejects_malformed_voice_registry(monkeypatch):
+    from storyrig.core.speech_provider import create_speech_provider_from_env
+
+    monkeypatch.setenv("STORYRIG_TTS_PROVIDER", "piper")
+    monkeypatch.setenv("STORYRIG_PIPER_VOICES", "{not-json")
+    with pytest.raises(RuntimeError, match="valid JSON"):
+        create_speech_provider_from_env()
