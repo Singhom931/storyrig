@@ -142,6 +142,7 @@ def _execute_prepare(workflow_id: str) -> None:
         generation_budget = int(selection_stage.get("max_generated_images", 3))
         image_provider = None
         provider_attempted = False
+        generation_attempts = 0
         for scene in draft.scenes:
             visual_briefs[scene.scene_id] = build_scene_visual_brief(scene).model_dump(mode="json")
             if scene.scene_id in existing:
@@ -152,8 +153,9 @@ def _execute_prepare(workflow_id: str) -> None:
             if (
                 asset is None
                 and generation_enabled
-                and len(generated_assets) < generation_budget
+                and generation_attempts < generation_budget
             ):
+                generation_attempts += 1
                 try:
                     if not provider_attempted:
                         provider_attempted = True
@@ -264,6 +266,7 @@ def _execute_prepare(workflow_id: str) -> None:
                     "selected_count": len(selected_assets),
                     "generated_assets": generated_assets,
                     "generated_count": len(generated_assets),
+                    "generation_attempts": generation_attempts,
                     "generation_failures": generation_failures,
                     "generation_budget": generation_budget if generation_enabled else 0,
                     "detail": (
