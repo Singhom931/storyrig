@@ -66,7 +66,6 @@ def test_story_soundtrack_is_deterministic_for_the_same_story(tmp_path):
     ).digest()
 
 
-@pytest.mark.parametrize("duration", [0, -1, 901, float("inf")])
 def test_story_soundtrack_changes_mood_and_intensity_between_scenes(tmp_path):
     scenes = [
         SimpleNamespace(
@@ -107,6 +106,7 @@ def test_story_soundtrack_changes_mood_and_intensity_between_scenes(tmp_path):
     assert chase["end_seconds"] == 8
 
 
+@pytest.mark.parametrize("duration", [0, -1, 901, float("inf")])
 def test_story_soundtrack_rejects_unsupported_duration(tmp_path, duration):
     with pytest.raises(ValueError, match="duration must be between"):
         generate_story_soundtrack(
