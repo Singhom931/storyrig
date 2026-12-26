@@ -21,14 +21,16 @@ from storyrig.core.visual_asset_selection import select_scene_background_asset
 from storyrig.render.scene_svg import AudioTrack
 
 
-def _create_pending_project(database, *, with_dialogue=False):
+def _create_pending_project(
+    database, *, with_dialogue=False, scene_duration_seconds=6
+):
     brief = StoryBrief(
         story_id="workflow-forest",
         title="The Forest Gate",
         premise="Two travelers cross a forest and discover an ancient stone gate.",
         genre="fantasy",
         tone="hopeful",
-        target_duration_seconds=12,
+        target_duration_seconds=max(5, scene_duration_seconds * 2),
         desired_scene_count=2,
         cast_ids=["hero", "guide"],
         location_ids=["forest", "castle"],
@@ -42,7 +44,7 @@ def _create_pending_project(database, *, with_dialogue=False):
                 title="Forest path",
                 summary="The travelers enter a quiet forest.",
                 dramatic_purpose="Introduce the journey.",
-                duration_seconds=6,
+                duration_seconds=scene_duration_seconds,
                 character_ids=["hero", "guide"],
                 location_id="forest",
                 dialogue=(
@@ -63,7 +65,7 @@ def _create_pending_project(database, *, with_dialogue=False):
                 title="Castle gate",
                 summary="The travelers reach an ancient stone gate.",
                 dramatic_purpose="Reveal the destination.",
-                duration_seconds=6,
+                duration_seconds=scene_duration_seconds,
                 character_ids=["hero"],
                 location_id="castle",
             ),
@@ -1053,7 +1055,7 @@ def test_approved_production_workflow_completes_and_downloads_assembled_mp4(
         from storyrig.render.production import build_production_render_requests
 
         requests = build_production_render_requests(manifest, scene_requests)
-        total = sum(len(request.frame_times) + 1 for request in requests) + 1
+        total = sum(len(request.video_frame_times) + 1 for request in requests) + 1
         path = Path(output_path)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"assembled-production-mp4")
@@ -1063,7 +1065,7 @@ def test_approved_production_workflow_completes_and_downloads_assembled_mp4(
             "sha256": "assembled-production-hash",
             "size_bytes": path.stat().st_size,
             "scene_count": len(requests),
-            "frame_count": sum(len(request.frame_times) for request in requests),
+            "frame_count": sum(len(request.video_frame_times) for request in requests),
         }
 
     monkeypatch.setattr(
@@ -1122,3 +1124,144 @@ def test_approved_production_workflow_completes_and_downloads_assembled_mp4(
         assert download.headers["content-type"] == "video/mp4"
         assert download.headers["etag"] == '"assembled-production-hash"'
         assert download.content == b"assembled-production-mp4"
+
+
+
+def test_real_approved_workflow_renders_and_downloads_multiscene_mp4(
+    tmp_path, monkeypatch
+):
+    import json
+    import shutil
+    import subprocess
+
+    import pytest
+
+    ffmpeg = shutil.which("ffmpeg")
+    ffprobe = shutil.which("ffprobe")
+    if not ffmpeg or not ffprobe:
+        pytest.skip("FFmpeg and ffprobe are required for the real workflow integration test.")
+
+    database = tmp_path / "director.sqlite3"
+    workflow_database = tmp_path / "workflows.sqlite3"
+    audio_root = tmp_path / "audio"
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    monkeypatch.setenv("STORYRIG_PRODUCTION_WORKFLOW_DB", str(workflow_database))
+    monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(tmp_path / "render-jobs.sqlite3"))
+    monkeypatch.setenv("STORYRIG_RENDER_OUTPUT_ROOT", str(tmp_path / "render-output"))
+    monkeypatch.setenv("STORYRIG_RENDER_CACHE_ROOT", str(tmp_path / "render-cache"))
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
+    monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(audio_root))
+    monkeypatch.setenv("STORYRIG_DIRECTOR_APPROVAL_API_KEY", "test-key")
+    monkeypatch.setenv("STORYRIG_RENDER_RETENTION_SECONDS", "0")
+    monkeypatch.setenv("STORYRIG_RENDER_CLEANUP_INTERVAL_SECONDS", "0")
+    _create_pending_project(database, scene_duration_seconds=2)
+
+    with TestClient(app) as client:
+        submitted = client.post(
+            "/api/v1/director/projects/workflow-forest/production-workflows"
+        )
+        assert submitted.status_code == 202, submitted.text
+        workflow_id = submitted.json()["id"]
+
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            current = client.get(
+                f"/api/v1/director/projects/workflow-forest/production-workflows/{workflow_id}"
+            )
+            assert current.status_code == 200
+            if current.json()["status"] in {"awaiting_approval", "failed"}:
+                break
+            time.sleep(0.05)
+
+        prepared = current.json()
+        assert prepared["status"] == "awaiting_approval", prepared
+        assert prepared["stages"][-1]["status"] == "blocked"
+
+        approval = client.post(
+            "/api/v1/director/projects/workflow-forest/approve",
+            headers={"X-StoryRig-Approval-Key": "test-key"},
+            json={
+                "expected_version": 1,
+                "approved_by": "test-editor",
+                "confirmation": True,
+            },
+        )
+        assert approval.status_code == 200, approval.text
+
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline:
+            current = client.get(
+                f"/api/v1/director/projects/workflow-forest/production-workflows/{workflow_id}"
+            )
+            if current.json()["status"] in {"completed", "failed"}:
+                break
+            time.sleep(0.1)
+
+        completed = current.json()
+        assert completed["status"] == "completed", completed
+        assert completed["render_job_id"]
+        assert completed["download_url"]
+
+        download = client.get(completed["download_url"])
+        assert download.status_code == 200
+        assert download.headers["content-type"] == "video/mp4"
+        video_path = tmp_path / "real-approved-production.mp4"
+        video_path.write_bytes(download.content)
+
+    probe = subprocess.run(
+        [
+            ffprobe,
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration:stream=codec_type,codec_name,width,height,nb_frames",
+            "-of",
+            "json",
+            str(video_path),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    metadata = json.loads(probe.stdout)
+    video_streams = [
+        stream for stream in metadata["streams"] if stream["codec_type"] == "video"
+    ]
+    audio_streams = [
+        stream for stream in metadata["streams"] if stream["codec_type"] == "audio"
+    ]
+
+    assert video_path.stat().st_size > 0
+    assert len(video_streams) == 1
+    assert video_streams[0]["codec_name"] == "h264"
+    assert (video_streams[0]["width"], video_streams[0]["height"]) == (1280, 720)
+    assert int(video_streams[0]["nb_frames"]) == 96
+    assert len(audio_streams) == 1
+    assert audio_streams[0]["codec_name"] == "aac"
+    assert 3.9 <= float(metadata["format"]["duration"]) <= 4.1
+
+    def background_pixel(timestamp):
+        decoded = subprocess.run(
+            [
+                ffmpeg,
+                "-v",
+                "error",
+                "-ss",
+                str(timestamp),
+                "-i",
+                str(video_path),
+                "-frames:v",
+                "1",
+                "-f",
+                "rawvideo",
+                "-pix_fmt",
+                "rgb24",
+                "-",
+            ],
+            check=True,
+            capture_output=True,
+        ).stdout
+        assert len(decoded) >= 3
+        return decoded[:3]
+
+    assert background_pixel(0.1) != background_pixel(2.1)
