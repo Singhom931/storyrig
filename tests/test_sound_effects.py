@@ -25,7 +25,7 @@ def test_scene_sound_effects_render_deterministic_ambience_and_motion_cues(tmp_p
     second = tmp_path / "second.wav"
     args = {"scene": scene, "duration_seconds": 5}
     result = generate_scene_sound_effects(**args, output_path=first)
-    again = generate_scene_sound_effects(**args, output_path=second)
+    generate_scene_sound_effects(**args, output_path=second)
 
     assert result["generator"] == "storyrig-procedural-sfx-v1"
     assert result["ambience"] == "rain"
