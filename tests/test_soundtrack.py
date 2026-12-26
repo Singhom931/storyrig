@@ -233,7 +233,7 @@ def test_dialogue_and_action_descriptions_direct_scene_score(tmp_path):
             scene_id="quiet",
             title="The refuge",
             summary="The travelers reach shelter.",
-            dramatic_purpose="Let the danger pass.",
+            dramatic_purpose="Let the travelers recover.",
             duration_seconds=5,
             dialogue=[],
             actions=[
