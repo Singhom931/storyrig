@@ -507,12 +507,12 @@ def _execute_prepare(workflow_id: str) -> None:
                 workflow_id,
                 stage_updates={
                     "synthesize_dialogue": {
-                        "status": "completed",
+                        "status": "completed" if synthesized_count else "skipped",
                         "synthesized_count": synthesized_count,
                         "detail": (
                             f"Synthesized {synthesized_count} dialogue cues."
                             if synthesized_count
-                            else "All dialogue cues already had audio."
+                            else "All dialogue cues already had audio; no synthesis was needed."
                         ),
                     }
                 },
