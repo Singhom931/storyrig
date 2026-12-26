@@ -294,3 +294,10 @@ Last updated: 2026-12-26
 - The current increment deliberately leaves frame-accurate cross-scene animation rendering and synchronized audio playback for the next step. Existing scene animation controls remain the frame-rendering path.
 - Regression coverage added for scene offsets, exact scene-boundary mapping, mixed project/scene dialogue, production-audio trim offsets, animation markers, API behavior, and Studio integration.
 - Human approval remains mandatory and this read-only endpoint does not change project approval state.
+
+
+## Global timeline frame preview (in progress)
+- PR #79 merged the read-only full-story timeline index and Studio overview.
+- The next increment connects the global scrubber to the existing scene-frame renderer using the project's full animation timeline and the selected scene composition.
+- The preview timeline is extended to cover the full cumulative scene duration without changing saved animation data; projects without an authored timeline receive an empty, non-mutating preview timeline.
+- Scrubbing renders a scene-local composition at the global story timestamp and refreshes the camera-world viewport. This remains preview-only: it does not approve a draft, save edits, or start production rendering.
