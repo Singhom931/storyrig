@@ -1,0 +1,324 @@
+from __future__ import annotations
+
+import os
+from concurrent.futures import ThreadPoolExecutor
+from threading import BoundedSemaphore
+
+from fastapi import APIRouter, HTTPException
+
+from storyrig.core.production_workflows import (
+    ProductionWorkflow,
+    ProductionWorkflowNotFound,
+    ProductionWorkflowStore,
+)
+
+router = APIRouter(
+    prefix="/api/v1/director/projects/{story_id}/production-workflows",
+    tags=["director", "production", "workflows"],
+)
+_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="storyrig-production")
+_capacity = BoundedSemaphore(4)
+
+
+def _store() -> ProductionWorkflowStore:
+    return ProductionWorkflowStore(
+        os.environ.get("STORYRIG_PRODUCTION_WORKFLOW_DB", ".storyrig/production-workflows.sqlite3")
+    )
+
+
+def _serialize(workflow: ProductionWorkflow) -> dict[str, object]:
+    completed = sum(stage.get("status") in {"completed", "skipped"} for stage in workflow.stages)
+    total = len(workflow.stages)
+    return {
+        "id": workflow.id,
+        "story_id": workflow.story_id,
+        "status": workflow.status,
+        "stages": workflow.stages,
+        "completed_stages": completed,
+        "total_stages": total,
+        "progress": completed / total if total else 0,
+        "render_job_id": workflow.render_job_id,
+        "error": workflow.error,
+        "created_at": workflow.created_at,
+        "updated_at": workflow.updated_at,
+    }
+
+
+def _execute_prepare(workflow_id: str) -> None:
+    store = _store()
+    try:
+        workflow = store.get(workflow_id)
+        store.update(
+            workflow_id,
+            status="preparing",
+            stage_updates={"validate": {"status": "running"}},
+        )
+        from storyrig.api.routes import (
+            _director_store,
+            _scene_composition_store,
+            _validate_scene_assets,
+        )
+        from storyrig.core.director import StoryBrief, StoryDraft, validate_story_draft
+        from storyrig.core.scene_composer import compose_story_scenes
+        from storyrig.render.scene_svg import ScenePreviewRequest
+
+        project = _director_store().get(workflow.story_id)
+        if project.status != "pending_approval":
+            raise ValueError("Production preparation requires a pending-approval project.")
+        brief = StoryBrief.model_validate(project.brief)
+        draft = StoryDraft.model_validate(project.draft)
+        errors = validate_story_draft(brief, draft)
+        if errors:
+            raise ValueError("Story validation failed: " + " ".join(errors))
+        store.update(
+            workflow_id,
+            stage_updates={"validate": {"status": "completed", "detail": "Story draft validated."},
+                           "compose_scenes": {"status": "running"}},
+        )
+
+        composition_store = _scene_composition_store()
+        current = composition_store.get(workflow.story_id)
+        expected_version = current["version"]
+        existing = current["scene_requests"]
+        generated = compose_story_scenes(draft)
+        scene_ids = [scene.scene_id for scene in draft.scenes]
+        merged = {
+            scene_id: (
+                ScenePreviewRequest.model_validate(existing[scene_id])
+                if scene_id in existing else generated[scene_id]
+            )
+            for scene_id in scene_ids
+        }
+        for scene in merged.values():
+            _validate_scene_assets(scene)
+        if set(existing) != set(scene_ids):
+            composition_store.save(
+                workflow.story_id,
+                {key: value.model_dump(mode="json") for key, value in merged.items()},
+                expected_version=expected_version,
+                actor="production-orchestrator",
+            )
+        store.update(
+            workflow_id,
+            stage_updates={
+                "compose_scenes": {
+                    "status": "completed",
+                    "generated_scene_ids": [key for key in scene_ids if key not in existing],
+                    "preserved_scene_ids": [key for key in scene_ids if key in existing],
+                },
+                "check_audio": {"status": "running"},
+            },
+        )
+
+        from storyrig.api.routes import _dialogue_store, _production_audio_mix_store
+        from storyrig.core.dialogue import DialogueTrack
+        from pathlib import Path
+
+        audio_root = Path(os.environ.get("STORYRIG_AUDIO_ROOT", ".storyrig/audio")).resolve()
+        missing_audio: list[str] = []
+        dialogue_record = _dialogue_store().get(workflow.story_id)
+        if dialogue_record["track"] is not None:
+            track = DialogueTrack.model_validate(dialogue_record["track"])
+            for cue in track.cues:
+                if cue.audio_file and not (audio_root / cue.audio_file).resolve().is_file():
+                    missing_audio.append(cue.id)
+        mix = _production_audio_mix_store().get(workflow.story_id)
+        for audio_track in mix["tracks"]:
+            candidate = (audio_root / audio_track["file"]).resolve()
+            if audio_root not in candidate.parents or not candidate.is_file():
+                missing_audio.append(audio_track["file"])
+        if missing_audio:
+            raise ValueError("Missing audio files: " + ", ".join(sorted(set(missing_audio))))
+        audio_detail = (
+            "Saved dialogue and soundtrack references validated."
+            if dialogue_record["track"] is not None or mix["tracks"]
+            else "No dialogue or soundtrack authored; rendering will use silent audio."
+        )
+        store.update(
+            workflow_id,
+            status="awaiting_approval",
+            stage_updates={
+                "check_audio": {"status": "completed", "detail": audio_detail},
+                "approval_gate": {
+                    "status": "waiting",
+                    "detail": "Review the project in Studio and approve it to start MP4 rendering.",
+                },
+            },
+        )
+    except Exception as exc:
+        try:
+            store.update(
+                workflow_id,
+                status="failed",
+                error=f"{type(exc).__name__}: {exc}",
+                stage_updates={"validate": {"status": "failed", "error": str(exc)}},
+            )
+        except Exception:
+            pass
+
+
+def _schedule_prepare(workflow_id: str) -> bool:
+    if not _capacity.acquire(blocking=False):
+        return False
+
+    def run() -> None:
+        try:
+            _execute_prepare(workflow_id)
+        finally:
+            _capacity.release()
+
+    try:
+        _executor.submit(run)
+    except RuntimeError:
+        _capacity.release()
+        return False
+    return True
+
+
+def _start_render(workflow_id: str) -> None:
+    store = _store()
+    workflow = store.get(workflow_id)
+    if workflow.status not in {"awaiting_approval", "failed"}:
+        return
+    from storyrig.api.render_jobs import (
+        ProductionRenderJobSubmission,
+        submit_production_render_job,
+    )
+
+    result = submit_production_render_job(
+        ProductionRenderJobSubmission(story_id=workflow.story_id)
+    )
+    store.update(
+        workflow_id,
+        status="rendering",
+        render_job_id=str(result["id"]),
+        error=None,
+        stage_updates={
+            "approval_gate": {"status": "completed", "detail": "Human approval verified."},
+            "render_mp4": {"status": "running", "render_job_id": result["id"]},
+        },
+    )
+
+
+def notify_project_approved(story_id: str) -> None:
+    """Resume prepared workflows only after the persisted project is approved."""
+    for workflow in _store().list_recent(story_id, limit=100):
+        if workflow.status == "awaiting_approval":
+            try:
+                _start_render(workflow.id)
+            except Exception as exc:
+                _store().update(
+                    workflow.id,
+                    status="failed",
+                    error=f"{type(exc).__name__}: {exc}",
+                    stage_updates={"render_mp4": {"status": "failed", "error": str(exc)}},
+                )
+
+
+def recover_and_schedule_production_workflows() -> None:
+    store = _store()
+    store.recover_interrupted()
+    for workflow in store.list_by_status("queued"):
+        if not _schedule_prepare(workflow.id):
+            break
+    # If approval happened just before a process restart, do not strand the job.
+    from storyrig.api.routes import _director_store
+
+    for workflow in store.list_by_status("awaiting_approval"):
+        try:
+            if _director_store().get(workflow.story_id).status == "approved":
+                try:
+                    _start_render(workflow.id)
+                except Exception as exc:
+                    store.update(
+                        workflow.id,
+                        status="failed",
+                        error=f"{type(exc).__name__}: {exc}",
+                        stage_updates={"render_mp4": {"status": "failed", "error": str(exc)}},
+                    )
+        except Exception:
+            continue
+
+
+def _refresh(workflow: ProductionWorkflow) -> ProductionWorkflow:
+    if workflow.status != "rendering" or not workflow.render_job_id:
+        return workflow
+    from storyrig.api.render_jobs import _store as render_store
+
+    render = render_store().get(workflow.render_job_id)
+    if render.status == "completed":
+        return _store().update(
+            workflow.id,
+            status="completed",
+            stage_updates={"render_mp4": {"status": "completed", "detail": "MP4 is ready."}},
+        )
+    if render.status in {"failed", "cancelled"}:
+        return _store().update(
+            workflow.id,
+            status="failed",
+            error=render.error or f"Render job {render.status}.",
+            stage_updates={"render_mp4": {"status": render.status, "error": render.error}},
+        )
+    return workflow
+
+
+@router.post("", status_code=202)
+def submit_production_workflow(story_id: str) -> dict[str, object]:
+    from storyrig.api.routes import _director_store
+    from storyrig.core.director_store import DirectorDraftNotFound
+
+    try:
+        project = _director_store().get(story_id)
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail="Director project not found.") from exc
+    if project.status != "pending_approval":
+        raise HTTPException(status_code=409, detail="Prepare production before approving the project.")
+    workflow = _store().create(story_id)
+    if not _schedule_prepare(workflow.id):
+        raise HTTPException(status_code=503, detail="Production worker capacity is full.")
+    return _serialize(workflow)
+
+
+@router.get("")
+def list_production_workflows(story_id: str, limit: int = 10) -> dict[str, object]:
+    try:
+        workflows = _store().list_recent(story_id, limit=limit)
+        return {"workflows": [_serialize(_refresh(item)) for item in workflows]}
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/{workflow_id}")
+def read_production_workflow(story_id: str, workflow_id: str) -> dict[str, object]:
+    try:
+        workflow = _store().get(workflow_id)
+    except ProductionWorkflowNotFound as exc:
+        raise HTTPException(status_code=404, detail="Production workflow not found.") from exc
+    if workflow.story_id != story_id:
+        raise HTTPException(status_code=404, detail="Production workflow not found.")
+    return _serialize(_refresh(workflow))
+
+
+@router.post("/{workflow_id}/retry")
+def retry_production_workflow(story_id: str, workflow_id: str) -> dict[str, object]:
+    try:
+        workflow = _store().get(workflow_id)
+    except ProductionWorkflowNotFound as exc:
+        raise HTTPException(status_code=404, detail="Production workflow not found.") from exc
+    if workflow.story_id != story_id:
+        raise HTTPException(status_code=404, detail="Production workflow not found.")
+    if workflow.status != "failed":
+        raise HTTPException(status_code=409, detail="Only failed workflows can be retried.")
+    project = __import__("storyrig.api.routes", fromlist=["_director_store"])._director_store().get(story_id)
+    if project.status != "pending_approval":
+        raise HTTPException(status_code=409, detail="A failed render must be retried after review; project is already approved.")
+    updates = {stage["id"]: {"status": "queued"} for stage in workflow.stages}
+    workflow = _store().update(
+        workflow_id,
+        status="queued",
+        error=None,
+        stage_updates=updates,
+    )
+    if not _schedule_prepare(workflow_id):
+        raise HTTPException(status_code=503, detail="Production worker capacity is full.")
+    return _serialize(workflow)
