@@ -19,7 +19,7 @@ def test_project_duration_overflow_identifies_longest_dialogue_audio(tmp_path, m
         output.setnchannels(1)
         output.setsampwidth(1)
         output.setframerate(1)
-        output.writeframes(b"\\x00" * 4000)
+        output.writeframes(bytes(4000))
     scenes = [
         DirectorSceneDraft(
             scene_id="opening",
