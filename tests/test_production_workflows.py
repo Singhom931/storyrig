@@ -12,6 +12,8 @@ def test_production_workflow_store_persists_stage_progress(tmp_path):
     assert [stage["id"] for stage in created.stages] == [
         "validate",
         "compose_scenes",
+        "author_dialogue",
+        "synthesize_dialogue",
         "check_audio",
         "approval_gate",
         "render_mp4",
