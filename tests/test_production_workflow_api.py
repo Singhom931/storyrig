@@ -116,6 +116,10 @@ def test_production_workflow_prepares_scenes_and_waits_for_approval(
     assert payload["stages"][3]["mood"] == "major"
     assert payload["stages"][4]["status"] == "completed"
     assert len(payload["stages"][4]["scenes"]) == 2
+    assert all(
+        1 <= len(scene["ambience_layers"]) <= 3
+        for scene in payload["stages"][4]["scenes"]
+    )
     assert payload["stages"][5]["status"] == "skipped"
     assert payload["stages"][6]["status"] == "skipped"
     assert payload["stages"][7]["status"] == "completed"
