@@ -358,7 +358,7 @@ def generate_scene_sound_effects(
         prop_action = str(getattr(action, "prop_action", "") or "")
         start_position = actor_positions.get(actor_id, (0.0, 0.0))
         end_position = _position_for_action_target(action, start_position)
-        surface = _surface_for_action(action, scene, scene_text)
+        surface = _surface_for_action(action, scene, visual_text.casefold())
         material = _material_for_action(action, prop_definitions)
         effect = _MOTION_EFFECTS.get(motion)
 
