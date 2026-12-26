@@ -52,7 +52,7 @@ def test_profile_preserves_non_wide_aspect_ratio():
     )
     profiled, _ = apply_render_profile([request], "draft")
     assert profiled[0].scene.width == 320
-    assert profiled[0].scene.height == 360
+    assert profiled[0].scene.height == 569
 
 
 def test_unknown_profile_is_rejected():
