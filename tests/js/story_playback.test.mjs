@@ -19,9 +19,9 @@ const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
 assert.ok(script, "Studio must expose its inline playback script");
 
 function extractFunction(source, name) {
-  const marker = \`function \${name}(\`;
+  const marker = `function ${name}(`;
   const start = source.indexOf(marker);
-  assert.notEqual(start, -1, \`missing Studio function: \${name}\`);
+  assert.notEqual(start, -1, `missing Studio function: ${name}`);
   const open = source.indexOf("{", start);
   let depth = 0;
   let quote = null;
@@ -55,7 +55,7 @@ function extractFunction(source, name) {
     } else if (char === "/" && next === "*") {
       blockComment = true;
       index += 1;
-    } else if (char === "'" || char === '"' || char === "\`") {
+    } else if (char === "'" || char === '"' || char === "`") {
       quote = char;
     } else if (char === "{") {
       depth += 1;
@@ -64,7 +64,7 @@ function extractFunction(source, name) {
       if (depth === 0) return source.slice(start, index + 1);
     }
   }
-  assert.fail(\`unterminated Studio function: \${name}\`);
+  assert.fail(`unterminated Studio function: ${name}`);
 }
 
 class FakeAudio {
