@@ -1157,13 +1157,14 @@ def get_director_project_story_timeline(story_id: str) -> dict[str, object]:
         if animation_timeline is None:
             preview_timeline = AnimationTimeline(
                 id=f"{story_id}-story-preview",
-                duration_seconds=max(story_duration, 0.1),
+                duration_seconds=max(float(payload["duration_seconds"]), 0.1),
             )
         else:
             preview_timeline = animation_timeline.model_copy(
                 update={
                     "duration_seconds": max(
-                        animation_timeline.duration_seconds, story_duration
+                        animation_timeline.duration_seconds,
+                        float(payload["duration_seconds"]),
                     )
                 }
             )
