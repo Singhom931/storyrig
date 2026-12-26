@@ -62,7 +62,7 @@ jobs:
       - name: Install StoryRig browser-test dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[browser-test]"
+          python -m pip install -e ".[dev,browser-test]"
       - name: Install Chromium
         run: python -m playwright install --with-deps chromium
       - name: Test real browser audio synchronization
