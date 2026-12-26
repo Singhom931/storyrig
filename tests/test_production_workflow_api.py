@@ -592,7 +592,7 @@ def test_production_workflow_can_opt_in_to_fill_only_missing_scene_dialogue(
     author_stage = next(
         item for item in payload["stages"] if item["id"] == "author_dialogue"
     )
-    assert author_stage["status"] == "completed"
+    assert author_stage["status"] == "completed", author_stage
     assert author_stage["ai_generated_scene_ids"] == ["arrival"]
     assert author_stage["ai_generated_cue_count"] == 1
     assert len(provider_calls) == 1
