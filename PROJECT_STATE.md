@@ -463,3 +463,9 @@ Last updated: 2026-12-26
 - Dragging image layers and vector shapes now constrains their position to the scene bounds, matching keyboard movement behavior.
 - Rectangles and image layers are clamped by their top-left corner and dimensions; ellipses are clamped by their center and radii.
 - Added Studio regression coverage for both pointer-drag paths and their geometry-specific bounds. Scene edits remain unsaved until explicitly saved; production approval is unchanged.
+
+
+## Environment position geometry regression (2026-12-27)
+- Added executable Node.js tests for the Studio's actual environment-position clamp helper.
+- Verifies rectangle and image top-left coordinates respect scene dimensions and object sizes, while ellipse centers respect both radii at every edge.
+- This supplements the existing pointer-handler integration assertions with direct runtime checks of the geometry calculation; no project data or production approval state is changed.
