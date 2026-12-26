@@ -14,6 +14,7 @@ from storyrig.render.audio_mix import build_audio_filter_graph
 from storyrig.render.cancellation import raise_if_cancelled
 from storyrig.render.raster import rasterize_svg
 from storyrig.render.scene_svg import SceneRenderRequest, render_scene_sequence
+from storyrig.render.validation import validate_mp4_output
 
 
 def export_scene_video(
@@ -181,6 +182,16 @@ def export_scene_video(
         size = temporary_output.stat().st_size
         if size >= max_bytes:
             raise ValueError(f"MP4 export exceeds {max_bytes} bytes.")
+        if shutil.which(str(executable)) or Path(executable).is_file():
+            validate_mp4_output(
+                temporary_output,
+                width=request.scene.width,
+                height=request.scene.height,
+                fps=request.fps,
+                frame_count=len(video_frames),
+                duration_seconds=float(sequence["duration_seconds"]),
+                expect_audio=bool(audio_paths),
+            )
         os.replace(temporary_output, destination)
     finally:
         temporary_output.unlink(missing_ok=True)
