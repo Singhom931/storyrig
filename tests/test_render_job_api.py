@@ -620,3 +620,41 @@ def test_render_job_event_stream_returns_404_for_unknown_job(tmp_path, monkeypat
     with TestClient(app) as client:
         response = client.get("/api/v1/render-jobs/missing/events")
     assert response.status_code == 404
+
+
+
+def test_single_scene_mp4_render_job_progress_matches_encoded_frames(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(tmp_path / "jobs.sqlite3"))
+    monkeypatch.setenv("STORYRIG_RENDER_OUTPUT_ROOT", str(tmp_path / "outputs"))
+    monkeypatch.setenv("STORYRIG_RENDER_CACHE_ROOT", str(tmp_path / "cache"))
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
+
+    def fake_export(request, output_path, **kwargs):
+        path = Path(output_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"fake-mp4")
+        total = len(request.video_frame_times) + 1
+        kwargs["progress_callback"](total, total)
+        return {
+            "path": path,
+            "sha256": "single-scene-mp4-hash",
+            "size_bytes": path.stat().st_size,
+            "frame_count": len(request.video_frame_times),
+        }
+
+    monkeypatch.setattr(
+        "storyrig.api.render_jobs.export_scene_video", fake_export
+    )
+    with TestClient(app) as client:
+        submitted = client.post(
+            "/api/v1/render-jobs",
+            json={"kind": "mp4", "request": make_request().model_dump(mode="json")},
+        )
+        assert submitted.status_code == 202
+        completed = wait_for_status(client, submitted.json()["id"], "completed")
+
+    assert completed["completed_units"] == 3
+    assert completed["total_units"] == 3
+    assert completed["progress"] == 1
