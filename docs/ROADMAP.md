@@ -48,6 +48,7 @@
 - [x] Browser-based director project studio with search, editing, revision restore, branching, import/export, and approval
 - [x] Scene composition scratchpad with rigged starter characters, live SVG preview, draggable character placement, coordinate/layer controls, and per-segment angle offsets and draggable two-bone hand IK targets
 - [x] Deterministic automatic scene composition for missing story scenes, preserving hand-authored layouts and the human approval gate
+- [x] Validated scene-environment directives for biome, time of day, weather, and lighting, applied to deterministic palettes and procedural atmosphere
 - [x] Durable SQLite-backed production preparation workflows with stage progress, missing-scene composition, audio preflight, human approval gate, automatic MP4 handoff, retry, and restart recovery
 - [x] Automatic dialogue writing and TTS generation during production preparation
 - [x] Original deterministic procedural soundtrack generation with scene-specific harmony, adaptive instrumentation, smooth crossfades, recurring character leitmotifs, preservation of manual music, and dialogue ducking
