@@ -196,3 +196,71 @@ def test_auto_composition_keeps_character_appearance_stable_across_scene_order()
     assert appearances["first"]["hero"] == appearances["second"]["hero"]
     assert appearances["first"]["guide"] == appearances["second"]["guide"]
     assert appearances["first"]["hero"]["skin_color"] != appearances["first"]["guide"]["skin_color"]
+
+
+def test_auto_composition_respects_director_starting_positions_and_facings():
+    draft = StoryDraft(
+        story_id="authored-blocking",
+        title="The Meeting",
+        scenes=[
+            DirectorSceneDraft(
+                scene_id="meeting",
+                title="The meeting",
+                summary="The hero approaches the guide.",
+                dramatic_purpose="Stage the character interaction.",
+                duration_seconds=8,
+                character_ids=["hero", "guide"],
+                starting_positions={
+                    "hero": {"x": 220, "y": 540},
+                    "guide": {"x": 980, "y": 500},
+                },
+                starting_facings={"hero": "left", "guide": "right"},
+            )
+        ],
+    )
+
+    composition = compose_story_scenes(draft)["meeting"]
+    characters = {item.definition.id: item for item in composition.characters}
+
+    assert characters["hero"].position.x == 220
+    assert characters["hero"].position.y == 540
+    assert characters["hero"].facing == "left"
+    assert characters["guide"].position.x == 980
+    assert characters["guide"].position.y == 500
+    assert characters["guide"].facing == "right"
+
+
+def test_auto_composition_uses_deterministic_fallback_for_unblocked_characters():
+    draft = StoryDraft(
+        story_id="default-blocking",
+        title="The Arrival",
+        scenes=[
+            DirectorSceneDraft(
+                scene_id="arrival",
+                title="Arrival",
+                summary="Two characters enter the scene.",
+                dramatic_purpose="Introduce the cast.",
+                duration_seconds=8,
+                character_ids=["hero", "guide", "scout"],
+                starting_positions={
+                    "hero": {"x": 300, "y": 560},
+                    "scout": {"x": 980, "y": 540},
+                },
+                starting_facings={"hero": "left"},
+            )
+        ],
+    )
+
+    composition = compose_story_scenes(draft)["arrival"]
+    characters = {item.definition.id: item for item in composition.characters}
+
+    assert characters["hero"].position.x == 300
+    assert characters["hero"].facing == "left"
+    assert characters["guide"].position.x == 640
+    assert characters["guide"].position.y == 560
+    assert characters["guide"].facing == "right"
+    assert characters["scout"].position.x == 980
+    assert characters["scout"].position.y == 540
+    # Explicitly positioned actors default to the same right-facing state
+    # used by the production timeline unless the director specifies a facing.
+    assert characters["scout"].facing == "right"
