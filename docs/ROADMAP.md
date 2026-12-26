@@ -52,6 +52,7 @@
 - [x] Automatic dialogue writing and TTS generation during production preparation
 - [x] Original deterministic procedural soundtrack generation with scene-specific harmony, adaptive instrumentation, smooth crossfades, recurring character leitmotifs, preservation of manual music, and dialogue ducking
 - [x] Deterministic scene-synchronized ambience and procedural action effects with surface-aware footsteps, material-specific prop interactions, stereo action panning, and manual effects-track preservation
+- [x] Continuous movement-aware stereo footsteps that interpolate along each actor's authored scene-space path and preserve position across sequential actions
 - [ ] End-to-end production orchestrator with richer AI-directed dialogue/audio preparation
 - [x] Deterministic scene-aware selection of registered landscape assets during production preparation, preserving manual scenes and falling back safely when no strong match exists
 - [ ] Rich AI-directed environment and asset generation for autonomous visual storytelling
