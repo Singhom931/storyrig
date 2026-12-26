@@ -1028,7 +1028,13 @@ def retry_production_workflow(story_id: str, workflow_id: str) -> dict[str, obje
             )
             raise HTTPException(status_code=503, detail=failed.error) from exc
         return _serialize(_store().get(workflow_id))
-    updates = {stage["id"]: {"status": "queued"} for stage in workflow.stages}
+    updates = {
+        stage["id"]: {
+            "status": "blocked" if stage["id"] == "render_mp4" else "queued",
+            "error": None,
+        }
+        for stage in workflow.stages
+    }
     workflow = _store().update(
         workflow_id,
         status="queued",
