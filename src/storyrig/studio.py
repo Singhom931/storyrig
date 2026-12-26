@@ -180,6 +180,7 @@ function storyPlaybackMedia(){
  return media;
 }
 function syncStoryPlaybackAudio(time,playing){
+ if(!playing){for(const player of storyPlaybackAudioPlayers.values())player.pause();return}
  const activeKeys=new Set();
  for(const item of storyPlaybackMedia()){
   const player=storyPlaybackPlayer(item.key,item.url,item.volume),active=playing&&time>=item.start&&(item.end===null||!Number.isFinite(item.end)||time<item.end);
