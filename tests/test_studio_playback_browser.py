@@ -13,7 +13,9 @@ from storyrig.studio import studio_page
 
 
 def _extract_function(script: str, name: str) -> str:
-    marker = f"function {name}("
+    marker = f"async function {name}("
+    if marker not in script:
+        marker = f"function {name}("
     start = script.index(marker)
     opening = script.index("{", start)
     depth = 0
