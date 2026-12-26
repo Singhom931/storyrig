@@ -337,9 +337,15 @@ def test_production_render_job_api_queues_multiscene_mp4_and_downloads(
     monkeypatch.setenv("STORYRIG_RENDER_CACHE_ROOT", str(tmp_path / "cache"))
     monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
 
+    captured = {}
+
     def fake_export(manifest, scene_requests, output_path, **kwargs):
         from storyrig.render.production import build_production_render_requests
 
+        captured["fps"] = kwargs["fps"]
+        captured["dimensions"] = {
+            (scene.width, scene.height) for scene in scene_requests.values()
+        }
         requests = build_production_render_requests(manifest, scene_requests)
         total = sum(len(request.video_frame_times) + 1 for request in requests) + 1
         path = Path(output_path)
@@ -380,6 +386,8 @@ def test_production_render_job_api_queues_multiscene_mp4_and_downloads(
         assert completed["kind"] == "mp4"
         assert completed["progress"] == 1
         assert completed["result"]["scene_count"] == 1
+        assert captured["fps"] == 12
+        assert captured["dimensions"] == {(640, 360)}
         assert completed["result"]["quality"]["peak_level_dbfs"] == -2.0
         assert completed["result"]["quality"]["warnings"] == []
         download = client.get(completed["download_url"])
