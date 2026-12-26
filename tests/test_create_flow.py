@@ -118,9 +118,14 @@ def test_create_video_generation_runs_brief_director_and_persistence_flow(
                     },
                     "location_ids": {
                         "type": "array",
+                        "minItems": 1,
                         "maxItems": 30,
                         "uniqueItems": True,
-                        "items": {"type": "string", "minLength": 1},
+                        "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "pattern": "^[a-zA-Z0-9_-]+$",
+                        },
                     },
                 },
                 "required": [
