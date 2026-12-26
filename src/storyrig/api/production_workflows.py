@@ -212,6 +212,10 @@ def _execute_prepare(workflow_id: str) -> None:
             safe_story_id = re.sub(r"[^a-zA-Z0-9_-]", "-", workflow.story_id)[:64]
             soundtrack_file = f"soundtracks/{safe_story_id}-procedural.wav"
             soundtrack_path = audio_root / soundtrack_file
+            soundtrack_path.parent.mkdir(parents=True, exist_ok=True)
+            soundtrack_path = soundtrack_path.resolve()
+            if audio_root not in soundtrack_path.parents:
+                raise ValueError("Generated soundtrack path escapes STORYRIG_AUDIO_ROOT.")
             score = generate_story_soundtrack(
                 title=draft.title,
                 tone=brief.tone,
