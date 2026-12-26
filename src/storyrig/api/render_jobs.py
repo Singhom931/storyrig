@@ -211,11 +211,15 @@ def _execute_render_job(job_id: str) -> None:
             requests = build_production_render_requests(manifest, scene_requests)
             for request in requests:
                 _validate_scene_assets(request.scene)
-            total_units = sum(len(request.frame_times) + 1 for request in requests) + 1
+            total_units = (
+                sum(len(request.video_frame_times) + 1 for request in requests) + 1
+            )
         else:
             request = SceneRenderRequest.model_validate(job.request)
             _validate_scene_assets(request.scene)
-            total_frames = len(request.frame_times)
+            total_frames = len(
+                request.video_frame_times if job.kind == "mp4" else request.frame_times
+            )
             total_units = total_frames + (1 if job.kind == "mp4" else 0)
         store.update_progress(job_id, completed_units=0, total_units=total_units)
         output = _output_root() / f"{job_id}.{job.kind}"
