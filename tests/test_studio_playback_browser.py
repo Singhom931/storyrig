@@ -508,7 +508,8 @@ def test_story_audio_stays_synchronized_at_late_full_story_offsets(
             )
             initial = page.evaluate(
                 "(() => {const audio=window.storyPlaybackAudioPlayers.get('audio:long-story-music');"
-                "return {time:audio.currentTime,volume:audio.volume,paused:audio.paused};})()"
+                "return {time:audio.currentTime,volume:audio.volume,"
+                "paused:audio.paused};})()"
             )
             assert initial["time"] == pytest.approx(3.0, abs=0.35)
             assert initial["volume"] == pytest.approx(0.35)
