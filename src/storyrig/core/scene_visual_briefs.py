@@ -101,12 +101,7 @@ def build_scene_visual_brief(scene: object) -> SceneVisualBrief:
         )
         for character_id in character_ids
     }
-    location_anchor = (
-        f"Stable location identity '{location_id}': preserve recognizable layout, "
-        "landmarks, and material language whenever this location returns."
-        if location_id
-        else None
-    )
+    location_anchor = f"location:{location_id}" if location_id else None
     anchors = [
         "global-style: simple geometric 2D side-view animation",
         "global-format: 16:9 landscape framing",
