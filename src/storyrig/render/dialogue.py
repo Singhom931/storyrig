@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from storyrig.animation.clips import AnimationTrack, MotionClip, MotionKeyframe
+from storyrig.animation.timeline import TimelineClip
 from storyrig.core.dialogue import DialogueTrack
 from storyrig.render.scene_svg import AudioTrack
 
@@ -35,9 +37,6 @@ def compile_dialogue_audio_tracks(
     ]
 
 
-from storyrig.animation.clips import AnimationTrack, MotionClip, MotionKeyframe
-from storyrig.animation.timeline import TimelineClip
-
 
 _VISEME_BY_CHAR = {
     **{character: (0.95, 0.0, 0.95) for character in "aAáÁàÀäÄ"},
@@ -70,11 +69,11 @@ def compile_dialogue_viseme_clips(
             ("mouth_open", "mouth_round", "mouth_width")
         ):
             neutral = 0.0 if channel_index < 2 else 0.7
-            frames = [MotionKeyframe(time_seconds=0, value=neutral)]
-            previous_time = 0.0
+            frames: list[MotionKeyframe] = []
+            previous_time = -1.0
             for index, character in enumerate(characters):
                 time_seconds = round(duration * index / len(characters), 6)
-                if time_seconds <= previous_time and index > 0:
+                if time_seconds <= previous_time:
                     continue
                 if character.isspace() or character in ".,!?;:":
                     values = (0.0, 0.0, 0.7)
