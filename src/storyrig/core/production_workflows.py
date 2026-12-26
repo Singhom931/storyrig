@@ -107,6 +107,8 @@ class ProductionWorkflowStore:
             {"id": "validate", "status": "queued"},
             {"id": "compose_scenes", "status": "queued"},
             {"id": "select_visual_assets", "status": "queued"},
+            {"id": "generate_soundtrack", "status": "queued"},
+            {"id": "generate_sound_effects", "status": "queued"},
             {"id": "author_dialogue", "status": "queued"},
             {"id": "synthesize_dialogue", "status": "queued"},
             {"id": "check_audio", "status": "queued"},

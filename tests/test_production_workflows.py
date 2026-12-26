@@ -13,6 +13,8 @@ def test_production_workflow_store_persists_stage_progress(tmp_path):
         "validate",
         "compose_scenes",
         "select_visual_assets",
+        "generate_soundtrack",
+        "generate_sound_effects",
         "author_dialogue",
         "synthesize_dialogue",
         "check_audio",
@@ -35,9 +37,9 @@ def test_production_workflow_store_persists_stage_progress(tmp_path):
     assert updated.status == "awaiting_approval"
     assert reopened.status == "awaiting_approval"
     assert reopened.stages[0]["status"] == "completed"
-    assert reopened.stages[4]["status"] == "queued"
-    assert reopened.stages[5]["status"] == "completed"
-    assert reopened.stages[6]["status"] == "waiting"
+    assert reopened.stages[5]["status"] == "queued"
+    assert reopened.stages[7]["status"] == "completed"
+    assert reopened.stages[8]["status"] == "waiting"
 
 
 def test_production_workflow_store_recovers_interrupted_preparation(tmp_path):

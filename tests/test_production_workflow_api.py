@@ -18,6 +18,7 @@ from storyrig.core.director import (
 )
 from storyrig.core.director_store import DirectorDraftStore
 from storyrig.core.visual_asset_selection import select_scene_background_asset
+from storyrig.render.scene_svg import AudioTrack
 
 
 def _create_pending_project(database, *, with_dialogue=False):
@@ -100,17 +101,35 @@ def test_production_workflow_prepares_scenes_and_waits_for_approval(
 
     payload = current.json()
     assert payload["status"] == "awaiting_approval", payload
-    assert payload["progress"] == 6 / 8
+    assert payload["progress"] == 8 / 10
     assert payload["stages"][0]["status"] == "completed"
     assert payload["stages"][1]["status"] == "completed"
     assert payload["stages"][2]["status"] == "completed"
     assert payload["stages"][2]["selected_count"] == 0
-    assert payload["stages"][3]["status"] == "skipped"
-    assert payload["stages"][4]["status"] == "skipped"
-    assert payload["stages"][5]["status"] == "completed"
-    assert payload["stages"][6]["status"] == "waiting"
-    assert payload["stages"][7]["status"] == "blocked"
+    assert payload["stages"][3]["status"] == "completed"
+    assert payload["stages"][3]["mood"] == "major"
+    assert payload["stages"][4]["status"] == "completed"
+    assert len(payload["stages"][4]["scenes"]) == 2
+    assert payload["stages"][5]["status"] == "skipped"
+    assert payload["stages"][6]["status"] == "skipped"
+    assert payload["stages"][7]["status"] == "completed"
+    assert payload["stages"][8]["status"] == "waiting"
+    assert payload["stages"][9]["status"] == "blocked"
     assert payload["render_job_id"] is None
+
+    from storyrig.api.routes import _production_audio_mix_store
+
+    mix = _production_audio_mix_store().get("workflow-forest")
+    assert len(mix["tracks"]) == 3
+    assert mix["tracks"][0]["role"] == "music"
+    assert sum(track["role"] == "effects" for track in mix["tracks"]) == 2
+    assert mix["tracks"][0]["file"] == "soundtracks/workflow-forest-procedural.wav"
+    assert mix["tracks"][0]["ducking"]["ratio"] == 8
+    soundtrack_path = tmp_path / "audio" / mix["tracks"][0]["file"]
+    with wave.open(str(soundtrack_path), "rb") as soundtrack:
+        assert soundtrack.getnchannels() == 2
+        assert soundtrack.getframerate() == 22_050
+        assert soundtrack.getnframes() == 12 * 22_050
 
 
 def _make_wav(duration_seconds=1.25):
@@ -162,11 +181,11 @@ def test_production_workflow_authors_and_synthesizes_draft_dialogue(
 
     payload = current.json()
     assert payload["status"] == "awaiting_approval", payload
-    assert payload["stages"][3]["status"] == "completed"
-    assert payload["stages"][3]["cue_count"] == 1
-    assert payload["stages"][4]["status"] == "completed"
-    assert payload["stages"][4]["synthesized_count"] == 1
     assert payload["stages"][5]["status"] == "completed"
+    assert payload["stages"][5]["cue_count"] == 1
+    assert payload["stages"][6]["status"] == "completed"
+    assert payload["stages"][6]["synthesized_count"] == 1
+    assert payload["stages"][7]["status"] == "completed"
 
     from storyrig.api.routes import _dialogue_store
 
@@ -211,8 +230,17 @@ def test_production_workflow_preserves_existing_manual_dialogue_and_audio(
             )
         ],
     )
-    from storyrig.api.routes import _dialogue_store
+    music_file = audio_root / "music" / "manual.wav"
+    music_file.parent.mkdir(parents=True)
+    music_file.write_bytes(_make_wav())
+    from storyrig.api.routes import _dialogue_store, _production_audio_mix_store
 
+    saved_music_before = _production_audio_mix_store().save(
+        "workflow-forest",
+        [AudioTrack(file="music/manual.wav", role="music", volume=0.2)],
+        expected_version=0,
+        actor="human-editor",
+    )
     saved_before = _dialogue_store().save(
         "workflow-forest",
         manual_track,
@@ -238,9 +266,17 @@ def test_production_workflow_preserves_existing_manual_dialogue_and_audio(
     payload = current.json()
     assert payload["status"] == "awaiting_approval", payload
     assert payload["stages"][3]["status"] == "skipped"
-    assert "manually authored" in payload["stages"][3]["detail"]
+    assert payload["stages"][3]["preserved_tracks"] == ["music/manual.wav"]
     assert payload["stages"][4]["status"] == "completed"
+    assert payload["stages"][5]["status"] == "skipped"
+    assert "manually authored" in payload["stages"][5]["detail"]
+    assert payload["stages"][6]["status"] == "skipped"
+    assert payload["stages"][7]["status"] == "completed"
     saved_after = _dialogue_store().get("workflow-forest")
+    saved_music_after = _production_audio_mix_store().get("workflow-forest")
+    assert saved_music_after["tracks"][0] == saved_music_before["tracks"][0]
+    assert sum(track["role"] == "effects" for track in saved_music_after["tracks"]) == 2
+    assert (audio_root / "music" / "manual.wav").is_file()
     assert saved_after["version"] == saved_before["version"]
     assert saved_after["track"] == saved_before["track"]
     assert (audio_root / "dialogue" / "manual.wav").is_file()

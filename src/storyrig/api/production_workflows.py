@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 from concurrent.futures import ThreadPoolExecutor
 from threading import BoundedSemaphore
 
@@ -68,7 +69,12 @@ def _execute_prepare(workflow_id: str) -> None:
         from storyrig.core.director import StoryBrief, StoryDraft, validate_story_draft
         from storyrig.core.scene_composer import compose_story_scenes
         from storyrig.core.visual_asset_selection import select_scene_background_asset
-        from storyrig.render.scene_svg import EnvironmentShape, ScenePreviewRequest
+        from storyrig.render.scene_svg import (
+            AudioDucking,
+            AudioTrack,
+            EnvironmentShape,
+            ScenePreviewRequest,
+        )
 
         project = _director_store().get(workflow.story_id)
         if project.status != "pending_approval":
@@ -173,6 +179,170 @@ def _execute_prepare(workflow_id: str) -> None:
             DialogueCue,
             DialogueSpeaker,
             DialogueTrack,
+        )
+        from storyrig.core.soundtrack import generate_story_soundtrack
+
+        failure_stage = "generate_soundtrack"
+        store.update(
+            workflow_id,
+            stage_updates={"generate_soundtrack": {"status": "running"}},
+        )
+        audio_mix_store = _production_audio_mix_store()
+        mix_record = audio_mix_store.get(workflow.story_id)
+        mix_tracks = [
+            AudioTrack.model_validate(item) for item in mix_record["tracks"]
+        ]
+        existing_music = [item for item in mix_tracks if item.role == "music"]
+        if existing_music:
+            store.update(
+                workflow_id,
+                stage_updates={
+                    "generate_soundtrack": {
+                        "status": "skipped",
+                        "preserved_tracks": [item.file for item in existing_music],
+                        "detail": "Preserved the existing soundtrack track(s).",
+                    }
+                },
+            )
+        else:
+            soundtrack_duration = sum(scene.duration_seconds for scene in draft.scenes)
+            audio_root = Path(
+                os.environ.get("STORYRIG_AUDIO_ROOT", ".storyrig/audio")
+            ).resolve()
+            safe_story_id = re.sub(r"[^a-zA-Z0-9_-]", "-", workflow.story_id)[:64]
+            soundtrack_file = f"soundtracks/{safe_story_id}-procedural.wav"
+            soundtrack_path = audio_root / soundtrack_file
+            soundtrack_path.parent.mkdir(parents=True, exist_ok=True)
+            soundtrack_path = soundtrack_path.resolve()
+            if audio_root not in soundtrack_path.parents:
+                raise ValueError("Generated soundtrack path escapes STORYRIG_AUDIO_ROOT.")
+            score = generate_story_soundtrack(
+                title=draft.title,
+                tone=brief.tone,
+                scenes=list(draft.scenes),
+                duration_seconds=soundtrack_duration,
+                output_path=soundtrack_path,
+            )
+            generated_track = AudioTrack(
+                file=soundtrack_file,
+                start_seconds=0,
+                volume=0.34,
+                role="music",
+                ducking=AudioDucking(
+                    threshold=0.04,
+                    ratio=8,
+                    attack_ms=20,
+                    release_ms=300,
+                ),
+            )
+            saved_mix = audio_mix_store.save(
+                workflow.story_id,
+                [*mix_tracks, generated_track],
+                expected_version=mix_record["version"],
+                actor="production-orchestrator",
+            )
+            store.update(
+                workflow_id,
+                stage_updates={
+                    "generate_soundtrack": {
+                        "status": "completed",
+                        "file": soundtrack_file,
+                        "duration_seconds": score["duration_seconds"],
+                        "mood": score["mood"],
+                        "key": score["key"],
+                        "tempo_bpm": score["tempo_bpm"],
+                        "sections": score["sections"],
+                        "mix_version": saved_mix["version"],
+                        "detail": (
+                            f"Generated an original {score['mood']} score in "
+                            f"{score['key']} at {score['tempo_bpm']} BPM."
+                        ),
+                    }
+                },
+            )
+
+        from storyrig.core.sound_effects import generate_scene_sound_effects
+
+        failure_stage = "generate_sound_effects"
+        store.update(
+            workflow_id,
+            stage_updates={"generate_sound_effects": {"status": "running"}},
+        )
+        latest_mix = audio_mix_store.get(workflow.story_id)
+        latest_tracks = [
+            AudioTrack.model_validate(item) for item in latest_mix["tracks"]
+        ]
+        generated_effect_tracks = []
+        effect_metadata = []
+        skipped_effect_scenes = []
+        audio_root = Path(
+            os.environ.get("STORYRIG_AUDIO_ROOT", ".storyrig/audio")
+        ).resolve()
+        safe_story_id = re.sub(r"[^a-zA-Z0-9_-]", "-", workflow.story_id)[:64]
+        scene_offset = 0.0
+        for scene in draft.scenes:
+            effects_file = f"sound-effects/{safe_story_id}-{scene.scene_id}.wav"
+            if any(item.file == effects_file for item in latest_tracks):
+                scene_offset += scene.duration_seconds
+                continue
+            if len(latest_tracks) + len(generated_effect_tracks) >= 16:
+                skipped_effect_scenes.append(scene.scene_id)
+                scene_offset += scene.duration_seconds
+                continue
+            effects_path = (audio_root / effects_file).resolve()
+            effects_path.parent.mkdir(parents=True, exist_ok=True)
+            if audio_root not in effects_path.parents:
+                raise ValueError("Generated sound-effects path escapes STORYRIG_AUDIO_ROOT.")
+            effects = generate_scene_sound_effects(
+                scene=scene,
+                duration_seconds=scene.duration_seconds,
+                output_path=effects_path,
+            )
+            generated_effect_tracks.append(
+                AudioTrack(
+                    file=effects_file,
+                    start_seconds=scene_offset,
+                    volume=0.72,
+                    role="effects",
+                )
+            )
+            effect_metadata.append({
+                "scene_id": scene.scene_id,
+                "file": effects_file,
+                "start_seconds": scene_offset,
+                "ambience": effects["ambience"],
+                "cues": effects["cues"],
+            })
+            scene_offset += scene.duration_seconds
+
+        if generated_effect_tracks:
+            saved_effect_mix = audio_mix_store.save(
+                workflow.story_id,
+                [*latest_tracks, *generated_effect_tracks],
+                expected_version=latest_mix["version"],
+                actor="production-orchestrator",
+            )
+            mix_version = saved_effect_mix["version"]
+        else:
+            mix_version = latest_mix["version"]
+        store.update(
+            workflow_id,
+            stage_updates={
+                "generate_sound_effects": {
+                    "status": "completed" if effect_metadata else "skipped",
+                    "scenes": effect_metadata,
+                    "skipped_scenes": skipped_effect_scenes,
+                    "mix_version": mix_version,
+                    "detail": (
+                        f"Generated ambience and action effects for {len(effect_metadata)} scenes."
+                        if effect_metadata else (
+                            "Existing scene sound-effect tracks were preserved."
+                            if not skipped_effect_scenes
+                            else "No audio-mix slots remained for generated sound effects."
+                        )
+                    ),
+                }
+            },
         )
 
         dialogue_store = _dialogue_store()
@@ -337,12 +507,12 @@ def _execute_prepare(workflow_id: str) -> None:
                 workflow_id,
                 stage_updates={
                     "synthesize_dialogue": {
-                        "status": "completed",
+                        "status": "completed" if synthesized_count else "skipped",
                         "synthesized_count": synthesized_count,
                         "detail": (
                             f"Synthesized {synthesized_count} dialogue cues."
                             if synthesized_count
-                            else "All dialogue cues already had audio."
+                            else "All dialogue cues already had audio; no synthesis was needed."
                         ),
                     }
                 },
