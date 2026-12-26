@@ -367,8 +367,15 @@ def resolve_camera_framing(
                 center_y + half_height,
             ))
     for prop in request.loose_props:
-        half_width = prop.definition.width / 2
-        half_height = prop.definition.height / 2
+        angle = radians(prop.angle_degrees)
+        half_width = (
+            abs(cos(angle)) * prop.definition.width
+            + abs(sin(angle)) * prop.definition.height
+        ) / 2
+        half_height = (
+            abs(sin(angle)) * prop.definition.width
+            + abs(cos(angle)) * prop.definition.height
+        ) / 2
         bounds.append((
             prop.position.x - half_width,
             prop.position.y - half_height,
