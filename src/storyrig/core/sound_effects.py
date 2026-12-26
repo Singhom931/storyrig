@@ -110,13 +110,17 @@ def generate_scene_sound_effects(
             cues.append({
                 "kind": effect,
                 "start_seconds": round(elapsed, 3),
-                "duration_seconds": min(0.9, max(0.22, float(getattr(action, "duration_seconds", 1)) * 0.45)),
+                "duration_seconds": min(
+                    0.9, max(0.22, float(getattr(action, "duration_seconds", 1)) * 0.45)
+                ),
                 "motion": motion,
             })
         if prop_action in {"pickup", "release", "throw"}:
             cues.append({
                 "kind": prop_action,
-                "start_seconds": round(elapsed + float(getattr(action, "duration_seconds", 1)) * 0.7, 3),
+                "start_seconds": round(
+                    elapsed + float(getattr(action, "duration_seconds", 1)) * 0.7, 3
+                ),
                 "duration_seconds": 0.32,
                 "motion": motion,
             })
@@ -144,16 +148,19 @@ def generate_scene_sound_effects(
                 if ambience == "rain":
                     sample += random_value * 0.035
                 elif ambience == "wind":
-                    sample += random_value * 0.018 + math.sin(2 * math.pi * 0.22 * time_seconds) * 0.018
+                    sample += random_value * 0.018
+                    sample += math.sin(2 * math.pi * 0.22 * time_seconds) * 0.018
                 elif ambience == "forest":
                     sample += random_value * 0.012
                     sample += math.sin(2 * math.pi * 880 * time_seconds) * 0.004
                 elif ambience == "water":
-                    sample += random_value * 0.025 + math.sin(2 * math.pi * 95 * time_seconds) * 0.012
+                    sample += random_value * 0.025
+                    sample += math.sin(2 * math.pi * 95 * time_seconds) * 0.012
                 elif ambience == "fire":
                     sample += random_value * 0.022
                 elif ambience == "village":
-                    sample += random_value * 0.009 + math.sin(2 * math.pi * 170 * time_seconds) * 0.004
+                    sample += random_value * 0.009
+                    sample += math.sin(2 * math.pi * 170 * time_seconds) * 0.004
                 elif ambience == "cave":
                     sample += math.sin(2 * math.pi * 62 * time_seconds) * 0.009
                     sample += random_value * 0.004
