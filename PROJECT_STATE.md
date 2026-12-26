@@ -388,3 +388,10 @@ Last updated: 2026-12-26
 - The test checks that the global story clock and real music HTMLAudioElement continue advancing, media time remains within 350 ms of the story-time offset, and no duplicate frame requests are issued while the renderer is busy.
 - This is a deterministic browser regression under a simulated stalled frame request, not a full-length audiovisual benchmark or cross-device listening test.
 - Test-only preview coverage; no saved story, production render, or approval state is changed.
+
+
+## Studio scene-selection race guard (2026-12-27)
+- Rapid full-story scrubbing or manual scene changes can overlap asynchronous starter-layout and scene-preview requests.
+- Studio scene selection now uses a monotonically increasing request sequence. Only the latest selection may install a starter layout, update the selected-scene control, or commit a rendered preview; late preview responses are ignored.
+- Added Node.js concurrency regressions for out-of-order starter responses and stale scene-preview completion, plus a Python Studio integration assertion.
+- This protects preview/UI state only. It does not alter saved scenes, story timelines, production renders, or the human approval gate.

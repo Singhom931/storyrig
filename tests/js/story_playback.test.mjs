@@ -19,7 +19,9 @@ const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
 assert.ok(script, "Studio must expose its inline playback script");
 
 function extractFunction(source, name) {
-  const marker = `function ${name}(`;
+  const marker = source.includes(`async function ${name}(`)
+    ? `async function ${name}(`
+    : `function ${name}(`;
   const start = source.indexOf(marker);
   assert.notEqual(start, -1, `missing Studio function: ${name}`);
   const open = source.indexOf("{", start);
@@ -256,4 +258,128 @@ test("playback clock advances independently while frame rendering is throttled",
   await Promise.resolve();
   await Promise.resolve();
   assert.equal(context.storyPlaybackFrameBusy, false);
+});
+
+
+function makeSceneSelectionHarness(starterForScene, previewScene) {
+  const elements = new Map();
+  const stage = {
+    imageAlt: null,
+    imageSrc: null,
+    textContent: "",
+    replaceChildren(image) {
+      this.imageAlt = image.alt;
+      this.imageSrc = image.src;
+      this.textContent = "";
+    },
+  };
+  const context = vm.createContext({
+    Blob: class FakeBlob {
+      constructor(parts) { this.value = parts.join(""); }
+    },
+    URL: {
+      createObjectURL: (blob) => "blob:" + blob.value,
+      revokeObjectURL: () => {},
+    },
+    document: { createElement: () => ({ alt: "", src: "" }) },
+    sceneSelectionSequence: 0,
+    scenePreviewUrl: null,
+    sceneState: null,
+    selectedProjectSceneId: null,
+    savedSceneRequests: {},
+    s: {
+      p: {
+        draft: {
+          scenes: [
+            { scene_id: "scene-a", title: "Scene A" },
+            { scene_id: "scene-b", title: "Scene B" },
+          ],
+        },
+      },
+    },
+    projectScenes: () => context.s.p.draft.scenes,
+    readScene: () => ({ ...context.sceneState }),
+    writeScene: () => {},
+    populateSceneControls: () => {},
+    starterForProjectScene: starterForScene,
+    call: previewScene,
+    drawCameraOverview: () => {},
+    updateProjectSceneLabel: () => {},
+    $: (id) => {
+      if (id === "sceneStage") return stage;
+      if (!elements.has(id)) elements.set(id, { value: "", textContent: "" });
+      return elements.get(id);
+    },
+  });
+  vm.runInContext(
+    [
+      extractFunction(script, "renderScenePreview"),
+      extractFunction(script, "selectProjectScene"),
+    ].join("\n"),
+    context,
+  );
+  return { context, stage, elements };
+}
+
+function deferred() {
+  let resolve;
+  let reject;
+  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
+}
+
+test("latest scene selection wins when starter layouts resolve out of order", async () => {
+  const pending = new Map();
+  const harness = makeSceneSelectionHarness(
+    (item) => {
+      const request = deferred();
+      pending.set(item.scene_id, request);
+      return request.promise;
+    },
+    async (_url, options) => ({ svg: "frame:" + JSON.parse(options.body).id }),
+  );
+
+  const first = harness.context.selectProjectScene("scene-a");
+  const second = harness.context.selectProjectScene("scene-b");
+  pending.get("scene-b").resolve({ id: "scene-b", title: "Scene B layout" });
+  await second;
+  pending.get("scene-a").resolve({ id: "scene-a", title: "Scene A layout" });
+  await first;
+
+  assert.equal(harness.context.selectedProjectSceneId, "scene-b");
+  assert.equal(harness.context.sceneState.id, "scene-b");
+  assert.equal(harness.stage.imageSrc, "blob:frame:scene-b");
+  assert.equal(harness.elements.get("projectSceneSelect").value, "scene-b");
+});
+
+test("late scene preview cannot overwrite the latest selected scene", async () => {
+  const previews = new Map();
+  const harness = makeSceneSelectionHarness(
+    async (item) => ({ id: item.scene_id, title: item.title }),
+    (_url, options) => {
+      const sceneId = JSON.parse(options.body).id;
+      const request = deferred();
+      previews.set(sceneId, request);
+      return request.promise;
+    },
+  );
+
+  const first = harness.context.selectProjectScene("scene-a");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.ok(previews.has("scene-a"));
+
+  const second = harness.context.selectProjectScene("scene-b");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.ok(previews.has("scene-b"));
+
+  previews.get("scene-b").resolve({ svg: "frame B" });
+  await second;
+  assert.equal(harness.stage.imageSrc, "blob:frame B");
+
+  previews.get("scene-a").resolve({ svg: "frame A" });
+  await first;
+  assert.equal(harness.context.selectedProjectSceneId, "scene-b");
+  assert.equal(harness.context.sceneState.id, "scene-b");
+  assert.equal(harness.stage.imageSrc, "blob:frame B");
+  assert.equal(harness.elements.get("projectSceneSelect").value, "scene-b");
 });

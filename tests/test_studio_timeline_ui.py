@@ -771,3 +771,26 @@ def test_story_timeline_preview_carries_camera_state_and_resets_on_cuts_or_rever
         "storyCameraState=null;storyCameraTime=null;storyCameraSceneId=null;"
         "for(const player"
     ) in html
+
+
+
+def test_studio_scene_selection_ignores_stale_starter_and_preview_responses():
+    html = studio_page().body.decode()
+    assert "sceneSelectionSequence=0" in html
+    assert "const sequence=++sceneSelectionSequence" in html
+    assert "if(sequence!==sceneSelectionSequence)return" in html
+    assert "async function renderScenePreview(selectionSequence=null)" in html
+    assert (
+        "if(selectionSequence!==null&&selectionSequence!==sceneSelectionSequence)return"
+        in html
+    )
+    assert "await renderScenePreview(sequence)" in html
+    load_compositions = html[
+        html.index("async function loadProjectSceneCompositions") :
+        html.index("async function autoComposeProjectScenes")
+    ]
+    assert "sceneSelectionSequence++;" in load_compositions[:250]
+    assert (
+        "async function loadStoryTimeline(notify=true){if(!s.p)return;sceneSelectionSequence++;"
+        in html
+    )
