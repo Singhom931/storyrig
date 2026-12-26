@@ -118,14 +118,12 @@ def test_studio_audio_sync_uses_real_chromium_audio_element() -> None:
             assert initial["volume"] == pytest.approx(0.4)
             assert initial["currentTime"] == pytest.approx(0.75, abs=0.35)
             assert initial["paused"] is False
-            page.evaluate(
+            corrected_time = page.evaluate(
                 "window.storyPlaybackAudioPlayers.get('audio:music').currentTime=1.5;"
                 "syncStoryPlaybackAudio(10.5,true);"
+                "window.storyPlaybackAudioPlayers.get('audio:music').currentTime;"
             )
-            page.wait_for_function(
-                "() => Math.abs(window.storyPlaybackAudioPlayers.get('audio:music').currentTime"
-                "-0.75)<0.2"
-            )
+            assert corrected_time == pytest.approx(0.75, abs=0.12)
             page.evaluate("syncStoryPlaybackAudio(12,true)")
             page.wait_for_function(
                 "() => window.storyPlaybackAudioPlayers.get('audio:music').paused"
