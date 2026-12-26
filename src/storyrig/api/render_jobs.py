@@ -72,7 +72,7 @@ class ProductionRenderJobSubmission(BaseModel):
     story_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
     scene_requests: dict[str, ScenePreviewRequest] | None = None
     audio_tracks: list[AudioTrack] | None = Field(default=None, max_length=16)
-    render_profile: RenderProfileName = "source"
+    render_profile: RenderProfileName = "draft"
 
 
 
