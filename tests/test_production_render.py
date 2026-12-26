@@ -403,6 +403,7 @@ def test_real_ffmpeg_export_produces_playable_multiscene_mp4_with_audio(tmp_path
                 summary="The first scene.",
                 dramatic_purpose="Establish the opening image.",
                 duration_seconds=1,
+                character_ids=["hero"],
             ),
             DirectorSceneDraft(
                 scene_id="ending",
@@ -410,6 +411,7 @@ def test_real_ffmpeg_export_produces_playable_multiscene_mp4_with_audio(tmp_path
                 summary="The second scene.",
                 dramatic_purpose="Complete the short sequence.",
                 duration_seconds=1,
+                character_ids=["hero"],
             ),
         ],
     )
