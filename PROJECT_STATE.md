@@ -286,3 +286,11 @@ Last updated: 2026-12-26
 2. Expand automated end-to-end validation from technical MP4 encoding to a genuinely authored multi-scene story with characters, dialogue, props, music, and effects.
 3. Continue improving asset selection, visual continuity, and final-render quality reporting.
 4. Keep production rendering behind explicit human approval.
+
+## Unified full-story timeline foundation (in progress)
+- Added a read-only story-time index that maps scene-relative director dialogue onto one cumulative story clock while retaining project-relative dialogue cues, animation clip/event timestamps, and production-audio offsets.
+- Added a project API endpoint at `GET /api/v1/director/projects/{story_id}/story-timeline` that returns scene boundaries, coordinated media lanes, and the independent version numbers used to build the view.
+- Added a Studio full-story timeline overview with a global scrubber and scene/dialogue/animation/event/production-audio lanes. Scrubbing selects the corresponding scene and displays scene-local time; it does not mutate saved project data.
+- The current increment deliberately leaves frame-accurate cross-scene animation rendering and synchronized audio playback for the next step. Existing scene animation controls remain the frame-rendering path.
+- Regression coverage added for scene offsets, exact scene-boundary mapping, mixed project/scene dialogue, production-audio trim offsets, animation markers, API behavior, and Studio integration.
+- Human approval remains mandatory and this read-only endpoint does not change project approval state.
