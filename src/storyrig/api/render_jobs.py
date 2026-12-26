@@ -429,7 +429,7 @@ def submit_production_render_job(
                 "Missing scene compositions: save the scene layouts before rendering."
             )
         requests = build_production_render_requests(manifest, scene_requests)
-        requests, render_fps = apply_render_profile(
+        requests, _ = apply_render_profile(
             requests, submission.render_profile
         )
         for request in requests:
