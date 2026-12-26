@@ -120,7 +120,7 @@ def _retime_dialogue_track_to_audio(track, scenes):
 
     expanded_scenes = [
         scene.model_copy(update={"duration_seconds": duration})
-        for scene, duration in zip(scenes, scene_durations)
+        for scene, duration in zip(scenes, scene_durations, strict=True)
     ]
     expanded_offsets = []
     offset = 0
