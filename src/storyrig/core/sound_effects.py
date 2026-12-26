@@ -5,8 +5,8 @@ import math
 import random
 import re
 import wave
-from pathlib import Path
 from collections.abc import Mapping
+from pathlib import Path
 
 _SAMPLE_RATE = 22_050
 _MAX_DURATION_SECONDS = 900
@@ -173,7 +173,10 @@ def _pan_for_position(
 
 
 def _distance_gain(
-    position: tuple[float, float], listener: tuple[float, float], scene_width: float, scene_height: float
+    position: tuple[float, float],
+    listener: tuple[float, float],
+    scene_width: float,
+    scene_height: float,
 ) -> float:
     distance = math.hypot(position[0] - listener[0], position[1] - listener[1])
     radius = max(1.0, math.hypot(scene_width, scene_height) * 0.5)
@@ -362,7 +365,9 @@ def generate_scene_sound_effects(
                     "surface": surface,
                     "material": "generic",
                     "pan": _pan_for_position(step_position, listener, scene_width),
-                    "distance_gain": _distance_gain(step_position, listener, scene_width, scene_height),
+                    "distance_gain": _distance_gain(
+                        step_position, listener, scene_width, scene_height
+                    ),
                     "position_x": round(step_position[0], 3),
                     "position_y": round(step_position[1], 3),
                     "_seed": seed + action_index * 97 + step_index * 13,
@@ -382,7 +387,9 @@ def generate_scene_sound_effects(
                 "surface": surface if effect == "footsteps" else "ground",
                 "material": "generic",
                 "pan": _pan_for_position(effect_position, listener, scene_width),
-                "distance_gain": _distance_gain(effect_position, listener, scene_width, scene_height),
+                "distance_gain": _distance_gain(
+                    effect_position, listener, scene_width, scene_height
+                ),
                 "position_x": round(effect_position[0], 3),
                 "position_y": round(effect_position[1], 3),
                 "_seed": seed + action_index * 97,
@@ -409,7 +416,9 @@ def generate_scene_sound_effects(
                 "surface": "ground",
                 "material": material,
                 "pan": _pan_for_position(prop_position, listener, scene_width),
-                "distance_gain": _distance_gain(prop_position, listener, scene_width, scene_height),
+                "distance_gain": _distance_gain(
+                    prop_position, listener, scene_width, scene_height
+                ),
                 "position_x": round(prop_position[0], 3),
                 "position_y": round(prop_position[1], 3),
                 "_seed": seed + action_index * 97 + 41,
@@ -547,5 +556,9 @@ def generate_scene_sound_effects(
         "cues": public_cues,
         "generator": "storyrig-procedural-sfx-v3",
         "listener_position": {"x": listener[0], "y": listener[1]},
-        "reverb": {"wet": reverb_wet, "feedback": reverb_feedback, "delay_ms": round(delay_frames * 1000 / _SAMPLE_RATE, 2)},
+        "reverb": {
+            "wet": reverb_wet,
+            "feedback": reverb_feedback,
+            "delay_ms": round(delay_frames * 1000 / _SAMPLE_RATE, 2),
+        },
     }
