@@ -279,7 +279,7 @@ def _execute_prepare(workflow_id: str) -> None:
         ).resolve()
         safe_story_id = re.sub(r"[^a-zA-Z0-9_-]", "-", workflow.story_id)[:64]
         scene_offset = 0.0
-        for scene_index, scene in enumerate(draft.scenes):
+        for scene in draft.scenes:
             effects_file = f"sound-effects/{safe_story_id}-{scene.scene_id}.wav"
             if any(item.file == effects_file for item in latest_tracks):
                 scene_offset += scene.duration_seconds
