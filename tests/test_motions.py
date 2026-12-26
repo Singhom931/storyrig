@@ -14,7 +14,7 @@ def test_motion_library_builds_clips_for_every_supported_motion():
         clip = build_motion_clip(motion, duration_seconds=2.5)
         assert clip.duration_seconds == 2.5
         assert clip.tracks
-        assert clip.loop is (motion in {"idle", "walk", "run"})
+        assert clip.loop is (motion in {"idle", "walk", "run", "sneak"})
         for track in clip.tracks:
             if track.channel.startswith("joint."):
                 assert track.channel.removeprefix("joint.") in segment_ids
