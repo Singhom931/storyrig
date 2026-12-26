@@ -172,3 +172,31 @@ def test_wav_quality_inspection_reports_significant_dc_offset(tmp_path):
     assert "Audio contains a significant DC offset." in offset_result["warnings"]
     assert centered_result["dc_offset"] == 0
     assert "Audio contains a significant DC offset." not in centered_result["warnings"]
+
+
+
+def test_wav_quality_inspection_warns_when_data_is_shorter_than_declared(tmp_path):
+    import struct
+    import wave
+
+    from storyrig.api.production_workflows import _inspect_wav_quality
+
+    truncated = tmp_path / "truncated.wav"
+    with wave.open(str(truncated), "wb") as audio:
+        audio.setnchannels(1)
+        audio.setsampwidth(2)
+        audio.setframerate(8000)
+        audio.writeframes(struct.pack("<4h", 1000, -1000, 500, -500))
+
+    contents = bytearray(truncated.read_bytes())
+    data_chunk = contents.index(b"data")
+    declared_data_size = struct.unpack_from("<I", contents, data_chunk + 4)[0]
+    struct.pack_into("<I", contents, data_chunk + 4, declared_data_size + 8)
+    truncated.write_bytes(contents)
+
+    result = _inspect_wav_quality(truncated)
+
+    assert result["status"] == "inspected"
+    assert result["truncated_data"] is True
+    assert result["inspection_complete"] is False
+    assert "WAV data ended before its declared frame count." in result["warnings"]
