@@ -17,7 +17,7 @@ from storyrig.core.director import (
     validate_story_draft,
 )
 from storyrig.core.models import CharacterDefinition, SceneAction, Vec2
-from storyrig.core.props import GripPose, PropDefinition
+from storyrig.core.props import GripPose, PropAttachment, PropDefinition
 from storyrig.core.rig import build_default_rig, evaluate_sockets
 from storyrig.render.scene_svg import (
     SceneFrameRequest,
@@ -1734,6 +1734,14 @@ def test_prop_handover_transfers_ownership_and_rendered_attachment():
         definition=CharacterDefinition(id="courier", name="Courier"),
         rig=build_default_rig("courier"),
         prop_definitions={"lantern": lantern},
+        prop_attachments=[
+            PropAttachment(
+                prop_id="lantern",
+                socket_id="right_hand",
+                offset=Vec2(x=8, y=-3),
+                angle_degrees=12,
+            )
+        ],
     )
     keeper = ScenePreviewCharacter(
         definition=CharacterDefinition(id="keeper", name="Keeper"),
