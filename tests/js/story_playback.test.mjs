@@ -263,13 +263,20 @@ function makeSceneSelectionHarness(starterForScene, previewScene) {
   const elements = new Map();
   const stage = {
     imageAlt: null,
+    imageSrc: null,
     textContent: "",
-    replaceChildren(image) { this.imageAlt = image.alt; this.textContent = ""; },
+    replaceChildren(image) {
+      this.imageAlt = image.alt;
+      this.imageSrc = image.src;
+      this.textContent = "";
+    },
   };
   const context = vm.createContext({
-    Blob,
+    Blob: class FakeBlob {
+      constructor(parts) { this.value = parts.join(""); }
+    },
     URL: {
-      createObjectURL: () => "blob:scene-preview",
+      createObjectURL: (blob) => "blob:" + blob.value,
       revokeObjectURL: () => {},
     },
     document: { createElement: () => ({ alt: "", src: "" }) },
@@ -339,7 +346,7 @@ test("latest scene selection wins when starter layouts resolve out of order", as
 
   assert.equal(harness.context.selectedProjectSceneId, "scene-b");
   assert.equal(harness.context.sceneState.id, "scene-b");
-  assert.equal(harness.stage.imageAlt, "Rendered scene composition");
+  assert.equal(harness.stage.imageSrc, "blob:frame:scene-b");
   assert.equal(harness.elements.get("projectSceneSelect").value, "scene-b");
 });
 
@@ -365,12 +372,12 @@ test("late scene preview cannot overwrite the latest selected scene", async () =
 
   previews.get("scene-b").resolve({ svg: "frame B" });
   await second;
-  assert.equal(harness.stage.imageAlt, "Rendered scene composition");
+  assert.equal(harness.stage.imageSrc, "blob:frame B");
 
   previews.get("scene-a").resolve({ svg: "frame A" });
   await first;
   assert.equal(harness.context.selectedProjectSceneId, "scene-b");
   assert.equal(harness.context.sceneState.id, "scene-b");
-  assert.equal(harness.stage.imageAlt, "Rendered scene composition");
+  assert.equal(harness.stage.imageSrc, "blob:frame B");
   assert.equal(harness.elements.get("projectSceneSelect").value, "scene-b");
 });
