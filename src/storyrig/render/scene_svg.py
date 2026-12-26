@@ -151,6 +151,10 @@ class ScenePreviewRequest(BaseModel):
     camera_x: float = 0
     camera_y: float = 520
     camera_zoom: Annotated[float, Field(ge=0.5, le=2)] = 0.88
+    camera_mode: Literal["auto", "manual"] = "auto"
+    camera_padding: Annotated[float, Field(ge=0, le=0.5)] = 0.16
+    camera_min_zoom: Annotated[float, Field(ge=0.05, le=1.5)] = 0.1
+    camera_max_zoom: Annotated[float, Field(ge=0.5, le=2)] = 1.35
     environment_layers: list[EnvironmentLayer] = Field(default_factory=list)
     loose_props: list[ScenePreviewProp] = Field(default_factory=list)
     characters: list[ScenePreviewCharacter] = Field(default_factory=list)
@@ -174,6 +178,8 @@ class ScenePreviewRequest(BaseModel):
         layer_ids = [item.id for item in self.environment_layers]
         if len(layer_ids) != len(set(layer_ids)):
             raise ValueError("Environment layer IDs must be unique")
+        if self.camera_min_zoom > self.camera_max_zoom:
+            raise ValueError("camera_min_zoom must not exceed camera_max_zoom")
         return self
 
 
@@ -305,6 +311,51 @@ def _render_environment_shape(shape: EnvironmentShape) -> str:
     return f'<polygon points="{points}" {common}/>'
 
 
+def resolve_camera_framing(
+    request: ScenePreviewRequest,
+) -> tuple[float, float, float]:
+    """Resolve a camera that contains every visible character and loose prop."""
+    if request.camera_mode == "manual":
+        return request.camera_x, request.camera_y, request.camera_zoom
+
+    bounds: list[tuple[float, float, float, float]] = []
+    for character in request.characters:
+        bounds.append((
+            character.position.x - 160,
+            character.position.y - 180,
+            character.position.x + 160,
+            character.position.y + 180,
+        ))
+    for prop in request.loose_props:
+        half_width = prop.definition.width / 2
+        half_height = prop.definition.height / 2
+        bounds.append((
+            prop.position.x - half_width,
+            prop.position.y - half_height,
+            prop.position.x + half_width,
+            prop.position.y + half_height,
+        ))
+    if not bounds:
+        return request.camera_x, request.camera_y, request.camera_zoom
+
+    left = min(item[0] for item in bounds)
+    top = min(item[1] for item in bounds)
+    right = max(item[2] for item in bounds)
+    bottom = max(item[3] for item in bounds)
+    world_width = max(right - left, 1.0) * (1 + 2 * request.camera_padding)
+    world_height = max(bottom - top, 1.0) * (1 + 2 * request.camera_padding)
+    zoom = min(
+        request.width / world_width,
+        request.height / world_height,
+        request.camera_max_zoom,
+    )
+    zoom = max(request.camera_min_zoom, zoom)
+    center_x = (left + right) / 2
+    center_y = (top + bottom) / 2
+    camera_x = center_x - request.width / 2
+    return camera_x, center_y, zoom
+
+
 def render_scene_svg(
     request: ScenePreviewRequest,
     *,
@@ -319,6 +370,7 @@ def render_scene_svg(
     elements: list[str] = []
     drawables: list[tuple[int, int, str]] = []
     environment_channels = environment_channels or {}
+    camera_x, camera_y, zoom = resolve_camera_framing(request)
     for layer in request.environment_layers:
         prefix = f"environment.{layer.id}."
         offset_x = environment_channels.get(f"{prefix}x", 0.0)
@@ -333,7 +385,7 @@ def render_scene_svg(
             raise ValueError(
                 f"Environment layer '{layer.id}' scale must be between 0.01 and 100"
             )
-        camera_offset_x = offset_x - request.camera_x * layer.parallax_factor
+        camera_offset_x = offset_x - camera_x * layer.parallax_factor
         offset_y_text = f"{offset_y:.3f}" if offset_y else "0"
         transform = f"translate({camera_offset_x:.3f} {offset_y_text})"
         if scale != 1:
@@ -348,8 +400,8 @@ def render_scene_svg(
 
     if request.ground_y is not None:
         ground = (
-            f'<line data-ground="true" x1="{request.camera_x:.3f}" '
-            f'y1="{request.ground_y:.3f}" x2="{request.camera_x + request.width:.3f}" '
+            f'<line data-ground="true" x1="{camera_x - request.width / zoom:.3f}" '
+            f'y1="{request.ground_y:.3f}" x2="{camera_x + request.width / zoom:.3f}" '
             f'y2="{request.ground_y:.3f}" stroke="{request.ground_color}" stroke-width="3"/>'
         )
         drawables.append((-1_000_000, 0, ground))
@@ -360,7 +412,7 @@ def render_scene_svg(
         half_height = definition.height / 2
         prop_element = (
             f'<g data-prop-id="{escape(definition.id, quote=True)}" '
-            f'transform="translate({prop.position.x - request.camera_x:.3f} '
+            f'transform="translate({prop.position.x - camera_x:.3f} '
             f'{prop.position.y:.3f}) rotate({prop.angle_degrees:.3f})">'
             f'<rect x="{-half_width:.3f}" y="{-half_height:.3f}" '
             f'width="{definition.width:.3f}" height="{definition.height:.3f}" '
@@ -388,7 +440,7 @@ def render_scene_svg(
             mouth_round=character.mouth_round,
             mouth_width=character.mouth_width,
         )
-        x = character.position.x - 160 - request.camera_x
+        x = character.position.x - 160 - camera_x
         y = character.position.y - 180
         character_asset_id = escape(character.definition.asset_id or "", quote=True)
         rig_contents = svg.split(">", 1)[1].rsplit("</svg>", 1)[0]
@@ -406,9 +458,8 @@ def render_scene_svg(
         drawables.append((character.z_index, 1, element))
 
     elements.extend(item[2] for item in sorted(drawables, key=lambda item: (item[0], item[1])))
-    zoom = request.camera_zoom
     camera_translate_x = request.width * (1 - zoom) / 2
-    camera_translate_y = request.height / 2 - request.camera_y * zoom
+    camera_translate_y = request.height / 2 - camera_y * zoom
     camera_transform = (
         f"translate({camera_translate_x:.3f} {camera_translate_y:.3f}) "
         f"scale({zoom:.4f})"
@@ -1005,6 +1056,16 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
             "loose_props": loose_props,
             "characters": characters,
             "camera_x": request.scene.camera_x + channels.get("camera.x", 0.0),
+            "camera_y": request.scene.camera_y + channels.get("camera.y", 0.0),
+            "camera_zoom": channels.get("camera.zoom", request.scene.camera_zoom),
+            "camera_mode": (
+                "manual"
+                if any(
+                    channel in channels
+                    for channel in ("camera.x", "camera.y", "camera.zoom")
+                )
+                else request.scene.camera_mode
+            ),
         }
     )
     return {
