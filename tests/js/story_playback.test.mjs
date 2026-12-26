@@ -483,6 +483,7 @@ test("full-story preview resets camera at an exact scene cut and carries it with
   const harness = makeStorySeekHarness();
 
   const beforeCut = harness.context.seekStoryTimeline(7.99);
+  await new Promise((resolve) => setImmediate(resolve));
   assert.equal(harness.calls[0].time_seconds, 7.99);
   assert.equal(harness.calls[0].previous_time_seconds, -1);
   assert.equal(harness.calls[0].previous_camera, null);
@@ -498,6 +499,7 @@ test("full-story preview resets camera at an exact scene cut and carries it with
   assert.equal(harness.context.storyCameraTime, 7.99);
 
   const atCut = harness.context.seekStoryTimeline(8);
+  await new Promise((resolve) => setImmediate(resolve));
   assert.equal(harness.calls[1].time_seconds, 8);
   assert.equal(harness.calls[1].previous_time_seconds, -1);
   assert.equal(harness.calls[1].previous_camera, null);
@@ -536,7 +538,9 @@ test("late frame from the previous scene cannot restore its camera after a cut",
   const harness = makeStorySeekHarness();
 
   const previousSceneRequest = harness.context.seekStoryTimeline(7.9);
+  await new Promise((resolve) => setImmediate(resolve));
   const nextSceneRequest = harness.context.seekStoryTimeline(8);
+  await new Promise((resolve) => setImmediate(resolve));
   harness.pending[1].resolve({
     svg: "new scene frame",
     camera_state: { x: 900, y: 100, zoom: 0.9 },
