@@ -17,6 +17,7 @@ from storyrig.render.scene_svg import (
     EnvironmentShape,
     SceneFrameRequest,
     ScenePreviewCharacter,
+    ScenePreviewProp,
     ScenePreviewRequest,
     camera_viewport_bounds,
     render_scene_frame,
