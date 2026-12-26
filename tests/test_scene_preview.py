@@ -946,3 +946,76 @@ def test_manual_camera_override_ignores_previous_auto_camera_state():
     )
 
     assert frame["camera_state"] == {"x": 40, "y": 210, "zoom": 0.8}
+
+
+
+def test_auto_camera_smoothing_is_invariant_to_preview_frame_cadence():
+    scene = ScenePreviewRequest(
+        id="camera_cadence",
+        title="Camera cadence",
+        width=800,
+        height=450,
+        characters=[make_character("hero", x=560), make_character("friend", x=620)],
+    )
+    timeline = AnimationTimeline(id="camera_cadence_timeline", duration_seconds=1)
+    initial_camera = {"x": -200.0, "y": -100.0, "zoom": 0.5}
+
+    single_step = render_scene_frame(
+        SceneFrameRequest(
+            scene=scene,
+            timeline=timeline,
+            time_seconds=1,
+            previous_time_seconds=0,
+            previous_camera=initial_camera,
+            camera_smoothing_seconds=0.7,
+            camera_dead_zone=0,
+        )
+    )["camera_state"]
+
+    camera = initial_camera
+    for index in range(1, 11):
+        sample_time = index / 10
+        frame = render_scene_frame(
+            SceneFrameRequest(
+                scene=scene,
+                timeline=timeline,
+                time_seconds=sample_time,
+                previous_time_seconds=(index - 1) / 10,
+                previous_camera=camera,
+                camera_smoothing_seconds=0.7,
+                camera_dead_zone=0,
+            )
+        )
+        camera = frame["camera_state"]
+
+    assert camera["x"] == pytest.approx(single_step["x"])
+    assert camera["y"] == pytest.approx(single_step["y"])
+    assert camera["zoom"] == pytest.approx(single_step["zoom"])
+
+
+def test_auto_camera_seek_reset_ignores_stale_camera_state():
+    scene = ScenePreviewRequest(
+        id="camera_seek_reset",
+        title="Camera seek reset",
+        width=800,
+        height=450,
+        characters=[make_character("hero", x=560), make_character("friend", x=620)],
+    )
+    timeline = AnimationTimeline(id="camera_seek_timeline", duration_seconds=1)
+
+    frame = render_scene_frame(
+        SceneFrameRequest(
+            scene=scene,
+            timeline=timeline,
+            time_seconds=0.5,
+            previous_time_seconds=-1,
+            previous_camera={"x": -900, "y": 1200, "zoom": 0.25},
+            camera_smoothing_seconds=0.35,
+            camera_dead_zone=0,
+        )
+    )
+
+    target_x, target_y, target_zoom = resolve_camera_framing(scene)
+    assert frame["camera_state"]["x"] == pytest.approx(target_x)
+    assert frame["camera_state"]["y"] == pytest.approx(target_y)
+    assert frame["camera_state"]["zoom"] == pytest.approx(target_zoom)
