@@ -736,6 +736,15 @@ def test_studio_story_timeline_scrubbing_renders_global_animation_frames():
     assert "Rendered '+scene.title+' at '+local.toFixed(2)+'s scene time" in html
 
 
+def test_story_timeline_reload_ignores_older_concurrent_loads():
+    html = studio_page().body.decode()
+    assert "let storyTimelineData=null,storyTimelineLoadSequence=0" in html
+    assert "const loadSequence=++storyTimelineLoadSequence" in html
+    assert "if(loadSequence!==storyTimelineLoadSequence)return;storyTimelineData=timeline" in html
+    assert "if(loadSequence!==storyTimelineLoadSequence)return;storyTimelineData=null" in html
+    assert "if(loadSequence===storyTimelineLoadSequence&&button)button.disabled=false" in html
+
+
 def test_story_timeline_preview_carries_camera_state_and_resets_on_cuts_or_reverse_seeks():
     html = studio_page().body.decode()
     assert "pauseStoryPlayback();storySeekSequence++;storyCameraState=null;" in html

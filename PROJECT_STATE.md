@@ -342,3 +342,9 @@ Last updated: 2026-12-26
 ## Story preview reload race guard (2026-12-26)
 - Timeline reload now increments the preview seek sequence before resetting camera state and fetching the new timeline. Any older in-flight scene-frame response is ignored instead of replacing the newly loaded preview or restoring stale camera state.
 - Regression coverage asserts the invalidation happens before camera reset. This is preview-only and does not modify saved scenes, timeline data, drafts, or approval state.
+
+
+## Concurrent story timeline reload guard (2026-12-26)
+- Full-story timeline reloads now use a monotonically increasing load sequence. Only the latest request may replace timeline data, display an error, or re-enable the reload control.
+- Older in-flight fetches are ignored when a newer reload has started, preventing out-of-order responses from restoring stale story timelines.
+- Regression coverage verifies stale success/error responses and stale cleanup cannot override the latest load. Preview-only; saved project data and approval state are unchanged.
