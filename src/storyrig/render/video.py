@@ -118,11 +118,11 @@ def export_scene_video(
                     "-map", "[aout]",
                     "-c:a", "aac",
                     "-b:a", "192k",
-                    "-t", str(sequence["duration_seconds"]),
                 ])
             else:
                 command.append("-an")
             command.extend([
+                "-t", str(sequence["duration_seconds"]),
                 "-c:v",
                 "libx264",
                 "-pix_fmt",
