@@ -125,8 +125,10 @@ def _execute_prepare(workflow_id: str) -> None:
         if dialogue_record["track"] is not None:
             track = DialogueTrack.model_validate(dialogue_record["track"])
             for cue in track.cues:
-                if cue.audio_file and not (audio_root / cue.audio_file).resolve().is_file():
-                    missing_audio.append(cue.id)
+                if cue.audio_file:
+                    audio_path = (audio_root / cue.audio_file).resolve()
+                    if audio_root not in audio_path.parents or not audio_path.is_file():
+                        missing_audio.append(cue.id)
         mix = _production_audio_mix_store().get(workflow.story_id)
         for audio_track in mix["tracks"]:
             candidate = (audio_root / audio_track["file"]).resolve()
