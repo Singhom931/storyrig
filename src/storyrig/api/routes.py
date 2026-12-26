@@ -1,5 +1,5 @@
-import io
 import ipaddress
+import io
 import mimetypes
 import os
 import re
@@ -13,7 +13,16 @@ from pathlib import Path
 from typing import Annotated
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Request, UploadFile
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    Header,
+    HTTPException,
+    Request,
+    UploadFile,
+)
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
@@ -173,6 +182,12 @@ def _is_local_studio_approval_request(request: Request) -> bool:
     request_host = (request.url.hostname or "").lower()
     if not origin_host or origin_host != request_host:
         return False
+    if origin_host != "localhost":
+        try:
+            if not ipaddress.ip_address(origin_host).is_loopback:
+                return False
+        except ValueError:
+            return False
     if parsed_origin.scheme != request.url.scheme or origin_port != request_port:
         return False
     if parsed_origin.username or parsed_origin.password:
