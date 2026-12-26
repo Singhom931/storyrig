@@ -5,8 +5,8 @@ from fastapi.testclient import TestClient
 from storyrig.api.app import app
 from storyrig.core.director import DirectorSceneDraft, StoryBrief, StoryDraft
 from storyrig.core.director_store import DirectorDraftStore
-from storyrig.core.scene_compositions import SceneCompositionStore
 from storyrig.core.scene_composer import compose_story_scenes
+from storyrig.core.scene_compositions import SceneCompositionStore
 from storyrig.render.scene_svg import ScenePreviewRequest
 
 
