@@ -175,12 +175,12 @@ def _execute_prepare(workflow_id: str) -> None:
             _production_audio_mix_store,
             _synthesize_director_dialogue_batch_impl,
         )
-        from storyrig.core.soundtrack import generate_story_soundtrack
         from storyrig.core.dialogue import (
             DialogueCue,
             DialogueSpeaker,
             DialogueTrack,
         )
+        from storyrig.core.soundtrack import generate_story_soundtrack
 
         failure_stage = "generate_soundtrack"
         store.update(
