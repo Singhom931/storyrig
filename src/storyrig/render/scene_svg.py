@@ -325,7 +325,7 @@ def _render_environment_shape(shape: EnvironmentShape) -> str:
 def resolve_camera_framing(
     request: ScenePreviewRequest,
 ) -> tuple[float, float, float]:
-    """Resolve a camera that contains every visible character and loose prop."""
+    """Resolve a camera that contains characters and all visible props."""
     if request.camera_mode == "manual":
         return request.camera_x, request.camera_y, request.camera_zoom
 
@@ -337,6 +337,35 @@ def resolve_camera_framing(
             character.position.x + 160,
             character.position.y + 180,
         ))
+        for attachment in character.prop_attachments:
+            prop = character.prop_definitions.get(attachment.prop_id)
+            if prop is None:
+                continue
+            transform = evaluate_prop_attachment(
+                character.rig,
+                attachment,
+                character.pose,
+                character.grip_poses.get(attachment.socket_id),
+            )
+            angle = radians(transform.angle_degrees)
+            half_width = (
+                abs(cos(angle)) * prop.width + abs(sin(angle)) * prop.height
+            ) / 2
+            half_height = (
+                abs(sin(angle)) * prop.width + abs(cos(angle)) * prop.height
+            ) / 2
+            center_x = character.position.x + (
+                -transform.position.x
+                if character.facing == "left"
+                else transform.position.x
+            )
+            center_y = character.position.y + transform.position.y
+            bounds.append((
+                center_x - half_width,
+                center_y - half_height,
+                center_x + half_width,
+                center_y + half_height,
+            ))
     for prop in request.loose_props:
         half_width = prop.definition.width / 2
         half_height = prop.definition.height / 2
