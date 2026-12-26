@@ -507,7 +507,8 @@ def test_story_audio_stays_synchronized_at_late_full_story_offsets(
                 "return audio && !audio.paused && audio.readyState>=1 && audio.currentTime>2.7;}"
             )
             initial = page.evaluate(
-                "(() => {const audio=window.storyPlaybackAudioPlayers.get('audio:long-story-music');"
+                "(() => {const audio=window.storyPlaybackAudioPlayers.get("
+                "'audio:long-story-music');"
                 "return {time:audio.currentTime,volume:audio.volume,"
                 "paused:audio.paused};})()"
             )
