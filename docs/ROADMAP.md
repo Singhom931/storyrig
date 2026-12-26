@@ -98,4 +98,4 @@
 - [x] Project-scoped saved-audio playback preview in Studio with audio-root and symlink confinement
 - [x] Bounded linear per-track volume automation keyframes (backend model and FFmpeg rendering)
 - [x] Render-job submission, status, progress, cancellation, and artifact download API
-- [ ] Public automation API and push/event-based job status notifications
+- [x] Public automation API and push/event-based job status notifications (REST job/workflow APIs and SSE streams for render, dialogue synthesis, and production workflows; see [Automation API](AUTOMATION_API.md))
