@@ -16,6 +16,12 @@ MOTIONS: dict[str, dict[str, str]] = {
     "recoil": {"description": "Flinch backward from a sudden impact or surprise."},
     "reach": {"description": "Extend one arm forward to reach for an object."},
     "sneak": {"description": "Move cautiously with bent knees and guarded arms."},
+    "kneel": {"description": "Lower into a respectful kneeling pose."},
+    "clap": {"description": "Bring both hands together in a short clap."},
+    "hands_up": {"description": "Raise both hands overhead in surrender or excitement."},
+    "bow": {"description": "Lean forward in a polite bow and return upright."},
+    "nod": {"description": "Give a brief affirmative nod."},
+    "look_around": {"description": "Turn the upper body from side to side while scanning."},
 }
 
 

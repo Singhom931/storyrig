@@ -46,6 +46,12 @@ def test_new_storytelling_motions_cover_distinct_body_actions():
         "recoil": {"root.x", "joint.torso", "joint.upper_arm_r"},
         "reach": {"joint.upper_arm_r", "joint.forearm_r"},
         "sneak": {"joint.thigh_l", "joint.shin_r", "root.y"},
+        "kneel": {"joint.thigh_l", "joint.shin_l", "root.y"},
+        "clap": {"joint.upper_arm_l", "joint.upper_arm_r", "joint.forearm_l"},
+        "hands_up": {"joint.upper_arm_l", "joint.upper_arm_r", "root.y"},
+        "bow": {"joint.torso", "joint.upper_arm_l"},
+        "nod": {"joint.torso"},
+        "look_around": {"joint.torso", "joint.upper_arm_r"},
     }
     for motion, required in expected_channels.items():
         clip = build_motion_clip(motion, duration_seconds=2)

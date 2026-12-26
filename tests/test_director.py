@@ -1911,3 +1911,42 @@ def test_stored_project_approval_includes_saved_dialogue_viseme_clips(
         "actor.courier.face.mouth_round",
         "actor.courier.face.mouth_width",
     }
+
+
+def test_new_director_motions_compile_into_actor_scoped_timeline_clips():
+    draft = make_draft(
+        scenes=[
+            make_draft().scenes[0].model_copy(
+                update={
+                    "actions": [
+                        SceneAction(
+                            actor_id="courier",
+                            motion="kneel",
+                            duration_seconds=2,
+                        ),
+                        SceneAction(
+                            actor_id="courier",
+                            motion="nod",
+                            duration_seconds=1,
+                        ),
+                    ]
+                }
+            ),
+            make_draft().scenes[1],
+        ]
+    )
+    approved = approve_story_draft(
+        draft, approved_by="reviewer", confirmation=True
+    )
+    timeline = compile_approved_timeline(approved)
+    motion_clips = [
+        placement.clip
+        for placement in timeline.clips
+        if placement.id in {"clip_village_departure_1", "clip_village_departure_2"}
+    ]
+    assert len(motion_clips) == 2
+    kneel_channels = {track.channel for track in motion_clips[0].tracks}
+    nod_channels = {track.channel for track in motion_clips[1].tracks}
+    assert "actor.courier.joint.thigh_l" in kneel_channels
+    assert "actor.courier.joint.shin_l" in kneel_channels
+    assert "actor.courier.joint.torso" in nod_channels
