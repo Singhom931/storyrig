@@ -739,7 +739,10 @@ def test_studio_story_timeline_scrubbing_renders_global_animation_frames():
 
 def test_story_timeline_pause_invalidates_in_flight_frame_preview():
     html = studio_page().body.decode()
-    assert "function pauseStoryPlayback(){\\n storySeekSequence++;" in html
+    pause = html.index("function pauseStoryPlayback(){")
+    invalidation = html.index("storySeekSequence++;", pause)
+    timer_cleanup = html.index("if(storyPlaybackTimer!==null)", pause)
+    assert pause < invalidation < timer_cleanup
 
 
 def test_story_timeline_reload_ignores_older_concurrent_loads():
