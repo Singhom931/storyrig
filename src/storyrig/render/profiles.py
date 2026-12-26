@@ -37,8 +37,18 @@ def apply_render_profile(
         source_height = request.scene.height
         scale = target_height / source_height
         scale = min(scale, 7680 / source_width, 4320 / source_height)
-        width = max(320, round(source_width * scale))
-        height = max(180, round(source_height * scale))
+        width = round(source_width * scale)
+        height = round(source_height * scale)
+        if width < 320:
+            width = 320
+            height = round(source_height * width / source_width)
+        if height < 180:
+            height = 180
+            width = round(source_width * height / source_height)
+        if width > 7680 or height > 4320:
+            cap = min(7680 / width, 4320 / height)
+            width = round(width * cap)
+            height = round(height * cap)
         scene = request.scene.model_copy(update={"width": width, "height": height})
         profiled.append(request.model_copy(update={"scene": scene, "fps": fps}))
     return profiled, fps
