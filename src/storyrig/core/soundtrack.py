@@ -11,12 +11,12 @@ _MAX_DURATION_SECONDS = 900
 _NOTE_NAMES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 _MINOR_WORDS = {
     "dark", "mystery", "danger", "fear", "sad", "grief", "haunted",
-    "lonely", "tragic", "battle", "loss", "storm", "threat",
+    "lonely", "tragic", "battle", "loss", "storm", "threat", "afraid", "scared", "terrified",
 }
 _MAJOR_WORDS = {"hope", "hopeful", "joy", "triumph", "wonder", "bright", "celebration"}
 _HIGH_ENERGY_WORDS = {
     "action", "attack", "battle", "chase", "danger", "fight", "panic",
-    "pursuit", "race", "run", "storm", "urgent", "war",
+    "pursuit", "race", "run", "storm", "urgent", "war", "chasing", "screaming",
 }
 _LOW_ENERGY_WORDS = {
     "calm", "dawn", "dream", "gentle", "peace", "quiet", "reflect",
@@ -132,14 +132,26 @@ def _note_label(note: int) -> str:
     return f"{_NOTE_NAMES[note % 12]}{note // 12 - 1}"
 
 
-def _story_text(title: str, tone: str, scenes: list[object]) -> str:
-    parts = [title, tone]
-    for scene in scenes:
+def _scene_audio_text(scene: object) -> str:
+    """Collect authored scene material that can meaningfully direct the score."""
+    parts = [
+        str(getattr(scene, field, "") or "")
+        for field in ("title", "summary", "dramatic_purpose")
+    ]
+    parts.extend(
+        str(getattr(line, "text", "") or "")
+        for line in (getattr(scene, "dialogue", []) or [])
+    )
+    for action in getattr(scene, "actions", []) or []:
         parts.extend(
-            str(getattr(scene, field, "") or "")
-            for field in ("title", "summary", "dramatic_purpose")
+            str(getattr(action, field, "") or "")
+            for field in ("motion", "description", "prop_action")
         )
     return " ".join(parts)
+
+
+def _story_text(title: str, tone: str, scenes: list[object]) -> str:
+    return " ".join([title, tone, *(_scene_audio_text(scene) for scene in scenes)])
 
 
 def generate_story_soundtrack(
@@ -212,10 +224,7 @@ def generate_story_soundtrack(
     for scene_index, (scene, scene_duration) in enumerate(
         zip(scenes, scene_durations, strict=True)
     ):
-        scene_text = " ".join(
-            str(getattr(scene, field, "") or "")
-            for field in ("title", "summary", "dramatic_purpose")
-        )
+        scene_text = _scene_audio_text(scene)
         scene_words = set(re.findall(r"[a-z]+", scene_text.casefold()))
         if scene_words.intersection(_MINOR_WORDS):
             scene_mood = "minor"
