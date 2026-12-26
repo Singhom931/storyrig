@@ -481,3 +481,8 @@ Last updated: 2026-12-26
 - Applying exact position and dimension values to image layers and vector shapes now normalizes the complete geometry to the scene bounds, consistent with pointer and keyboard edits.
 - Rectangles and images are kept fully inside the scene; ellipse centers and radii are constrained so the full ellipse remains visible.
 - Added executable Node.js geometry tests and Studio HTML integration assertions. Edits remain unsaved until explicitly saved; production approval remains unchanged.
+
+## Cross-browser audiovisual preview validation (in progress)
+- Expanded the real-browser Story Studio playback regression suite to run against Chromium, Firefox, and WebKit using the same production Studio functions and generated WAV fixtures.
+- CI installs all three browser engines and runs the existing audio-start, track timing/drift, long frame-stall, and scene-cut continuity checks in each engine.
+- This validates browser-engine behavior in CI; it does not replace testing on physical devices, operating-system audio stacks, or a full-length production render.
