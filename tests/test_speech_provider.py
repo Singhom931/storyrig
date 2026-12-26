@@ -194,7 +194,8 @@ def _streaming_wav_with_unknown_data_size(sentinel: int = 0xFFFFFFFF) -> bytes:
         output.setframerate(8000)
         output.writeframes(b"\x00\x00" * 8000)
     audio = bytearray(buffer.getvalue())
-    audio[4:8] = (sentinel + 36).to_bytes(4, "little")
+    riff_size = min(sentinel + 36, 0xFFFFFFFF)
+    audio[4:8] = riff_size.to_bytes(4, "little")
     data_offset = audio.index(b"data") + 4
     audio[data_offset : data_offset + 4] = sentinel.to_bytes(4, "little")
     return bytes(audio)
