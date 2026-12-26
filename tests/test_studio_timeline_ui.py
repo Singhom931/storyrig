@@ -975,3 +975,11 @@ def test_studio_surfaces_production_workflow_audio_quality_diagnostics_safely():
     assert "partial inspection" in html
     assert "metric.truncated_data===true" in html
     assert "TRUNCATED WAV DATA" in html
+
+
+def test_studio_surfaces_dialogue_scene_coverage_safely():
+    html = studio_page().body.decode()
+    assert "Dialogue scene coverage" in html
+    assert "coverage.covered_scene_count" in html
+    assert "coverage.silent_scene_ids" in html
+    assert "Scenes without dialogue cues:" in html

@@ -226,3 +226,68 @@ def test_wav_quality_inspection_treats_malformed_headers_as_unavailable(
     assert result["file"] == malformed.name
     assert result["warnings"]
     assert result["warnings"][0].startswith("WAV signal inspection unavailable:")
+
+
+
+def test_dialogue_scene_coverage_reports_covered_and_silent_scenes():
+    from types import SimpleNamespace
+
+    from storyrig.api.production_workflows import _dialogue_scene_coverage
+
+    scenes = [
+        SimpleNamespace(scene_id="opening", duration_seconds=10),
+        SimpleNamespace(scene_id="bridge", duration_seconds=8),
+        SimpleNamespace(scene_id="finale", duration_seconds=12),
+    ]
+    track = SimpleNamespace(
+        cues=[
+            SimpleNamespace(start_seconds=1, end_seconds=2),
+            SimpleNamespace(start_seconds=10, end_seconds=11),
+            SimpleNamespace(start_seconds=25, end_seconds=27),
+        ]
+    )
+
+    result = _dialogue_scene_coverage(scenes, track)
+
+    assert result["scene_count"] == 3
+    assert result["covered_scene_count"] == 3
+    assert result["coverage_ratio"] == 1.0
+    assert result["silent_scene_ids"] == []
+    assert [item["cue_count"] for item in result["scenes"]] == [1, 1, 1]
+
+
+def test_dialogue_scene_coverage_marks_scenes_without_overlapping_cues():
+    from types import SimpleNamespace
+
+    from storyrig.api.production_workflows import _dialogue_scene_coverage
+
+    scenes = [
+        SimpleNamespace(scene_id="opening", duration_seconds=10),
+        SimpleNamespace(scene_id="quiet", duration_seconds=8),
+        SimpleNamespace(scene_id="finale", duration_seconds=12),
+    ]
+    track = SimpleNamespace(
+        cues=[
+            SimpleNamespace(start_seconds=0, end_seconds=3),
+            SimpleNamespace(start_seconds=18, end_seconds=20),
+        ]
+    )
+
+    result = _dialogue_scene_coverage(scenes, track)
+
+    assert result["covered_scene_count"] == 2
+    assert result["coverage_ratio"] == pytest.approx(2 / 3)
+    assert result["silent_scene_ids"] == ["quiet"]
+    assert [item["has_dialogue"] for item in result["scenes"]] == [True, False, True]
+
+
+def test_dialogue_scene_coverage_handles_missing_track_and_empty_story():
+    from storyrig.api.production_workflows import _dialogue_scene_coverage
+
+    assert _dialogue_scene_coverage([], None) == {
+        "scene_count": 0,
+        "covered_scene_count": 0,
+        "coverage_ratio": 0.0,
+        "silent_scene_ids": [],
+        "scenes": [],
+    }

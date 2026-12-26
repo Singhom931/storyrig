@@ -40,6 +40,37 @@ def _store() -> ProductionWorkflowStore:
     )
 
 
+def _dialogue_scene_coverage(scenes, track) -> dict[str, object]:
+    """Summarize which scenes have at least one overlapping dialogue cue."""
+    scene_details = []
+    scene_offset = 0.0
+    for scene in scenes:
+        scene_end = scene_offset + float(scene.duration_seconds)
+        cue_count = sum(
+            cue.start_seconds < scene_end and cue.end_seconds > scene_offset
+            for cue in (track.cues if track is not None else [])
+        )
+        scene_details.append(
+            {
+                "scene_id": scene.scene_id,
+                "cue_count": cue_count,
+                "has_dialogue": cue_count > 0,
+            }
+        )
+        scene_offset = scene_end
+    covered = sum(item["has_dialogue"] for item in scene_details)
+    scene_count = len(scene_details)
+    return {
+        "scene_count": scene_count,
+        "covered_scene_count": covered,
+        "coverage_ratio": covered / scene_count if scene_count else 0.0,
+        "silent_scene_ids": [
+            item["scene_id"] for item in scene_details if not item["has_dialogue"]
+        ],
+        "scenes": scene_details,
+    }
+
+
 def _retime_dialogue_track_to_audio(track, scenes):
     """Retime cues inside their original scenes and move later scenes as needed.
 
@@ -1138,6 +1169,16 @@ def _execute_prepare(workflow_id: str) -> None:
                     }
                 },
             )
+
+        # Persist scene-level dialogue coverage after synthesis/retiming so
+        # the editor can spot silent scenes before approving production.
+        dialogue_coverage = _dialogue_scene_coverage(draft.scenes, track)
+        store.update(
+            workflow_id,
+            stage_updates={
+                "author_dialogue": {"scene_coverage": dialogue_coverage}
+            },
+        )
 
         failure_stage = "check_audio"
         store.update(
