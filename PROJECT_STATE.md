@@ -403,3 +403,11 @@ Last updated: 2026-12-26
 - Samples the real audio element against the advancing Studio story clock throughout the stall and asserts maximum drift remains below 400 ms.
 - Confirms the story clock and audio continue advancing while the original frame request remains pending, with no duplicate frame requests.
 - Test/documentation-only; production rendering and its human approval gate are unchanged.
+
+
+
+## Full-story audio continuity across scene cuts (2026-12-27)
+- Added a real Chromium regression that runs the Studio story clock across an exact two-scene boundary using the actual `storyPlaybackTick`, `syncStoryPlaybackAudio`, and `seekStoryTimeline` functions.
+- Verifies an active music HTMLAudioElement keeps playing and advances continuously after the scene changes.
+- Verifies camera state is reset for the new scene at the cut, without pausing or restarting the soundtrack.
+- Browser-test/documentation-only; no saved story, production output, or approval state changes.
