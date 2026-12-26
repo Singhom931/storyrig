@@ -59,7 +59,8 @@
 - [x] Deterministic scene-aware selection of registered landscape assets during production preparation, preserving manual scenes and falling back safely when no strong match exists
 - [x] Structured per-scene background asset requirements (biome, time of day, weather, story terms) with contextual library ranking and workflow diagnostics
 - [x] Prompt-ready visual briefs with fixed 2D side-view style, per-scene palette/mood, cast and location continuity anchors, and safe exclusions
-- [ ] Rich AI-directed environment and asset generation for autonomous visual storytelling
+- [x] Explicit per-scene AI background generation from validated visual briefs, with version-checked composition attachment and preserved manual artwork
+- [ ] Bounded multi-scene visual generation in the production workflow, with per-project opt-in and budget controls
 - [ ] TypeScript visual studio for character, scene, and timeline editing
 - [x] Visual timeline keyframe selection and drag-to-reposition editing
 - [x] Timeline track visibility toggles and draggable/editable event markers
