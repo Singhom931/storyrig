@@ -48,3 +48,9 @@ def test_creator_video_flow_checks_brief_and_reports_api_connectivity_errors():
     assert "validIds(brief.location_ids)" in response.text
     assert "Could not reach the StoryRig API" in response.text
     assert "story_" in response.text
+    assert "Copy JSON" in response.text
+    assert "Download JSON" in response.text
+    assert "navigator.clipboard.writeText" in response.text
+    assert "View full generated JSON" in response.text
+    assert "saved_in" in response.text
+    assert ".storyrig/director.sqlite3" in response.text
