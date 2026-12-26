@@ -75,6 +75,7 @@ class SceneAction(BaseModel):
     handover_grip_pose_id: str | None = Field(
         default=None, min_length=1, pattern=r"^[a-zA-Z0-9_-]+$"
     )
+    handover_reach_target: Vec2 | None = None
     throw_velocity: Vec2 = Field(default_factory=lambda: Vec2(x=260, y=-240))
 
     @field_validator("prop_action")
@@ -106,6 +107,8 @@ class SceneAction(BaseModel):
             raise ValueError("prop handover requires target_actor_id.")
         if self.handover_grip_pose_id is not None and self.prop_action != "handover":
             raise ValueError("handover_grip_pose_id is only valid for handover actions.")
+        if self.handover_reach_target is not None and self.prop_action != "handover":
+            raise ValueError("handover_reach_target is only valid for handover actions.")
         if self.target_reaction is not None and self.target_actor_id is None:
             raise ValueError("target_reaction requires target_actor_id.")
         if self.target_actor_id is not None and self.target is not None:
