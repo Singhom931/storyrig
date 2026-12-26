@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from storyrig.core.catalog import MOTIONS
-
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from storyrig.core.catalog import MOTIONS
 
 from storyrig.core.compat import StringEnum
 
