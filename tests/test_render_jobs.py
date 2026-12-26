@@ -51,7 +51,6 @@ def test_render_job_claim_progress_and_complete(tmp_path):
     assert completed.result is None
 
 
-
 def test_render_job_persists_result_metadata_across_store_instances(tmp_path):
     store = make_store(tmp_path)
     store.create("mp4", {}, job_id="job-result")
@@ -240,7 +239,6 @@ def test_render_job_store_migrates_existing_database_for_cancellation(tmp_path):
     assert cancelled.status == "cancelled"
 
 
-
 def test_render_job_store_adds_result_column_to_existing_cancellable_database(tmp_path):
     database = tmp_path / "cancellable.sqlite3"
     connection = sqlite3.connect(database)
@@ -298,7 +296,6 @@ def test_restart_recovery_preserves_cancellation_intent(tmp_path):
     recovered = make_store(tmp_path).get("job-restart-cancel")
     assert recovered.status == "cancelled"
     assert recovered.error == "Cancellation requested before restart."
-
 
 
 def test_expired_completed_jobs_can_be_listed_and_deleted(tmp_path):
