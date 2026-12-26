@@ -352,3 +352,10 @@ Last updated: 2026-12-26
 ## Story preview pause race guard (2026-12-26)
 - Pausing full-story preview now invalidates any in-flight scene-frame request. A late response from a render started before pause cannot replace the frame shown after playback has stopped.
 - This also protects the final frame when playback reaches the end while a slower render is still pending. Preview-only; no saved scene, timeline, draft, or approval state is changed.
+
+
+## Studio playback runtime contract tests (2026-12-26)
+- Added a dependency-free Node.js 20 test harness that executes the actual playback functions extracted from the Studio page script against controllable HTMLAudioElement fakes.
+- Coverage checks story-time media mapping, dialogue and production-audio active windows, source-trim offsets, per-track volume, seek-drift tolerance, pause behavior, and the independence of the global story clock from a busy scene-frame renderer.
+- CI now runs these JavaScript runtime tests alongside the Python suite. This is deterministic runtime contract coverage, not a substitute for real-browser codec/autoplay/audio-device testing; browser-level latency and long-story drift validation remains open.
+- The tests and CI wiring do not alter saved stories, production output, or the explicit human approval gate.
