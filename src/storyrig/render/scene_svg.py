@@ -619,6 +619,11 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
     scene_characters = {
         item.definition.id: item for item in request.scene.characters
     }
+    scene_prop_definitions = {
+        prop_id: definition
+        for character in request.scene.characters
+        for prop_id, definition in character.prop_definitions.items()
+    }
     for event in sorted(request.timeline.events, key=lambda item: item.time_seconds):
         if event.time_seconds > request.time_seconds:
             break
@@ -641,8 +646,12 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
                 event.payload.get("to_socket_id", "right_hand")
             )
             receiver_grip_id = str(event.payload.get("to_grip_pose_id", "")) or None
-            if giver is not None and receiver is not None:
-                handover_attachments[prop_id] = _handover_attachment(
+            if giver is None or receiver is None:
+                raise ValueError(
+                    f"Prop handover '{prop_id}' references a character missing "
+                    "from the rendered scene."
+                )
+            handover_attachments[prop_id] = _handover_attachment(
                     giver=giver,
                     receiver=receiver,
                     prop_id=prop_id,
@@ -757,8 +766,13 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
             or PropAttachment(prop_id=prop_id, socket_id=socket_id)
             for prop_id, (owner_id, socket_id) in held_props.items()
             if owner_id == character.definition.id
-            and prop_id in character.prop_definitions
+            and prop_id in scene_prop_definitions
         ]
+        owned_prop_definitions = {
+            prop_id: scene_prop_definitions[prop_id]
+            for prop_id, (owner_id, _) in held_props.items()
+            if owner_id == character.definition.id and prop_id in scene_prop_definitions
+        }
         active_grips = dict(character.grip_poses)
         for prop_id, (owner_id, socket_id) in held_props.items():
             grip_pose_id = held_prop_grips.get(prop_id)
@@ -784,6 +798,10 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
             character.model_copy(
                 update={
                     "prop_attachments": [*base_attachments, *dynamic_attachments],
+                    "prop_definitions": {
+                        **character.prop_definitions,
+                        **owned_prop_definitions,
+                    },
                     "grip_poses": active_grips,
                     "position": position,
                     "facing": facing,
