@@ -14,6 +14,14 @@ _MINOR_WORDS = {
     "lonely", "tragic", "battle", "loss", "storm", "threat",
 }
 _MAJOR_WORDS = {"hope", "hopeful", "joy", "triumph", "wonder", "bright", "celebration"}
+_HIGH_ENERGY_WORDS = {
+    "action", "attack", "battle", "chase", "danger", "fight", "panic",
+    "pursuit", "race", "run", "storm", "urgent", "war",
+}
+_LOW_ENERGY_WORDS = {
+    "calm", "dawn", "dream", "gentle", "peace", "quiet", "reflect",
+    "rest", "soft", "still", "whisper",
+}
 
 
 def _midi_frequency(note: int) -> float:
@@ -56,34 +64,108 @@ def generate_story_soundtrack(
     digest = hashlib.sha256(story_text.encode("utf-8")).digest()
     seed = int.from_bytes(digest[:8], "big")
     if tone_words.intersection(_MINOR_WORDS):
-        mood = "minor"
+        overall_mood = "minor"
     elif tone_words.intersection(_MAJOR_WORDS):
-        mood = "major"
+        overall_mood = "major"
     elif story_words.intersection(_MINOR_WORDS):
-        mood = "minor"
+        overall_mood = "minor"
     else:
-        mood = "major"
+        overall_mood = "major"
+
     root = seed % 12
     bpm = 82 + seed % 23
     beat_seconds = 60.0 / bpm
     bar_seconds = beat_seconds * 4
-    if mood == "minor":
-        progression = ((0, 3, 7), (8, 12, 15), (3, 7, 10), (10, 14, 17))
-        scale = (0, 2, 3, 5, 7, 8, 10)
-    else:
-        progression = ((0, 4, 7), (7, 11, 14), (9, 12, 16), (5, 9, 12))
-        scale = (0, 2, 4, 5, 7, 9, 11)
+    progressions = {
+        "minor": ((0, 3, 7), (8, 12, 15), (3, 7, 10), (10, 14, 17)),
+        "major": ((0, 4, 7), (7, 11, 14), (9, 12, 16), (5, 9, 12)),
+    }
+    scales = {
+        "minor": (0, 2, 3, 5, 7, 8, 10),
+        "major": (0, 2, 4, 5, 7, 9, 11),
+    }
 
-    chord_notes = [
-        tuple(_midi_frequency(60 + root + interval) for interval in chord)
-        for chord in progression
+    raw_durations = [
+        getattr(scene, "duration_seconds", None) for scene in scenes
     ]
-    bass_notes = [
-        _midi_frequency(36 + root + chord[0]) for chord in progression
-    ]
-    melody_notes = [
-        _midi_frequency(72 + root + degree) for degree in scale
-    ]
+    if all(
+        isinstance(value, (int, float))
+        and math.isfinite(value)
+        and value > 0
+        for value in raw_durations
+    ):
+        duration_total = sum(raw_durations)
+        scene_durations = [
+            duration_seconds * float(value) / duration_total
+            for value in raw_durations
+        ]
+    else:
+        scene_durations = [duration_seconds / len(scenes)] * len(scenes)
+
+    scene_plans: list[dict[str, object]] = []
+    section_metadata: list[dict[str, object]] = []
+    scene_start = 0.0
+    for scene_index, (scene, scene_duration) in enumerate(
+        zip(scenes, scene_durations, strict=True)
+    ):
+        scene_text = " ".join(
+            str(getattr(scene, field, "") or "")
+            for field in ("title", "summary", "dramatic_purpose")
+        )
+        scene_words = set(re.findall(r"[a-z]+", scene_text.casefold()))
+        if scene_words.intersection(_MINOR_WORDS):
+            scene_mood = "minor"
+        elif scene_words.intersection(_MAJOR_WORDS):
+            scene_mood = "major"
+        else:
+            scene_mood = overall_mood
+
+        if scene_words.intersection(_HIGH_ENERGY_WORDS):
+            intensity = 1.25
+        elif scene_words.intersection(_LOW_ENERGY_WORDS):
+            intensity = 0.58
+        else:
+            intensity = 0.86
+
+        progression = progressions[scene_mood]
+        scale = scales[scene_mood]
+        chord_notes = [
+            tuple(
+                _midi_frequency(60 + root + interval)
+                for interval in chord
+            )
+            for chord in progression
+        ]
+        bass_notes = [
+            _midi_frequency(36 + root + chord[0])
+            for chord in progression
+        ]
+        melody_notes = [
+            _midi_frequency(72 + root + degree) for degree in scale
+        ]
+        scene_plans.append(
+            {
+                "start": scene_start,
+                "end": scene_start + scene_duration,
+                "mood": scene_mood,
+                "intensity": intensity,
+                "chords": chord_notes,
+                "bass": bass_notes,
+                "melody": melody_notes,
+            }
+        )
+        section_metadata.append(
+            {
+                "scene_id": str(getattr(scene, "scene_id", scene_index)),
+                "title": str(getattr(scene, "title", f"Scene {scene_index + 1}")),
+                "start_seconds": round(scene_start, 3),
+                "end_seconds": round(scene_start + scene_duration, 3),
+                "mood": scene_mood,
+                "intensity": intensity,
+            }
+        )
+        scene_start += scene_duration
+
     frame_count = int(round(duration_seconds * _SAMPLE_RATE))
     destination = Path(output_path)
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -94,47 +176,68 @@ def generate_story_soundtrack(
         audio.setsampwidth(2)
         audio.setframerate(_SAMPLE_RATE)
         chunk_frames = 4096
+        scene_index = 0
         for chunk_start in range(0, frame_count, chunk_frames):
             block = bytearray()
             chunk_end = min(frame_count, chunk_start + chunk_frames)
             for frame_index in range(chunk_start, chunk_end):
                 time_seconds = frame_index / _SAMPLE_RATE
+                while (
+                    scene_index < len(scene_plans) - 1
+                    and time_seconds >= scene_plans[scene_index]["end"]
+                ):
+                    scene_index += 1
+                plan = scene_plans[scene_index]
+                local_time = time_seconds - float(plan["start"])
+                intensity = float(plan["intensity"])
+                chord_notes = plan["chords"]
+                bass_notes = plan["bass"]
+                melody_notes = plan["melody"]
                 beat_index = int(time_seconds / beat_seconds)
                 beat_phase = (time_seconds / beat_seconds) - beat_index
-                bar_index = int(time_seconds / bar_seconds)
-                chord_index = bar_index % len(progression)
+                local_bar_index = int(local_time / bar_seconds)
+                chord_index = (local_bar_index + scene_index) % 4
                 frequencies = chord_notes[chord_index]
 
                 pad = sum(
                     math.sin(2 * math.pi * frequency * time_seconds + phase)
-                    for frequency, phase in zip(frequencies, (0.0, 0.018, -0.014), strict=True)
-                ) * 0.045
+                    for frequency, phase in zip(
+                        frequencies, (0.0, 0.018, -0.014), strict=True
+                    )
+                ) * 0.045 * intensity
                 pad += math.sin(
                     2 * math.pi * (frequencies[0] * 0.5) * time_seconds
-                ) * 0.028
+                ) * 0.028 * intensity
 
                 bass_envelope = math.exp(-beat_phase * 5.5)
                 bass = math.sin(
                     2 * math.pi * bass_notes[chord_index] * time_seconds
-                ) * 0.10 * bass_envelope
+                ) * 0.10 * intensity * bass_envelope
 
-                subdivision = int((time_seconds % beat_seconds) / (beat_seconds / 2))
-                arp_index = (beat_index * 2 + subdivision) % 3
-                arp_phase = (time_seconds % (beat_seconds / 2)) / (beat_seconds / 2)
+                subdivision_length = beat_seconds / (
+                    2 if intensity >= 1.0 else 1
+                )
+                subdivision = int(
+                    (time_seconds % beat_seconds) / subdivision_length
+                )
+                arp_index = (beat_index * (2 if intensity >= 1.0 else 1) + subdivision) % 3
+                arp_phase = (time_seconds % subdivision_length) / subdivision_length
                 arp_envelope = math.exp(-arp_phase * 4.2)
                 arp = math.sin(
                     2 * math.pi * frequencies[arp_index] * 2 * time_seconds
-                ) * 0.045 * arp_envelope
+                ) * 0.045 * intensity * arp_envelope
 
-                melody_step = (beat_index // 2 + chord_index + (seed >> 8) % 7) % len(scale)
-                melody_active = beat_index % 2 == 0
+                melody_step = (
+                    beat_index // 2 + chord_index + (seed >> 8) % 7
+                ) % len(melody_notes)
+                melody_active = beat_index % (1 if intensity >= 1.0 else 2) == 0
                 melody = 0.0
                 if melody_active:
                     melody_frequency = melody_notes[melody_step]
                     melody_envelope = math.exp(-beat_phase * 3.2)
                     melody = math.sin(
                         2 * math.pi * melody_frequency * time_seconds
-                    ) * 0.032 * melody_envelope
+                    ) * 0.032 * intensity * melody_envelope
 
                 fade_in = min(1.0, time_seconds / 2.5)
                 remaining = duration_seconds - time_seconds
@@ -142,7 +245,13 @@ def generate_story_soundtrack(
                 envelope = min(fade_in, fade_out)
                 sample = (pad + bass + arp + melody) * envelope
                 left = max(-1.0, min(1.0, sample * 0.96))
-                right = max(-1.0, min(1.0, (pad + bass + arp * 0.92 + melody * 1.04) * envelope))
+                right = max(
+                    -1.0,
+                    min(
+                        1.0,
+                        (pad + bass + arp * 0.92 + melody * 1.04) * envelope,
+                    ),
+                )
                 block.extend(int(left * 32767).to_bytes(2, "little", signed=True))
                 block.extend(int(right * 32767).to_bytes(2, "little", signed=True))
             audio.writeframesraw(block)
@@ -153,8 +262,9 @@ def generate_story_soundtrack(
         "duration_seconds": duration_seconds,
         "sample_rate": _SAMPLE_RATE,
         "channels": 2,
-        "mood": mood,
+        "mood": overall_mood,
         "key": f"{_NOTE_NAMES[root]} {'minor' if mood == 'minor' else 'major'}",
         "tempo_bpm": bpm,
-        "generator": "storyrig-procedural-v1",
+        "sections": section_metadata,
+        "generator": "storyrig-procedural-v2",
     }
