@@ -41,6 +41,7 @@ from storyrig.render.dialogue import (
     compile_dialogue_audio_tracks,
     compile_dialogue_viseme_clips,
 )
+from storyrig.render.profiles import RenderProfileName, apply_render_profile
 from storyrig.render.production import (
     build_production_render_requests,
     export_production_video,
@@ -71,6 +72,7 @@ class ProductionRenderJobSubmission(BaseModel):
     story_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
     scene_requests: dict[str, ScenePreviewRequest] | None = None
     audio_tracks: list[AudioTrack] | None = Field(default=None, max_length=16)
+    render_profile: RenderProfileName = "source"
 
 
 
@@ -251,6 +253,9 @@ def _execute_render_job(job_id: str) -> None:
                 for scene_id, value in job.request["scene_requests"].items()
             }
             requests = build_production_render_requests(manifest, scene_requests)
+            requests, render_fps = apply_render_profile(
+                requests, job.request.get("render_profile", "source")
+            )
             for request in requests:
                 _validate_scene_assets(request.scene)
             max_total_pixels = _production_max_total_pixels(
@@ -298,6 +303,7 @@ def _execute_render_job(job_id: str) -> None:
                 audio_tracks=audio_tracks,
                 audio_root=str(Path(os.environ.get("STORYRIG_AUDIO_ROOT", ".storyrig/audio"))),
                 max_total_pixels=max_total_pixels,
+                fps=render_fps,
                 progress_callback=report_progress,
                 cancel_check=cancel_check,
             )
@@ -422,6 +428,9 @@ def submit_production_render_job(
                 "Missing scene compositions: save the scene layouts before rendering."
             )
         requests = build_production_render_requests(manifest, scene_requests)
+        requests, render_fps = apply_render_profile(
+            requests, submission.render_profile
+        )
         for request in requests:
             _validate_scene_assets(request.scene)
         max_total_pixels = _production_max_total_pixels()
@@ -475,6 +484,7 @@ def submit_production_render_job(
             track.model_dump(mode="json") for track in audio_tracks
         ],
         "max_total_pixels": max_total_pixels,
+        "render_profile": submission.render_profile,
     }
     job = _store().create("mp4", payload)
     if not _schedule_render_job(job.id):
