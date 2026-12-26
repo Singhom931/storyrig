@@ -35,7 +35,7 @@ def test_story_soundtrack_writes_non_silent_stereo_wav(tmp_path):
     )
 
     assert result["mood"] == "major"
-    assert result["generator"] == "storyrig-procedural-v3"
+    assert result["generator"] == "storyrig-procedural-v4"
     assert output.is_file()
     with wave.open(str(output), "rb") as audio:
         assert audio.getnchannels() == 2
@@ -91,7 +91,7 @@ def test_story_soundtrack_changes_mood_and_intensity_between_scenes(tmp_path):
         output_path=tmp_path / "scene-aware.wav",
     )
 
-    assert result["generator"] == "storyrig-procedural-v3"
+    assert result["generator"] == "storyrig-procedural-v4"
     assert len(result["sections"]) == 2
     quiet, chase = result["sections"]
     assert quiet["scene_id"] == "quiet-dawn"
@@ -139,3 +139,74 @@ def test_story_soundtrack_requires_scenes(tmp_path):
             duration_seconds=5,
             output_path=tmp_path / "story.wav",
         )
+
+
+def test_character_leitmotifs_recur_consistently_across_scenes(tmp_path):
+    scenes = [
+        SimpleNamespace(
+            scene_id="arrival",
+            title="A quiet arrival",
+            summary="Luna and Milo reach the village.",
+            dramatic_purpose="Introduce the companions.",
+            duration_seconds=5,
+            character_ids=["luna", "milo"],
+        ),
+        SimpleNamespace(
+            scene_id="departure",
+            title="The departure",
+            summary="Luna leaves the village alone.",
+            dramatic_purpose="Begin a new journey.",
+            duration_seconds=5,
+            character_ids=["luna"],
+        ),
+    ]
+    result = generate_story_soundtrack(
+        title="The companions",
+        tone="hopeful",
+        scenes=scenes,
+        duration_seconds=10,
+        output_path=tmp_path / "leitmotifs.wav",
+    )
+
+    arrival, departure = result["sections"]
+    arrival_motifs = {
+        item["character_id"]: item["notes"]
+        for item in arrival["character_motifs"]
+    }
+    departure_motifs = {
+        item["character_id"]: item["notes"]
+        for item in departure["character_motifs"]
+    }
+    assert arrival_motifs["luna"] == departure_motifs["luna"]
+    assert arrival_motifs["luna"] != arrival_motifs["milo"]
+    assert "character_leitmotif" in arrival["instruments"]
+    assert "character_leitmotif" in departure["instruments"]
+    assert "milo" not in departure_motifs
+
+
+def test_character_leitmotifs_change_the_rendered_audio(tmp_path):
+    plain_scene = SimpleNamespace(
+        title="The crossing",
+        summary="A traveler crosses a quiet bridge.",
+        dramatic_purpose="Create anticipation.",
+        duration_seconds=5,
+    )
+    character_scene = SimpleNamespace(
+        title="The crossing",
+        summary="A traveler crosses a quiet bridge.",
+        dramatic_purpose="Create anticipation.",
+        duration_seconds=5,
+        character_ids=["traveler"],
+    )
+    args = {
+        "title": "The crossing",
+        "tone": "mysterious",
+        "duration_seconds": 5,
+    }
+    plain = tmp_path / "plain.wav"
+    themed = tmp_path / "themed.wav"
+    generate_story_soundtrack(**args, scenes=[plain_scene], output_path=plain)
+    generate_story_soundtrack(**args, scenes=[character_scene], output_path=themed)
+    assert hashlib.sha256(plain.read_bytes()).digest() != hashlib.sha256(
+        themed.read_bytes()
+    ).digest()
