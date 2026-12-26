@@ -38,6 +38,46 @@ def _store() -> ProductionWorkflowStore:
     )
 
 
+def _retime_dialogue_track_to_audio(track):
+    """Place spoken cues using measured WAV durations, preserving authored gaps.
+
+    Production dialogue is serialized conservatively because the director schema
+    does not yet distinguish intentional overlapping speech from timing collisions.
+    """
+    cursor = 0.0
+    retimed = []
+    for cue in sorted(
+        track.cues,
+        key=lambda item: (item.start_seconds, item.end_seconds, item.id),
+    ):
+        duration = cue.audio_duration_seconds or (
+            cue.end_seconds - cue.start_seconds
+        )
+        start = max(cue.start_seconds, cursor)
+        end = start + duration
+        retimed.append(
+            cue.model_copy(
+                update={
+                    "start_seconds": round(start, 6),
+                    "end_seconds": round(end, 6),
+                    "audio_duration_seconds": duration,
+                }
+            )
+        )
+        cursor = end
+    duration_seconds = max(track.duration_seconds, cursor)
+    if duration_seconds > 3600:
+        raise ValueError(
+            "Audio-driven dialogue timing would exceed the 3600-second project limit."
+        )
+    return track.model_copy(
+        update={
+            "cues": retimed,
+            "duration_seconds": round(duration_seconds, 6),
+        }
+    )
+
+
 def _serialize(workflow: ProductionWorkflow) -> dict[str, object]:
     completed = sum(stage.get("status") in {"completed", "skipped"} for stage in workflow.stages)
     total = len(workflow.stages)
@@ -851,6 +891,61 @@ def _execute_prepare(workflow_id: str) -> None:
                     "version": version,
                     "updated_at": dialogue_store.get(workflow.story_id)["updated_at"],
                 }
+
+            if track is not None and track.cues:
+                audio_timed_track = _retime_dialogue_track_to_audio(track)
+                if audio_timed_track != track:
+                    saved = dialogue_store.save(
+                        workflow.story_id,
+                        audio_timed_track,
+                        expected_version=dialogue_record["version"],
+                        actor="production-audio-retimer",
+                    )
+                    dialogue_record = saved
+                    track = DialogueTrack.model_validate(saved["track"])
+
+                # The director's scene durations are estimates. If actual speech
+                # runs longer, extend the final scene so the compiled animation and
+                # MP4 timeline include every spoken sample instead of truncating it.
+                original_scene_duration = sum(
+                    scene.duration_seconds for scene in draft.scenes
+                )
+                required_duration = max(
+                    original_scene_duration, track.duration_seconds
+                )
+                if required_duration > original_scene_duration:
+                    from math import ceil
+
+                    final_scene = draft.scenes[-1].model_copy(
+                        update={
+                            "duration_seconds": min(
+                                900,
+                                draft.scenes[-1].duration_seconds
+                                + ceil(required_duration - original_scene_duration),
+                            )
+                        }
+                    )
+                    expanded_scenes = [*draft.scenes[:-1], final_scene]
+                    expanded_draft = draft.model_copy(
+                        update={"scenes": expanded_scenes}
+                    )
+                    if sum(
+                        scene.duration_seconds for scene in expanded_draft.scenes
+                    ) < required_duration:
+                        raise ValueError(
+                            "Audio-driven timing exceeds the maximum scene duration; "
+                            "split the story into additional scenes."
+                        )
+                    updated_project = _director_store().update(
+                        workflow.story_id,
+                        brief,
+                        expanded_draft,
+                        expected_version=project.version,
+                        actor="production-audio-retimer",
+                    )
+                    project = updated_project
+                    draft = StoryDraft.model_validate(updated_project.draft)
+
             store.update(
                 workflow_id,
                 stage_updates={
