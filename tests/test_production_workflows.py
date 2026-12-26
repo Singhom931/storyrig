@@ -143,3 +143,31 @@ def test_wav_quality_inspection_reports_silence_and_clipping(tmp_path):
     assert any("clipped" in warning for warning in clipped_result["warnings"])
     assert clipped_result["sample_rate_hz"] == 8000
     assert clipped_result["duration_seconds"] == 0.001
+
+def test_wav_quality_inspection_reports_significant_dc_offset(tmp_path):
+    import struct
+    import wave
+
+    from storyrig.api.production_workflows import _inspect_wav_quality
+
+    offset = tmp_path / "offset.wav"
+    with wave.open(str(offset), "wb") as audio:
+        audio.setnchannels(1)
+        audio.setsampwidth(2)
+        audio.setframerate(8000)
+        audio.writeframes(struct.pack("<8h", *([4096] * 8)))
+
+    centered = tmp_path / "centered.wav"
+    with wave.open(str(centered), "wb") as audio:
+        audio.setnchannels(1)
+        audio.setsampwidth(2)
+        audio.setframerate(8000)
+        audio.writeframes(struct.pack("<8h", *([4096, -4096] * 4)))
+
+    offset_result = _inspect_wav_quality(offset)
+    centered_result = _inspect_wav_quality(centered)
+
+    assert offset_result["dc_offset"] == pytest.approx(0.125, abs=0.001)
+    assert "Audio contains a significant DC offset." in offset_result["warnings"]
+    assert centered_result["dc_offset"] == 0
+    assert "Audio contains a significant DC offset." not in centered_result["warnings"]
