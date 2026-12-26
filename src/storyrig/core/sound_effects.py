@@ -265,6 +265,8 @@ def generate_scene_sound_effects(
     duration_seconds: float,
     output_path: str | Path,
     prop_definitions: Mapping[str, object] | None = None,
+    scene_width: float | None = None,
+    scene_height: float | None = None,
 ) -> dict[str, object]:
     """Render deterministic ambience and action cues that follow authored movement paths."""
     if not math.isfinite(duration_seconds) or not 1 <= duration_seconds <= _MAX_DURATION_SECONDS:
@@ -291,8 +293,16 @@ def generate_scene_sound_effects(
             "interior",
         ),
     )
-    scene_width = float(getattr(scene, "width", _DEFAULT_SCENE_WIDTH) or _DEFAULT_SCENE_WIDTH)
-    scene_height = float(getattr(scene, "height", 1080) or 1080)
+    scene_width = float(
+        scene_width
+        if scene_width is not None
+        else (getattr(scene, "width", _DEFAULT_SCENE_WIDTH) or _DEFAULT_SCENE_WIDTH)
+    )
+    scene_height = float(
+        scene_height
+        if scene_height is not None
+        else (getattr(scene, "height", 1080) or 1080)
+    )
     if not math.isfinite(scene_width) or scene_width <= 0:
         scene_width = _DEFAULT_SCENE_WIDTH
     if not math.isfinite(scene_height) or scene_height <= 0:
