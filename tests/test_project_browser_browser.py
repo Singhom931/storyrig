@@ -70,17 +70,24 @@ def test_project_browser_search_pagination_and_detail_are_safe_in_browser() -> N
             page.get_by_role("button", name="Search").click()
             page.wait_for_function(
                 "() => window.storyRigRequests.some(request => "
-                "request.includes('q=lantern+quest') && request.includes('status=pending_approval'))"
+                "request.includes('q=lantern+quest') && "
+                "request.includes('status=pending_approval'))"
             )
 
             page.get_by_role("button", name="Inspect project").first.click()
             page.wait_for_function(
-                "() => document.querySelector('#detail-json').textContent.includes('onerror=alert(1)')"
+                "() => document.querySelector('#detail-json').textContent.includes("
+                "'onerror=alert(1)')"
             )
             assert page.locator("#detail").is_visible()
             assert page.locator("#detail img").count() == 0
             assert page.locator("#detail script").count() == 0
-            assert page.locator("#detail-json").inner_text().find("<script>bad()</script>") >= 0
+            assert (
+                page.locator("#detail-json")
+                .inner_text()
+                .find("<script>bad()</script>")
+                >= 0
+            )
             page.get_by_role("button", name="Close details").click()
             assert page.locator("#detail").is_hidden()
         finally:
