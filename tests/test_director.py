@@ -1717,6 +1717,7 @@ def test_prop_handover_transfers_ownership_and_rendered_attachment():
                     target_actor_id="keeper",
                     handover_socket_id="right_hand",
                     handover_grip_pose_id="lantern_receive",
+                    handover_reach_target=Vec2(x=-28, y=12),
                 ),
             ],
         }
@@ -1731,6 +1732,12 @@ def test_prop_handover_transfers_ownership_and_rendered_attachment():
     assert handover.time_seconds == pytest.approx(3)
     assert handover.payload["actor_id"] == "courier"
     assert handover.payload["to_actor_id"] == "keeper"
+    midpoint = sample_timeline(timeline, 2)["channels"]
+    assert midpoint["actor.keeper.ik.director_right_hand.x"] == pytest.approx(-14)
+    assert midpoint["actor.keeper.ik.director_right_hand.y"] == pytest.approx(6)
+    endpoint = sample_timeline(timeline, 3)["channels"]
+    assert endpoint["actor.keeper.ik.director_right_hand.x"] == pytest.approx(-28)
+    assert endpoint["actor.keeper.ik.director_right_hand.y"] == pytest.approx(12)
 
     lantern = PropDefinition(id="lantern", name="Lantern", width=18, height=28)
     courier = ScenePreviewCharacter(
@@ -1789,6 +1796,15 @@ def test_prop_handover_transfers_ownership_and_rendered_attachment():
     before_position = rendered_prop_position(before["svg"], "courier")
     after_position = rendered_prop_position(after["svg"], "keeper")
     assert after_position == pytest.approx(before_position, abs=0.1)
+
+
+def test_handover_reach_target_is_only_valid_for_handover_actions():
+    with pytest.raises(ValidationError, match="only valid for handover actions"):
+        SceneAction(
+            actor_id="courier",
+            motion="reach",
+            handover_reach_target=Vec2(x=-20, y=8),
+        )
 
 
 def test_prop_handover_requires_a_different_target_actor():
