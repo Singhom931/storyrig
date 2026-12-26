@@ -5,6 +5,7 @@ import time
 import wave
 
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from storyrig.api.app import app
 from storyrig.core.dialogue import DialogueCue, DialogueSpeaker, DialogueTrack
@@ -243,19 +244,9 @@ def test_production_workflow_preserves_existing_manual_dialogue_and_audio(
     assert (audio_root / "dialogue" / "manual.wav").is_file()
 
 
-from __future__ import annotations
-
-from io import BytesIO
-import time
-
-from fastapi.testclient import TestClient
-from PIL import Image
-
-from storyrig.api.app import app
 from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_asset
 from storyrig.core.director import DirectorSceneDraft
 from storyrig.core.visual_asset_selection import select_scene_background_asset
-from storyrig.core.asset_registry import list_image_assets
 
 
 def test_scene_background_selection_prefers_relevant_landscape_asset(tmp_path):
@@ -311,8 +302,6 @@ def test_scene_background_selection_rejects_weak_or_portrait_matches(tmp_path):
 def test_production_workflow_applies_matching_asset_to_generated_scenes(
     tmp_path, monkeypatch
 ):
-    from tests.test_production_workflow_api import _create_pending_project
-
     database = tmp_path / "director.sqlite3"
     asset_root = tmp_path / "assets"
     image_path = tmp_path / "forest.png"
