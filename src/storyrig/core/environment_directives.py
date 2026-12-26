@@ -27,8 +27,14 @@ _RULES: dict[str, tuple[tuple[str, tuple[str, ...]], ...]] = {
     "biome": (
         ("forest", ("forest", "woods", "woodland", "jungle", "grove", "trees")),
         ("desert", ("desert", "dune", "dunes", "sand", "oasis")),
-        ("coastal", ("coast", "coastal", "beach", "ocean", "sea", "shore", "island")),
-        ("urban", ("city", "urban", "street", "town", "village", "market")),
+        (
+            "coastal",
+            ("coast", "coastal", "beach", "ocean", "sea", "shore", "island", "river", "lake"),
+        ),
+        (
+            "urban",
+            ("city", "urban", "street", "town", "village", "market", "castle", "kingdom"),
+        ),
         ("cavern", ("cave", "cavern", "underground", "crypt", "dungeon")),
         ("snow", ("snow", "snowy", "arctic", "glacier", "tundra", "ice")),
         ("grassland", ("meadow", "grassland", "prairie", "field", "plains")),
@@ -40,12 +46,12 @@ _RULES: dict[str, tuple[tuple[str, tuple[str, ...]], ...]] = {
         ("night", ("night", "midnight", "moonlight", "moonlit", "stars", "starlight")),
     ),
     "weather": (
-        ("clear", ("clear", "sunny", "sunshine")),
-        ("cloudy", ("cloud", "cloudy", "overcast")),
-        ("rain", ("rain", "rainy", "drizzle", "shower")),
         ("storm", ("storm", "stormy", "thunder", "lightning")),
-        ("fog", ("fog", "foggy", "mist", "misty")),
         ("snow", ("snow", "snowfall", "blizzard", "snowstorm")),
+        ("rain", ("rain", "rainy", "drizzle", "shower")),
+        ("fog", ("fog", "foggy", "mist", "misty")),
+        ("cloudy", ("cloud", "cloudy", "overcast")),
+        ("clear", ("clear", "sunny", "sunshine")),
     ),
 }
 
