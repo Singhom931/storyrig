@@ -284,7 +284,10 @@ def submit_production_workflow(story_id: str) -> dict[str, object]:
     except DirectorDraftNotFound as exc:
         raise HTTPException(status_code=404, detail="Director project not found.") from exc
     if project.status != "pending_approval":
-        raise HTTPException(status_code=409, detail="Prepare production before approving the project.")
+        raise HTTPException(
+            status_code=409,
+            detail="Prepare production before approving the project.",
+        )
     workflow = _store().create(story_id)
     _schedule_prepare(workflow.id)
     return _serialize(workflow)
