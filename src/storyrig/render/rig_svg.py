@@ -67,12 +67,19 @@ def render_rig_svg(
     grip_poses: dict[str, GripPose] | None = None,
     outfit: OutfitDefinition | None = None,
     materials: dict[str, MaterialDefinition] | None = None,
+    mouth_open: float = 0.0,
+    mouth_round: float = 0.0,
+    mouth_width: float = 0.7,
 ) -> str:
-    """Render a rig with optional outfit materials, props, and hand grips."""
+    """Render a rig with optional outfit materials, props, grips, and facial visemes."""
     if canvas_width <= 0 or canvas_height <= 0:
         raise ValueError("Canvas dimensions must be positive integers")
     if rig.character_id != definition.id:
         raise ValueError("Rig character_id must match the character definition")
+    if not 0 <= mouth_open <= 1 or not 0 <= mouth_round <= 1:
+        raise ValueError("Facial viseme values must be between zero and one")
+    if not 0 <= mouth_width <= 1:
+        raise ValueError("Mouth width must be between zero and one")
 
     active_pose = pose or RigPose()
     attachments = prop_attachments or []
@@ -291,6 +298,24 @@ def render_rig_svg(
         f'<circle cx="{head_x:.3f}" cy="{head_y:.3f}" '
         f'r="{definition.head_radius}" fill="{definition.skin_color}" '
         f'stroke="{definition.outline_color}" stroke-width="4"/>'
+    )
+    eye_y = head_y - definition.head_radius * 0.12
+    eye_offset = definition.head_radius * 0.34
+    eye_radius = max(1.5, definition.head_radius * 0.075)
+    for eye_x in (head_x - eye_offset, head_x + eye_offset):
+        elements.append(
+            f'<circle data-face="eye" cx="{eye_x:.3f}" cy="{eye_y:.3f}" '
+            f'r="{eye_radius:.3f}" fill="{definition.outline_color}"/>'
+        )
+    mouth_y = head_y + definition.head_radius * 0.38
+    mouth_rx = definition.head_radius * (0.16 + mouth_width * 0.22)
+    mouth_rx *= 1.0 - mouth_round * 0.42
+    mouth_ry = max(0.8, definition.head_radius * (0.025 + mouth_open * 0.28))
+    elements.append(
+        f'<ellipse data-face="mouth" data-mouth-open="{mouth_open:.3f}" '
+        f'data-mouth-round="{mouth_round:.3f}" cx="{head_x:.3f}" '
+        f'cy="{mouth_y:.3f}" rx="{mouth_rx:.3f}" ry="{mouth_ry:.3f}" '
+        f'fill="{definition.outline_color}"/>'
     )
 
     title = escape(definition.name)
