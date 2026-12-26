@@ -153,7 +153,7 @@ class ScenePreviewRequest(BaseModel):
     camera_zoom: Annotated[float, Field(ge=0.5, le=2)] = 0.88
     camera_mode: Literal["auto", "manual"] = "auto"
     camera_padding: Annotated[float, Field(ge=0, le=0.5)] = 0.16
-    camera_min_zoom: Annotated[float, Field(ge=0.1, le=1.5)] = 0.25
+    camera_min_zoom: Annotated[float, Field(ge=0.05, le=1.5)] = 0.1
     camera_max_zoom: Annotated[float, Field(ge=0.5, le=2)] = 1.35
     environment_layers: list[EnvironmentLayer] = Field(default_factory=list)
     loose_props: list[ScenePreviewProp] = Field(default_factory=list)
@@ -352,7 +352,7 @@ def resolve_camera_framing(
     zoom = max(request.camera_min_zoom, zoom)
     center_x = (left + right) / 2
     center_y = (top + bottom) / 2
-    camera_x = center_x - request.width / (2 * zoom)
+    camera_x = center_x - request.width / 2
     return camera_x, center_y, zoom
 
 
