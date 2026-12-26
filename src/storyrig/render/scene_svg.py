@@ -652,17 +652,17 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
                     "from the rendered scene."
                 )
             handover_attachments[prop_id] = _handover_attachment(
-                    giver=giver,
-                    receiver=receiver,
-                    prop_id=prop_id,
-                    giver_socket_id=socket_id,
-                    receiver_socket_id=receiver_socket_id,
-                    giver_grip_pose_id=held_prop_grips.get(prop_id),
-                    receiver_grip_pose_id=receiver_grip_id,
-                    giver_attachment_override=handover_attachments.get(prop_id),
-                    timeline=request.timeline,
-                    time_seconds=event.time_seconds,
-                )
+                giver=giver,
+                receiver=receiver,
+                prop_id=prop_id,
+                giver_socket_id=socket_id,
+                receiver_socket_id=receiver_socket_id,
+                giver_grip_pose_id=held_prop_grips.get(prop_id),
+                receiver_grip_pose_id=receiver_grip_id,
+                giver_attachment_override=handover_attachments.get(prop_id),
+                timeline=request.timeline,
+                time_seconds=event.time_seconds,
+            )
             held_props[prop_id] = (receiver_id, receiver_socket_id)
             if receiver_grip_id:
                 held_prop_grips[prop_id] = receiver_grip_id
