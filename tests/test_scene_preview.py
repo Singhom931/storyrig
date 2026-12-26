@@ -1,4 +1,5 @@
 import xml.etree.ElementTree as ET
+from math import cos, radians, sin
 
 import pytest
 from fastapi.testclient import TestClient
@@ -108,6 +109,7 @@ def test_auto_camera_frames_socket_attached_props(facing: str, direction: int):
                     prop_id="long_prop",
                     socket_id="right_hand",
                     offset=Vec2(x=700, y=-60),
+                    angle_degrees=30,
                 )
             ],
             "prop_definitions": {
@@ -137,12 +139,15 @@ def test_auto_camera_frames_socket_attached_props(facing: str, direction: int):
     )
     center_x = character.position.x + direction * transform.position.x
     center_y = character.position.y + transform.position.y
+    angle = radians(transform.angle_degrees)
+    half_width = (abs(cos(angle)) * 260 + abs(sin(angle)) * 48) / 2
+    half_height = (abs(sin(angle)) * 260 + abs(cos(angle)) * 48) / 2
     viewport = camera_viewport_bounds(request)
 
-    assert viewport["x"] <= center_x - 130
-    assert viewport["x"] + viewport["width"] >= center_x + 130
-    assert viewport["y"] <= center_y - 24
-    assert viewport["y"] + viewport["height"] >= center_y + 24
+    assert viewport["x"] <= center_x - half_width
+    assert viewport["x"] + viewport["width"] >= center_x + half_width
+    assert viewport["y"] <= center_y - half_height
+    assert viewport["y"] + viewport["height"] >= center_y + half_height
 
 
 def test_scene_preview_manual_camera_preserves_authored_settings():
