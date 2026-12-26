@@ -100,16 +100,18 @@ def test_production_workflow_prepares_scenes_and_waits_for_approval(
 
     payload = current.json()
     assert payload["status"] == "awaiting_approval", payload
-    assert payload["progress"] == 6 / 8
+    assert payload["progress"] == 7 / 9
     assert payload["stages"][0]["status"] == "completed"
     assert payload["stages"][1]["status"] == "completed"
     assert payload["stages"][2]["status"] == "completed"
     assert payload["stages"][2]["selected_count"] == 0
-    assert payload["stages"][3]["status"] == "skipped"
+    assert payload["stages"][3]["status"] == "completed"
+    assert payload["stages"][3]["mood"] == "major"
     assert payload["stages"][4]["status"] == "skipped"
-    assert payload["stages"][5]["status"] == "completed"
-    assert payload["stages"][6]["status"] == "waiting"
-    assert payload["stages"][7]["status"] == "blocked"
+    assert payload["stages"][5]["status"] == "skipped"
+    assert payload["stages"][6]["status"] == "completed"
+    assert payload["stages"][7]["status"] == "waiting"
+    assert payload["stages"][8]["status"] == "blocked"
     assert payload["render_job_id"] is None
 
 
@@ -162,11 +164,11 @@ def test_production_workflow_authors_and_synthesizes_draft_dialogue(
 
     payload = current.json()
     assert payload["status"] == "awaiting_approval", payload
-    assert payload["stages"][3]["status"] == "completed"
-    assert payload["stages"][3]["cue_count"] == 1
     assert payload["stages"][4]["status"] == "completed"
-    assert payload["stages"][4]["synthesized_count"] == 1
+    assert payload["stages"][4]["cue_count"] == 1
     assert payload["stages"][5]["status"] == "completed"
+    assert payload["stages"][5]["synthesized_count"] == 1
+    assert payload["stages"][6]["status"] == "completed"
 
     from storyrig.api.routes import _dialogue_store
 
@@ -237,9 +239,9 @@ def test_production_workflow_preserves_existing_manual_dialogue_and_audio(
 
     payload = current.json()
     assert payload["status"] == "awaiting_approval", payload
-    assert payload["stages"][3]["status"] == "skipped"
-    assert "manually authored" in payload["stages"][3]["detail"]
-    assert payload["stages"][4]["status"] == "completed"
+    assert payload["stages"][4]["status"] == "skipped"
+    assert "manually authored" in payload["stages"][4]["detail"]
+    assert payload["stages"][5]["status"] == "completed"
     saved_after = _dialogue_store().get("workflow-forest")
     assert saved_after["version"] == saved_before["version"]
     assert saved_after["track"] == saved_before["track"]
