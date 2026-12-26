@@ -308,3 +308,11 @@ Last updated: 2026-12-26
 - Browser preview synchronizes generated dialogue cue audio and production audio mix tracks to global story time, honoring track volume, source trim offsets, and cue/track start/end windows.
 - Playback is preview-only and does not save scene edits, produce an MP4, or change the human approval state.
 - Follow-up validation should focus on real browser playback latency, audio drift under slow frame rendering, and scene transitions in long stories.
+
+
+## Temporal camera follow (in progress)
+- Added a frame-to-frame camera state to scene-frame preview requests and responses.
+- Auto camera follow now supports time-based exponential smoothing and a configurable center dead zone, while preserving the manual camera override.
+- Studio timeline preview carries camera state between consecutive frames and resets it on seeks or scene changes.
+- Regression tests cover eased camera movement and manual override behavior. This is a preview-only camera state; it does not mutate saved scene composition.
+- Follow-up validation should cover rapid multi-character crossings, abrupt cuts, and browser playback at variable frame cadence.
