@@ -283,3 +283,32 @@ def test_prop_sprite_supports_atlas_crop_and_custom_pivot():
     assert crop.attrib["height"] == "30.000"
     assert crop.attrib["x"] == "-5.000"
     assert crop.attrib["y"] == "-15.000"
+
+
+
+def test_rig_svg_renders_animated_geometric_face_and_viseme_values():
+    root = ET.fromstring(
+        render_rig_svg(
+            CharacterDefinition(id="hero", name="Hero"),
+            build_default_rig("hero"),
+            mouth_open=0.8,
+            mouth_round=0.9,
+            mouth_width=0.6,
+        )
+    )
+    eyes = root.findall(f".//{SVG}circle[@data-face='eye']")
+    mouth = root.find(f".//{SVG}ellipse[@data-face='mouth']")
+    assert len(eyes) == 2
+    assert mouth is not None
+    assert mouth.attrib["data-mouth-open"] == "0.800"
+    assert mouth.attrib["data-mouth-round"] == "0.900"
+    assert float(mouth.attrib["ry"]) > 0
+
+
+def test_rig_svg_rejects_out_of_range_facial_viseme_values():
+    with pytest.raises(ValueError, match="between zero and one"):
+        render_rig_svg(
+            CharacterDefinition(id="hero", name="Hero"),
+            build_default_rig("hero"),
+            mouth_open=1.1,
+        )
