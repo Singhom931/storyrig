@@ -7,7 +7,12 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from storyrig.core.assets import AssetRecord
-from storyrig.core.environment_directives import infer_scene_environment
+from storyrig.core.environment_directives import (
+    Biome,
+    TimeOfDay,
+    Weather,
+    infer_scene_environment,
+)
 
 _STOP_WORDS = {
     "a", "an", "and", "are", "at", "by", "for", "from", "in", "into",
@@ -31,9 +36,9 @@ class SceneAssetRequirements(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     asset_role: Literal["background"] = "background"
-    biome: str = "generic"
-    time_of_day: str = "day"
-    weather: str = "clear"
+    biome: Biome = "generic"
+    time_of_day: TimeOfDay = "day"
+    weather: Weather = "clear"
     match_terms: list[str] = Field(default_factory=list, max_length=64)
     preferred_tags: list[str] = Field(default_factory=list, max_length=16)
 
@@ -66,12 +71,13 @@ def infer_scene_asset_requirements(scene: object) -> SceneAssetRequirements:
     if directive.weather != "clear":
         terms.add(directive.weather)
 
-    preferred = list(dict.fromkeys([
-        *sorted(_ROLE_TAGS),
-        directive.biome,
-        directive.time_of_day,
-        directive.weather,
-    ]))
+    preferred = [*sorted(_ROLE_TAGS)]
+    if directive.biome != "generic":
+        preferred.append(directive.biome)
+    if directive.time_of_day != "day":
+        preferred.append(directive.time_of_day)
+    if directive.weather != "clear":
+        preferred.append(directive.weather)
     return SceneAssetRequirements(
         biome=directive.biome,
         time_of_day=directive.time_of_day,
