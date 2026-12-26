@@ -1,0 +1,158 @@
+from __future__ import annotations
+
+from fastapi.testclient import TestClient
+
+from storyrig.api.app import app
+from storyrig.core.director import DirectorSceneDraft, StoryBrief, StoryDraft
+from storyrig.core.director_store import DirectorDraftStore
+from storyrig.core.scene_compositions import SceneCompositionStore
+from storyrig.render.scene_svg import ScenePreviewRequest
+
+
+def _create_project(database):
+    brief = StoryBrief(
+        story_id="auto-compose",
+        title="The Forest Gate",
+        premise="Two travelers cross a forest and reach an old stone castle.",
+        genre="fantasy",
+        tone="hopeful",
+        target_duration_seconds=12,
+        desired_scene_count=2,
+        cast_ids=["hero", "guide"],
+        location_ids=["forest", "castle"],
+    )
+    draft = StoryDraft(
+        story_id="auto-compose",
+        title="The Forest Gate",
+        scenes=[
+            DirectorSceneDraft(
+                scene_id="opening",
+                title="Forest path",
+                summary="The travelers enter a quiet forest.",
+                dramatic_purpose="Introduce the journey.",
+                duration_seconds=6,
+                character_ids=["hero", "guide"],
+                location_id="forest",
+            ),
+            DirectorSceneDraft(
+                scene_id="arrival",
+                title="Castle arrival",
+                summary="The travelers arrive at a stone castle.",
+                dramatic_purpose="Reveal the destination.",
+                duration_seconds=6,
+                character_ids=["hero"],
+                location_id="castle",
+            ),
+        ],
+    )
+    DirectorDraftStore(database).create(brief, draft, actor="test")
+
+
+def test_auto_compose_creates_all_scene_layouts_and_preserves_manual_work(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "director.sqlite3"
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
+    _create_project(database)
+
+    manual = ScenePreviewRequest(
+        id="opening",
+        title="Hand-authored forest layout",
+        width=640,
+        height=360,
+    ).model_dump(mode="json")
+    SceneCompositionStore(database).save(
+        "auto-compose",
+        {"opening": manual},
+        expected_version=0,
+        actor="manual-editor",
+    )
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/director/projects/auto-compose/scenes/auto-compose",
+            json={
+                "expected_version": 1,
+                "updated_by": "autonomous-composer",
+                "overwrite_existing": False,
+            },
+        )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["version"] == 2
+    assert payload["generated_scene_ids"] == ["arrival"]
+    assert payload["preserved_scene_ids"] == ["opening"]
+    assert payload["complete"] is True
+    assert payload["scene_requests"]["opening"]["title"] == "Hand-authored forest layout"
+
+    forest = ScenePreviewRequest.model_validate(payload["scene_requests"]["opening"])
+    castle = ScenePreviewRequest.model_validate(payload["scene_requests"]["arrival"])
+    assert len(forest.characters) == 0
+    assert castle.background_color != forest.background_color
+    assert castle.characters[0].definition.id == "hero"
+    assert castle.characters[0].rig.character_id == "hero"
+    assert castle.environment_layers[0].id == "auto-scenery"
+
+
+def test_auto_compose_is_idempotent_and_checks_optimistic_version(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "director.sqlite3"
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
+    _create_project(database)
+
+    with TestClient(app) as client:
+        first = client.post(
+            "/api/v1/director/projects/auto-compose/scenes/auto-compose",
+            json={"expected_version": 0, "updated_by": "composer"},
+        )
+        assert first.status_code == 200
+        assert first.json()["version"] == 1
+
+        repeated = client.post(
+            "/api/v1/director/projects/auto-compose/scenes/auto-compose",
+            json={"expected_version": 1, "updated_by": "composer"},
+        )
+        assert repeated.status_code == 200
+        assert repeated.json()["version"] == 1
+        assert repeated.json()["generated_scene_ids"] == []
+        assert len(repeated.json()["preserved_scene_ids"]) == 2
+
+        stale = client.post(
+            "/api/v1/director/projects/auto-compose/scenes/auto-compose",
+            json={"expected_version": 0, "updated_by": "stale-tab"},
+        )
+        assert stale.status_code == 409
+
+
+def test_auto_compose_does_not_bypass_human_approval(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "director.sqlite3"
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
+    _create_project(database)
+    DirectorDraftStore(database).approve(
+        "auto-compose", expected_version=1, approved_by="reviewer"
+    )
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/director/projects/auto-compose/scenes/auto-compose",
+            json={"expected_version": 0, "updated_by": "composer"},
+        )
+
+    assert response.status_code == 409
+    assert "pending approval" in response.json()["detail"].lower()
+
+
+def test_studio_exposes_autonomous_scene_composition_control():
+    from storyrig.studio import studio_page
+
+    html = studio_page().body.decode()
+    assert 'id="sceneAutoCompose"' in html
+    assert "async function autoComposeProjectScenes()" in html
+    assert "/scenes/auto-compose" in html
