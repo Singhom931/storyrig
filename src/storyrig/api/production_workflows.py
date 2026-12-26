@@ -261,6 +261,80 @@ def _execute_prepare(workflow_id: str) -> None:
                 },
             )
 
+        from storyrig.core.sound_effects import generate_scene_sound_effects
+
+        failure_stage = "generate_sound_effects"
+        store.update(
+            workflow_id,
+            stage_updates={"generate_sound_effects": {"status": "running"}},
+        )
+        latest_mix = audio_mix_store.get(workflow.story_id)
+        latest_tracks = [
+            AudioTrack.model_validate(item) for item in latest_mix["tracks"]
+        ]
+        generated_effect_tracks = []
+        effect_metadata = []
+        audio_root = Path(
+            os.environ.get("STORYRIG_AUDIO_ROOT", ".storyrig/audio")
+        ).resolve()
+        safe_story_id = re.sub(r"[^a-zA-Z0-9_-]", "-", workflow.story_id)[:64]
+        scene_offset = 0.0
+        for scene_index, scene in enumerate(draft.scenes):
+            effects_file = f"sound-effects/{safe_story_id}-{scene.scene_id}.wav"
+            if any(item.file == effects_file for item in latest_tracks):
+                scene_offset += scene.duration_seconds
+                continue
+            effects_path = (audio_root / effects_file).resolve()
+            effects_path.parent.mkdir(parents=True, exist_ok=True)
+            if audio_root not in effects_path.parents:
+                raise ValueError("Generated sound-effects path escapes STORYRIG_AUDIO_ROOT.")
+            effects = generate_scene_sound_effects(
+                scene=scene,
+                duration_seconds=scene.duration_seconds,
+                output_path=effects_path,
+            )
+            generated_effect_tracks.append(
+                AudioTrack(
+                    file=effects_file,
+                    start_seconds=scene_offset,
+                    volume=0.72,
+                    role="effects",
+                )
+            )
+            effect_metadata.append({
+                "scene_id": scene.scene_id,
+                "file": effects_file,
+                "start_seconds": scene_offset,
+                "ambience": effects["ambience"],
+                "cues": effects["cues"],
+            })
+            scene_offset += scene.duration_seconds
+
+        if generated_effect_tracks:
+            saved_effect_mix = audio_mix_store.save(
+                workflow.story_id,
+                [*latest_tracks, *generated_effect_tracks],
+                expected_version=latest_mix["version"],
+                actor="production-orchestrator",
+            )
+            mix_version = saved_effect_mix["version"]
+        else:
+            mix_version = latest_mix["version"]
+        store.update(
+            workflow_id,
+            stage_updates={
+                "generate_sound_effects": {
+                    "status": "completed" if effect_metadata else "skipped",
+                    "scenes": effect_metadata,
+                    "mix_version": mix_version,
+                    "detail": (
+                        f"Generated ambience and action effects for {len(effect_metadata)} scenes."
+                        if effect_metadata else "Existing scene sound-effect tracks were preserved."
+                    ),
+                }
+            },
+        )
+
         dialogue_store = _dialogue_store()
         dialogue_record = dialogue_store.get(workflow.story_id)
         track = (
