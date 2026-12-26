@@ -585,7 +585,7 @@ def test_studio_has_visual_environment_image_layer_editor():
 
 def test_studio_environment_image_and_vector_layers_have_direct_resize_handles():
     html = studio_page().body.decode()
-    assert "function addEnvironmentResizeHandle(stage,shape,isImage)" in html
+    assert "function addEnvironmentResizeHandle(stage,shape,isImage,identity)" in html
     assert "environment-resize-handle" in html
     assert "shape.width=width;shape.height=height" in html
     assert "shape.radius_x=width;shape.radius_y=height" in html
@@ -865,5 +865,22 @@ def test_environment_handles_support_keyboard_movement_and_focus():
         "moveEnvironmentHandleWithKeyboard(event,shape,true,layer.id))"
         in html
     )
+    assert "target?.focus()" in html
+    assert "await renderScenePreview(sequence)" in html
+
+
+
+def test_environment_resize_handles_support_keyboard_editing_and_focus_restore():
+    html = studio_page().body.decode()
+    assert (
+        "async function resizeEnvironmentHandleWithKeyboard(event,shape,isImage,identity)"
+        in html
+    )
+    assert "event.shiftKey?10:1" in html
+    assert "Math.max(1,Math.min(maxWidth,size.width+(direction[0]*step)))" in html
+    assert "Math.max(1,Math.min(maxHeight,size.height+(direction[1]*step)))" in html
+    assert "handle.dataset.environmentResizeIdentity=String(identity)" in html
+    assert "handle.dataset.environmentResizeType=isImage?'image':'shape'" in html
+    assert "handle.addEventListener('keydown',event=>resizeEnvironmentHandleWithKeyboard(event,shape,isImage,identity))" in html
     assert "target?.focus()" in html
     assert "await renderScenePreview(sequence)" in html
