@@ -198,6 +198,7 @@ function syncStoryPlaybackAudio(time,playing){
  for(const [key,player] of storyPlaybackAudioPlayers){if(!activeKeys.has(key)&&!player.paused)player.pause()}
 }
 function pauseStoryPlayback(){
+ storySeekSequence++;
  if(storyPlaybackTimer!==null){clearInterval(storyPlaybackTimer);storyPlaybackTimer=null}
  const current=Number($('storyTimelineTime').value)||0;
  syncStoryPlaybackAudio(current,false);
