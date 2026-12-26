@@ -68,7 +68,10 @@ def _execute_prepare(workflow_id: str) -> None:
         from storyrig.core.asset_registry import list_image_assets
         from storyrig.core.director import StoryBrief, StoryDraft, validate_story_draft
         from storyrig.core.scene_composer import compose_story_scenes
-        from storyrig.core.visual_asset_selection import select_scene_background_asset
+        from storyrig.core.visual_asset_selection import (
+            infer_scene_asset_requirements,
+            select_scene_background_asset,
+        )
         from storyrig.render.scene_svg import (
             AudioDucking,
             AudioTrack,
@@ -119,9 +122,12 @@ def _execute_prepare(workflow_id: str) -> None:
         asset_root = os.environ.get("STORYRIG_ASSET_ROOT", ".storyrig/assets")
         available_assets = list_image_assets(asset_root)
         selected_assets: dict[str, str] = {}
+        asset_requirements: dict[str, dict[str, object]] = {}
         for scene in draft.scenes:
             if scene.scene_id in existing:
                 continue
+            requirements = infer_scene_asset_requirements(scene)
+            asset_requirements[scene.scene_id] = requirements.model_dump(mode="json")
             asset = select_scene_background_asset(scene, available_assets)
             if asset is None:
                 continue
@@ -154,6 +160,7 @@ def _execute_prepare(workflow_id: str) -> None:
             stage_updates={
                 "select_visual_assets": {
                     "status": "completed",
+                    "asset_requirements": asset_requirements,
                     "selected_assets": selected_assets,
                     "selected_count": len(selected_assets),
                     "detail": (
