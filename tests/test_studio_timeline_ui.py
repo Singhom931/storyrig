@@ -989,3 +989,15 @@ def test_studio_surfaces_dialogue_scene_coverage_safely():
     assert "coverage.unassigned_cue_ids" in html
     assert "coverage.unassigned_cue_count" in html
     assert "Dialogue cues outside all scene intervals:" in html
+
+
+def test_studio_dynamic_actions_have_item_specific_accessible_names():
+    html = studio_page().body.decode()
+    assert "Restore story revision '+r.version" in html
+    assert "Edit production audio track '+(index+1)+': '+track.file" in html
+    assert "Remove production audio track '+(index+1)+': '+track.file" in html
+    assert "Edit voice preset for speaker '+item.id" in html
+    assert "Select dialogue cue '+cue.id+' by '+cue.speaker_id" in html
+    assert "Monitor dialogue synthesis job '+job.id" in html
+    assert "Cancel dialogue synthesis job '+job.id" in html
+    assert "Restore dialogue revision '+revision.version" in html
