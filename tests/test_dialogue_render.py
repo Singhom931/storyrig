@@ -88,3 +88,20 @@ def test_compile_dialogue_viseme_clips_handles_missing_track_and_silence():
     )
     track = DialogueTrack(id="dialogue", duration_seconds=3, cues=[cue])
     assert compile_dialogue_viseme_clips(track) == []
+
+
+
+def test_compile_dialogue_viseme_clips_clamps_to_timeline_duration():
+    from storyrig.render.dialogue import compile_dialogue_viseme_clips
+
+    cue = make_cue("ending", 6, None).model_copy(
+        update={"speaker_id": "hero", "text": "Go", "end_seconds": 8}
+    )
+    track = DialogueTrack(id="dialogue", duration_seconds=8, cues=[cue])
+
+    clips = compile_dialogue_viseme_clips(track, timeline_duration=7)
+
+    assert len(clips) == 1
+    assert clips[0].start_seconds == 6
+    assert clips[0].clip.duration_seconds == 1
+    assert compile_dialogue_viseme_clips(track, timeline_duration=6) == []
