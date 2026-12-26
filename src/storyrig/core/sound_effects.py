@@ -11,8 +11,10 @@ _SAMPLE_RATE = 22_050
 _MAX_DURATION_SECONDS = 900
 _AMBIENCE_KEYWORDS = {
     "rain": "rain",
+    "rainy": "rain",
     "storm": "rain",
     "wind": "wind",
+    "windy": "wind",
     "breeze": "wind",
     "forest": "forest",
     "woods": "forest",
@@ -97,8 +99,9 @@ def generate_scene_sound_effects(
         str(getattr(scene, field, "") or "")
         for field in ("title", "summary", "dramatic_purpose", "location_id")
     ).casefold()
+    words = set(re.findall(r"[a-z]+", scene_text))
     ambience = next(
-        (effect for keyword, effect in _AMBIENCE_KEYWORDS.items() if keyword in scene_text),
+        (effect for keyword, effect in _AMBIENCE_KEYWORDS.items() if keyword in words),
         "interior",
     )
     digest = hashlib.sha256(
