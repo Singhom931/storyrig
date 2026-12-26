@@ -37,10 +37,10 @@ def build_story_timeline(
                 "duration_seconds": float(scene.duration_seconds),
             }
         )
-        for line in scene.dialogue:
+        for line_index, line in enumerate(scene.dialogue):
             dialogue.append(
                 {
-                    "id": line.id,
+                    "id": f"{scene.scene_id}-dialogue-{line_index + 1}",
                     "scene_id": scene.scene_id,
                     "speaker_id": line.speaker_id,
                     "text": line.text,
