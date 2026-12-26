@@ -934,3 +934,97 @@ def test_production_workflow_enriches_silent_scenes_without_overwriting_existing
     assert (audio_root / manual["audio_file"]).is_file()
     assert (audio_root / generated["audio_file"]).is_file()
     assert saved["version"] == before["version"] + 2
+
+
+
+def test_approval_hands_prepared_workflow_to_production_mp4_render(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "director.sqlite3"
+    workflow_database = tmp_path / "workflows.sqlite3"
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    monkeypatch.setenv("STORYRIG_PRODUCTION_WORKFLOW_DB", str(workflow_database))
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
+    monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(tmp_path / "audio"))
+    monkeypatch.setenv("STORYRIG_DIRECTOR_APPROVAL_API_KEY", "test-key")
+    _create_pending_project(database)
+
+    submitted = []
+
+    def fake_submit(submission):
+        submitted.append(submission)
+        return {"id": "render-job-assembly"}
+
+    monkeypatch.setattr(
+        "storyrig.api.render_jobs.submit_production_render_job", fake_submit
+    )
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/director/projects/workflow-forest/production-workflows"
+        )
+        assert response.status_code == 202
+        workflow_id = response.json()["id"]
+
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            current = client.get(
+                f"/api/v1/director/projects/workflow-forest/production-workflows/{workflow_id}"
+            )
+            if current.json()["status"] in {"awaiting_approval", "failed"}:
+                break
+            time.sleep(0.05)
+
+        assert current.json()["status"] == "awaiting_approval", current.json()
+        assert submitted == []
+
+        approval = client.post(
+            "/api/v1/director/projects/workflow-forest/approve",
+            headers={"X-StoryRig-Approval-Key": "test-key"},
+            json={
+                "expected_version": 1,
+                "approved_by": "test-editor",
+                "confirmation": True,
+            },
+        )
+        assert approval.status_code == 200, approval.text
+
+    from storyrig.core.production_workflows import ProductionWorkflowStore
+
+    workflow = ProductionWorkflowStore(workflow_database).get(workflow_id)
+    stages = {stage["id"]: stage for stage in workflow.stages}
+    assert workflow.status == "rendering"
+    assert workflow.render_job_id == "render-job-assembly"
+    assert stages["approval_gate"]["status"] == "completed"
+    assert stages["render_mp4"]["status"] == "running"
+    assert len(submitted) == 1
+    assert submitted[0].story_id == "workflow-forest"
+
+
+def test_production_render_handoff_rejects_unapproved_project(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "director.sqlite3"
+    workflow_database = tmp_path / "workflows.sqlite3"
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    monkeypatch.setenv("STORYRIG_PRODUCTION_WORKFLOW_DB", str(workflow_database))
+    _create_pending_project(database)
+
+    from storyrig.api.production_workflows import _start_render
+    from storyrig.core.production_workflows import ProductionWorkflowStore
+
+    workflow = ProductionWorkflowStore(workflow_database).create("workflow-forest")
+    ProductionWorkflowStore(workflow_database).update(
+        workflow.id, status="awaiting_approval"
+    )
+    submitted = []
+    monkeypatch.setattr(
+        "storyrig.api.render_jobs.submit_production_render_job",
+        lambda request: submitted.append(request),
+    )
+
+    import pytest
+
+    with pytest.raises(ValueError, match="persisted project approval"):
+        _start_render(workflow.id)
+    assert submitted == []
