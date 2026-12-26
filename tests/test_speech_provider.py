@@ -186,14 +186,13 @@ def test_piper_provider_rejects_failed_or_oversized_output(tmp_path, monkeypatch
         instance.synthesize(request(voice_id="voice"))
 
 
-
 def _streaming_wav_with_unknown_data_size() -> bytes:
     buffer = io.BytesIO()
     with wave.open(buffer, "wb") as output:
         output.setnchannels(1)
         output.setsampwidth(2)
         output.setframerate(8000)
-        output.writeframes(b"\\x00\\x00" * 8000)
+        output.writeframes(b"\x00\x00" * 8000)
     audio = bytearray(buffer.getvalue())
     audio[4:8] = (0xFFFFFFFF).to_bytes(4, "little")
     data_offset = audio.index(b"data") + 4
