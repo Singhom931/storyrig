@@ -216,9 +216,9 @@ async def _dialogue_job_event_stream(story_id: str, job_id: str, request: Reques
         serialized = json.dumps(payload, separators=(",", ":"), sort_keys=True)
         if serialized != last_payload:
             yield (
-                f"id: {job.updated_at}\\n"
-                "event: dialogue-job\\n"
-                f"data: {serialized}\\n\\n"
+                f"id: {job.updated_at}\n"
+                "event: dialogue-job\n"
+                f"data: {serialized}\n\n"
             )
             last_payload = serialized
         if job.status in terminal_states:
