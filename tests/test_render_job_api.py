@@ -346,7 +346,9 @@ def test_production_render_job_api_queues_multiscene_mp4_and_downloads(
         captured["dimensions"] = {
             (scene.width, scene.height) for scene in scene_requests.values()
         }
-        requests = build_production_render_requests(manifest, scene_requests)
+        requests = build_production_render_requests(
+            manifest, scene_requests, fps=kwargs["fps"]
+        )
         total = sum(len(request.video_frame_times) + 1 for request in requests) + 1
         path = Path(output_path)
         path.write_bytes(b"production-mp4")
@@ -536,7 +538,9 @@ def test_production_render_job_uses_saved_scene_compositions(tmp_path, monkeypat
             len(request.video_frame_times) + 1
             for request in __import__(
                 "storyrig.render.production", fromlist=["build_production_render_requests"]
-            ).build_production_render_requests(manifest, scene_requests)
+            ).build_production_render_requests(
+                manifest, scene_requests, fps=kwargs["fps"]
+            )
         ) + 1
         kwargs["progress_callback"](total, total)
         return {
