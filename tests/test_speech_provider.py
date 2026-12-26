@@ -186,7 +186,7 @@ def test_piper_provider_rejects_failed_or_oversized_output(tmp_path, monkeypatch
         instance.synthesize(request(voice_id="voice"))
 
 
-def _streaming_wav_with_unknown_data_size() -> bytes:
+def _streaming_wav_with_unknown_data_size(sentinel: int = 0xFFFFFFFF) -> bytes:
     buffer = io.BytesIO()
     with wave.open(buffer, "wb") as output:
         output.setnchannels(1)
@@ -194,9 +194,9 @@ def _streaming_wav_with_unknown_data_size() -> bytes:
         output.setframerate(8000)
         output.writeframes(b"\x00\x00" * 8000)
     audio = bytearray(buffer.getvalue())
-    audio[4:8] = (0xFFFFFFFF).to_bytes(4, "little")
+    audio[4:8] = (sentinel + 36).to_bytes(4, "little")
     data_offset = audio.index(b"data") + 4
-    audio[data_offset : data_offset + 4] = (0xFFFFFFFF).to_bytes(4, "little")
+    audio[data_offset : data_offset + 4] = sentinel.to_bytes(4, "little")
     return bytes(audio)
 
 
@@ -218,7 +218,9 @@ def test_espeak_provider_repairs_unknown_streaming_wav_length(monkeypatch):
     assert measure_wav_duration(audio) == pytest.approx(1.0)
 
 
-def test_wav_duration_measurement_repairs_existing_streaming_files():
+@pytest.mark.parametrize("sentinel", [0xFFFFFFFF, 0x7FFFF000])
+def test_wav_duration_measurement_repairs_existing_streaming_files(sentinel):
     from storyrig.core.speech_provider import measure_wav_duration
 
-    assert measure_wav_duration(_streaming_wav_with_unknown_data_size()) == pytest.approx(1.0)
+    audio = _streaming_wav_with_unknown_data_size(sentinel)
+    assert measure_wav_duration(audio) == pytest.approx(1.0)
