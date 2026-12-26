@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from math import cos, radians, sin
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -18,6 +18,7 @@ class PropDefinition(BaseModel):
     width: Annotated[float, Field(gt=0, le=1000)] = 24
     height: Annotated[float, Field(gt=0, le=1000)] = 24
     color: str = "#A87942"
+    material: Literal["generic", "metal", "wood", "glass", "stone", "cloth"] = "generic"
     asset_id: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]+$")
     sprite: SpriteMapping | None = None
 
