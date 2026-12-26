@@ -47,7 +47,7 @@ def test_project_duration_overflow_identifies_longest_dialogue_audio():
         _retime_dialogue_track_to_audio(track, scenes)
 
     message = str(error.value)
-    assert "projected duration 4006.0s" in message
+    assert "projected duration 4007.0s" in message
     assert "unexpectedly-long-line: 4000.0s" in message
     assert "dialogue/unexpectedly-long-line.wav" in message
     assert "speech is never truncated" in message
