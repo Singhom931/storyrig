@@ -109,8 +109,26 @@ def _retime_dialogue_track_to_audio(track, scenes):
         scene_durations[-1] += ceil(track.duration_seconds - original_total)
         expanded_total = sum(scene_durations)
     if expanded_total > 3600:
+        longest_cues = sorted(
+            (
+                (cue, duration)
+                for entries in local_cues
+                for cue, _, _, duration in entries
+            ),
+            key=lambda item: item[1],
+            reverse=True,
+        )[:5]
+        cue_details = "; ".join(
+            f"{cue.id}: {duration:.1f}s"
+            + (f" ({cue.audio_file})" if cue.audio_file else "")
+            for cue, duration in longest_cues
+        )
+        overflow = expanded_total - 3600
         raise ValueError(
-            "Audio-driven dialogue timing would exceed the 3600-second project limit."
+            "Audio-driven dialogue timing would exceed the 3600-second project "
+            f"limit: projected duration {expanded_total:.1f}s "
+            f"({overflow:.1f}s over). Longest dialogue audio: {cue_details or 'none'}. "
+            "Inspect or regenerate the listed audio files; speech is never truncated."
         )
     if any(duration > 900 for duration in scene_durations):
         raise ValueError(
