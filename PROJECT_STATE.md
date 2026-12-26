@@ -5,20 +5,20 @@ Last updated: 2026-12-26
 ## Repository
 - GitHub: https://github.com/Singhom931/storyrig
 - Default branch: main
-- Active development branch: feat/production-manifest
+- Active development branch: fix/production-render-budget (PR #43)
 - Architecture: Python-first engine; TypeScript is reserved for the future browser studio.
 
 ## Current status
 - M0 foundation is merged.
 - PR #2 (character rig and SVG preview) was squash-merged into main: https://github.com/Singhom931/storyrig/pull/2
-- PR #3 (roadmap formatting), PR #4 (audio track mixing), and PR #5 (approved-story production manifests and multi-scene MP4 export) are open and intentionally unmerged.
+- PRs #39–#42 are merged into main. PR #43 is open for production render-budget preflight and test-isolation fixes.
 - The production branch includes deterministic approved-story manifests, scene-local timeline extraction, ordered render request planning, and multi-scene MP4 assembly.
 - Asynchronous render jobs accept a stored director project ID, verify approval, compile the authoritative production manifest, load persisted scene compositions, validate every scene and registered asset, then queue a multi-scene MP4 through the existing progress/cancellation/download lifecycle.
 - Studio now loads and saves versioned scene compositions with the director project, provides a scene selector with independent per-scene layouts and reset-to-starter, and launches approved production MP4 jobs with progress polling and a download link.
 - Studio renders multi-clip timelines with editable clip placement, speed, blend weight/mode, per-lane source keyframes, source-aware trimming, source-time splitting, and visual crossfade authoring. Trims and splits interpolate boundary poses and preserve playback timing; crossfades are editable by clip pair and global time range, validated against clip overlap and conflicting transitions. All multi-clip edits participate in undo/redo.
 - Character rig, animation, timeline, multi-character scene composition, SVG sequence rendering, world schemas, raster asset import, and weighted IK constraints with pole vectors are implemented.
 - The asset API supports multipart upload, list/search, metadata retrieval, thumbnail serving, and original-file download. Scene schemas accept asset references for characters, outfits, materials, props, and image environment shapes; scene APIs validate all referenced IDs against the registry.
-- Cancellation, restart-recovery, artifact retention, periodic cleanup, optional real-FFmpeg integration coverage, and local soundtrack mixing for single-scene and approved multi-scene MP4 exports are implemented.
+- Cancellation, restart-recovery, artifact retention, periodic cleanup, real FFmpeg integration coverage in CI, and local soundtrack mixing for single-scene and approved multi-scene MP4 exports are implemented.
 
 ## Completed on the current branch
 - Studio-to-production workflow: persistent independently editable project scene compositions, scene selection and reset, optimistic versioning, approval-gated production render launch, job progress polling, and MP4 download link.
@@ -212,3 +212,19 @@ Last updated: 2026-12-26
 - Studio can save and reload soundtrack tracks before project approval; approved projects lock audio mix changes.
 - Production render submissions now use the saved project mix by default, while explicit API-supplied audio tracks remain supported as an override. Generated dialogue audio is still merged into the final track list and validated against the combined 16-track cap.
 - Mix revisions record actor and timestamp. Audio file existence and STORYRIG_AUDIO_ROOT confinement remain enforced at render submission.
+
+
+
+## Latest production milestone (2026-12-26)
+- PR #39 enforces the persisted director-project approval state immediately before the production MP4 handoff.
+- PR #40 verifies workflow preparation, the approval gate, render-job lifecycle, and artifact download.
+- PR #41 adds real FFmpeg/ffprobe validation, correct half-open playback frame intervals, and FFmpeg installation in the CI matrix.
+- PR #42 verifies the complete approved-story workflow with the real background render worker: two scenes, generated soundtrack/effects, human approval, H.264/AAC MP4 assembly, download, duration/frame-count checks, and scene-order validation.
+- Render-job progress now counts encoded playback frames rather than timeline-only endpoint samples. This applies to both single-scene and multi-scene MP4 jobs.
+- Production jobs use `STORYRIG_PRODUCTION_MAX_TOTAL_PIXELS` (300,000,000 by default), preflight the budget before queueing, persist the accepted budget, and pass it to the worker. This default supports a two-scene, 12-second 720p composition (265,420,800 encoded pixels); raise it deliberately for longer or higher-resolution projects.
+- The CI matrix installs FFmpeg and ffprobe is used to validate real MP4 artifacts. The latest full PR matrix passed on Python 3.10 and 3.11 with 528 tests on each runtime.
+
+## Next tasks
+1. Add render profiles and resolution/frame-rate controls so longer stories can trade output quality against render time and pixel budget.
+2. Expand director-driven blocking and registered motion coverage so characters perform more of the authored story actions across scene transitions.
+3. Add production quality checks for missing/blank frames, audio gaps/clipping, and output continuity before marking a render complete.

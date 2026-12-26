@@ -55,7 +55,8 @@
 - [x] Deterministic scene-synchronized ambience and procedural action effects with surface-aware footsteps, material-specific prop interactions, stereo action panning, and manual effects-track preservation
 - [x] Continuous movement-aware stereo footsteps that interpolate along each actor's authored scene-space path and preserve position across sequential actions
 - [x] Explicit physical materials for registered props, listener-relative distance attenuation, and environment-dependent procedural reverb
-- [ ] End-to-end production orchestrator with richer AI-directed dialogue/audio preparation
+- [x] End-to-end approved-story production workflow through real FFmpeg multi-scene MP4 assembly and artifact download, retaining the persisted human approval gate
+- [ ] Richer AI-directed dialogue/audio preparation and production quality checks
 - [x] Deterministic scene-aware selection of registered landscape assets during production preparation, preserving manual scenes and falling back safely when no strong match exists
 - [x] Structured per-scene background asset requirements (biome, time of day, weather, story terms) with contextual library ranking and workflow diagnostics
 - [x] Prompt-ready visual briefs with fixed 2D side-view style, per-scene palette/mood, cast and location continuity anchors, and safe exclusions
@@ -71,6 +72,9 @@
 - [x] ZIP timeline export and H.264 MP4 export through FFmpeg, including bounded asynchronous render jobs, progress, cancellation, recovery, and artifact retention
 - [x] Approved-story production manifests, scene-local timeline extraction, and deterministic multi-scene MP4 assembly
 - [x] Asynchronous production MP4 jobs with validation, progress, cancellation, and artifact downloads
+- [x] Real FFmpeg/ffprobe integration coverage from approved workflow through MP4 download, including stream, duration, frame-count, and scene-order checks
+- [x] Playback-frame-based render progress accounting for single-scene and multi-scene MP4 jobs
+- [x] Configurable production pixel budget with preflight validation and persisted worker settings
 - [x] Studio project scene composition persistence and approved production render launch with progress and download
 - [x] Local audio-track mixing and final AAC muxing for single-scene and approved multi-scene MP4 exports
 - [x] Provider-neutral timed dialogue cue models, safe audio references, and TTS adapter contract
