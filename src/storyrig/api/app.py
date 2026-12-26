@@ -19,6 +19,7 @@ from storyrig.api.render_jobs import router as render_jobs_router
 from storyrig.api.routes import router
 from storyrig.asset_library import asset_library_page
 from storyrig.creator import creator_page
+from storyrig.project_browser import project_browser_page
 from storyrig.studio import studio_page
 
 
@@ -42,7 +43,6 @@ app = FastAPI(
     title="StoryRig API",
     version=__version__,
     description="API for procedural 2D storytelling, characters, and scene plans.",
-    lifespan=lifespan,
 )
 app.include_router(router)
 app.include_router(render_jobs_router)
@@ -56,6 +56,7 @@ def route_directory() -> HTMLResponse:
     """Show the browser workspaces and every registered HTTP route."""
     workspaces = [
         ("/create", "Creator", "Generate story, character, scene, and dialogue drafts."),
+        ("/projects", "Projects", "Browse saved stories and inspect their current draft state."),
         ("/studio", "Studio", "Edit projects, scenes, timelines, dialogue, and production audio."),
         ("/assets", "Asset library", "Browse and manage imported/generated image assets."),
         ("/docs", "Interactive API docs", "Explore and try API requests with Swagger UI."),
@@ -174,6 +175,12 @@ def health() -> dict[str, str]:
 def creator_workspace():
     """Serve the prompt-first creative generation workspace."""
     return creator_page()
+
+
+@app.get("/projects", response_class=HTMLResponse, include_in_schema=False)
+def project_browser():
+    """Serve the read-only project browser."""
+    return project_browser_page()
 
 
 @app.get("/assets", include_in_schema=False)
