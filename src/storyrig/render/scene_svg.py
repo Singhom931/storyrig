@@ -763,7 +763,15 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
         ]
         dynamic_attachments = [
             handover_attachments.get(prop_id)
-            or PropAttachment(prop_id=prop_id, socket_id=socket_id)
+            or next(
+                (
+                    attachment
+                    for attachment in character.prop_attachments
+                    if attachment.prop_id == prop_id
+                    and attachment.socket_id == socket_id
+                ),
+                PropAttachment(prop_id=prop_id, socket_id=socket_id),
+            )
             for prop_id, (owner_id, socket_id) in held_props.items()
             if owner_id == character.definition.id
             and prop_id in scene_prop_definitions
