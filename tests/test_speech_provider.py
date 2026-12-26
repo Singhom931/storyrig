@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import io
 import subprocess
+import wave
 
 import pytest
 
@@ -182,3 +184,41 @@ def test_piper_provider_rejects_failed_or_oversized_output(tmp_path, monkeypatch
     monkeypatch.setattr("storyrig.core.speech_provider.subprocess.run", oversized)
     with pytest.raises(RuntimeError, match="output limit"):
         instance.synthesize(request(voice_id="voice"))
+
+
+def _streaming_wav_with_unknown_data_size() -> bytes:
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as output:
+        output.setnchannels(1)
+        output.setsampwidth(2)
+        output.setframerate(8000)
+        output.writeframes(b"\x00\x00" * 8000)
+    audio = bytearray(buffer.getvalue())
+    audio[4:8] = (0xFFFFFFFF).to_bytes(4, "little")
+    data_offset = audio.index(b"data") + 4
+    audio[data_offset : data_offset + 4] = (0xFFFFFFFF).to_bytes(4, "little")
+    return bytes(audio)
+
+
+def test_espeak_provider_repairs_unknown_streaming_wav_length(monkeypatch):
+    from storyrig.core.speech_provider import measure_wav_duration
+
+    instance = provider()
+    instance.max_output_bytes = 20_000
+
+    class Result:
+        returncode = 0
+        stdout = _streaming_wav_with_unknown_data_size()
+        stderr = b""
+
+    monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: Result())
+    audio = instance.synthesize(request())
+
+    assert int.from_bytes(audio[4:8], "little") == len(audio) - 8
+    assert measure_wav_duration(audio) == pytest.approx(1.0)
+
+
+def test_wav_duration_measurement_repairs_existing_streaming_files():
+    from storyrig.core.speech_provider import measure_wav_duration
+
+    assert measure_wav_duration(_streaming_wav_with_unknown_data_size()) == pytest.approx(1.0)
