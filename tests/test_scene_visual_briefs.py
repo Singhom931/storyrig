@@ -30,7 +30,7 @@ def test_visual_brief_is_structured_prompt_ready_and_side_view():
     assert brief.aspect_ratio == "16:9"
     assert brief.environment.biome == "forest"
     assert brief.environment.weather == "storm"
-    assert brief.mood == "mysterious"
+    assert brief.mood == "tense"
     assert brief.subjects == ["mira", "sol"]
     assert set(brief.character_anchors) == {"mira", "sol"}
     assert brief.location_anchor is not None
