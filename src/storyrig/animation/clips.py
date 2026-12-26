@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import math
+
 from typing import Annotated
 
 from pydantic import BaseModel, Field, model_validator
@@ -40,8 +42,21 @@ class MotionClip(BaseModel):
         for track in self.tracks:
             if track.keyframes[0].time_seconds != 0:
                 raise ValueError("Every motion track must start at time zero")
-            if track.keyframes[-1].time_seconds > self.duration_seconds:
-                raise ValueError("Track keyframes cannot exceed clip duration")
+            last_keyframe = track.keyframes[-1]
+            if last_keyframe.time_seconds > self.duration_seconds:
+                # Float arithmetic and serialized timestamps can differ by a
+                # few ULPs at the clip boundary. Snap only that tiny overflow
+                # to the exact duration; materially out-of-range animation is
+                # still rejected.
+                if math.isclose(
+                    last_keyframe.time_seconds,
+                    self.duration_seconds,
+                    rel_tol=0.0,
+                    abs_tol=1e-6,
+                ):
+                    last_keyframe.time_seconds = self.duration_seconds
+                else:
+                    raise ValueError("Track keyframes cannot exceed clip duration")
         return self
 
 
