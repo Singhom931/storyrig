@@ -833,3 +833,12 @@ def test_studio_project_pagination_buttons_have_accessible_names():
     html = studio_page().body.decode()
     assert '<button id="prev" aria-label="Previous projects">←</button>' in html
     assert '<button id="next" aria-label="Next projects">→</button>' in html
+
+
+def test_scene_stage_character_and_ik_handles_support_keyboard_movement():
+    html = studio_page().body.decode()
+    assert "b.setAttribute('aria-keyshortcuts','ArrowUp ArrowDown ArrowLeft ArrowRight')" in html
+    assert "constraint.target.x+direction[0]*step" in html
+    assert "c.position.x+direction[0]*step" in html
+    assert "const step=event.shiftKey?10:1" in html
+    assert "await renderScenePreview(sequence)" in html
