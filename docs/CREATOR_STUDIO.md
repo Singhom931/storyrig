@@ -161,3 +161,9 @@ The final preparation stage verifies every referenced dialogue and production-au
 ### Reviewing WAV diagnostics in Studio
 
 After production preparation reaches the approval gate, Studio displays the `check_audio` results beneath the workflow status. The panel lists each inspected WAV file, its full and inspected duration, channel count, sample rate, peak, RMS, clipped-sample ratio, and whether inspection was partial. Advisory warnings are shown as text and do not change the approval gate or source files. Older workflow records without signal metrics remain supported and simply show no diagnostics panel.
+
+
+## Automatic camera framing
+
+Automatic scene framing includes the full rotated bounds of loose props as well as the cast and attached props. Rotation is accounted for using the rectangle's axis-aligned world-space bounds, so a long prop held or placed diagonally is not clipped by a camera fitted to its unrotated dimensions. Manual camera settings remain an explicit override.
+
