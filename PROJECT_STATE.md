@@ -330,3 +330,10 @@ Last updated: 2026-12-26
 - The test verifies each character's complete bounds remain within the computed camera viewport across five timeline samples while carrying camera state forward.
 - The accompanying production-workflow fixture now uses a unique story ID to avoid cross-test interference from shared workflow executors.
 - Preview/test-only coverage; no saved composition or approval-state changes.
+
+
+## Full-story preview camera continuity (in progress)
+- The global Studio story-preview path now carries the previous camera state and story timestamp between rendered frames, allowing the existing time-based camera follow smoothing to operate during full-story playback rather than resetting on every frame.
+- Camera state resets on the first preview frame, when the selected scene changes (an abrupt scene cut), and when the user seeks backward. This prevents camera state from leaking across unrelated scene compositions or reverse seeks.
+- The preview remains non-persistent: no saved scene composition, timeline, draft, or approval status is modified. Production rendering remains behind the explicit human approval gate.
+- Added Studio integration regression coverage for camera-state carry-forward and reset conditions. Browser-level timing/audio-drift validation remains outstanding.
