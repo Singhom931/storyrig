@@ -66,7 +66,7 @@ footer{margin-top:22px;color:#7f91aa;font-size:11px;line-height:1.6}
 <div id="result" hidden>
 <div class="result-head"><h2 id="resultTitle">Generation result</h2><span class="pill" id="resultType">Draft</span></div>
 <div id="resultActions" class="actions"></div>
-<pre id="output"></pre>
+<details><summary style="cursor:pointer;color:#9bc5ff;margin:10px 0">View full generated JSON</summary><pre id="output"></pre></details>
 </div>
 <footer>StoryRig sends your prompt to the locally configured AI provider. Generated content is a draft until you review it. This page does not generate image files; visual concepts and image prompts are text outputs.</footer>
 </section>
@@ -156,6 +156,8 @@ async function createVideo(prompt){
   approval_status:generated.draft.approval_status,
   scenes:generated.draft.scenes,
   project_version:project.version,
+  saved_project_id:project.story_id,
+  saved_in:"Local StoryRig director database (.storyrig/director.sqlite3 by default)",
   next_step:"Open Studio, refresh the project list, select this story, review its scenes and approve when ready."
  },[{label:"Open StoryRig Studio →",href:"/studio"}]);
  $("status").textContent="Story draft generated and saved. It is pending your review; no approval or video render has happened yet.";
