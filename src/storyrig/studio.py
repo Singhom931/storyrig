@@ -207,21 +207,43 @@ async function autoComposeProjectScenes(){
  }catch(e){say(e.message,'error')}
  finally{button.disabled=s.p?.status==='approved'}
 }
+async function watchProductionPreparation(storyId,workflowId){
+ const url=api+'/'+encodeURIComponent(storyId)+'/production-workflows/'+encodeURIComponent(workflowId);
+ if(typeof EventSource!=='undefined'){
+  const live=await new Promise(resolve=>{
+   const source=new EventSource(url+'/events');let settled=false;
+   const finish=value=>{if(settled)return;settled=true;source.close();resolve(value)};
+   source.addEventListener('workflow',event=>{
+    try{
+     const current=JSON.parse(event.data);
+     $('productionStatus').textContent='Production preparation · '+current.completed_stages+'/'+current.total_stages+' stages · '+current.status;
+     if(['awaiting_approval','failed'].includes(current.status))finish(current);
+    }catch(error){finish(null)}
+   });
+   source.onerror=()=>finish(null);
+  });
+  if(live)return live;
+ }
+ for(let attempt=0;attempt<600;attempt++){
+  await new Promise(resolve=>setTimeout(resolve,500));
+  const current=await call(url);
+  $('productionStatus').textContent='Production preparation · '+current.completed_stages+'/'+current.total_stages+' stages · '+current.status;
+  if(['awaiting_approval','failed'].includes(current.status))return current;
+ }
+ return null;
+}
 async function prepareAutonomousProduction(){
  if(!s.p){say('Select a project before preparing production.','error');return}
  if(s.p.status==='approved'){say('Production preparation must happen before approval.','error');return}
  const button=$('productionPrepare');button.disabled=true;$('productionStatus').textContent='Starting autonomous production preparation…';
  try{
-  const job=await call(api+'/'+encodeURIComponent(s.p.story_id)+'/production-workflows',{method:'POST',body:JSON.stringify({generate_missing_backgrounds:$('productionGenerateBackgrounds').checked,max_generated_images:Number($('productionMaxGeneratedImages').value),generate_missing_dialogue:$('productionGenerateDialogue').checked})});
+  const storyId=s.p.story_id;
+  const job=await call(api+'/'+encodeURIComponent(storyId)+'/production-workflows',{method:'POST',body:JSON.stringify({generate_missing_backgrounds:$('productionGenerateBackgrounds').checked,max_generated_images:Number($('productionMaxGeneratedImages').value),generate_missing_dialogue:$('productionGenerateDialogue').checked})});
   $('productionStatus').textContent='Production workflow '+job.id+' · '+job.status;
-  for(let attempt=0;attempt<240;attempt++){
-   await new Promise(resolve=>setTimeout(resolve,500));
-   const current=await call(api+'/'+encodeURIComponent(s.p.story_id)+'/production-workflows/'+encodeURIComponent(job.id));
-   $('productionStatus').textContent='Production preparation · '+current.completed_stages+'/'+current.total_stages+' stages · '+current.status;
-   if(current.status==='awaiting_approval'){say('Production is prepared. Review the scenes and approve the project to start MP4 rendering automatically.','good');return}
-   if(current.status==='failed')throw Error(current.error||'Production preparation failed.');
-  }
-  say('Production preparation is still running. Refresh the workflow status shortly.','good');
+  const current=await watchProductionPreparation(storyId,job.id);
+  if(!current){say('Production preparation is still running. Refresh the workflow status shortly.','good');return}
+  if(current.status==='failed')throw Error(current.error||'Production preparation failed.');
+  say('Production is prepared. Review the scenes and approve the project to start MP4 rendering automatically.','good');
  }catch(e){say(e.message,'error');$('productionStatus').textContent=e.message}
  finally{button.disabled=s.p?.status==='approved'}
 }
