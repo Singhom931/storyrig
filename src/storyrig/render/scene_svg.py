@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from html import escape
-from math import cos, radians, sin
+from math import cos, exp, radians, sin
 from pathlib import PurePosixPath
 from typing import Annotated, Literal
 
@@ -1100,7 +1100,7 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
         and request.camera_smoothing_seconds > 0
     ):
         elapsed = request.time_seconds - request.previous_time_seconds
-        alpha = 1.0 - __import__("math").exp(
+        alpha = 1.0 - exp(
             -elapsed / request.camera_smoothing_seconds
         )
         previous = request.previous_camera
