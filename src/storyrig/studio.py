@@ -184,10 +184,10 @@ async function seekStoryTimeline(time){
  $('storyTimelineTimeLabel').textContent=target.toFixed(2)+'s / '+duration.toFixed(2)+'s';
  const scenes=storyTimelineData.scenes||[];
  let scene=scenes.find(item=>item.start_seconds<=target&&target<item.end_seconds);
- if(!scene&&scenes.length&&target===duration)scene=scenes[scenes.length-1];
+ if(!scene&&scenes.length&&target>=scenes[scenes.length-1].end_seconds)scene=scenes[scenes.length-1];
  const sequence=++storySeekSequence;
  if(scene){
-  const local=Math.max(0,target-scene.start_seconds);
+  const local=Math.min(Number(scene.duration_seconds)||0,Math.max(0,target-scene.start_seconds));
   $('storyTimelineSceneLabel').textContent=scene.title+' · '+local.toFixed(2)+'s local';
   try{
    if(!sceneState||selectedProjectSceneId!==scene.scene_id)await selectProjectScene(scene.scene_id);
