@@ -236,7 +236,6 @@ def generate_scene_sound_effects(
         str(getattr(scene, field, "") or "")
         for field in ("title", "summary", "dramatic_purpose")
     ).casefold()
-    words = set(re.findall(r"[a-z]+", scene_text))
     location_words = set(
         re.findall(r"[a-z]+", str(getattr(scene, "location_id", "") or "").casefold())
     )
