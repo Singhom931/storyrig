@@ -34,7 +34,9 @@ def test_production_workflow_store_persists_stage_progress(tmp_path):
     assert updated.status == "awaiting_approval"
     assert reopened.status == "awaiting_approval"
     assert reopened.stages[0]["status"] == "completed"
-    assert reopened.stages[3]["status"] == "waiting"
+    assert reopened.stages[3]["status"] == "queued"
+    assert reopened.stages[4]["status"] == "completed"
+    assert reopened.stages[5]["status"] == "waiting"
 
 
 def test_production_workflow_store_recovers_interrupted_preparation(tmp_path):
