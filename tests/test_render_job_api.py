@@ -658,3 +658,65 @@ def test_single_scene_mp4_render_job_progress_matches_encoded_frames(
     assert completed["completed_units"] == 3
     assert completed["total_units"] == 3
     assert completed["progress"] == 1
+
+
+def test_default_production_pixel_budget_supports_twelve_second_720p_story(
+    monkeypatch,
+):
+    from storyrig.api.render_jobs import _production_max_total_pixels
+    from storyrig.core.director import approve_story_draft
+    from storyrig.core.production import compile_production_manifest
+    from storyrig.render.production import build_production_render_requests
+
+    monkeypatch.delenv("STORYRIG_PRODUCTION_MAX_TOTAL_PIXELS", raising=False)
+    draft = StoryDraft(
+        story_id="twelve-second-720p",
+        title="Twelve second story",
+        scenes=[
+            DirectorSceneDraft(
+                scene_id=scene_id,
+                title=scene_id.title(),
+                summary="A short scene.",
+                dramatic_purpose="Advance the story.",
+                duration_seconds=6,
+                character_ids=["hero"],
+            )
+            for scene_id in ("opening", "ending")
+        ],
+    )
+    approved = approve_story_draft(
+        draft, approved_by="test-editor", confirmation=True
+    )
+    manifest = compile_production_manifest(approved)
+    scene_requests = {
+        scene_id: ScenePreviewRequest(
+            id=scene_id, title=scene_id.title(), width=1280, height=720
+        )
+        for scene_id in ("opening", "ending")
+    }
+    requests = build_production_render_requests(manifest, scene_requests)
+    total_pixels = sum(
+        request.scene.width
+        * request.scene.height
+        * len(request.video_frame_times)
+        for request in requests
+    )
+
+    assert total_pixels == 265_420_800
+    assert total_pixels <= _production_max_total_pixels()
+
+
+def test_production_render_job_rejects_excessive_pixel_budget_before_queueing(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(tmp_path / "jobs.sqlite3"))
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
+    monkeypatch.setenv("STORYRIG_PRODUCTION_MAX_TOTAL_PIXELS", "100")
+    submission = make_production_submission(tmp_path)
+
+    with TestClient(app) as client:
+        response = client.post("/api/v1/render-jobs/production", json=submission)
+
+    assert response.status_code == 422
+    assert "exceeding max_total_pixels=100" in response.text
+
