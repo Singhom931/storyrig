@@ -324,3 +324,9 @@ Last updated: 2026-12-26
 - A second worker cannot claim the same workflow or another preparation for the same story while one is active; unrelated stories can prepare concurrently.
 - This prevents duplicate workers from racing on versioned scene/audio stores and causing stale-version failures.
 - The claim is durable across processes and releases naturally when the workflow reaches its next state; interrupted preparations remain recoverable through the existing startup recovery path.
+
+## Rapid cast-crossing camera regression (revalidated)
+- Rebased the opposing-character crossing containment test onto the production-preparation concurrency fix.
+- The test verifies each character's complete bounds remain within the computed camera viewport across five timeline samples while carrying camera state forward.
+- The accompanying production-workflow fixture now uses a unique story ID to avoid cross-test interference from shared workflow executors.
+- Preview/test-only coverage; no saved composition or approval-state changes.
