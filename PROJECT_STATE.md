@@ -373,3 +373,10 @@ Last updated: 2026-12-26
 - The test measures music media-time drift against the advancing story clock, asserts the existing 280 ms correction tolerance is maintained, and verifies dialogue can end independently while music continues.
 - This is a short deterministic browser regression check, not a full-length audiovisual benchmark or a substitute for listening tests across browsers and devices.
 - Test-only preview coverage; no saved story data, production renders, or approval state are modified.
+
+
+## Audio clock under delayed scene-frame rendering (2026-12-27)
+- Added a real Chromium regression test around the production storyPlaybackTick, storyPlaybackPlayer, and syncStoryPlaybackAudio functions.
+- The test holds the scene-frame request unresolved while checking that the global story position advances and real HTMLAudioElement playback continues.
+- This isolates the preview clock/audio path from slow frame rendering; it does not benchmark full-story video throughput or validate physical audio output across devices.
+- Test-only coverage; no saved story, production render, or approval state is changed.
