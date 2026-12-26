@@ -57,6 +57,8 @@
 - [x] Explicit physical materials for registered props, listener-relative distance attenuation, and environment-dependent procedural reverb
 - [x] End-to-end approved-story production workflow through real FFmpeg multi-scene MP4 assembly and artifact download, retaining the persisted human approval gate
 - [ ] Richer AI-directed dialogue/audio preparation and production quality checks
+
+- [x] Non-destructive WAV signal quality preflight for silence and clipping, with per-file metrics and advisory warnings in production workflow diagnostics
 - [x] Deterministic scene-aware selection of registered landscape assets during production preparation, preserving manual scenes and falling back safely when no strong match exists
 - [x] Structured per-scene background asset requirements (biome, time of day, weather, story terms) with contextual library ranking and workflow diagnostics
 - [x] Prompt-ready visual briefs with fixed 2D side-view style, per-scene palette/mood, cast and location continuity anchors, and safe exclusions

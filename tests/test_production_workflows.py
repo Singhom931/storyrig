@@ -114,3 +114,32 @@ def test_production_workflow_store_claim_rejects_missing_workflow(tmp_path):
     store = ProductionWorkflowStore(tmp_path / "workflows.sqlite3")
     with pytest.raises(ValueError, match="was not found"):
         store.claim_for_prepare("missing-workflow")
+
+
+def test_wav_quality_inspection_reports_silence_and_clipping(tmp_path):
+    import struct
+    import wave
+
+    from storyrig.api.production_workflows import _inspect_wav_quality
+
+    silent = tmp_path / "silent.wav"
+    with wave.open(str(silent), "wb") as audio:
+        audio.setnchannels(1)
+        audio.setsampwidth(2)
+        audio.setframerate(8000)
+        audio.writeframes(struct.pack("<8h", *([0] * 8)))
+
+    clipped = tmp_path / "clipped.wav"
+    with wave.open(str(clipped), "wb") as audio:
+        audio.setnchannels(1)
+        audio.setsampwidth(2)
+        audio.setframerate(8000)
+        audio.writeframes(struct.pack("<8h", 32767, -32768, 100, -100, 0, 0, 0, 0))
+
+    silent_result = _inspect_wav_quality(silent)
+    clipped_result = _inspect_wav_quality(clipped)
+
+    assert "Audio is silent or near-silent." in silent_result["warnings"]
+    assert any("clipped" in warning for warning in clipped_result["warnings"])
+    assert clipped_result["sample_rate_hz"] == 8000
+    assert clipped_result["duration_seconds"] == 0.001

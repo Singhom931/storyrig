@@ -491,3 +491,9 @@ Last updated: 2026-12-26
 - Animation keyframes and event markers can be moved with Left/Right arrow keys in 0.05-second increments; holding Shift moves by one second.
 - Keyboard movement respects the timeline duration, updates the visible marker and editor state, and records each adjustment in the existing undo history.
 - Added Studio HTML integration coverage for both marker types. Pointer dragging remains available.
+
+
+## Production WAV signal-quality preflight (2026-12-27)
+- The final production-preparation audio check now inspects referenced WAV files without modifying them, reporting duration, channels, sample rate, peak, RMS, and clipped-sample ratio.
+- Near-silent and potentially clipped files produce advisory warnings in the workflow stage diagnostics; they do not block the approval review or silently alter source audio.
+- Compressed audio formats retain existing safe-path and file-existence validation and are explicitly excluded from PCM signal metrics.
