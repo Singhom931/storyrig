@@ -189,6 +189,8 @@ def _inspect_wav_quality(path: Path) -> dict[str, object]:
             scale = float(1 << (sample_width * 8 - 1))
             sample_count = 0
             square_total = 0.0
+            channel_sums = [0.0] * channels
+            channel_sample_counts = [0] * channels
             peak = 0.0
             clipped = 0
             inspection_frames = min(frame_count, frame_rate * 60, 1_000_000)
@@ -208,9 +210,13 @@ def _inspect_wav_quality(path: Path) -> dict[str, object]:
                         if sample_width == 1
                         else int.from_bytes(raw, "little", signed=True)
                     )
-                    level = abs(sample) / scale
+                    normalized_sample = sample / scale
+                    level = abs(normalized_sample)
+                    channel_index = (offset // sample_width) % channels
+                    channel_sums[channel_index] += normalized_sample
+                    channel_sample_counts[channel_index] += 1
                     peak = max(peak, level)
-                    square_total += (sample / scale) ** 2
+                    square_total += normalized_sample**2
                     clipped += level >= 0.999
                     sample_count += 1
     except (OSError, wave.Error) as exc:
@@ -222,11 +228,23 @@ def _inspect_wav_quality(path: Path) -> dict[str, object]:
 
     rms = (square_total / sample_count) ** 0.5 if sample_count else 0.0
     clipped_ratio = clipped / sample_count if sample_count else 0.0
+    dc_offset = max(
+        (
+            abs(total / count)
+            for total, count in zip(
+                channel_sums, channel_sample_counts, strict=True
+            )
+            if count
+        ),
+        default=0.0,
+    )
     warnings = []
     if not sample_count or rms < 0.001:
         warnings.append("Audio is silent or near-silent.")
     if clipped_ratio >= 0.001:
         warnings.append("Audio contains a potentially clipped signal.")
+    if dc_offset >= 0.05:
+        warnings.append("Audio contains a significant DC offset.")
     return {
         "file": path.name,
         "status": "inspected",
@@ -239,6 +257,7 @@ def _inspect_wav_quality(path: Path) -> dict[str, object]:
         "sample_rate_hz": frame_rate,
         "peak": round(peak, 6),
         "rms": round(rms, 6),
+        "dc_offset": round(dc_offset, 6),
         "clipped_sample_ratio": round(clipped_ratio, 6),
         "warnings": warnings,
     }
