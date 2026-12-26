@@ -112,8 +112,9 @@ def test_piper_provider_synthesizes_to_private_wav_file(tmp_path, monkeypatch):
 
     model = tmp_path / "en_US-test-medium.onnx"
     model.write_bytes(b"model")
+    monkeypatch.setattr("storyrig.core.speech_provider.shutil.which", lambda _: "/usr/bin/piper")
     instance = PiperProvider(
-        str(model), "/usr/bin/piper", voice_id="test-en", language="en", max_output_bytes=128
+        str(model), "piper", voice_id="test-en", language="en", max_output_bytes=128
     )
 
     class Result:
@@ -127,10 +128,9 @@ def test_piper_provider_synthesizes_to_private_wav_file(tmp_path, monkeypatch):
         assert kwargs["timeout"] == 60
         output_path = command[command.index("--output_file") + 1]
         with open(output_path, "wb") as output:
-            output.write(b"RIFF" + b"\\x00" * 4 + b"WAVE" + b"\\x00" * 40)
+            output.write(b"RIFF" + b"\x00" * 4 + b"WAVE" + b"\x00" * 40)
         return Result()
 
-    monkeypatch.setattr("storyrig.core.speech_provider.shutil.which", lambda _: "/usr/bin/piper")
     monkeypatch.setattr("storyrig.core.speech_provider.subprocess.run", fake_run)
     audio = instance.synthesize(request(voice_id="test-en", speaking_rate=2.0))
     assert audio.startswith(b"RIFF")
@@ -176,7 +176,7 @@ def test_piper_provider_rejects_failed_or_oversized_output(tmp_path, monkeypatch
 
     def oversized(command, **kwargs):
         with open(command[command.index("--output_file") + 1], "wb") as output:
-            output.write(b"RIFF" + b"\\x00" * 4 + b"WAVE" + b"\\x00" * 100)
+            output.write(b"RIFF" + b"\x00" * 4 + b"WAVE" + b"\x00" * 100)
         return Success()
 
     monkeypatch.setattr("storyrig.core.speech_provider.subprocess.run", oversized)
