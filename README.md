@@ -98,6 +98,18 @@ The first autonomous visual-production pass is available through **Auto-compose 
 
 This is a deterministic fallback compositor, not generative image creation. It makes a complete story structurally renderable while the next orchestration milestones add richer scene direction, asset selection/generation, automatic dialogue/audio preparation, and stage-level retry/recovery.
 
+
+
+### Autonomous production workflows
+
+Studio's **Prepare production automatically** action now starts a durable, stage-tracked workflow through `POST /api/v1/director/projects/{story_id}/production-workflows`. The orchestrator validates the pending story, creates only missing scene compositions while preserving manual layouts, verifies saved dialogue/music file references, and pauses at an explicit human approval gate. It never approves a story on the user's behalf. Once the project is approved in Studio, prepared workflows automatically submit the existing multi-scene MP4 render job. Workflow status includes stage progress and the final MP4 download URL.
+
+- `GET /api/v1/director/projects/{story_id}/production-workflows` lists recent workflows.
+- `GET /api/v1/director/projects/{story_id}/production-workflows/{workflow_id}` reads stage progress and render handoff state.
+- `POST /api/v1/director/projects/{story_id}/production-workflows/{workflow_id}/retry` retries a failed preparation or render stage.
+
+Workflow state is stored in `STORYRIG_PRODUCTION_WORKFLOW_DB` (default `.storyrig/production-workflows.sqlite3`). Interrupted preparation is re-queued on server startup; approval-waiting workflows remain paused, and approved workflows are resumed after restart. Keep this database and the existing director, dialogue, render-job, audio, and render-output stores on persistent storage in hosted deployments. Dialogue and soundtrack synthesis are not invented automatically yet: the orchestrator validates existing audio and clearly reports when a story has no authored audio.
+
 ## Scene rendering API
 
 - `POST /api/v1/scenes/preview` renders a static scene to SVG.
