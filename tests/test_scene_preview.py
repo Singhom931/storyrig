@@ -180,8 +180,8 @@ def test_scene_preview_api_returns_svg():
 
     assert response.status_code == 200
     assert response.json()["scene_id"] == "api_scene"
-    assert response.json()["camera_viewport"]["zoom"] == pytest.approx(0.88)
-    assert response.json()["camera_viewport"]["width"] == pytest.approx(1280 / 0.88)
+    assert response.json()["camera_viewport"]["zoom"] == pytest.approx(1.35)
+    assert response.json()["camera_viewport"]["width"] == pytest.approx(1280 / 1.35)
     assert ET.fromstring(response.json()["svg"]).tag == f"{SVG}svg"
 
 
