@@ -149,7 +149,6 @@ class DialogueCueSynthesisRequest(BaseModel):
     voice_id: str | None = Field(default=None, min_length=1, max_length=128)
     speaking_rate: float | None = Field(default=None, ge=0.5, le=2.0)
     synthesized_by: str = Field(min_length=1, max_length=120)
-    allow_timing_overflow: bool = False
 
 
 class DialogueBatchSynthesisRequest(BaseModel):
