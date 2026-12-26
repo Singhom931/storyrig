@@ -1,15 +1,18 @@
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
 import tempfile
+import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import BoundedSemaphore
 
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_asset
@@ -937,6 +940,50 @@ def list_production_workflows(story_id: str, limit: int = 10) -> dict[str, objec
         return {"workflows": [_serialize(_refresh(item)) for item in workflows]}
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/{workflow_id}/events")
+def stream_production_workflow_events(
+    story_id: str,
+    workflow_id: str,
+    max_seconds: int = Field(default=300, ge=1, le=300),
+) -> StreamingResponse:
+    """Stream workflow snapshots as Server-Sent Events until the job is terminal."""
+    try:
+        workflow = _store().get(workflow_id)
+    except ProductionWorkflowNotFound as exc:
+        raise HTTPException(status_code=404, detail="Production workflow not found.") from exc
+    if workflow.story_id != story_id:
+        raise HTTPException(status_code=404, detail="Production workflow not found.")
+
+    def events():
+        deadline = time.monotonic() + max_seconds
+        last_updated_at = None
+        while True:
+            current = _refresh(_store().get(workflow_id))
+            if current.updated_at != last_updated_at:
+                payload = json.dumps(_serialize(current), ensure_ascii=False)
+                yield (
+                    f"event: workflow\\nid: {current.updated_at}\\n"
+                    f"data: {payload}\\n\\n"
+                )
+                last_updated_at = current.updated_at
+            if current.status in {"awaiting_approval", "completed", "failed"}:
+                break
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            time.sleep(min(0.5, remaining))
+
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+            "Connection": "keep-alive",
+        },
+    )
 
 
 @router.get("/{workflow_id}")
