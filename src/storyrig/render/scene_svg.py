@@ -400,7 +400,7 @@ def render_scene_svg(
 
     if request.ground_y is not None:
         ground = (
-            f'<line data-ground="true" x1="{camera_x:.3f}" '
+            f'<line data-ground="true" x1="{camera_x - request.width / zoom:.3f}" '
             f'y1="{request.ground_y:.3f}" x2="{camera_x + request.width / zoom:.3f}" '
             f'y2="{request.ground_y:.3f}" stroke="{request.ground_color}" stroke-width="3"/>'
         )
