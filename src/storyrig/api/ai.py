@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import tempfile
 import uuid
 from pathlib import Path
@@ -354,6 +355,9 @@ def generate_ai_scene_image(
             actor="ai-scene-image-generator",
         )
     except DirectorDraftConflict as exc:
+        # The generated asset has a unique ID and is not attached when the CAS fails.
+        # Remove it so a concurrent edit cannot leave an orphaned library entry.
+        shutil.rmtree(asset_root / asset.id, ignore_errors=True)
         raise HTTPException(
             status_code=409,
             detail="Scene compositions changed during image generation; reload before attaching.",
