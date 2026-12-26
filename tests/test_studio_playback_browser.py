@@ -191,7 +191,7 @@ def test_story_clock_and_audio_continue_while_scene_frame_is_pending() -> None:
         "var storyTimelineData={duration_seconds:60};"
         "var storyPlaybackAnchorTime=10.5;"
         "var storyPlaybackStartedAt=performance.now()-500;"
-        "var storyPlaybackLastFrameAt=0;"
+        "var storyPlaybackLastFrameAt=-1000;"
         "var storyPlaybackFrameBusy=false;"
         "var storyPlaybackTicking=false;"
         "function $(id){return document.getElementById(id);}"
