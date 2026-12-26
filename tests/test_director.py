@@ -203,6 +203,45 @@ def test_approved_draft_compiles_to_scene_plans():
     assert scenes[0].actions == approved.scenes[0].actions
 
 
+def test_scene_starting_blocking_sets_character_positions_and_facing():
+    draft = make_draft()
+    first_scene = draft.scenes[0].model_copy(
+        update={
+            "starting_positions": {
+                "courier": Vec2(x=120, y=18),
+                "keeper": Vec2(x=420, y=18),
+            },
+            "starting_facings": {"courier": "left", "keeper": "right"},
+        }
+    )
+    blocked = draft.model_copy(update={"scenes": [first_scene, draft.scenes[1]]})
+    approved = approve_story_draft(
+        blocked, approved_by="human-editor", confirmation=True
+    )
+
+    scene_plan = compile_approved_scenes(approved)[0]
+    positions = {item.character_id: item.position for item in scene_plan.characters}
+    assert positions == {
+        "courier": Vec2(x=120, y=18),
+        "keeper": Vec2(x=420, y=18),
+    }
+
+    timeline = compile_approved_timeline(approved)
+    initial = sample_timeline(timeline, 0)["channels"]
+    assert initial["actor.courier.position.x"] == 120
+    assert initial["actor.courier.position.y"] == 18
+    assert initial["actor.courier.facing"] == -1
+    assert initial["actor.keeper.position.x"] == 420
+    assert initial["actor.keeper.facing"] == 1
+
+
+def test_scene_starting_blocking_rejects_characters_outside_scene_cast():
+    with pytest.raises(ValidationError, match="outside the scene cast"):
+        make_draft().scenes[0].model_copy(
+            update={"starting_positions": {"stranger": Vec2(x=20, y=10)}}
+        )
+
+
 def test_director_validate_api_always_returns_pending_approval():
     brief = make_brief()
     draft = make_draft(approval_status="approved")
