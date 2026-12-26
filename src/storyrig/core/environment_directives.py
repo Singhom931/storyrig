@@ -23,29 +23,29 @@ class SceneEnvironmentDirective(BaseModel):
     visual_tags: list[str] = Field(default_factory=list, max_length=12)
 
 
-_RULES: dict[str, tuple[tuple[str, ...], ...]] = {
+_RULES: dict[str, tuple[tuple[str, tuple[str, ...]], ...]] = {
     "biome": (
-        ("forest", "woods", "woodland", "jungle", "grove", "trees"),
-        ("desert", "dune", "dunes", "sand", "oasis"),
-        ("coast", "coastal", "beach", "ocean", "sea", "shore", "island"),
-        ("city", "urban", "street", "town", "village", "market"),
-        ("cave", "cavern", "underground", "crypt", "dungeon"),
-        ("snow", "snowy", "arctic", "glacier", "tundra", "ice"),
-        ("meadow", "grassland", "prairie", "field", "plains"),
+        ("forest", ("forest", "woods", "woodland", "jungle", "grove", "trees")),
+        ("desert", ("desert", "dune", "dunes", "sand", "oasis")),
+        ("coastal", ("coast", "coastal", "beach", "ocean", "sea", "shore", "island")),
+        ("urban", ("city", "urban", "street", "town", "village", "market")),
+        ("cavern", ("cave", "cavern", "underground", "crypt", "dungeon")),
+        ("snow", ("snow", "snowy", "arctic", "glacier", "tundra", "ice")),
+        ("grassland", ("meadow", "grassland", "prairie", "field", "plains")),
     ),
     "time_of_day": (
-        ("dawn", "sunrise", "morning", "daybreak"),
-        ("day", "daytime", "noon", "midday", "afternoon"),
-        ("dusk", "sunset", "evening", "twilight"),
-        ("night", "midnight", "moonlight", "moonlit", "stars", "starlight"),
+        ("dawn", ("dawn", "sunrise", "morning", "daybreak")),
+        ("day", ("day", "daytime", "noon", "midday", "afternoon")),
+        ("dusk", ("dusk", "sunset", "evening", "twilight")),
+        ("night", ("night", "midnight", "moonlight", "moonlit", "stars", "starlight")),
     ),
     "weather": (
-        ("clear", "sunny", "sunshine"),
-        ("cloud", "cloudy", "overcast"),
-        ("rain", "rainy", "drizzle", "shower"),
-        ("storm", "stormy", "thunder", "lightning"),
-        ("fog", "foggy", "mist", "misty"),
-        ("snow", "snowfall", "blizzard", "snowstorm"),
+        ("clear", ("clear", "sunny", "sunshine")),
+        ("cloudy", ("cloud", "cloudy", "overcast")),
+        ("rain", ("rain", "rainy", "drizzle", "shower")),
+        ("storm", ("storm", "stormy", "thunder", "lightning")),
+        ("fog", ("fog", "foggy", "mist", "misty")),
+        ("snow", ("snow", "snowfall", "blizzard", "snowstorm")),
     ),
 }
 
@@ -58,10 +58,14 @@ def _words(scene: object) -> set[str]:
     return set(re.findall(r"[a-z]+", text))
 
 
-def _match(words: set[str], groups: tuple[tuple[str, ...], ...], default: str) -> str:
-    for group in groups:
-        if words.intersection(group):
-            return group[0]
+def _match(
+    words: set[str],
+    groups: tuple[tuple[str, tuple[str, ...]], ...],
+    default: str,
+) -> str:
+    for value, keywords in groups:
+        if words.intersection(keywords):
+            return value
     return default
 
 
