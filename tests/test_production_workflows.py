@@ -14,6 +14,7 @@ def test_production_workflow_store_persists_stage_progress(tmp_path):
         "compose_scenes",
         "select_visual_assets",
         "generate_soundtrack",
+        "generate_sound_effects",
         "author_dialogue",
         "synthesize_dialogue",
         "check_audio",
