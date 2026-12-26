@@ -877,8 +877,11 @@ def test_environment_resize_handles_support_keyboard_editing_and_focus_restore()
         in html
     )
     assert "event.shiftKey?10:1" in html
-    assert "Math.max(1,Math.min(maxWidth,size.width+(direction[0]*step)))" in html
-    assert "Math.max(1,Math.min(maxHeight,size.height+(direction[1]*step)))" in html
+    assert (
+        "clampEnvironmentSize(shape,isImage,size.width+(direction[0]*step),"
+        "size.height+(direction[1]*step))"
+        in html
+    )
     assert "handle.dataset.environmentResizeIdentity=String(identity)" in html
     assert "handle.dataset.environmentResizeType=isImage?'image':'shape'" in html
     assert (
