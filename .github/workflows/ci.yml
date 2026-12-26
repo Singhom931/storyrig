@@ -49,3 +49,21 @@ jobs:
         run: pytest -q
       - name: Test Studio playback runtime (Node.js 20)
         run: node --test tests/js/story_playback.test.mjs
+
+  browser-audio:
+    name: Chromium audio preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.10"
+      - name: Install StoryRig browser-test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[browser-test]"
+      - name: Install Chromium
+        run: python -m playwright install --with-deps chromium
+      - name: Test real browser audio synchronization
+        run: pytest -q tests/test_studio_playback_browser.py
