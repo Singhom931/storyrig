@@ -1,3 +1,6 @@
+import re
+import xml.etree.ElementTree as ET
+
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
@@ -17,7 +20,7 @@ from storyrig.core.director import (
     validate_story_draft,
 )
 from storyrig.core.models import CharacterDefinition, SceneAction, Vec2
-from storyrig.core.props import GripPose, PropDefinition
+from storyrig.core.props import GripPose, PropAttachment, PropDefinition
 from storyrig.core.rig import build_default_rig, evaluate_sockets
 from storyrig.render.scene_svg import (
     SceneFrameRequest,
@@ -1734,11 +1737,18 @@ def test_prop_handover_transfers_ownership_and_rendered_attachment():
         definition=CharacterDefinition(id="courier", name="Courier"),
         rig=build_default_rig("courier"),
         prop_definitions={"lantern": lantern},
+        prop_attachments=[
+            PropAttachment(
+                prop_id="lantern",
+                socket_id="right_hand",
+                offset=Vec2(x=8, y=-3),
+                angle_degrees=12,
+            )
+        ],
     )
     keeper = ScenePreviewCharacter(
         definition=CharacterDefinition(id="keeper", name="Keeper"),
         rig=build_default_rig("keeper"),
-        prop_definitions={"lantern": lantern},
         grip_pose_library={
             "lantern_receive": GripPose(
                 id="lantern_receive", wrist_angle_degrees=25
@@ -1751,7 +1761,7 @@ def test_prop_handover_transfers_ownership_and_rendered_attachment():
         characters=[courier, keeper],
     )
     before = render_scene_frame(
-        SceneFrameRequest(scene=scene, timeline=timeline, time_seconds=2.9)
+        SceneFrameRequest(scene=scene, timeline=timeline, time_seconds=2.999999)
     )
     after = render_scene_frame(
         SceneFrameRequest(scene=scene, timeline=timeline, time_seconds=3)
@@ -1759,6 +1769,26 @@ def test_prop_handover_transfers_ownership_and_rendered_attachment():
     assert before["held_props_by_actor"] == {"courier": ["lantern"]}
     assert after["held_props_by_actor"] == {"keeper": ["lantern"]}
     assert 'data-grip="lantern_receive"' in after["svg"]
+
+    def rendered_prop_position(svg_text, actor_id):
+        root = ET.fromstring(svg_text)
+        character_svg = root.find(f".//*[@data-character-id='{actor_id}']")
+        prop = character_svg.find(".//*[@data-prop-id='lantern']")
+        character_x = float(character_svg.attrib["x"])
+        character_y = float(character_svg.attrib["y"])
+        match = re.search(r"translate\(([-0-9.]+) ([-0-9.]+)\)", prop.attrib["transform"])
+        assert match is not None
+        local_x = float(match.group(1))
+        if character_svg.attrib["data-facing"] == "left":
+            local_x = 320 - local_x
+        return (
+            character_x + local_x,
+            character_y + float(match.group(2)),
+        )
+
+    before_position = rendered_prop_position(before["svg"], "courier")
+    after_position = rendered_prop_position(after["svg"], "keeper")
+    assert after_position == pytest.approx(before_position, abs=0.1)
 
 
 def test_prop_handover_requires_a_different_target_actor():
