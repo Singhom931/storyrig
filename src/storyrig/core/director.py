@@ -110,11 +110,13 @@ class DirectorSceneDraft(BaseModel):
                 continue
             if action.actor_id not in self.character_ids:
                 raise ValueError(
-                    f"Interaction actor '{action.actor_id}' must be present in the scene cast."
+                    f"Interaction actor '{action.actor_id}' must be present "
+                    "in the scene cast."
                 )
             if target_actor_id not in self.character_ids:
                 raise ValueError(
-                    f"Interaction target '{target_actor_id}' must be present in the scene cast."
+                    f"Interaction target '{target_actor_id}' must be present "
+                    "in the scene cast."
                 )
             missing_positions = sorted(
                 {action.actor_id, target_actor_id} - set(self.starting_positions)
@@ -521,22 +523,20 @@ def compile_approved_timeline(draft: StoryDraft) -> AnimationTimeline:
                 actor_keys[end_offset] = approach_position
                 actor_positions[action.actor_id] = approach_position
 
+                previous_actor_facing = actor_facings.get(
+                    action.actor_id, 1.0
+                )
+                previous_target_facing = actor_facings.get(target_actor_id, 1.0)
                 actor_direction_keys = facing_keys.setdefault(
-                    action.actor_id,
-                    {0.0: actor_facings.get(action.actor_id, direction)},
+                    action.actor_id, {0.0: previous_actor_facing}
                 )
                 target_direction_keys = facing_keys.setdefault(
-                    target_actor_id,
-                    {0.0: actor_facings.get(target_actor_id, -direction)},
+                    target_actor_id, {0.0: previous_target_facing}
                 )
                 if actor_offset > 0:
                     turn_time = actor_offset - min(1e-6, actor_offset / 2)
-                    actor_direction_keys[turn_time] = actor_facings.get(
-                        action.actor_id, direction
-                    )
-                    target_direction_keys[turn_time] = actor_facings.get(
-                        target_actor_id, -direction
-                    )
+                    actor_direction_keys[turn_time] = previous_actor_facing
+                    target_direction_keys[turn_time] = previous_target_facing
                 actor_direction_keys[actor_offset] = direction
                 actor_direction_keys[end_offset] = direction
                 target_direction_keys[actor_offset] = -direction
