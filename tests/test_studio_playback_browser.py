@@ -55,7 +55,7 @@ def _extract_function(script: str, name: str) -> str:
     raise AssertionError(f"unterminated Studio function: {name}")
 
 
-def _wav_data_uri(duration_seconds: float = 4.0) -> str:
+def _wav_data_uri(duration_seconds: float = 6.0) -> str:
     sample_rate = 22050
     buffer = io.BytesIO()
     with wave.open(buffer, "wb") as output:
@@ -90,7 +90,11 @@ def test_studio_audio_sync_uses_real_chromium_audio_element() -> None:
         "var storyPlaybackMedia=function(){return window.fixtureMedia;};"
         "function $(id){return document.getElementById(id);}"
         + functions
-        + "window.fixtureMedia=[{key:'audio:music',url:"
+        + "window.fixtureMedia=["
+        + "{key:'dialogue:line-1',url:"
+        + repr(audio_uri)
+        + ",start:9.5,end:11.5,sourceStart:0,volume:1},"
+        + "{key:'audio:music',url:"
         + repr(audio_uri)
         + ",start:10,end:12,sourceStart:0.25,volume:0.4}];"
         + "document.getElementById('start').addEventListener('click',function(){"
@@ -104,12 +108,16 @@ def test_studio_audio_sync_uses_real_chromium_audio_element() -> None:
             page.set_content(harness)
             page.click("#start")
             page.wait_for_function(
-                "() => window.storyPlaybackAudioPlayers.get('audio:music')?.readyState >= 1"
+                "() => ['dialogue:line-1','audio:music'].every(key => "
+                "window.storyPlaybackAudioPlayers.get(key)?.readyState >= 1)"
             )
             page.evaluate("syncStoryPlaybackAudio(10.5,true)")
             page.wait_for_function(
                 "() => {const audio=window.storyPlaybackAudioPlayers.get('audio:music');"
-                "return audio && !audio.paused && audio.currentTime>0.65 && audio.currentTime<1.1;}"
+                "const voice=window.storyPlaybackAudioPlayers.get('dialogue:line-1');"
+                "return audio && voice && !audio.paused && !voice.paused && "
+                "audio.currentTime>0.65 && audio.currentTime<1.1 && "
+                "voice.currentTime>0.8 && voice.currentTime<1.3;}"
             )
             initial = page.evaluate(
                 "(() => {const audio=window.storyPlaybackAudioPlayers.get('audio:music');"
@@ -125,6 +133,13 @@ def test_studio_audio_sync_uses_real_chromium_audio_element() -> None:
                 "window.storyPlaybackAudioPlayers.get('audio:music').currentTime;"
             )
             assert corrected_time == pytest.approx(0.75, abs=0.12)
+            page.evaluate("syncStoryPlaybackAudio(11.75,true)")
+            page.wait_for_function(
+                "() => window.storyPlaybackAudioPlayers.get('dialogue:line-1').paused"
+            )
+            assert page.evaluate(
+                "window.storyPlaybackAudioPlayers.get('audio:music').paused"
+            ) is False
             page.evaluate("syncStoryPlaybackAudio(12,true)")
             page.wait_for_function(
                 "() => window.storyPlaybackAudioPlayers.get('audio:music').paused"
