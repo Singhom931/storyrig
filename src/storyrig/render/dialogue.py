@@ -88,12 +88,19 @@ def _rhubarb_shapes_for_cue(
         ) as dialog_file:
             dialog_file.write(cue.text)
             dialog_path = Path(dialog_file.name)
+        recognizer = os.environ.get(
+            "STORYRIG_RHUBARB_RECOGNIZER", "pocketSphinx"
+        )
+        if recognizer not in {"pocketSphinx", "phonetic"}:
+            raise ValueError("STORYRIG_RHUBARB_RECOGNIZER must be pocketSphinx or phonetic")
         completed = subprocess.run(
             [
                 executable,
                 "--exportFormat",
                 "json",
                 "--quiet",
+                "--recognizer",
+                recognizer,
                 "--extendedShapes",
                 "GHX",
                 "--dialogFile",
