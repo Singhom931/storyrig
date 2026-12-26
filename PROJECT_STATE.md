@@ -380,3 +380,11 @@ Last updated: 2026-12-26
 - The test holds the scene-frame request unresolved while checking that the global story position advances and real HTMLAudioElement playback continues.
 - This isolates the preview clock/audio path from slow frame rendering; it does not benchmark full-story video throughput or validate physical audio output across devices.
 - Test-only coverage; no saved story, production render, or approval state is changed.
+
+
+
+## Long frame-stall audiovisual preview regression (2026-12-27)
+- Extended real Chromium coverage to hold one production scene-frame request unresolved for 2.2 seconds while the Studio's 50 ms playback timer continues.
+- The test checks that the global story clock and real music HTMLAudioElement continue advancing, media time remains within 350 ms of the story-time offset, and no duplicate frame requests are issued while the renderer is busy.
+- This is a deterministic browser regression under a simulated stalled frame request, not a full-length audiovisual benchmark or cross-device listening test.
+- Test-only preview coverage; no saved story, production render, or approval state is changed.
