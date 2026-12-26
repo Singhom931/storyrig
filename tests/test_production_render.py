@@ -379,7 +379,7 @@ def test_production_export_sidechain_ducks_music_under_project_dialogue(
 
 
 
-def test_real_ffmpeg_export_produces_playable_multiscene_mp4_with_audio(tmp_path):
+def test_real_ffmpeg_export_produces_playable_30_second_multiscene_mp4(tmp_path):
     import json
     import math
     import shutil
@@ -395,53 +395,45 @@ def test_real_ffmpeg_export_produces_playable_multiscene_mp4_with_audio(tmp_path
     from storyrig.render.production import export_production_video
     from storyrig.render.scene_svg import AudioTrack
 
+    scene_specs = [
+        ("opening", "Opening", "Establish the setting.", "#DCE8F2"),
+        ("journey", "Journey", "Move the story forward.", "#E3EBD8"),
+        ("ending", "Ending", "Resolve the sequence.", "#F2E8DC"),
+    ]
     draft = StoryDraft(
         story_id="real_mp4_export",
-        title="Real MP4 export",
+        title="Real 30-second MP4 export",
         scenes=[
             DirectorSceneDraft(
-                scene_id="opening",
-                title="Opening",
-                summary="The first scene.",
-                dramatic_purpose="Establish the opening image.",
-                duration_seconds=1,
+                scene_id=scene_id,
+                title=title,
+                summary=summary,
+                dramatic_purpose=summary,
+                duration_seconds=10,
                 character_ids=["hero"],
-            ),
-            DirectorSceneDraft(
-                scene_id="ending",
-                title="Ending",
-                summary="The second scene.",
-                dramatic_purpose="Complete the short sequence.",
-                duration_seconds=1,
-                character_ids=["hero"],
-            ),
+            )
+            for scene_id, title, summary, _ in scene_specs
         ],
     )
     manifest = compile_production_manifest(
         approve_story_draft(draft, approved_by="test-editor", confirmation=True)
     )
     scene_requests = {
-        "opening": ScenePreviewRequest(
-            id="opening",
-            title="Opening",
+        scene_id: ScenePreviewRequest(
+            id=scene_id,
+            title=title,
             width=320,
             height=180,
-            background_color="#DCE8F2",
-        ),
-        "ending": ScenePreviewRequest(
-            id="ending",
-            title="Ending",
-            width=320,
-            height=180,
-            background_color="#F2E8DC",
-        ),
+            background_color=background,
+        )
+        for scene_id, title, _, background in scene_specs
     }
 
     audio_root = tmp_path / "audio"
     audio_root.mkdir()
     audio_path = audio_root / "score.wav"
     sample_rate = 48_000
-    sample_count = sample_rate * 2
+    sample_count = sample_rate * 30
     with wave.open(str(audio_path), "wb") as audio_file:
         audio_file.setnchannels(1)
         audio_file.setsampwidth(2)
@@ -465,6 +457,7 @@ def test_real_ffmpeg_export_produces_playable_multiscene_mp4_with_audio(tmp_path
         audio_root=str(audio_root),
         audio_tracks=[AudioTrack(file="score.wav", role="music", volume=0.25)],
         ffmpeg_path=ffmpeg,
+        fps=12,
         timeout_seconds=120,
     )
 
@@ -474,7 +467,7 @@ def test_real_ffmpeg_export_produces_playable_multiscene_mp4_with_audio(tmp_path
             "-v",
             "error",
             "-show_entries",
-            "format=duration:stream=codec_type,codec_name,width,height,nb_frames",
+            "format=duration:stream=codec_type,codec_name,width,height,nb_frames,avg_frame_rate",
             "-of",
             "json",
             str(output),
@@ -492,16 +485,20 @@ def test_real_ffmpeg_export_produces_playable_multiscene_mp4_with_audio(tmp_path
     ]
 
     assert output.is_file() and output.stat().st_size > 0
-    assert result["scene_count"] == 2
-    assert result["frame_count"] == 48
-    assert result["duration_seconds"] == 2
+    assert result["scene_count"] == 3
+    assert result["frame_count"] == 360
+    assert result["fps"] == 12
+    assert result["duration_seconds"] == 30
     assert len(video_streams) == 1
     assert video_streams[0]["codec_name"] == "h264"
     assert (video_streams[0]["width"], video_streams[0]["height"]) == (320, 180)
+    assert video_streams[0]["avg_frame_rate"] == "12/1"
     assert int(video_streams[0]["nb_frames"]) == result["frame_count"]
     assert len(audio_streams) == 1
     assert audio_streams[0]["codec_name"] == "aac"
-    assert 1.9 <= float(metadata["format"]["duration"]) <= 2.1
+    assert 29.9 <= float(metadata["format"]["duration"]) <= 30.1
+    assert result["quality"]["clipping_detected"] is False
+    assert result["quality"]["warnings"] == []
 
 
 
