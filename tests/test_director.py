@@ -237,8 +237,11 @@ def test_scene_starting_blocking_sets_character_positions_and_facing():
 
 def test_scene_starting_blocking_rejects_characters_outside_scene_cast():
     with pytest.raises(ValidationError, match="outside the scene cast"):
-        make_draft().scenes[0].model_copy(
-            update={"starting_positions": {"stranger": Vec2(x=20, y=10)}}
+        DirectorSceneDraft.model_validate(
+            {
+                **make_draft().scenes[0].model_dump(),
+                "starting_positions": {"stranger": Vec2(x=20, y=10)},
+            }
         )
 
 
