@@ -90,6 +90,9 @@ class ScenePreviewCharacter(BaseModel):
     position: Vec2 = Field(default_factory=Vec2)
     facing: Literal["left", "right"] = "right"
     pose: RigPose = Field(default_factory=RigPose)
+    mouth_open: float = Field(default=0, ge=0, le=1)
+    mouth_round: float = Field(default=0, ge=0, le=1)
+    mouth_width: float = Field(default=0.7, ge=0, le=1)
     ik_constraints: list[IKConstraint] = Field(default_factory=list)
     prop_attachments: list[PropAttachment] = Field(default_factory=list)
     prop_definitions: dict[str, PropDefinition] = Field(default_factory=dict)
@@ -382,6 +385,9 @@ def render_scene_svg(
             grip_poses=character.grip_poses,
             outfit=character.outfit,
             materials=character.materials,
+            mouth_open=character.mouth_open,
+            mouth_round=character.mouth_round,
+            mouth_width=character.mouth_width,
         )
         x = character.position.x - 160 - request.camera_x
         y = character.position.y - 180
@@ -814,6 +820,9 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
                     "position": position,
                     "facing": facing,
                     "pose": pose,
+                    "mouth_open": actor_channels.get("face.mouth_open", 0.0),
+                    "mouth_round": actor_channels.get("face.mouth_round", 0.0),
+                    "mouth_width": actor_channels.get("face.mouth_width", 0.7),
                     "ik_constraints": animated_constraints,
                 }
             )
