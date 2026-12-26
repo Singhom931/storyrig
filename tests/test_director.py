@@ -1972,6 +1972,7 @@ def test_provider_action_fields_are_normalized_without_losing_intended_interacti
             "prop_id": "lantern",
             "prop_action": "handover",
             "target_actor_id": "keeper",
+            "handover_reach_target": None,
             "reach_target": {"x": 74, "y": 34},
         },
         {
