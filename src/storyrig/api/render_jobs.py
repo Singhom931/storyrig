@@ -210,6 +210,7 @@ def _serialize_job(job: RenderJob) -> dict[str, object]:
         "total_units": job.total_units,
         "progress": job.progress,
         "result_size_bytes": job.result_size_bytes,
+        "result": job.result,
         "error": job.error,
         "download_url": (
             f"/api/v1/render-jobs/{job.id}/download"
@@ -327,11 +328,20 @@ def _execute_render_job(job_id: str) -> None:
                 progress_callback=report_progress,
                 cancel_check=cancel_check,
             )
+        result_data = {
+            key: result[key]
+            for key in (
+                "scene_count", "frame_count", "fps", "width", "height",
+                "duration_seconds", "quality",
+            )
+            if key in result
+        }
         store.complete(
             job_id,
             result_path=str(result["path"]),
             result_sha256=str(result["sha256"]),
             result_size_bytes=int(result["size_bytes"]),
+            result_data=result_data or None,
         )
     except Exception as exc:
         try:
