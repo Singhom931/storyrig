@@ -18,6 +18,17 @@ _ACTION_FIELD_RULES = (
     "Do not include pickup or handover reach fields on other prop actions."
 )
 
+_SCENE_BLOCKING_RULES = (
+    "Scene blocking: author deliberate starting_positions and starting_facings for "
+    "every character in every scene, not just scenes with character interactions. "
+    "Use the 1280x720 scene coordinate space: keep character root x positions between "
+    "80 and 1200 and y positions between 400 and 560, with 560 as the normal standing "
+    "baseline. Give different characters distinct, readable positions. Use "
+    "starting_facings ('left' or 'right') to make characters face the person or story "
+    "focus they are addressing. Keep blocking consistent with each scene's summary and "
+    "actions; do not place characters outside the frame."
+)
+
 
 def _parse_json_response(response_text: str) -> object:
     """Parse a JSON value from a model response, tolerating fences and short preambles.
@@ -125,7 +136,7 @@ class OpenAICompatibleDirectorProvider:
                         "For each action, set motion to exactly one registered motion ID; "
                         "put natural-language acting instructions in description, never in motion. "
                         "Registered motions: " + json.dumps(motion_catalog(), ensure_ascii=False)
-                        + " " + _ACTION_FIELD_RULES
+                        + " " + _ACTION_FIELD_RULES + " " + _SCENE_BLOCKING_RULES
                     ),
                 },
                 {
@@ -225,7 +236,7 @@ class ChatGPTWebDirectorProvider:
             "one registered motion ID; put natural-language acting instructions in the "
             "optional description field, never in motion. Registered motions: "
             + json.dumps(motion_catalog(), ensure_ascii=False)
-            + "\n" + _ACTION_FIELD_RULES
+            + "\n" + _ACTION_FIELD_RULES + "\n" + _SCENE_BLOCKING_RULES
             + "\n\nJSON Schema:\n"
             + json.dumps(schema, ensure_ascii=False)
             + "\n\nStory brief:\n"
