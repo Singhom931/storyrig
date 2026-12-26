@@ -1778,8 +1778,11 @@ def test_prop_handover_transfers_ownership_and_rendered_attachment():
         character_y = float(character_svg.attrib["y"])
         match = re.search(r"translate\(([-0-9.]+) ([-0-9.]+)\)", prop.attrib["transform"])
         assert match is not None
+        local_x = float(match.group(1))
+        if character_svg.attrib["data-facing"] == "left":
+            local_x = 320 - local_x
         return (
-            character_x + float(match.group(1)),
+            character_x + local_x,
             character_y + float(match.group(2)),
         )
 
