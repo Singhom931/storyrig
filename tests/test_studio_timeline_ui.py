@@ -794,3 +794,14 @@ def test_studio_scene_selection_ignores_stale_starter_and_preview_responses():
         "async function loadStoryTimeline(notify=true){if(!s.p)return;sceneSelectionSequence++;"
         in html
     )
+
+
+
+def test_studio_supports_keyboard_focus_skip_navigation_and_reduced_motion():
+    html = studio_page().body.decode()
+    assert 'href="#main-content"' in html
+    assert 'class="skip-link"' in html
+    assert '<main id="main-content" tabindex="-1">' in html
+    assert ":focus-visible{outline:3px solid #91baff;outline-offset:3px}" in html
+    assert "@media(prefers-reduced-motion:reduce)" in html
+    assert "transition-duration:.01ms!important" in html
