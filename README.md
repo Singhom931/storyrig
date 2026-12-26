@@ -30,6 +30,7 @@ Run tests with: pytest
 - `PUT /api/v1/director/projects/{story_id}/scenes` stores every scene's `ScenePreviewRequest` composition before approval. Use the returned version for optimistic updates; `GET .../scenes` reads the saved compositions and `GET .../scenes/revisions` lists revision metadata. Approved projects lock their compositions.
 - `POST /api/v1/render-jobs/production` queues an approved-story multi-scene MP4 export. Submit a stored `story_id`; the API loads saved scene compositions automatically. A complete `scene_requests` map may still be supplied for one-off exports. The API rejects pending/unapproved drafts, compiles the approved draft into the authoritative manifest, and applies its scene order and local timelines.
 - `GET /api/v1/render-jobs/{job_id}` reports queued/running/completed/failed/cancelled status and monotonic progress.
+- `GET /api/v1/render-jobs/{job_id}/events` streams changed job snapshots as Server-Sent Events (`render-job` events) and closes on completion, failure, or cancellation; reconnecting clients immediately receive the latest snapshot.
 - `POST /api/v1/render-jobs/{job_id}/cancel` requests cooperative cancellation.
 - `GET /api/v1/render-jobs/{job_id}/download` downloads a completed ZIP or MP4 artifact.
 
