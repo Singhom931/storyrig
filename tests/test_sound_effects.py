@@ -161,6 +161,7 @@ def test_prop_interaction_uses_material_and_reports_spatial_pan(tmp_path):
     assert cue["material"] == "metal"
     assert cue["pan"] == 1.0
     with wave.open(str(output), "rb") as audio:
+        audio.setpos(int(0.7 * 22_050))
         samples = audio.readframes(2205)
     assert any(left != right for left, right in struct.iter_unpack("<hh", samples))
 
