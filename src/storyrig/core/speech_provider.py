@@ -12,7 +12,6 @@ from pathlib import Path
 from storyrig.core.dialogue import SpeechAudioFormat, SpeechSynthesisRequest
 
 
-
 def normalize_streaming_wav(audio: bytes) -> bytes:
     """Repair the unknown-length data sentinel emitted by streaming WAV writers."""
     if len(audio) < 12 or audio[:4] != b"RIFF" or audio[8:12] != b"WAVE":
