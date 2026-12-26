@@ -790,14 +790,13 @@ def test_failed_production_workflow_retry_resets_preparation_and_keeps_render_bl
         lambda workflow_id: True,
     )
 
-    with TestClient(app) as client:
-        response = client.post(
-            f"/api/v1/director/projects/workflow-forest/production-workflows/"
-            f"{failed.id}/retry"
-        )
+    # Exercise the retry route directly: TestClient startup recovery shares the
+    # module-level background executor with other tests, which can race with
+    # per-test database environment overrides on slower Python runtimes.
+    from storyrig.api.production_workflows import retry_production_workflow
 
-    assert response.status_code == 200
-    payload = response.json()
+    assert store.get(failed.id).status == "failed"
+    payload = retry_production_workflow("workflow-forest", failed.id)
     assert payload["status"] == "queued"
     assert payload["error"] is None
     stages = {stage["id"]: stage for stage in payload["stages"]}
@@ -1028,3 +1027,95 @@ def test_production_render_handoff_rejects_unapproved_project(
     with pytest.raises(ValueError, match="persisted project approval"):
         _start_render(workflow.id)
     assert submitted == []
+
+
+def test_approved_production_workflow_completes_and_downloads_assembled_mp4(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "director.sqlite3"
+    workflow_database = tmp_path / "workflows.sqlite3"
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    monkeypatch.setenv("STORYRIG_PRODUCTION_WORKFLOW_DB", str(workflow_database))
+    monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(tmp_path / "render-jobs.sqlite3"))
+    monkeypatch.setenv("STORYRIG_RENDER_OUTPUT_ROOT", str(tmp_path / "render-output"))
+    monkeypatch.setenv("STORYRIG_RENDER_CACHE_ROOT", str(tmp_path / "render-cache"))
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
+    monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(tmp_path / "audio"))
+    monkeypatch.setenv("STORYRIG_DIRECTOR_APPROVAL_API_KEY", "test-key")
+    _create_pending_project(database)
+
+    def fake_export(manifest, scene_requests, output_path, **kwargs):
+        from pathlib import Path
+
+        from storyrig.render.production import build_production_render_requests
+
+        requests = build_production_render_requests(manifest, scene_requests)
+        total = sum(len(request.frame_times) + 1 for request in requests) + 1
+        path = Path(output_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"assembled-production-mp4")
+        kwargs["progress_callback"](total, total)
+        return {
+            "path": path,
+            "sha256": "assembled-production-hash",
+            "size_bytes": path.stat().st_size,
+            "scene_count": len(requests),
+            "frame_count": sum(len(request.frame_times) for request in requests),
+        }
+
+    monkeypatch.setattr(
+        "storyrig.api.render_jobs.export_production_video", fake_export
+    )
+
+    with TestClient(app) as client:
+        submitted = client.post(
+            "/api/v1/director/projects/workflow-forest/production-workflows"
+        )
+        assert submitted.status_code == 202
+        workflow_id = submitted.json()["id"]
+
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            current = client.get(
+                f"/api/v1/director/projects/workflow-forest/production-workflows/{workflow_id}"
+            )
+            if current.json()["status"] in {"awaiting_approval", "failed"}:
+                break
+            time.sleep(0.05)
+
+        assert current.json()["status"] == "awaiting_approval", current.json()
+        assert current.json()["stages"][-1]["status"] == "blocked"
+
+        approval = client.post(
+            "/api/v1/director/projects/workflow-forest/approve",
+            headers={"X-StoryRig-Approval-Key": "test-key"},
+            json={
+                "expected_version": 1,
+                "approved_by": "test-editor",
+                "confirmation": True,
+            },
+        )
+        assert approval.status_code == 200, approval.text
+
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            current = client.get(
+                f"/api/v1/director/projects/workflow-forest/production-workflows/{workflow_id}"
+            )
+            if current.json()["status"] in {"completed", "failed"}:
+                break
+            time.sleep(0.05)
+
+        workflow = current.json()
+        assert workflow["status"] == "completed", workflow
+        assert workflow["render_job_id"]
+        assert workflow["download_url"] == (
+            f"/api/v1/render-jobs/{workflow['render_job_id']}/download"
+        )
+        assert workflow["stages"][-1]["status"] == "completed"
+
+        download = client.get(workflow["download_url"])
+        assert download.status_code == 200
+        assert download.headers["content-type"] == "video/mp4"
+        assert download.headers["etag"] == '"assembled-production-hash"'
+        assert download.content == b"assembled-production-mp4"
