@@ -301,3 +301,10 @@ Last updated: 2026-12-26
 - The next increment connects the global scrubber to the existing scene-frame renderer using the project's full animation timeline and the selected scene composition.
 - The preview timeline is extended to cover the full cumulative scene duration without changing saved animation data; projects without an authored timeline receive an empty, non-mutating preview timeline.
 - Scrubbing renders a scene-local composition at the global story timestamp and refreshes the camera-world viewport. This remains preview-only: it does not approve a draft, save edits, or start production rendering.
+
+
+## Synchronized story preview playback (in progress)
+- Added Studio play/pause controls to drive the global story clock continuously and render scene frames while playback advances.
+- Browser preview synchronizes generated dialogue cue audio and production audio mix tracks to global story time, honoring track volume, source trim offsets, and cue/track start/end windows.
+- Playback is preview-only and does not save scene edits, produce an MP4, or change the human approval state.
+- Follow-up validation should focus on real browser playback latency, audio drift under slow frame rendering, and scene transitions in long stories.

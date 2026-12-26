@@ -714,7 +714,16 @@ def test_studio_exposes_unified_full_story_timeline():
     assert "/story-timeline" in html
     assert "function seekStoryTimeline(time)" in html
     assert "await loadStoryTimeline(false)" in html
-    assert "The existing scene animation editor remains the source of frame rendering" in html
+    assert 'id="storyTimelinePlay"' in html
+    assert 'id="storyTimelinePause"' in html
+    assert "function startStoryPlayback()" in html
+    assert "function storyPlaybackTick()" in html
+    assert "function syncStoryPlaybackAudio(time,playing)" in html
+    assert "dialogue/cues/'+encodeURIComponent(cue.id)+'/audio" in html
+    assert "audio-preview?file='+encodeURIComponent(track.file)" in html
+    assert "source_start_seconds" in html
+    assert "synchronized audio enabled" in html
+    assert "does not save edits, create an MP4, or change approval state" in html
 
 
 def test_studio_story_timeline_scrubbing_renders_global_animation_frames():

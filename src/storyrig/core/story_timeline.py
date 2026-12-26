@@ -113,6 +113,10 @@ def build_story_timeline(
                 "role": track.get("role", "effects"),
                 "start_seconds": start,
                 "end_seconds": end,
+                "source_start_seconds": source_start,
+                "source_end_seconds": (
+                    float(source_end) if source_end is not None else None
+                ),
                 "volume": float(track.get("volume", 1)),
             }
         )
