@@ -184,14 +184,21 @@ def _inspect_wav_quality(path: Path) -> dict[str, object]:
             sample_width = audio.getsampwidth()
             frame_rate = audio.getframerate()
             frame_count = audio.getnframes()
-            if sample_width not in {1, 2, 3, 4} or frame_rate <= 0:
+            if sample_width not in {1, 2, 3, 4} or frame_rate <= 0 or channels <= 0:
                 raise wave.Error("Unsupported PCM sample format.")
             scale = float(1 << (sample_width * 8 - 1))
             sample_count = 0
             square_total = 0.0
             peak = 0.0
             clipped = 0
-            while chunk := audio.readframes(4096):
+            inspection_frames = min(frame_count, frame_rate * 60)
+            remaining_frames = inspection_frames
+            while remaining_frames > 0:
+                chunk = audio.readframes(min(4096, remaining_frames))
+                frames_read = len(chunk) // (sample_width * channels)
+                if frames_read <= 0:
+                    break
+                remaining_frames -= frames_read
                 for offset in range(0, len(chunk), sample_width):
                     raw = chunk[offset : offset + sample_width]
                     if len(raw) != sample_width:
@@ -224,6 +231,8 @@ def _inspect_wav_quality(path: Path) -> dict[str, object]:
         "file": path.name,
         "status": "inspected",
         "duration_seconds": round(frame_count / frame_rate, 3),
+        "inspected_duration_seconds": round((inspection_frames - remaining_frames) / frame_rate, 3),
+        "inspection_complete": frame_count <= frame_rate * 60,
         "channels": channels,
         "sample_rate_hz": frame_rate,
         "peak": round(peak, 6),
