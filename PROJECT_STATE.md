@@ -395,3 +395,11 @@ Last updated: 2026-12-26
 - Studio scene selection now uses a monotonically increasing request sequence. Only the latest selection may install a starter layout, update the selected-scene control, or commit a rendered preview; late preview responses are ignored.
 - Added Node.js concurrency regressions for out-of-order starter responses and stale scene-preview completion, plus a Python Studio integration assertion.
 - This protects preview/UI state only. It does not alter saved scenes, story timelines, production renders, or the human approval gate.
+
+
+
+## Long-story A/V synchronization regression (2026-12-27)
+- Extended the real Chromium playback-stall regression from a 2.2-second observation to a six-second sustained frame-render stall.
+- Samples the real audio element against the advancing Studio story clock throughout the stall and asserts maximum drift remains below 400 ms.
+- Confirms the story clock and audio continue advancing while the original frame request remains pending, with no duplicate frame requests.
+- Test/documentation-only; production rendering and its human approval gate are unchanged.

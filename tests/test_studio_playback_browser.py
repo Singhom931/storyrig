@@ -315,19 +315,34 @@ def test_story_audio_clock_stays_synchronized_during_long_frame_stall() -> None:
             assert initial["busy"] is True
 
             # Keep the first frame request unresolved while the production 50 ms
-            # playback timer continues to drive the real audio elements.
-            page.wait_for_timeout(2200)
-            later = page.evaluate(
-                "(() => {const audio=window.storyPlaybackAudioPlayers.get('audio:music');"
-                "return {position:window.storyPosition,audio:audio.currentTime,"
-                "expected:0.25+window.storyPosition-10,"
-                "busy:storyPlaybackFrameBusy,frames:window.frameRequests};})()"
+            # playback timer drives real audio elements for six seconds. Sample
+            # clock/audio drift throughout the stall rather than only at its end.
+            measurement = page.evaluate(
+                """async () => {
+                    const audio = window.storyPlaybackAudioPlayers.get('audio:music');
+                    let maxDrift = 0;
+                    for (let sample = 0; sample < 24; sample += 1) {
+                        await new Promise(resolve => setTimeout(resolve, 250));
+                        const expected = 0.25 + window.storyPosition - 10;
+                        maxDrift = Math.max(
+                            maxDrift,
+                            Math.abs(audio.currentTime - expected)
+                        );
+                    }
+                    return {
+                        position: window.storyPosition,
+                        audio: audio.currentTime,
+                        maxDrift,
+                        busy: storyPlaybackFrameBusy,
+                        frames: window.frameRequests
+                    };
+                }"""
             )
-            assert later["position"] - initial["position"] > 1.8
-            assert later["audio"] - initial["audio"] > 1.5
-            assert abs(later["audio"] - later["expected"]) < 0.35
-            assert later["busy"] is True
-            assert later["frames"] == 1
+            assert measurement["position"] - initial["position"] > 5.5
+            assert measurement["audio"] - initial["audio"] > 5.0
+            assert measurement["maxDrift"] < 0.4
+            assert measurement["busy"] is True
+            assert measurement["frames"] == 1
 
             page.evaluate(
                 "clearInterval(storyPlaybackTimer);storyPlaybackTimer=null;"
