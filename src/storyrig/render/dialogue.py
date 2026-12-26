@@ -37,7 +37,6 @@ def compile_dialogue_audio_tracks(
     ]
 
 
-
 _VISEME_BY_CHAR = {
     **{character: (0.95, 0.0, 0.95) for character in "aAáÁàÀäÄ"},
     **{character: (0.48, 0.0, 0.95) for character in "eEiIyY"},
@@ -73,6 +72,8 @@ def compile_dialogue_viseme_clips(
         characters = list(cue.text.strip())
         if not characters:
             continue
+        stride = max(1, (len(characters) + 159) // 160)
+        characters = characters[::stride]
         tracks: list[AnimationTrack] = []
         for channel_index, channel in enumerate(
             ("mouth_open", "mouth_round", "mouth_width")
