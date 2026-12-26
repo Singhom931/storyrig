@@ -124,6 +124,7 @@ def test_scene_preview_positions_characters_in_scene_coordinates():
     request = ScenePreviewRequest(
         id="positions",
         title="Positions",
+        camera_mode="manual",
         characters=[make_character("hero", x=410)],
     )
 
