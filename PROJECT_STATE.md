@@ -445,3 +445,9 @@ Last updated: 2026-12-26
 - Movement respects scene bounds (including ellipse radii), updates the unsaved scene composition, refreshes the preview, and restores focus to the same handle.
 - Preview refreshes use the scene-selection sequence guard so stale responses cannot overwrite a newer composition.
 - Added Studio HTML regression coverage. Scene edits still require an explicit save, and production rendering remains behind human approval.
+
+
+## Keyboard-operable environment resize handles (2026-12-27)
+- The selected environment image and vector-shape resize handles can be adjusted with arrow keys; Shift+Arrow applies 10-unit increments.
+- Resizing respects scene-edge limits for rectangles/images and ellipse radii, updates the unsaved composition, refreshes the preview, and restores focus to the corresponding resize handle.
+- Preview requests retain the scene-selection sequence guard; saving and production rendering remain explicit separate actions.
