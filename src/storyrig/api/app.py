@@ -9,10 +9,8 @@ from storyrig import __version__
 from storyrig.api.ai import router as ai_router
 from storyrig.api.dialogue_jobs import recover_and_schedule_dialogue_jobs
 from storyrig.api.dialogue_jobs import router as dialogue_jobs_router
-from storyrig.api.production_workflows import (
-    recover_and_schedule_production_workflows,
-    router as production_workflows_router,
-)
+from storyrig.api.production_workflows import recover_and_schedule_production_workflows
+from storyrig.api.production_workflows import router as production_workflows_router
 from storyrig.api.render_jobs import (
     recover_and_schedule_render_jobs,
     run_retention_sweeper,
