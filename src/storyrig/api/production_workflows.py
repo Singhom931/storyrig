@@ -13,7 +13,6 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_asset
-from storyrig.core.director_store import DirectorDraftConflict
 from storyrig.core.image_provider import create_image_provider_from_env
 from storyrig.core.production_workflows import (
     ProductionWorkflow,
