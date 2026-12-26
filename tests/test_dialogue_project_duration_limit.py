@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import wave
+
 import pytest
 
 from storyrig.api.production_workflows import _retime_dialogue_track_to_audio
@@ -7,7 +9,17 @@ from storyrig.core.dialogue import DialogueCue, DialogueTrack
 from storyrig.core.director import DirectorSceneDraft
 
 
-def test_project_duration_overflow_identifies_longest_dialogue_audio():
+def test_project_duration_overflow_identifies_longest_dialogue_audio(tmp_path, monkeypatch):
+    audio_root = tmp_path / "audio"
+    audio_file = audio_root / "dialogue" / "unexpectedly-long-line.wav"
+    audio_file.parent.mkdir(parents=True)
+    monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(audio_root))
+    # A tiny 4,000-second WAV: one frame per second keeps the fixture small.
+    with wave.open(str(audio_file), "wb") as output:
+        output.setnchannels(1)
+        output.setsampwidth(1)
+        output.setframerate(1)
+        output.writeframes(b"\\x00" * 4000)
     scenes = [
         DirectorSceneDraft(
             scene_id="opening",
