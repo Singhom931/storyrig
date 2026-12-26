@@ -261,6 +261,38 @@ test("playback clock advances independently while frame rendering is throttled",
 });
 
 
+test("playback completion renders the final story frame after invalidating an in-flight frame", async () => {
+  const { context, elements } = makeHarness(["storyPlaybackTick"]);
+  context.storyTimelineData = { duration_seconds: 10 };
+  context.storyPlaybackTimer = 7;
+  context.storyPlaybackAnchorTime = 9;
+  context.storyPlaybackStartedAt = 0;
+  context.storyPlaybackFrameBusy = true;
+  context.storyPlaybackLastFrameAt = 0;
+  context.storyPlaybackTicking = false;
+  context.storySeekSequence = 12;
+  const calls = [];
+  const audio = [];
+  context.performance.now = () => 2500;
+  const timelineTime = context.$("storyTimelineTime");
+  context.storyPlaybackSetPosition = (time) => { timelineTime.value = String(time); };
+  context.syncStoryPlaybackAudio = (time, playing) => audio.push({ time, playing });
+  context.pauseStoryPlayback = () => {
+    context.storySeekSequence += 1;
+    context.storyPlaybackTimer = null;
+    context.pauseCalled = true;
+  };
+  context.seekStoryTimeline = (time) => { calls.push(time); return Promise.resolve(); };
+
+  context.storyPlaybackTick();
+
+  assert.equal(context.pauseCalled, true);
+  assert.equal(context.storySeekSequence, 13);
+  assert.deepEqual(calls, [10]);
+  assert.equal(timelineTime.value, "10");
+  assert.deepEqual(audio, [{ time: 10, playing: true }]);
+});
+
 function makeSceneSelectionHarness(starterForScene, previewScene) {
   const elements = new Map();
   const stage = {

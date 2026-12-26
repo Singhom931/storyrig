@@ -217,7 +217,7 @@ function storyPlaybackTick(){
   storyPlaybackFrameBusy=true;storyPlaybackLastFrameAt=performance.now();storyPlaybackTicking=true;
   seekStoryTimeline(time).finally(()=>{storyPlaybackFrameBusy=false;storyPlaybackTicking=false});
  }
- if(time>=duration){pauseStoryPlayback();storyPlaybackSetPosition(duration)}
+ if(time>=duration){pauseStoryPlayback();storyPlaybackSetPosition(duration);seekStoryTimeline(duration)}
 }
 function startStoryPlayback(){
  if(!storyTimelineData||!(storyTimelineData.duration_seconds>0))return;
