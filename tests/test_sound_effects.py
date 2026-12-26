@@ -65,3 +65,21 @@ def test_scene_sound_effects_use_a_safe_scene_fallback(tmp_path):
     )
     assert result["ambience"] == "interior"
     assert result["cues"] == []
+
+
+def test_sound_effects_respect_parallel_character_action_timelines(tmp_path):
+    scene = SimpleNamespace(
+        scene_id="duel",
+        title="A forest clearing",
+        actions=[
+            SimpleNamespace(actor_id="hero", motion="punch", duration_seconds=1),
+            SimpleNamespace(actor_id="villain", motion="fall", duration_seconds=1),
+            SimpleNamespace(actor_id="hero", motion="kick", duration_seconds=1),
+        ],
+    )
+    result = generate_scene_sound_effects(
+        scene=scene,
+        duration_seconds=3,
+        output_path=tmp_path / "duel.wav",
+    )
+    assert [cue["start_seconds"] for cue in result["cues"]] == [0, 0, 1]
