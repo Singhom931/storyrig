@@ -1686,3 +1686,122 @@ def test_scene_action_schema_constrains_motion_and_preserves_acting_description(
             actor_id="courier",
             motion="Slowly raise one hand and trace the constellation.",
         )
+
+
+
+def test_prop_handover_transfers_ownership_and_rendered_attachment():
+    source = make_draft()
+    first_scene = source.scenes[0].model_copy(
+        update={
+            "starting_positions": {
+                "courier": Vec2(x=0, y=0),
+                "keeper": Vec2(x=220, y=0),
+            },
+            "actions": [
+                SceneAction(
+                    actor_id="courier",
+                    motion="idle",
+                    duration_seconds=1,
+                    prop_id="lantern",
+                    prop_action="pickup",
+                ),
+                SceneAction(
+                    actor_id="courier",
+                    motion="reach",
+                    duration_seconds=2,
+                    prop_id="lantern",
+                    prop_action="handover",
+                    target_actor_id="keeper",
+                    handover_socket_id="right_hand",
+                    handover_grip_pose_id="lantern_receive",
+                ),
+            ],
+        }
+    )
+    approved = approve_story_draft(
+        make_draft(scenes=[first_scene, source.scenes[1]]),
+        approved_by="story-editor",
+        confirmation=True,
+    )
+    timeline = compile_approved_timeline(approved)
+    handover = next(event for event in timeline.events if event.name == "prop.handed_over")
+    assert handover.time_seconds == pytest.approx(3)
+    assert handover.payload["actor_id"] == "courier"
+    assert handover.payload["to_actor_id"] == "keeper"
+
+    lantern = PropDefinition(id="lantern", name="Lantern", width=18, height=28)
+    courier = ScenePreviewCharacter(
+        definition=CharacterDefinition(id="courier", name="Courier"),
+        rig=build_default_rig("courier"),
+        prop_definitions={"lantern": lantern},
+    )
+    keeper = ScenePreviewCharacter(
+        definition=CharacterDefinition(id="keeper", name="Keeper"),
+        rig=build_default_rig("keeper"),
+        prop_definitions={"lantern": lantern},
+        grip_pose_library={
+            "lantern_receive": GripPose(
+                id="lantern_receive", wrist_angle_degrees=25
+            )
+        },
+    )
+    scene = ScenePreviewRequest(
+        id="handover_preview",
+        title="Lantern handover",
+        characters=[courier, keeper],
+    )
+    before = render_scene_frame(
+        SceneFrameRequest(scene=scene, timeline=timeline, time_seconds=2.9)
+    )
+    after = render_scene_frame(
+        SceneFrameRequest(scene=scene, timeline=timeline, time_seconds=3)
+    )
+    assert before["held_props_by_actor"] == {"courier": ["lantern"]}
+    assert after["held_props_by_actor"] == {"keeper": ["lantern"]}
+    assert 'data-grip="lantern_receive"' in after["svg"]
+
+
+def test_prop_handover_requires_a_different_target_actor():
+    with pytest.raises(ValidationError, match="requires target_actor_id"):
+        SceneAction(
+            actor_id="courier",
+            motion="reach",
+            prop_id="lantern",
+            prop_action="handover",
+        )
+
+
+def test_prop_handover_rejects_an_actor_who_does_not_hold_the_prop():
+    source = make_draft()
+    first_scene = source.scenes[0].model_copy(
+        update={
+            "starting_positions": {
+                "courier": Vec2(x=0, y=0),
+                "keeper": Vec2(x=220, y=0),
+            },
+            "actions": [
+                SceneAction(
+                    actor_id="courier",
+                    motion="idle",
+                    duration_seconds=1,
+                    prop_id="lantern",
+                    prop_action="pickup",
+                ),
+                SceneAction(
+                    actor_id="keeper",
+                    motion="reach",
+                    duration_seconds=1,
+                    prop_id="lantern",
+                    prop_action="handover",
+                    target_actor_id="courier",
+                ),
+            ],
+        }
+    )
+    approved = approve_story_draft(
+        make_draft(scenes=[first_scene, source.scenes[1]]),
+        approved_by="story-editor",
+        confirmation=True,
+    )
+    with pytest.raises(ValueError, match="do not hold it"):
+        compile_approved_timeline(approved)
