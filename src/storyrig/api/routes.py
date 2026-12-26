@@ -1278,7 +1278,11 @@ def synthesize_director_dialogue_cue(
             os.replace(temporary_path, destination)
             updated_cues = list(track.cues)
             updated_cues[cue_index] = cue.model_copy(
-                update={"voice_id": voice_id, "audio_file": relative_path.as_posix()}
+                update={
+                    "voice_id": voice_id,
+                    "audio_file": relative_path.as_posix(),
+                    "audio_duration_seconds": duration,
+                }
             )
             updated_track = DialogueTrack.model_validate(
                 track.model_copy(update={"cues": updated_cues}).model_dump(mode="python")
@@ -1319,6 +1323,7 @@ def _synthesize_director_dialogue_batch_impl(
     *,
     progress_callback: Callable[[int, int], None] | None = None,
     cancellation_check: Callable[[], None] | None = None,
+    allow_timing_overflow: bool = False,
 ) -> dict[str, object]:
     """Synthesize up to 25 unsynthesized cues, saving each as its own revision."""
     store = _dialogue_store()
@@ -1400,7 +1405,7 @@ def _synthesize_director_dialogue_batch_impl(
                     if frames <= 0 or sample_rate <= 0:
                         raise ValueError("Generated WAV must contain audio frames.")
                     duration = frames / sample_rate
-                if duration > cue.end_seconds - cue.start_seconds:
+                if duration > cue.end_seconds - cue.start_seconds and not allow_timing_overflow:
                     raise ValueError(
                         "Generated speech is longer than the cue window; "
                         "extend end_seconds and retry."
@@ -1425,7 +1430,9 @@ def _synthesize_director_dialogue_batch_impl(
                     os.replace(temporary_path, destination)
                     updated_cues = [
                         item.model_copy(update={
-                            "voice_id": voice_id, "audio_file": relative_path.as_posix()
+                            "voice_id": voice_id,
+                            "audio_file": relative_path.as_posix(),
+                            "audio_duration_seconds": duration,
                         }) if item.id == cue.id else item
                         for item in track.cues
                     ]
