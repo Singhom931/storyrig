@@ -160,7 +160,7 @@ The final preparation stage verifies every referenced dialogue and production-au
 
 ### Reviewing WAV diagnostics in Studio
 
-After production preparation reaches the approval gate, Studio displays the `check_audio` results beneath the workflow status. The panel lists each inspected WAV file, its full and inspected duration, channel count, sample rate, peak, RMS, maximum absolute per-channel DC offset, clipped-sample ratio, and whether inspection was partial. Advisory warnings are shown as text and do not change the approval gate or source files. Older workflow records without signal metrics remain supported and simply show no diagnostics panel.
+After production preparation reaches the approval gate, Studio displays the `check_audio` results beneath the workflow status. The panel lists each inspected WAV file, its full and inspected duration, channel count, sample rate, peak, RMS, maximum absolute per-channel DC offset, clipped-sample ratio, whether inspection was partial, and an explicit `TRUNCATED WAV DATA` marker when the file ends before its declared frame count. Advisory warnings are shown as text and do not change the approval gate or source files. Older workflow records without signal metrics remain supported and simply show no diagnostics panel.
 
 
 ## Automatic camera framing
