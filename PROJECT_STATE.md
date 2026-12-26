@@ -348,3 +348,7 @@ Last updated: 2026-12-26
 - Full-story timeline reloads now use a monotonically increasing load sequence. Only the latest request may replace timeline data, display an error, or re-enable the reload control.
 - Older in-flight fetches are ignored when a newer reload has started, preventing out-of-order responses from restoring stale story timelines.
 - Regression coverage verifies stale success/error responses and stale cleanup cannot override the latest load. Preview-only; saved project data and approval state are unchanged.
+
+## Story preview pause race guard (2026-12-26)
+- Pausing full-story preview now invalidates any in-flight scene-frame request. A late response from a render started before pause cannot replace the frame shown after playback has stopped.
+- This also protects the final frame when playback reaches the end while a slower render is still pending. Preview-only; no saved scene, timeline, draft, or approval state is changed.
