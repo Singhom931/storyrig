@@ -48,6 +48,51 @@ def test_render_job_claim_progress_and_complete(tmp_path):
     assert completed.result_path == "/renders/job-2.mp4"
     assert completed.result_sha256 == "abc123"
     assert completed.result_size_bytes == 2048
+    assert completed.result is None
+
+
+
+def test_render_job_persists_result_metadata_across_store_instances(tmp_path):
+    store = make_store(tmp_path)
+    store.create("mp4", {}, job_id="job-result")
+    store.claim("job-result")
+    report = {
+        "scene_count": 2,
+        "quality": {
+            "black_segments": [{"start_seconds": 1.0, "duration_seconds": 0.8}],
+            "silence_segments": [],
+            "peak_level_dbfs": -1.2,
+            "clipping_detected": False,
+            "warnings": ["Detected 1 sustained black video segment(s)."],
+        },
+    }
+
+    completed = store.complete(
+        "job-result",
+        result_path="/renders/job-result.mp4",
+        result_sha256="result-hash",
+        result_size_bytes=4096,
+        result_data=report,
+    )
+    restored = make_store(tmp_path).get("job-result")
+
+    assert completed.result == report
+    assert restored.result == report
+
+
+def test_render_job_rejects_non_json_result_metadata(tmp_path):
+    store = make_store(tmp_path)
+    store.create("mp4", {}, job_id="job-invalid-result")
+    store.claim("job-invalid-result")
+
+    with pytest.raises(RenderJobError, match="result must be JSON serializable"):
+        store.complete(
+            "job-invalid-result",
+            result_path="/renders/job-invalid-result.mp4",
+            result_sha256="result-hash",
+            result_size_bytes=1,
+            result_data={"invalid": object()},
+        )
 
 
 def test_render_job_progress_is_monotonic_and_total_is_stable(tmp_path):
