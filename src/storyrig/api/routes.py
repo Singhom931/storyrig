@@ -1153,7 +1153,6 @@ def get_director_project_story_timeline(story_id: str) -> dict[str, object]:
                 "production_audio": audio_record["version"],
             },
         )
-        story_duration = sum(float(scene.duration_seconds) for scene in draft.scenes)
         if animation_timeline is None:
             preview_timeline = AnimationTimeline(
                 id=f"{story_id}-story-preview",
