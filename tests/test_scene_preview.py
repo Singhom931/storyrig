@@ -99,6 +99,43 @@ def test_scene_preview_auto_camera_fits_all_characters():
     assert len(root.findall(f".//{SVG}svg[@data-character-id]")) == 2
 
 
+@pytest.mark.parametrize("angle", [0, 30, 45, 90, 135])
+def test_auto_camera_frames_rotated_loose_props(angle: float):
+    prop = ScenePreviewProp(
+        definition=PropDefinition(
+            id="rotated_prop",
+            name="Rotated prop",
+            width=420,
+            height=36,
+        ),
+        position=Vec2(x=900, y=240),
+        angle_degrees=angle,
+    )
+    request = ScenePreviewRequest(
+        id="rotated_loose_prop_camera",
+        title="Rotated loose prop camera",
+        width=800,
+        height=450,
+        loose_props=[prop],
+    )
+
+    radians_angle = radians(angle)
+    half_width = (
+        abs(cos(radians_angle)) * prop.definition.width
+        + abs(sin(radians_angle)) * prop.definition.height
+    ) / 2
+    half_height = (
+        abs(sin(radians_angle)) * prop.definition.width
+        + abs(cos(radians_angle)) * prop.definition.height
+    ) / 2
+    viewport = camera_viewport_bounds(request)
+
+    assert viewport["x"] <= prop.position.x - half_width
+    assert viewport["x"] + viewport["width"] >= prop.position.x + half_width
+    assert viewport["y"] <= prop.position.y - half_height
+    assert viewport["y"] + viewport["height"] >= prop.position.y + half_height
+
+
 @pytest.mark.parametrize(("facing", "direction"), [("right", 1), ("left", -1)])
 def test_auto_camera_frames_socket_attached_props(facing: str, direction: int):
     character = make_character("hero").model_copy(
