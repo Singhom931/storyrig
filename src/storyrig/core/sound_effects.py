@@ -136,6 +136,8 @@ def generate_scene_sound_effects(
         audio.setsampwidth(2)
         audio.setframerate(_SAMPLE_RATE)
         chunk_frames = 4096
+        cue_index = 0
+        active_cues: list[dict[str, object]] = []
         for chunk_start in range(0, frame_count, chunk_frames):
             block = bytearray()
             chunk_end = min(frame_count, chunk_start + chunk_frames)
@@ -145,6 +147,16 @@ def generate_scene_sound_effects(
                 # A restrained, deterministic noise bed gives each location a
                 # distinct texture without importing copyrighted recordings.
                 random_value = noise.random() * 2.0 - 1.0
+                while cue_index < len(cues) and float(cues[cue_index]["start_seconds"]) <= time_seconds:
+                    active_cues.append(cues[cue_index])
+                    cue_index += 1
+                active_cues = [
+                    cue for cue in active_cues
+                    if time_seconds <= (
+                        float(cue["start_seconds"])
+                        + max(0.48, float(cue["duration_seconds"]))
+                    )
+                ]
                 if ambience == "rain":
                     sample += random_value * 0.035
                 elif ambience == "wind":
@@ -167,14 +179,14 @@ def generate_scene_sound_effects(
                 else:
                     sample += random_value * 0.003
 
-                for cue_index, cue in enumerate(cues):
+                for active_index, cue in enumerate(active_cues):
                     local = time_seconds - float(cue["start_seconds"])
                     if cue["kind"] == "footsteps":
                         cue_duration = max(0.48, float(cue["duration_seconds"]))
                         if 0 <= local <= cue_duration:
                             sample += _event_sample(
                                 "footsteps", local, cue_duration,
-                                seed + cue_index,
+                                seed + active_index,
                             )
                     else:
                         sample += _event_sample(
