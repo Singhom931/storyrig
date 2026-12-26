@@ -1116,7 +1116,10 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
             camera_y = previous.y
         else:
             camera_y = previous.y + (delta_y - (dead_y if delta_y > 0 else -dead_y)) * alpha
-        camera_zoom = previous.zoom + (camera_zoom - previous.zoom) * alpha
+        smoothed_zoom = previous.zoom + (camera_zoom - previous.zoom) * alpha
+        # Zooming out is a safety correction: delaying it can crop actors when
+        # the cast spreads. Zooming back in remains eased for a calmer regroup.
+        camera_zoom = min(camera_zoom, smoothed_zoom)
         frame_scene = frame_scene.model_copy(
             update={
                 "camera_x": camera_x,
