@@ -1746,7 +1746,6 @@ def test_prop_handover_transfers_ownership_and_rendered_attachment():
     keeper = ScenePreviewCharacter(
         definition=CharacterDefinition(id="keeper", name="Keeper"),
         rig=build_default_rig("keeper"),
-        prop_definitions={"lantern": lantern},
         grip_pose_library={
             "lantern_receive": GripPose(
                 id="lantern_receive", wrist_angle_degrees=25
@@ -1759,7 +1758,7 @@ def test_prop_handover_transfers_ownership_and_rendered_attachment():
         characters=[courier, keeper],
     )
     before = render_scene_frame(
-        SceneFrameRequest(scene=scene, timeline=timeline, time_seconds=2.9)
+        SceneFrameRequest(scene=scene, timeline=timeline, time_seconds=2.999)
     )
     after = render_scene_frame(
         SceneFrameRequest(scene=scene, timeline=timeline, time_seconds=3)
@@ -1786,7 +1785,7 @@ def test_prop_handover_transfers_ownership_and_rendered_attachment():
 
     before_position = rendered_prop_position(before["svg"], "courier")
     after_position = rendered_prop_position(after["svg"], "keeper")
-    assert after_position == pytest.approx(before_position, abs=1.0)
+    assert after_position == pytest.approx(before_position, abs=0.1)
 
 
 def test_prop_handover_requires_a_different_target_actor():
