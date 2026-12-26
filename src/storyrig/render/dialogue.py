@@ -140,6 +140,7 @@ def compile_dialogue_viseme_clips(
     track: DialogueTrack | None,
     *,
     timeline_duration: float | None = None,
+    use_rhubarb: bool = False,
 ) -> list[TimelineClip]:
     """Create deterministic text-informed mouth-shape animation for dialogue.
 
@@ -161,7 +162,11 @@ def compile_dialogue_viseme_clips(
         characters = list(cue.text.strip())
         if not characters:
             continue
-        rhubarb_shapes = _rhubarb_shapes_for_cue(cue, duration=duration)
+        rhubarb_shapes = (
+            _rhubarb_shapes_for_cue(cue, duration=duration)
+            if use_rhubarb
+            else None
+        )
         if rhubarb_shapes is None:
             stride = max(1, (len(characters) + 159) // 160)
             characters = characters[::stride]
