@@ -191,7 +191,7 @@ def _inspect_wav_quality(path: Path) -> dict[str, object]:
             square_total = 0.0
             peak = 0.0
             clipped = 0
-            inspection_frames = min(frame_count, frame_rate * 60)
+            inspection_frames = min(frame_count, frame_rate * 60, 1_000_000)
             remaining_frames = inspection_frames
             while remaining_frames > 0:
                 chunk = audio.readframes(min(4096, remaining_frames))
@@ -232,7 +232,7 @@ def _inspect_wav_quality(path: Path) -> dict[str, object]:
         "status": "inspected",
         "duration_seconds": round(frame_count / frame_rate, 3),
         "inspected_duration_seconds": round((inspection_frames - remaining_frames) / frame_rate, 3),
-        "inspection_complete": remaining_frames == 0 and frame_count <= frame_rate * 60,
+        "inspection_complete": remaining_frames == 0 and frame_count <= min(frame_rate * 60, 1_000_000),
         "channels": channels,
         "sample_rate_hz": frame_rate,
         "peak": round(peak, 6),
