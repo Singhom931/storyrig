@@ -67,10 +67,14 @@ class SceneAction(BaseModel):
     approach_distance: Annotated[float, Field(gt=0, le=500)] = 80
     target_reaction: MotionId | None = None
     prop_id: str | None = None
-    prop_action: Literal["pickup", "release", "throw"] | None = None
+    prop_action: Literal["pickup", "release", "throw", "handover"] | None = None
     reach_target: Vec2 | None = None
     prop_grip_pose_id: str | None = Field(default=None, min_length=1, pattern=r"^[a-zA-Z0-9_-]+$")
     prop_socket_id: str = Field(default="right_hand", min_length=1, pattern=r"^[a-zA-Z0-9_-]+$")
+    handover_socket_id: str = Field(default="right_hand", min_length=1, pattern=r"^[a-zA-Z0-9_-]+$")
+    handover_grip_pose_id: str | None = Field(
+        default=None, min_length=1, pattern=r"^[a-zA-Z0-9_-]+$"
+    )
     throw_velocity: Vec2 = Field(default_factory=lambda: Vec2(x=260, y=-240))
 
     @field_validator("prop_action")
@@ -98,6 +102,10 @@ class SceneAction(BaseModel):
     def validate_character_interaction(self):
         if self.target_actor_id == self.actor_id:
             raise ValueError("target_actor_id must identify a different character.")
+        if self.prop_action == "handover" and self.target_actor_id is None:
+            raise ValueError("prop handover requires target_actor_id.")
+        if self.handover_grip_pose_id is not None and self.prop_action != "handover":
+            raise ValueError("handover_grip_pose_id is only valid for handover actions.")
         if self.target_reaction is not None and self.target_actor_id is None:
             raise ValueError("target_reaction requires target_actor_id.")
         if self.target_actor_id is not None and self.target is not None:

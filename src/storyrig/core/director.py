@@ -632,6 +632,8 @@ def compile_approved_timeline(draft: StoryDraft) -> AnimationTimeline:
                     else "prop.released"
                     if action.prop_action == "release"
                     else "prop.thrown"
+                    if action.prop_action == "throw"
+                    else "prop.handed_over"
                 )
                 prop_event_time = (
                     action_start + action.duration_seconds
@@ -650,6 +652,9 @@ def compile_approved_timeline(draft: StoryDraft) -> AnimationTimeline:
                             "actor_id": action.actor_id,
                             "prop_id": action.prop_id,
                             "socket_id": action.prop_socket_id,
+                            "to_actor_id": action.target_actor_id or "",
+                            "to_socket_id": action.handover_socket_id,
+                            "to_grip_pose_id": action.handover_grip_pose_id or "",
                             "grip_pose_id": action.prop_grip_pose_id or "",
                             "pickup_start_time": (
                                 action_start
@@ -773,12 +778,18 @@ def compile_approved_timeline(draft: StoryDraft) -> AnimationTimeline:
                 f"Actor '{actor_id}' cannot {event.name.removeprefix('prop.')} "
                 f"prop '{prop_id}' because they do not hold it."
             )
+        elif held_by[1] != socket_id:
+            raise ValueError(
+                f"Prop '{prop_id}' must be released from its pickup socket "
+                f"'{held_by[1]}'."
+            )
+        elif event.name == "prop.handed_over":
+            recipient_id = str(event.payload["to_actor_id"])
+            recipient_socket = str(event.payload["to_socket_id"])
+            if not recipient_id or recipient_id == actor_id:
+                raise ValueError("Prop handover requires a different recipient actor.")
+            held_props[prop_id] = (recipient_id, recipient_socket)
         else:
-            if held_by[1] != socket_id:
-                raise ValueError(
-                    f"Prop '{prop_id}' must be released from its pickup socket "
-                    f"'{held_by[1]}'."
-                )
             held_props.pop(prop_id)
 
     for prop_id, release_time, start_position, velocity in pending_throws:

@@ -431,7 +431,7 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
     for event in sorted(request.timeline.events, key=lambda item: item.time_seconds):
         if event.time_seconds > request.time_seconds:
             break
-        if event.name not in {"prop.picked_up", "prop.released", "prop.thrown"}:
+        if event.name not in {"prop.picked_up", "prop.released", "prop.thrown", "prop.handed_over"}:
             continue
         actor_id = str(event.payload.get("actor_id", ""))
         prop_id = str(event.payload.get("prop_id", ""))
@@ -441,6 +441,16 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
             grip_pose_id = str(event.payload.get("grip_pose_id", ""))
             if grip_pose_id:
                 held_prop_grips[prop_id] = grip_pose_id
+        elif event.name == "prop.handed_over":
+            held_props[prop_id] = (
+                str(event.payload.get("to_actor_id", "")),
+                str(event.payload.get("to_socket_id", "right_hand")),
+            )
+            grip_pose_id = str(event.payload.get("to_grip_pose_id", ""))
+            if grip_pose_id:
+                held_prop_grips[prop_id] = grip_pose_id
+            else:
+                held_prop_grips.pop(prop_id, None)
         else:
             held_props.pop(prop_id, None)
             held_prop_grips.pop(prop_id, None)
