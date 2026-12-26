@@ -734,3 +734,15 @@ def test_studio_story_timeline_scrubbing_renders_global_animation_frames():
     assert "time_seconds:target,previous_time_seconds:-1" in html
     assert "drawCameraOverview(sceneRequest,frame.camera_viewport" in html
     assert "Rendered '+scene.title+' at '+local.toFixed(2)+'s scene time" in html
+
+
+def test_story_timeline_preview_carries_camera_state_and_resets_on_cuts_or_reverse_seeks():
+    html = studio_page().body.decode()
+    assert "let storySeekSequence=0,storyCameraState=null,storyCameraTime=null,storyCameraSceneId=null" in html
+    assert "const sceneChanged=storyCameraSceneId!==scene.scene_id" in html
+    assert "const resetCamera=sceneChanged||storyCameraTime===null||target<storyCameraTime" in html
+    assert "previous_time_seconds:previousTime,previous_camera:previousCamera" in html
+    assert "storyCameraState=frame.camera_state||null" in html
+    assert "storyCameraTime=target" in html
+    assert "storyCameraSceneId=scene.scene_id" in html
+    assert "storyCameraState=null;storyCameraTime=null;storyCameraSceneId=null;for(const player" in html
