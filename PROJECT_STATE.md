@@ -316,4 +316,5 @@ Last updated: 2026-12-26
 - Studio timeline preview carries camera state between consecutive frames and resets it on seeks or scene changes.
 - PR #83 adds regression coverage for frame-cadence invariance and stale-camera reset behavior. The feature remains preview-only and does not mutate saved scene composition.
 - PR #84 adds safe zoom-out behavior: camera widening is immediate when the cast spreads, while zoom-in remains eased during regrouping.
-- Remaining validation: rapid multi-character crossings, abrupt cuts, camera-center containment during spread, and real browser playback under variable frame cadence.
+- PR #85 adds camera-center containment during cast expansion: when zoom-out is required, the camera recenters on the complete cast bounds instead of easing from a stale center.
+- Remaining validation: rapid multi-character crossings, abrupt cuts, and real browser playback under variable frame cadence.
