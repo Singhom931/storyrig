@@ -138,6 +138,26 @@ def _matching_keyword(text: str, keywords: dict[str, str]) -> str | None:
     return next((value for key, value in keywords.items() if key in words), None)
 
 
+def _scene_audio_context(scene: object) -> tuple[str, str, str]:
+    """Return visual, spoken, and action text as separate ambience evidence."""
+    visual_text = " ".join(
+        str(getattr(scene, field, "") or "")
+        for field in ("title", "summary", "dramatic_purpose")
+    )
+    dialogue_text = " ".join(
+        str(getattr(line, "text", "") or "")
+        for line in (getattr(scene, "dialogue", []) or [])
+    )
+    action_text = " ".join(
+        " ".join(
+            str(getattr(action, field, "") or "")
+            for field in ("motion", "description", "prop_action")
+        )
+        for action in (getattr(scene, "actions", []) or [])
+    )
+    return visual_text, dialogue_text, action_text
+
+
 def _surface_for_action(action: object, scene: object, scene_text: str) -> str:
     description = str(getattr(action, "description", "") or "")
     action_surface = _matching_keyword(description, _SURFACE_KEYWORDS)
@@ -277,25 +297,26 @@ def generate_scene_sound_effects(
             f"Sound-effects duration must be between 1 and {_MAX_DURATION_SECONDS} seconds."
         )
 
+    visual_text, dialogue_text, action_text = _scene_audio_context(scene)
     scene_text = " ".join(
-        str(getattr(scene, field, "") or "")
-        for field in ("title", "summary", "dramatic_purpose")
+        (visual_text, dialogue_text, action_text)
     ).casefold()
-    words = set(re.findall(r"[a-z]+", scene_text))
-    location_words = set(
-        re.findall(r"[a-z]+", str(getattr(scene, "location_id", "") or "").casefold())
-    )
-    ambience = next(
-        (
-            effect
-            for keyword, effect in _AMBIENCE_KEYWORDS.items()
-            if keyword in location_words
-        ),
-        next(
-            (effect for keyword, effect in _AMBIENCE_KEYWORDS.items() if keyword in words),
-            "interior",
-        ),
-    )
+    location_text = str(getattr(scene, "location_id", "") or "").casefold()
+    ambience = _matching_keyword(location_text, _AMBIENCE_KEYWORDS)
+    ambience_source = "location" if ambience else None
+    if ambience is None:
+        for source, evidence in (
+            ("scene", visual_text),
+            ("dialogue", dialogue_text),
+            ("action", action_text),
+        ):
+            ambience = _matching_keyword(evidence, _AMBIENCE_KEYWORDS)
+            if ambience is not None:
+                ambience_source = source
+                break
+    if ambience is None:
+        ambience = "interior"
+        ambience_source = "fallback"
     scene_width = float(
         scene_width
         if scene_width is not None
@@ -337,7 +358,7 @@ def generate_scene_sound_effects(
         prop_action = str(getattr(action, "prop_action", "") or "")
         start_position = actor_positions.get(actor_id, (0.0, 0.0))
         end_position = _position_for_action_target(action, start_position)
-        surface = _surface_for_action(action, scene, scene_text)
+        surface = _surface_for_action(action, scene, visual_text.casefold())
         material = _material_for_action(action, prop_definitions)
         effect = _MOTION_EFFECTS.get(motion)
 
@@ -557,6 +578,7 @@ def generate_scene_sound_effects(
         "sample_rate": _SAMPLE_RATE,
         "channels": 2,
         "ambience": ambience,
+        "ambience_source": ambience_source,
         "cues": public_cues,
         "generator": "storyrig-procedural-sfx-v3",
         "listener_position": {"x": listener[0], "y": listener[1]},

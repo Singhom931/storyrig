@@ -357,3 +357,54 @@ def test_cave_reverb_is_stronger_than_open_air_reverb(tmp_path):
     assert (tmp_path / "cave.wav").read_bytes() != (
         tmp_path / "forest.wav"
     ).read_bytes()
+
+
+def test_dialogue_can_direct_ambience_when_scene_description_is_generic(tmp_path):
+    scene = SimpleNamespace(
+        scene_id="river-crossing",
+        title="A quiet encounter",
+        summary="Two travelers pause and speak.",
+        dramatic_purpose="Create a moment of reflection.",
+        dialogue=[SimpleNamespace(text="Listen to the river flowing nearby.")],
+        actions=[],
+    )
+    result = generate_scene_sound_effects(
+        scene=scene,
+        duration_seconds=2,
+        output_path=tmp_path / "dialogue-river.wav",
+    )
+    assert result["ambience"] == "water"
+    assert result["ambience_source"] == "dialogue"
+
+
+def test_action_description_can_direct_ambience_but_location_wins(tmp_path):
+    scene = SimpleNamespace(
+        scene_id="rainy-market",
+        title="A quiet meeting",
+        summary="Two friends wait.",
+        location_id="old_city_market",
+        dialogue=[],
+        actions=[
+            SimpleNamespace(
+                motion="idle",
+                description="Rain falls steadily around them.",
+                prop_action=None,
+            )
+        ],
+    )
+    result = generate_scene_sound_effects(
+        scene=scene,
+        duration_seconds=2,
+        output_path=tmp_path / "market-rain.wav",
+    )
+    assert result["ambience"] == "city"
+    assert result["ambience_source"] == "location"
+
+    scene.location_id = ""
+    action_result = generate_scene_sound_effects(
+        scene=scene,
+        duration_seconds=2,
+        output_path=tmp_path / "action-rain.wav",
+    )
+    assert action_result["ambience"] == "rain"
+    assert action_result["ambience_source"] == "action"
