@@ -337,3 +337,8 @@ Last updated: 2026-12-26
 - Camera state resets on the first preview frame, when the selected scene changes (an abrupt scene cut), and when the user seeks backward. This prevents camera state from leaking across unrelated scene compositions or reverse seeks.
 - The preview remains non-persistent: no saved scene composition, timeline, draft, or approval status is modified. Production rendering remains behind the explicit human approval gate.
 - Added Studio integration regression coverage for camera-state carry-forward and reset conditions. Browser-level timing/audio-drift validation remains outstanding.
+
+
+## Story preview reload race guard (2026-12-26)
+- Timeline reload now increments the preview seek sequence before resetting camera state and fetching the new timeline. Any older in-flight scene-frame response is ignored instead of replacing the newly loaded preview or restoring stale camera state.
+- Regression coverage asserts the invalidation happens before camera reset. This is preview-only and does not modify saved scenes, timeline data, drafts, or approval state.
