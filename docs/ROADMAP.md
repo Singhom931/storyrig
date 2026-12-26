@@ -50,7 +50,8 @@
 - [x] Deterministic automatic scene composition for missing story scenes, preserving hand-authored layouts and the human approval gate
 - [x] Durable SQLite-backed production preparation workflows with stage progress, missing-scene composition, audio preflight, human approval gate, automatic MP4 handoff, retry, and restart recovery
 - [x] Automatic dialogue writing and TTS generation during production preparation
-- [ ] End-to-end production orchestrator with richer automatic dialogue/audio preparation
+- [x] Original deterministic procedural soundtrack generation during production preparation, preserving existing manual music and ducking the score under dialogue
+- [ ] End-to-end production orchestrator with richer AI-directed dialogue/audio preparation
 - [x] Deterministic scene-aware selection of registered landscape assets during production preparation, preserving manual scenes and falling back safely when no strong match exists
 - [ ] Rich AI-directed environment and asset generation for autonomous visual storytelling
 - [ ] TypeScript visual studio for character, scene, and timeline editing
