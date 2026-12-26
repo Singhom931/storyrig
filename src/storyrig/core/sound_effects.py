@@ -97,12 +97,22 @@ def generate_scene_sound_effects(
 
     scene_text = " ".join(
         str(getattr(scene, field, "") or "")
-        for field in ("title", "summary", "dramatic_purpose", "location_id")
+        for field in ("title", "summary", "dramatic_purpose")
     ).casefold()
     words = set(re.findall(r"[a-z]+", scene_text))
+    location_words = set(
+        re.findall(r"[a-z]+", str(getattr(scene, "location_id", "") or "").casefold())
+    )
     ambience = next(
-        (effect for keyword, effect in _AMBIENCE_KEYWORDS.items() if keyword in words),
-        "interior",
+        (
+            effect
+            for keyword, effect in _AMBIENCE_KEYWORDS.items()
+            if keyword in location_words
+        ),
+        next(
+            (effect for keyword, effect in _AMBIENCE_KEYWORDS.items() if keyword in words),
+            "interior",
+        ),
     )
     digest = hashlib.sha256(
         (str(getattr(scene, "scene_id", "")) + scene_text).encode("utf-8")
