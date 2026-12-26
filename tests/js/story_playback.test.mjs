@@ -274,7 +274,8 @@ test("playback completion renders the final story frame after invalidating an in
   const calls = [];
   const audio = [];
   context.performance.now = () => 2500;
-  context.storyPlaybackSetPosition = (time) => { elements.get("storyTimelineTime").value = String(time); };
+  const timelineTime = context.$("storyTimelineTime");
+  context.storyPlaybackSetPosition = (time) => { timelineTime.value = String(time); };
   context.syncStoryPlaybackAudio = (time, playing) => audio.push({ time, playing });
   context.pauseStoryPlayback = () => {
     context.storySeekSequence += 1;
@@ -288,7 +289,7 @@ test("playback completion renders the final story frame after invalidating an in
   assert.equal(context.pauseCalled, true);
   assert.equal(context.storySeekSequence, 13);
   assert.deepEqual(calls, [10]);
-  assert.equal(elements.get("storyTimelineTime").value, "10");
+  assert.equal(timelineTime.value, "10");
   assert.deepEqual(audio, [{ time: 10, playing: true }]);
 });
 
