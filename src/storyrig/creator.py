@@ -102,7 +102,9 @@ $("prompt").addEventListener("input",()=>{$("count").textContent=$("prompt").val
 $("clear").addEventListener("click",()=>{$("prompt").value="";$("count").textContent="0";$("prompt").focus();});
 function setBusy(busy,label){$("generate").disabled=busy;$("clear").disabled=busy;$("generate").textContent=busy?"Generating…":label;}
 async function post(path,body){
- const response=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+ let response;
+ try{response=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});}
+ catch(error){throw new Error("Could not reach the StoryRig API. Check that the local server is running, then try again.");}
  const data=await response.json().catch(()=>({detail:"The server returned an unreadable response."}));
  if(!response.ok){const detail=data.detail;throw new Error(typeof detail==="string"?detail:JSON.stringify(detail||data));}
  return data;
@@ -123,16 +125,20 @@ async function createVideo(prompt){
  tone:{type:"string",minLength:1,maxLength:60},
  target_duration_seconds:{type:"integer",minimum:5,maximum:3600},
  desired_scene_count:{type:"integer",minimum:1,maximum:12},
- cast_ids:{type:"array",minItems:1,maxItems:20,items:{type:"string"}},
- location_ids:{type:"array",maxItems:30,items:{type:"string"}}
+ cast_ids:{type:"array",minItems:1,maxItems:20,uniqueItems:true,items:{type:"string",minLength:1,pattern:"^[a-zA-Z0-9_-]+$"}},
+ location_ids:{type:"array",minItems:1,maxItems:30,uniqueItems:true,items:{type:"string",minLength:1,pattern:"^[a-zA-Z0-9_-]+$"}}
  },required:["story_id","title","premise","genre","tone","target_duration_seconds","desired_scene_count","cast_ids","location_ids"]};
  const briefResponse=await post("/api/v1/ai/generate",{
   prompt:"Convert this creative video request into a StoryRig StoryBrief. Preserve the user's core idea and constraints. Invent a small cast of 1-4 stable snake_case IDs and 1-4 location IDs that suit the story. Choose an appropriate genre and tone. Use the requested target duration and scene count exactly. The premise must be at least 20 characters. story_id must be a unique lowercase identifier. User's request:\n\n"+prompt+"\n\nRequested duration: "+$("duration").value+" seconds. Requested scene count: "+$("scenes").value+".",
-  system_prompt:"You are StoryRig's story brief editor. Extract a coherent, production-ready brief from the user's idea. Return only schema-conforming JSON.",
+  system_prompt:"You are StoryRig's story brief editor. Extract a coherent, production-ready brief from the user's idea. Return only schema-conforming JSON. Do not invent duplicate cast or location IDs.",
   response_format:"json",output_schema:schema
  });
  const brief=briefResponse.output;
- brief.story_id="story_"+Date.now().toString(36);
+ const validIds=items=>Array.isArray(items)&&items.length>0&&items.every(item=>typeof item==="string"&&/^[a-zA-Z0-9_-]+$/.test(item))&&new Set(items).size===items.length;
+ if(!brief||typeof brief!=="object"||typeof brief.title!=="string"||!brief.title.trim()||brief.title.length>160||typeof brief.premise!=="string"||brief.premise.trim().length<20||typeof brief.genre!=="string"||!brief.genre.trim()||brief.genre.length>60||typeof brief.tone!=="string"||!brief.tone.trim()||brief.tone.length>60||!validIds(brief.cast_ids)||!validIds(brief.location_ids)){
+  throw new Error("The story brief was incomplete or inconsistent. Please try generating it again.");
+ }
+ brief.story_id="story_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
  brief.target_duration_seconds=Number($("duration").value);
  brief.desired_scene_count=Number($("scenes").value);
  $("status").textContent="Step 2 of 2 · Story director is writing the scene-by-scene draft…";
@@ -159,7 +165,7 @@ $("generate").addEventListener("click",async()=>{
  const label=mode==="video"?"✦ Generate video story":"✦ Generate "+modeNames[mode].toLowerCase();
  setBusy(true,label);$("result").hidden=true;
  try{if(mode==="video")await createVideo(prompt);else await createOther(prompt);}
- catch(error){$("status").textContent="Generation failed: "+error.message;}
+ catch(error){$("status").textContent="Generation failed: "+(error&&error.message?error.message:"An unexpected error occurred.");}
  finally{setBusy(false,label);}
 });
 })();

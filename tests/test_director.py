@@ -1455,3 +1455,26 @@ def test_project_timeline_revision_api_rejects_approved_and_unknown_projects(
         json={"source_version": 1, "expected_version": 1, "restored_by": "reviewer"},
     )
     assert locked.status_code == 409
+
+
+def test_scene_action_schema_constrains_motion_and_preserves_acting_description():
+    from storyrig.core.catalog import MOTIONS
+
+    schema = StoryDraft.model_json_schema()
+    action_schema = schema["$defs"]["SceneAction"]
+    motion_schema = action_schema["properties"]["motion"]
+    assert set(motion_schema["enum"]) == set(MOTIONS)
+
+    action = SceneAction(
+        actor_id="courier",
+        motion="point",
+        description="Slowly raise one hand and trace the constellation.",
+    )
+    assert action.motion == "point"
+    assert action.description == "Slowly raise one hand and trace the constellation."
+
+    with pytest.raises(ValidationError, match="Input should be"):
+        SceneAction(
+            actor_id="courier",
+            motion="Slowly raise one hand and trace the constellation.",
+        )

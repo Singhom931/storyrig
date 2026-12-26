@@ -176,11 +176,10 @@ def test_story_draft_validation_rejects_actions_for_absent_actors_and_unknown_mo
     from storyrig.core.director import validate_story_draft
 
     brief, draft, _ = parse_story_text(make_request())
-    first = draft.scenes[0].model_copy(update={
-        "actions": [
-            SceneAction(actor_id="not_in_scene", motion="teleport", duration_seconds=1)
-        ]
-    })
+    invalid_action = SceneAction.model_construct(
+        actor_id="not_in_scene", motion="teleport", duration_seconds=1
+    )
+    first = draft.scenes[0].model_copy(update={"actions": [invalid_action]})
     invalid = draft.model_copy(update={"scenes": [first, *draft.scenes[1:]]})
     errors = validate_story_draft(brief, invalid)
     assert any("not assigned to the scene" in error for error in errors)
