@@ -113,7 +113,8 @@ def test_studio_audio_sync_uses_real_chromium_audio_element() -> None:
             )
             initial = page.evaluate(
                 "(() => {const audio=window.storyPlaybackAudioPlayers.get('audio:music');"
-                "return {volume:audio.volume,currentTime:audio.currentTime,paused:audio.paused};})()"
+                "return {volume:audio.volume,currentTime:audio.currentTime,"
+                "paused:audio.paused};})()"
             )
             assert initial["volume"] == pytest.approx(0.4)
             assert initial["currentTime"] == pytest.approx(0.75, abs=0.35)
