@@ -240,6 +240,52 @@ def test_render_job_store_migrates_existing_database_for_cancellation(tmp_path):
     assert cancelled.status == "cancelled"
 
 
+
+def test_render_job_store_adds_result_column_to_existing_cancellable_database(tmp_path):
+    database = tmp_path / "cancellable.sqlite3"
+    connection = sqlite3.connect(database)
+    connection.execute(
+        """
+        CREATE TABLE render_jobs (
+            id TEXT PRIMARY KEY,
+            kind TEXT NOT NULL CHECK (kind IN ('zip', 'mp4')),
+            status TEXT NOT NULL CHECK (
+                status IN ('queued', 'running', 'completed', 'failed', 'cancelled')
+            ),
+            request_json TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            completed_units INTEGER NOT NULL DEFAULT 0,
+            total_units INTEGER,
+            result_path TEXT,
+            result_sha256 TEXT,
+            result_size_bytes INTEGER,
+            error TEXT,
+            cancel_requested INTEGER NOT NULL DEFAULT 0
+        )
+        """
+    )
+    connection.execute(
+        """
+        INSERT INTO render_jobs (
+            id, kind, status, request_json, created_at, updated_at
+        ) VALUES ('pre-result-job', 'mp4', 'queued', '{}', '2026-01-01', '2026-01-01')
+        """
+    )
+    connection.commit()
+    connection.close()
+
+    store = RenderJobStore(database)
+    restored = store.get("pre-result-job")
+
+    assert restored.status == "queued"
+    assert restored.result is None
+    columns = {
+        row["name"] for row in store._connect().execute("PRAGMA table_info(render_jobs)")
+    }
+    assert "result_json" in columns
+
+
 def test_restart_recovery_preserves_cancellation_intent(tmp_path):
     store = make_store(tmp_path)
     store.create("zip", {}, job_id="job-restart-cancel")
