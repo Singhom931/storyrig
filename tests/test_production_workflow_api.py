@@ -631,13 +631,13 @@ def test_ai_dialogue_enrichment_revalidates_lines_against_original_scene(
             generated_scenes = [
                 scene.model_copy(
                     update={
-                        "duration_seconds": 900,
+                        "duration_seconds": 12,
                         "dialogue": [
                             DirectorDialogueLine(
                                 speaker_id=scene.character_ids[0],
                                 text="This line exceeds the original scene.",
-                                start_seconds=20,
-                                end_seconds=30,
+                                start_seconds=7,
+                                end_seconds=8,
                             )
                         ],
                     }
