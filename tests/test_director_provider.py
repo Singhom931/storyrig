@@ -308,3 +308,39 @@ def test_chatgpt_web_provider_accepts_fenced_json_with_preamble(monkeypatch):
         "story_id": "demo",
         "scenes": [],
     }
+
+
+def test_both_director_providers_receive_the_registered_motion_vocabulary(monkeypatch):
+    from storyrig.core.catalog import MOTIONS
+
+    captured = {}
+
+    def fake_urlopen(request, timeout):
+        captured["system"] = json.loads(request.data)["messages"][0]["content"]
+        return FakeResponse(response_payload('{"story_id":"demo","scenes":[]}'))
+
+    monkeypatch.setattr("storyrig.core.director_provider.urlopen", fake_urlopen)
+    OpenAICompatibleDirectorProvider(
+        base_url="http://localhost:11434/v1", model="local"
+    ).generate(make_brief(), output_schema=StoryDraft.model_json_schema())
+    assert "registered motion ID" in captured["system"]
+    assert all(motion in captured["system"] for motion in MOTIONS)
+    assert "description" in captured["system"]
+
+    chatgpt_capture = {}
+
+    class FakeClient:
+        def __init__(self, auth_file):
+            pass
+
+        def send(self, prompt, **_kwargs):
+            chatgpt_capture["prompt"] = prompt
+            return SimpleNamespace(text='{"story_id":"demo","scenes":[]}')
+
+    install_fake_chatgpt_adapter(monkeypatch, FakeClient)
+    ChatGPTWebDirectorProvider(auth_file="auth.json").generate(
+        make_brief(), output_schema=StoryDraft.model_json_schema()
+    )
+    assert "registered motion ID" in chatgpt_capture["prompt"]
+    assert all(motion in chatgpt_capture["prompt"] for motion in MOTIONS)
+    assert "description" in chatgpt_capture["prompt"]
