@@ -458,7 +458,6 @@ def render_scene_svg(
         drawables.append((character.z_index, 1, element))
 
     elements.extend(item[2] for item in sorted(drawables, key=lambda item: (item[0], item[1])))
-    zoom = zoom
     camera_translate_x = request.width * (1 - zoom) / 2
     camera_translate_y = request.height / 2 - camera_y * zoom
     camera_transform = (
