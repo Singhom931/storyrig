@@ -58,8 +58,8 @@ from storyrig.core.ik import IKConstraint
 from storyrig.core.models import CharacterDefinition, ScenePlan, Vec2
 from storyrig.core.production_audio import ProductionAudioMixStore
 from storyrig.core.rig import build_default_rig
-from storyrig.core.scene_compositions import SceneCompositionStore
 from storyrig.core.scene_composer import compose_story_scenes
+from storyrig.core.scene_compositions import SceneCompositionStore
 from storyrig.core.speech_provider import create_speech_provider_from_env
 from storyrig.core.story_parser import StoryTextParseRequest, parse_story_text
 from storyrig.core.validation import validate_scene, validate_world
@@ -804,7 +804,7 @@ def auto_compose_director_project_scenes(
         )
         for scene in merged.values():
             _validate_scene_assets(scene)
-        if generated_scene_ids:
+        if generated_scene_ids or set(existing) != set(scene_ids):
             saved = store.save(
                 story_id,
                 {
