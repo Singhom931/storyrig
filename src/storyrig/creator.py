@@ -125,8 +125,8 @@ async function createVideo(prompt){
  tone:{type:"string",minLength:1,maxLength:60},
  target_duration_seconds:{type:"integer",minimum:5,maximum:3600},
  desired_scene_count:{type:"integer",minimum:1,maximum:12},
- cast_ids:{type:"array",minItems:1,maxItems:20,uniqueItems:true,items:{type:"string",minLength:1}},
- location_ids:{type:"array",maxItems:30,uniqueItems:true,items:{type:"string",minLength:1}}
+ cast_ids:{type:"array",minItems:1,maxItems:20,uniqueItems:true,items:{type:"string",minLength:1,pattern:"^[a-zA-Z0-9_-]+$"}},
+ location_ids:{type:"array",minItems:1,maxItems:30,uniqueItems:true,items:{type:"string",minLength:1,pattern:"^[a-zA-Z0-9_-]+$"}}
  },required:["story_id","title","premise","genre","tone","target_duration_seconds","desired_scene_count","cast_ids","location_ids"]};
  const briefResponse=await post("/api/v1/ai/generate",{
   prompt:"Convert this creative video request into a StoryRig StoryBrief. Preserve the user's core idea and constraints. Invent a small cast of 1-4 stable snake_case IDs and 1-4 location IDs that suit the story. Choose an appropriate genre and tone. Use the requested target duration and scene count exactly. The premise must be at least 20 characters. story_id must be a unique lowercase identifier. User's request:\n\n"+prompt+"\n\nRequested duration: "+$("duration").value+" seconds. Requested scene count: "+$("scenes").value+".",
@@ -134,7 +134,8 @@ async function createVideo(prompt){
   response_format:"json",output_schema:schema
  });
  const brief=briefResponse.output;
- if(!brief||typeof brief!=="object"||typeof brief.premise!=="string"||brief.premise.trim().length<20||!Array.isArray(brief.cast_ids)||brief.cast_ids.length<1||new Set(brief.cast_ids).size!==brief.cast_ids.length||!Array.isArray(brief.location_ids)||new Set(brief.location_ids).size!==brief.location_ids.length){
+ const validIds=items=>Array.isArray(items)&&items.length>0&&items.every(item=>typeof item==="string"&&/^[a-zA-Z0-9_-]+$/.test(item))&&new Set(items).size===items.length;
+ if(!brief||typeof brief!=="object"||typeof brief.title!=="string"||!brief.title.trim()||brief.title.length>160||typeof brief.premise!=="string"||brief.premise.trim().length<20||typeof brief.genre!=="string"||!brief.genre.trim()||brief.genre.length>60||typeof brief.tone!=="string"||!brief.tone.trim()||brief.tone.length>60||!validIds(brief.cast_ids)||!validIds(brief.location_ids)){
   throw new Error("The story brief was incomplete or inconsistent. Please try generating it again.");
  }
  brief.story_id="story_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
