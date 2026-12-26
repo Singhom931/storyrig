@@ -624,6 +624,38 @@ def compile_approved_timeline(draft: StoryDraft) -> AnimationTimeline:
                     )
                 )
 
+            if action.handover_reach_target is not None:
+                assert action.target_actor_id is not None
+                reach_id = f"director_{action.handover_socket_id}"
+                clips.append(
+                    TimelineClip(
+                        id=f"handover_reach_{scene.scene_id}_{index}",
+                        clip=MotionClip(
+                            id=f"handover_reach_{scene.scene_id}_{index}",
+                            duration_seconds=action.duration_seconds,
+                            tracks=[
+                                AnimationTrack(
+                                    channel=(
+                                        f"actor.{action.target_actor_id}.ik."
+                                        f"{reach_id}.{axis}"
+                                    ),
+                                    keyframes=[
+                                        MotionKeyframe(time_seconds=0, value=0.0),
+                                        MotionKeyframe(
+                                            time_seconds=action.duration_seconds,
+                                            value=getattr(
+                                                action.handover_reach_target, axis
+                                            ),
+                                        ),
+                                    ],
+                                )
+                                for axis in ("x", "y")
+                            ],
+                        ),
+                        start_seconds=action_start,
+                    )
+                )
+
             if action.prop_action is not None:
                 assert action.prop_id is not None
                 prop_event_name = (
