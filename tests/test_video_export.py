@@ -547,13 +547,15 @@ def test_audio_filter_graph_keeps_static_volume_compatibility():
 
 
 
-def test_frame_times_cover_duration_without_duplicate_end_boundary():
+def test_video_frame_times_exclude_the_scene_end_boundary():
     request = make_request()
-    assert request.frame_times == [0.0, 0.5]
+    assert request.frame_times == [0.0, 0.5, 1.0]
+    assert request.video_frame_times == [0.0, 0.5]
 
     fractional = request.model_copy(
         update={
             "timeline": AnimationTimeline(id="fractional", duration_seconds=1.1)
         }
     )
-    assert fractional.frame_times == [0.0, 0.5, 1.0]
+    assert fractional.frame_times == [0.0, 0.5, 1.0, 1.1]
+    assert fractional.video_frame_times == [0.0, 0.5, 1.0]
