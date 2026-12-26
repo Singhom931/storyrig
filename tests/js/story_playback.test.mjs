@@ -624,3 +624,27 @@ test("environment resize dimensions stay inside rectangle, image, and ellipse bo
     { width: 40, height: 30 },
   );
 });
+
+
+test("numeric environment edits clamp rectangles, images, and ellipses to scene bounds", () => {
+  const { context } = makeHarness(["clampEnvironmentGeometry"]);
+  context.sceneState = { width: 100, height: 80 };
+
+  const rectangle = { kind: "rect", x: 10, y: 10, width: 20, height: 20 };
+  assert.deepEqual(
+    { ...context.clampEnvironmentGeometry(rectangle, false, -10, 90, 200, 30) },
+    { x: 0, y: 50, width: 100, height: 30 },
+  );
+
+  const image = { kind: "image", x: 0, y: 0, width: 20, height: 20 };
+  assert.deepEqual(
+    { ...context.clampEnvironmentGeometry(image, true, 80, 70, 50, 50) },
+    { x: 50, y: 40, width: 50, height: 40 },
+  );
+
+  const ellipse = { kind: "ellipse", x: 50, y: 40, radius_x: 10, radius_y: 10 };
+  assert.deepEqual(
+    { ...context.clampEnvironmentGeometry(ellipse, false, 5, 90, 80, 60) },
+    { x: 50, y: 40, width: 50, height: 40 },
+  );
+});
