@@ -1,0 +1,61 @@
+from types import SimpleNamespace
+
+import pytest
+
+from storyrig.core.environment_directives import (
+    SceneEnvironmentDirective,
+    infer_scene_environment,
+)
+
+
+@pytest.mark.parametrize(
+    ("scene", "expected"),
+    [
+        (
+            SimpleNamespace(
+                title="A storm at the desert citadel",
+                summary="Lightning tears across the dunes.",
+                location_id="desert_citadel",
+            ),
+            {"biome": "desert", "weather": "storm", "lighting": "dramatic"},
+        ),
+        (
+            SimpleNamespace(
+                title="Moonlit forest path",
+                summary="Mist curls between the trees.",
+                location_id="old_woods",
+            ),
+            {"biome": "forest", "time_of_day": "night", "weather": "fog"},
+        ),
+        (
+            SimpleNamespace(
+                title="Sunset by the sea",
+                summary="A calm evening on the shore.",
+                location_id="coastal_cliffs",
+            ),
+            {"biome": "coastal", "time_of_day": "dusk", "lighting": "warm"},
+        ),
+    ],
+)
+def test_scene_environment_inference_is_story_aware(scene, expected):
+    directive = infer_scene_environment(scene)
+    for field, value in expected.items():
+        assert getattr(directive, field) == value
+
+
+def test_unknown_scene_uses_safe_generic_defaults():
+    directive = infer_scene_environment(
+        SimpleNamespace(title="A conversation", summary="Two friends talk.")
+    )
+    assert directive == SceneEnvironmentDirective(
+        biome="generic",
+        time_of_day="day",
+        weather="clear",
+        lighting="bright",
+        visual_tags=["generic", "day", "clear", "bright"],
+    )
+
+
+def test_environment_directive_rejects_unregistered_values():
+    with pytest.raises(ValueError):
+        SceneEnvironmentDirective(biome="underwater")
