@@ -126,6 +126,7 @@ def generate_scene_sound_effects(
                 "motion": motion,
             })
         actor_offsets[actor_id] = action_start + action_duration
+    cues.sort(key=lambda cue: float(cue["start_seconds"]))
 
     frame_count = int(round(duration_seconds * _SAMPLE_RATE))
     destination = Path(output_path)
