@@ -1096,7 +1096,7 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
     if (
         frame_scene.camera_mode != "manual"
         and request.previous_camera is not None
-        and request.previous_time_seconds < request.time_seconds
+        and 0 <= request.previous_time_seconds < request.time_seconds
         and request.camera_smoothing_seconds > 0
     ):
         elapsed = request.time_seconds - request.previous_time_seconds
