@@ -4,6 +4,7 @@ import json
 import os
 import re
 import shutil
+import struct
 import tempfile
 import time
 import uuid
@@ -219,7 +220,7 @@ def _inspect_wav_quality(path: Path) -> dict[str, object]:
                     square_total += normalized_sample**2
                     clipped += level >= 0.999
                     sample_count += 1
-    except (OSError, wave.Error) as exc:
+    except (OSError, EOFError, struct.error, wave.Error) as exc:
         return {
             "file": path.name,
             "status": "unavailable",
