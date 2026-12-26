@@ -411,3 +411,10 @@ Last updated: 2026-12-26
 - Verifies an active music HTMLAudioElement keeps playing and advances continuously after the scene changes.
 - Verifies camera state is reset for the new scene at the cut, without pausing or restarting the soundtrack.
 - Browser-test/documentation-only; no saved story, production output, or approval state changes.
+
+
+## Studio keyboard accessibility baseline (2026-12-27)
+- Added a visible-on-focus skip link to bypass the project sidebar and jump directly to the main editing workspace.
+- Added a consistent high-visibility keyboard focus outline for interactive controls.
+- Respects the operating system's reduced-motion preference by minimizing animation and transition durations and disabling smooth scrolling.
+- Accessibility-only Studio presentation changes; no project data, timeline, production output, or approval state is modified.
