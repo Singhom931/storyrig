@@ -688,3 +688,64 @@ def test_ai_dialogue_enrichment_revalidates_lines_against_original_scene(
 
     cues = _dialogue_store().get("workflow-forest")["track"]["cues"]
     assert [cue["text"] for cue in cues] == ["The old gate is finally here."]
+
+
+def test_production_workflow_exposes_server_sent_event_status_stream(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "director.sqlite3"
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    monkeypatch.setenv(
+        "STORYRIG_PRODUCTION_WORKFLOW_DB", str(tmp_path / "workflows.sqlite3")
+    )
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
+    monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(tmp_path / "audio"))
+    _create_pending_project(database)
+
+    with TestClient(app) as client:
+        submitted = client.post(
+            "/api/v1/director/projects/workflow-forest/production-workflows"
+        )
+        assert submitted.status_code == 202
+        workflow_id = submitted.json()["id"]
+        response = client.get(
+            f"/api/v1/director/projects/workflow-forest/production-workflows/"
+            f"{workflow_id}/events?max_seconds=10"
+        )
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/event-stream")
+    assert response.headers["cache-control"] == "no-cache"
+    event_payloads = [
+        line.removeprefix("data: ")
+        for line in response.text.splitlines()
+        if line.startswith("data: ")
+    ]
+    assert event_payloads
+    snapshots = [__import__("json").loads(item) for item in event_payloads]
+    assert snapshots[0]["id"] == workflow_id
+    assert snapshots[-1]["status"] == "awaiting_approval"
+    assert snapshots[-1]["completed_stages"] == 8
+
+
+def test_production_workflow_event_stream_hides_other_story_workflows(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "director.sqlite3"
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    monkeypatch.setenv(
+        "STORYRIG_PRODUCTION_WORKFLOW_DB", str(tmp_path / "workflows.sqlite3")
+    )
+    _create_pending_project(database)
+
+    with TestClient(app) as client:
+        submitted = client.post(
+            "/api/v1/director/projects/workflow-forest/production-workflows"
+        )
+        workflow_id = submitted.json()["id"]
+        response = client.get(
+            f"/api/v1/director/projects/not-the-same-story/production-workflows/"
+            f"{workflow_id}/events?max_seconds=1"
+        )
+
+    assert response.status_code == 404
