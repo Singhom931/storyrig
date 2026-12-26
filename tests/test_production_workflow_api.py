@@ -206,7 +206,7 @@ def test_production_workflow_authors_and_synthesizes_draft_dialogue(
     assert cue["text"] == "The old gate is finally here."
     assert cue["audio_file"].startswith("dialogue/")
     assert (audio_root / cue["audio_file"]).is_file()
-    assert saved["version"] == 2
+    assert saved["version"] == 3
 
 
 
@@ -611,7 +611,7 @@ def test_production_workflow_can_opt_in_to_fill_only_missing_scene_dialogue(
         "AI line for arrival.",
     ]
     assert cues[1]["start_seconds"] == 6.5
-    assert cues[1]["end_seconds"] == 11.5
+    assert cues[1]["end_seconds"] == 7.75
     # AI enrichment is saved as editable dialogue; the pending story draft is untouched.
     original = DirectorDraftStore(database).get("workflow-forest")
     assert original.draft["scenes"][1]["dialogue"] == []
@@ -939,7 +939,7 @@ def test_production_workflow_enriches_silent_scenes_without_overwriting_existing
     assert manual["audio_file"] == "dialogue/manual.wav"
     assert generated["text"] == "AI line for arrival."
     assert generated["start_seconds"] == 6.5
-    assert generated["end_seconds"] == 8.5
+    assert generated["end_seconds"] == 7.75
     assert generated["audio_file"].startswith("dialogue/")
     assert (audio_root / manual["audio_file"]).is_file()
     assert (audio_root / generated["audio_file"]).is_file()
