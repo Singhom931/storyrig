@@ -1,24 +1,23 @@
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Any
-
 import re
 import shutil
 import subprocess
+from pathlib import Path
+from typing import Any
 
 
 _BLACK_RE = re.compile(
-    r"black_start:(?P<start>-?\d+(?:\.\d+)?)\s+"
-    r"black_end:(?P<end>-?\d+(?:\.\d+)?)\s+"
-    r"black_duration:(?P<duration>-?\d+(?:\.\d+)?)"
+    r"black_start:(?P<start>-?\\d+(?:\\.\\d+)?)\\s+"
+    r"black_end:(?P<end>-?\\d+(?:\\.\\d+)?)\\s+"
+    r"black_duration:(?P<duration>-?\\d+(?:\\.\\d+)?)"
 )
 _SILENCE_RE = re.compile(
-    r"(?s)silence_start:\s*(?P<start>-?\d+(?:\.\d+)?).*?"
-    r"silence_end:\s*(?P<end>-?\d+(?:\.\d+)?)"
-    r"\s*\|\s*silence_duration:\s*(?P<duration>-?\d+(?:\.\d+)?)"
+    r"(?s)silence_start:\\s*(?P<start>-?\\d+(?:\\.\\d+)?).*?"
+    r"silence_end:\\s*(?P<end>-?\\d+(?:\\.\\d+)?)"
+    r"\\s*\\|\\s*silence_duration:\\s*(?P<duration>-?\\d+(?:\\.\\d+)?)"
 )
-_PEAK_RE = re.compile(r"Peak level dB:\s*(?P<peak>-?\d+(?:\.\d+)?|-inf)", re.I)
+_PEAK_RE = re.compile(r"Peak level dB:\\s*(?P<peak>-?\\d+(?:\\.\\d+)?|-inf)", re.I)
 
 
 def analyze_mp4_quality(
@@ -61,7 +60,7 @@ def analyze_mp4_quality(
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise RuntimeError(f"FFmpeg could not analyze production media quality: {exc}") from exc
 
-    output = (completed.stderr or "") + "\n" + (completed.stdout or "")
+    output = (completed.stderr or "") + "\\n" + (completed.stdout or "")
     if completed.returncode != 0:
         detail = output.strip()[-2000:]
         raise RuntimeError(detail or "FFmpeg media-quality analysis failed.")
