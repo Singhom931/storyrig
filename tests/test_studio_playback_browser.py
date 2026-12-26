@@ -172,7 +172,7 @@ def test_studio_audio_sync_uses_real_chromium_audio_element() -> None:
 def test_story_clock_and_audio_continue_while_scene_frame_is_pending() -> None:
     playwright_api = pytest.importorskip("playwright.sync_api")
     html = studio_page().body.decode()
-    script_match = re.search(r"<script>([\\s\\S]*?)</script>", html)
+    script_match = re.search(r"<script>([\s\S]*?)</script>", html)
     assert script_match, "Studio page must contain its playback script"
     script = script_match.group(1)
     functions = "\\n".join(
@@ -225,7 +225,6 @@ def test_story_clock_and_audio_continue_while_scene_frame_is_pending() -> None:
             page.wait_for_function(
                 "() => {const audio=window.storyPlaybackAudioPlayers.get('audio:music');"
                 "return audio && !audio.paused && audio.readyState>=1 && "
-                "window.storyPlaybackFrameBusy===undefined || "
                 "window.requestedFrame!==undefined;}"
             )
             initial = page.evaluate(
