@@ -432,7 +432,7 @@ function renderProductionAudioDiagnostics(workflow){
    const signal=metric.status==='inspected'
     ?' · '+metric.channels+' ch · '+metric.sample_rate_hz+' Hz · peak '+metric.peak+' · RMS '+metric.rms+' · DC offset '+Number(metric.dc_offset||0).toFixed(3)+' · clipped '+(Number(metric.clipped_sample_ratio||0)*100).toFixed(3)+'%'
     :' · '+(metric.status||'not inspected');
-   item.textContent=String(metric.file||'WAV file')+' · '+duration+' · '+inspected+signal+(metric.inspection_complete===false?' · partial inspection':'');
+   item.textContent=String(metric.file||'WAV file')+' · '+duration+' · '+inspected+signal+(metric.truncated_data===true?' · TRUNCATED WAV DATA':'')+(metric.inspection_complete===false?' · partial inspection':'');
    list.append(item);
    const notes=Array.isArray(metric.warnings)?metric.warnings:[];
    for(const warning of notes){const note=document.createElement('div');note.className='muted';note.textContent='  '+String(warning);item.append(note)}
