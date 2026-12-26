@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import asyncio
+import json
 import os
 from concurrent.futures import ThreadPoolExecutor
 from threading import BoundedSemaphore
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import StreamingResponse
 
 from storyrig.core.dialogue_jobs import (
     DialogueJobCancelled,
@@ -194,6 +197,55 @@ def cancel_dialogue_synthesis_job(story_id: str, job_id: str) -> dict[str, objec
         raise HTTPException(status_code=404, detail="Dialogue synthesis job not found.") from exc
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+async def _dialogue_job_event_stream(story_id: str, job_id: str, request: Request):
+    """Yield changed dialogue-job snapshots until synthesis reaches a terminal state."""
+    last_payload: str | None = None
+    terminal_states = {"completed", "failed", "cancelled"}
+    while True:
+        if await request.is_disconnected():
+            return
+        try:
+            job = _store().get(job_id)
+        except DialogueJobNotFound:
+            return
+        if job.story_id != story_id:
+            return
+        payload = _serialize(job)
+        serialized = json.dumps(payload, separators=(",", ":"), sort_keys=True)
+        if serialized != last_payload:
+            yield (
+                f"id: {job.updated_at}\\n"
+                "event: dialogue-job\\n"
+                f"data: {serialized}\\n\\n"
+            )
+            last_payload = serialized
+        if job.status in terminal_states:
+            return
+        await asyncio.sleep(0.5)
+
+
+@router.get("/{job_id}/events")
+async def stream_dialogue_synthesis_job_events(
+    story_id: str, job_id: str, request: Request
+) -> StreamingResponse:
+    """Stream dialogue synthesis progress; reconnecting clients receive current state."""
+    try:
+        job = _store().get(job_id)
+    except DialogueJobNotFound as exc:
+        raise HTTPException(
+            status_code=404, detail="Dialogue synthesis job not found."
+        ) from exc
+    if job.story_id != story_id:
+        raise HTTPException(
+            status_code=404, detail="Dialogue synthesis job not found."
+        )
+    return StreamingResponse(
+        _dialogue_job_event_stream(story_id, job_id, request),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.get("/{job_id}")
