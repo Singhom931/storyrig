@@ -6,6 +6,7 @@ import shutil
 import tempfile
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from threading import BoundedSemaphore
 
 from fastapi import APIRouter, HTTPException
@@ -276,8 +277,6 @@ def _execute_prepare(workflow_id: str) -> None:
                 }
             },
         )
-        from pathlib import Path
-
         from storyrig.api.routes import (
             DialogueBatchSynthesisRequest,
             _dialogue_store,
