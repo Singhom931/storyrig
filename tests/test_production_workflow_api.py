@@ -21,14 +21,16 @@ from storyrig.core.visual_asset_selection import select_scene_background_asset
 from storyrig.render.scene_svg import AudioTrack
 
 
-def _create_pending_project(database, *, with_dialogue=False):
+def _create_pending_project(
+    database, *, with_dialogue=False, scene_duration_seconds=6
+):
     brief = StoryBrief(
         story_id="workflow-forest",
         title="The Forest Gate",
         premise="Two travelers cross a forest and discover an ancient stone gate.",
         genre="fantasy",
         tone="hopeful",
-        target_duration_seconds=12,
+        target_duration_seconds=max(5, scene_duration_seconds * 2),
         desired_scene_count=2,
         cast_ids=["hero", "guide"],
         location_ids=["forest", "castle"],
@@ -42,7 +44,7 @@ def _create_pending_project(database, *, with_dialogue=False):
                 title="Forest path",
                 summary="The travelers enter a quiet forest.",
                 dramatic_purpose="Introduce the journey.",
-                duration_seconds=6,
+                duration_seconds=scene_duration_seconds,
                 character_ids=["hero", "guide"],
                 location_id="forest",
                 dialogue=(
@@ -63,7 +65,7 @@ def _create_pending_project(database, *, with_dialogue=False):
                 title="Castle gate",
                 summary="The travelers reach an ancient stone gate.",
                 dramatic_purpose="Reveal the destination.",
-                duration_seconds=6,
+                duration_seconds=scene_duration_seconds,
                 character_ids=["hero"],
                 location_id="castle",
             ),
@@ -1053,7 +1055,7 @@ def test_approved_production_workflow_completes_and_downloads_assembled_mp4(
         from storyrig.render.production import build_production_render_requests
 
         requests = build_production_render_requests(manifest, scene_requests)
-        total = sum(len(request.frame_times) + 1 for request in requests) + 1
+        total = sum(len(request.video_frame_times) + 1 for request in requests) + 1
         path = Path(output_path)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"assembled-production-mp4")
@@ -1063,7 +1065,7 @@ def test_approved_production_workflow_completes_and_downloads_assembled_mp4(
             "sha256": "assembled-production-hash",
             "size_bytes": path.stat().st_size,
             "scene_count": len(requests),
-            "frame_count": sum(len(request.frame_times) for request in requests),
+            "frame_count": sum(len(request.video_frame_times) for request in requests),
         }
 
     monkeypatch.setattr(
