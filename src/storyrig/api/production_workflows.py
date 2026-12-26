@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import BoundedSemaphore
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -946,7 +946,7 @@ def list_production_workflows(story_id: str, limit: int = 10) -> dict[str, objec
 def stream_production_workflow_events(
     story_id: str,
     workflow_id: str,
-    max_seconds: int = Field(default=300, ge=1, le=300),
+    max_seconds: int = Query(default=300, ge=1, le=300),
 ) -> StreamingResponse:
     """Stream workflow snapshots as Server-Sent Events until the job is terminal."""
     try:
