@@ -149,6 +149,8 @@ class ScenePreviewRequest(BaseModel):
     ground_y: float | None = None
     ground_color: str = "#53616D"
     camera_x: float = 0
+    camera_y: float = 520
+    camera_zoom: Annotated[float, Field(ge=0.5, le=2)] = 0.88
     environment_layers: list[EnvironmentLayer] = Field(default_factory=list)
     loose_props: list[ScenePreviewProp] = Field(default_factory=list)
     characters: list[ScenePreviewCharacter] = Field(default_factory=list)
@@ -314,10 +316,7 @@ def render_scene_svg(
     ``.opacity``, and ``.scale``. Position values are offsets from the saved
     layer placement; opacity is absolute and scale is uniform around its origin.
     """
-    elements = [
-        f'<rect width="{request.width}" height="{request.height}" '
-        f'fill="{request.background_color}"/>'
-    ]
+    elements: list[str] = []
     drawables: list[tuple[int, int, str]] = []
     environment_channels = environment_channels or {}
     for layer in request.environment_layers:
@@ -407,12 +406,23 @@ def render_scene_svg(
         drawables.append((character.z_index, 1, element))
 
     elements.extend(item[2] for item in sorted(drawables, key=lambda item: (item[0], item[1])))
+    zoom = request.camera_zoom
+    camera_translate_x = request.width * (1 - zoom) / 2
+    camera_translate_y = request.height / 2 - request.camera_y * zoom
+    camera_transform = (
+        f"translate({camera_translate_x:.3f} {camera_translate_y:.3f}) "
+        f"scale({zoom:.4f})"
+    )
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" '
         f'width="{request.width}" height="{request.height}" '
         f'viewBox="0 0 {request.width} {request.height}">'
         f'<title>{escape(request.title)}</title>'
-        f'<g data-scene-id="{escape(request.id, quote=True)}">{"".join(elements)}</g></svg>'
+        f'<rect width="{request.width}" height="{request.height}" '
+        f'fill="{request.background_color}"/>'
+        f'<g data-scene-id="{escape(request.id, quote=True)}">'
+        f'<g data-camera-framing="true" transform="{camera_transform}">{"".join(elements)}</g>'
+        '</g></svg>'
     )
 
 

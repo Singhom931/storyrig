@@ -49,7 +49,35 @@ def test_scene_preview_composes_multiple_characters_and_background():
     assert root.tag == f"{SVG}svg"
     assert len(root.findall(f".//{SVG}svg[@data-character-id]")) == 2
     assert len(root.findall(f".//{SVG}line[@data-ground='true']")) == 1
+
     assert root.find(f"{SVG}title").text == "Market scene"
+
+
+def test_scene_preview_uses_wider_lower_camera_framing():
+    request = ScenePreviewRequest(
+        id="camera_framing",
+        title="Camera framing",
+        width=800,
+        height=450,
+        characters=[make_character("hero", x=400)],
+    )
+
+    root = ET.fromstring(render_scene_svg(request))
+    camera = root.find(f".//{SVG}g[@data-camera-framing='true']")
+
+    assert camera is not None
+    assert camera.attrib["transform"] == "translate(48.000 -232.600) scale(0.8800)"
+    assert camera.find(f"{SVG}svg[@data-character-id='hero']") is not None
+    assert root.find(f"{SVG}rect").attrib["width"] == "800"
+
+
+def test_scene_preview_validates_camera_zoom_range():
+    with pytest.raises(ValidationError, match="camera_zoom"):
+        ScenePreviewRequest(
+            id="invalid_camera",
+            title="Invalid camera",
+            camera_zoom=0.1,
+        )
 
 
 def test_scene_preview_positions_characters_in_scene_coordinates():
