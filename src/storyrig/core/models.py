@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
+from storyrig.core.catalog import MOTIONS
+
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from storyrig.core.compat import StringEnum
@@ -50,9 +52,14 @@ class CharacterState(BaseModel):
     status: dict[str, str | int | float | bool] = Field(default_factory=dict)
 
 
+# Keep the JSON Schema vocabulary synchronized with the animation catalog.
+MotionId = Literal[tuple(MOTIONS)]
+
+
 class SceneAction(BaseModel):
     actor_id: str
-    motion: str
+    motion: MotionId
+    description: str | None = Field(default=None, max_length=1000)
     duration_seconds: Annotated[float, Field(gt=0, le=120)] = 1
     target: Vec2 | None = None
     prop_id: str | None = None
