@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import math
 import re
+import tempfile
 import wave
 from pathlib import Path
 
@@ -322,59 +323,71 @@ def generate_story_soundtrack(
     frame_count = int(round(duration_seconds * _SAMPLE_RATE))
     destination = Path(output_path)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    temporary = destination.with_name(destination.name + ".tmp")
+    # A fixed ".tmp" name lets concurrent workflow workers overwrite or
+    # replace one another's in-progress soundtrack. Give every render its own
+    # temporary file, then atomically publish the completed WAV.
+    with tempfile.NamedTemporaryFile(
+        dir=destination.parent,
+        prefix=f".{destination.name}.",
+        suffix=".tmp",
+        delete=False,
+    ) as temporary_file:
+        temporary = Path(temporary_file.name)
 
-    with wave.open(str(temporary), "wb") as audio:
-        audio.setnchannels(2)
-        audio.setsampwidth(2)
-        audio.setframerate(_SAMPLE_RATE)
-        chunk_frames = 4096
-        scene_index = 0
-        for chunk_start in range(0, frame_count, chunk_frames):
-            block = bytearray()
-            chunk_end = min(frame_count, chunk_start + chunk_frames)
-            for frame_index in range(chunk_start, chunk_end):
-                time_seconds = frame_index / _SAMPLE_RATE
-                while (
-                    scene_index < len(scene_plans) - 1
-                    and time_seconds >= scene_plans[scene_index]["end"]
-                ):
-                    scene_index += 1
-                plan = scene_plans[scene_index]
-                sample = _scene_sample(
-                    plan,
-                    time_seconds=time_seconds,
-                    beat_seconds=beat_seconds,
-                    bar_seconds=bar_seconds,
-                    seed=seed,
-                    scene_index=scene_index,
-                )
-                transition_seconds = float(plan["transition_seconds"])
-                if scene_index > 0 and transition_seconds > 0:
-                    local_time = time_seconds - float(plan["start"])
-                    if local_time < transition_seconds:
-                        previous_sample = _scene_sample(
-                            scene_plans[scene_index - 1],
-                            time_seconds=time_seconds,
-                            beat_seconds=beat_seconds,
-                            bar_seconds=bar_seconds,
-                            seed=seed,
-                            scene_index=scene_index - 1,
-                        )
-                        blend = max(0.0, min(1.0, local_time / transition_seconds))
-                        sample = previous_sample * (1.0 - blend) + sample * blend
+    try:
+        with wave.open(str(temporary), "wb") as audio:
+            audio.setnchannels(2)
+            audio.setsampwidth(2)
+            audio.setframerate(_SAMPLE_RATE)
+            chunk_frames = 4096
+            scene_index = 0
+            for chunk_start in range(0, frame_count, chunk_frames):
+                block = bytearray()
+                chunk_end = min(frame_count, chunk_start + chunk_frames)
+                for frame_index in range(chunk_start, chunk_end):
+                    time_seconds = frame_index / _SAMPLE_RATE
+                    while (
+                        scene_index < len(scene_plans) - 1
+                        and time_seconds >= scene_plans[scene_index]["end"]
+                    ):
+                        scene_index += 1
+                    plan = scene_plans[scene_index]
+                    sample = _scene_sample(
+                        plan,
+                        time_seconds=time_seconds,
+                        beat_seconds=beat_seconds,
+                        bar_seconds=bar_seconds,
+                        seed=seed,
+                        scene_index=scene_index,
+                    )
+                    transition_seconds = float(plan["transition_seconds"])
+                    if scene_index > 0 and transition_seconds > 0:
+                        local_time = time_seconds - float(plan["start"])
+                        if local_time < transition_seconds:
+                            previous_sample = _scene_sample(
+                                scene_plans[scene_index - 1],
+                                time_seconds=time_seconds,
+                                beat_seconds=beat_seconds,
+                                bar_seconds=bar_seconds,
+                                seed=seed,
+                                scene_index=scene_index - 1,
+                            )
+                            blend = max(0.0, min(1.0, local_time / transition_seconds))
+                            sample = previous_sample * (1.0 - blend) + sample * blend
 
-                fade_in = min(1.0, time_seconds / 2.5)
-                remaining = duration_seconds - time_seconds
-                fade_out = min(1.0, remaining / 3.5)
-                envelope = min(fade_in, fade_out)
-                left = max(-1.0, min(1.0, sample * envelope * 0.96))
-                right = max(-1.0, min(1.0, sample * envelope * 1.04))
-                block.extend(int(left * 32767).to_bytes(2, "little", signed=True))
-                block.extend(int(right * 32767).to_bytes(2, "little", signed=True))
-            audio.writeframesraw(block)
+                    fade_in = min(1.0, time_seconds / 2.5)
+                    remaining = duration_seconds - time_seconds
+                    fade_out = min(1.0, remaining / 3.5)
+                    envelope = min(fade_in, fade_out)
+                    left = max(-1.0, min(1.0, sample * envelope * 0.96))
+                    right = max(-1.0, min(1.0, sample * envelope * 1.04))
+                    block.extend(int(left * 32767).to_bytes(2, "little", signed=True))
+                    block.extend(int(right * 32767).to_bytes(2, "little", signed=True))
+                audio.writeframesraw(block)
 
-    temporary.replace(destination)
+        temporary.replace(destination)
+    finally:
+        temporary.unlink(missing_ok=True)
     return {
         "file": str(destination),
         "duration_seconds": duration_seconds,
