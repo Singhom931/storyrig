@@ -225,6 +225,23 @@ def _execute_render_job(job_id: str) -> None:
         production_payload = "production_manifest" in job.request
         if production_payload:
             manifest = ProductionManifest.model_validate(job.request["production_manifest"])
+            dialogue_record = _dialogue_store().get(manifest.story_id)
+            if dialogue_record["track"] is not None:
+                saved_dialogue = DialogueTrack.model_validate(dialogue_record["track"])
+                viseme_clips = compile_dialogue_viseme_clips(
+                    saved_dialogue,
+                    timeline_duration=manifest.duration_seconds,
+                    use_rhubarb=True,
+                )
+                manifest = manifest.model_copy(
+                    update={
+                        "timeline": manifest.timeline.model_copy(
+                            update={
+                                "clips": [*manifest.timeline.clips, *viseme_clips]
+                            }
+                        )
+                    }
+                )
             audio_tracks = [
                 AudioTrack.model_validate(value)
                 for value in job.request.get("audio_tracks", [])
@@ -393,22 +410,6 @@ def submit_production_render_job(
         if approved_draft.approval_status.value != "approved":
             raise ValueError("Stored director project approval state is inconsistent.")
         manifest = compile_production_manifest(approved_draft)
-        dialogue_record = _dialogue_store().get(submission.story_id)
-        if dialogue_record["track"] is not None:
-            saved_dialogue = DialogueTrack.model_validate(dialogue_record["track"])
-            viseme_clips = compile_dialogue_viseme_clips(
-                saved_dialogue,
-                timeline_duration=manifest.duration_seconds,
-            )
-            manifest = manifest.model_copy(
-                update={
-                    "timeline": manifest.timeline.model_copy(
-                        update={
-                            "clips": [*manifest.timeline.clips, *viseme_clips]
-                        }
-                    )
-                }
-            )
         scene_requests = submission.scene_requests
         if scene_requests is None:
             stored = _scene_composition_store().get(submission.story_id)
