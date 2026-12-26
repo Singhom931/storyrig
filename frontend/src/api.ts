@@ -44,7 +44,8 @@ export class StoryRigApi {
     if (options.offset !== undefined) query.set("offset", String(options.offset));
     if (options.status) query.set("status", options.status);
     if (options.query) query.set("q", options.query);
-    const suffix = query.size ? `?${query.toString()}` : "";
+    const serializedQuery = query.toString();
+    const suffix = serializedQuery ? `?${serializedQuery}` : "";
     const payload = await this.request<unknown>(`/director/projects${suffix}`);
     if (!isRecord(payload) || !Array.isArray(payload.projects)) {
       throw new TypeError("Unexpected StoryRig project-list response.");
