@@ -67,6 +67,46 @@ def test_story_soundtrack_is_deterministic_for_the_same_story(tmp_path):
 
 
 @pytest.mark.parametrize("duration", [0, -1, 901, float("inf")])
+def test_story_soundtrack_changes_mood_and_intensity_between_scenes(tmp_path):
+    scenes = [
+        SimpleNamespace(
+            scene_id="quiet-dawn",
+            title="Quiet dawn",
+            summary="A gentle morning settles over the village.",
+            dramatic_purpose="Let the heroes reflect on their journey.",
+            duration_seconds=4,
+        ),
+        SimpleNamespace(
+            scene_id="dangerous-chase",
+            title="The dangerous chase",
+            summary="A pursuit erupts as the heroes run from danger.",
+            dramatic_purpose="Build urgent action.",
+            duration_seconds=4,
+        ),
+    ]
+    result = generate_story_soundtrack(
+        title="A journey",
+        tone="adventure",
+        scenes=scenes,
+        duration_seconds=8,
+        output_path=tmp_path / "scene-aware.wav",
+    )
+
+    assert result["generator"] == "storyrig-procedural-v2"
+    assert len(result["sections"]) == 2
+    quiet, chase = result["sections"]
+    assert quiet["scene_id"] == "quiet-dawn"
+    assert quiet["mood"] == "major"
+    assert quiet["intensity"] == 0.58
+    assert quiet["start_seconds"] == 0
+    assert quiet["end_seconds"] == 4
+    assert chase["scene_id"] == "dangerous-chase"
+    assert chase["mood"] == "minor"
+    assert chase["intensity"] == 1.25
+    assert chase["start_seconds"] == 4
+    assert chase["end_seconds"] == 8
+
+
 def test_story_soundtrack_rejects_unsupported_duration(tmp_path, duration):
     with pytest.raises(ValueError, match="duration must be between"):
         generate_story_soundtrack(
