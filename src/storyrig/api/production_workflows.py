@@ -237,20 +237,22 @@ def _execute_prepare(workflow_id: str) -> None:
                 update={"environment_layers": layers}
             )
             selected_assets[scene.scene_id] = asset.id
-        for scene in merged.values():
-            _validate_scene_assets(scene)
-        if set(existing) != set(scene_ids):
-            try:
+        try:
+            for scene in merged.values():
+                _validate_scene_assets(scene)
+            if set(existing) != set(scene_ids):
                 composition_store.save(
                     workflow.story_id,
                     {key: value.model_dump(mode="json") for key, value in merged.items()},
                     expected_version=expected_version,
                     actor="production-orchestrator",
                 )
-            except DirectorDraftConflict:
-                for asset_id in generated_assets.values():
-                    shutil.rmtree(Path(asset_root) / asset_id, ignore_errors=True)
-                raise
+        except Exception:
+            # Generated files are not useful library entries unless the scene
+            # composition transaction successfully references them.
+            for asset_id in generated_assets.values():
+                shutil.rmtree(Path(asset_root) / asset_id, ignore_errors=True)
+            raise
         store.update(
             workflow_id,
             stage_updates={
