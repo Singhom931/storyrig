@@ -2068,7 +2068,18 @@ def test_director_approval_does_not_allow_remote_or_cross_origin_bypass(
         headers={"Origin": "http://evil.example"},
         json=body,
     )
+    dns_rebinding_client = TestClient(
+        app,
+        base_url="http://attacker.example:4310",
+        client=("127.0.0.1", 43100),
+    )
+    dns_rebinding = dns_rebinding_client.post(
+        "/api/v1/director/projects/lantern-quest/approve",
+        headers={"Origin": "http://attacker.example:4310"},
+        json=body,
+    )
     assert remote.status_code == 503
     assert cross_origin.status_code == 503
+    assert dns_rebinding.status_code == 503
     current = client.get("/api/v1/director/projects/lantern-quest").json()["project"]
     assert current["status"] == "pending_approval"
