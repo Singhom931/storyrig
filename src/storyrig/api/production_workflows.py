@@ -293,11 +293,23 @@ def _execute_prepare(workflow_id: str) -> None:
             effects_path.parent.mkdir(parents=True, exist_ok=True)
             if audio_root not in effects_path.parents:
                 raise ValueError("Generated sound-effects path escapes STORYRIG_AUDIO_ROOT.")
+            composition = merged[scene.scene_id]
+            prop_definitions = {
+                prop_id: definition
+                for character in composition.characters
+                for prop_id, definition in character.prop_definitions.items()
+            }
+            prop_definitions.update({
+                prop.definition.id: prop.definition
+                for prop in composition.loose_props
+            })
             effects = generate_scene_sound_effects(
                 scene=scene,
                 duration_seconds=scene.duration_seconds,
                 output_path=effects_path,
-                prop_definitions=getattr(scene, "prop_definitions", {}),
+                prop_definitions=prop_definitions,
+                scene_width=composition.width,
+                scene_height=composition.height,
             )
             generated_effect_tracks.append(
                 AudioTrack(
