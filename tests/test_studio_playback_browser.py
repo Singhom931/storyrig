@@ -474,10 +474,10 @@ def test_story_audio_stays_synchronized_at_late_full_story_offsets(
     """Exercise real media playback near the end of a long story timeline."""
     playwright_api = pytest.importorskip("playwright.sync_api")
     html = studio_page().body.decode()
-    script_match = re.search(r"<script>([\\s\\S]*?)</script>", html)
+    script_match = re.search(r"<script>([\s\S]*?)</script>", html)
     assert script_match, "Studio page must contain its playback script"
     script = script_match.group(1)
-    functions = "\\n".join(
+    functions = "\n".join(
         _extract_function(script, name)
         for name in ("storyPlaybackPlayer", "syncStoryPlaybackAudio")
     )
