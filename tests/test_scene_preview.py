@@ -19,6 +19,7 @@ from storyrig.render.scene_svg import (
     camera_viewport_bounds,
     render_scene_frame,
     render_scene_svg,
+    resolve_camera_framing,
 )
 
 client = TestClient(app)
@@ -843,3 +844,105 @@ def test_scene_frame_includes_camera_viewport_after_timeline_camera_changes():
     assert frame["camera_viewport"]["zoom"] == pytest.approx(0.5)
     assert frame["camera_viewport"]["width"] == pytest.approx(1600)
     assert frame["camera_viewport"]["height"] == pytest.approx(900)
+
+
+def test_scene_frame_smooths_auto_camera_follow_and_respects_dead_zone():
+    scene = ScenePreviewRequest(
+        id="smooth_camera",
+        title="Smooth camera",
+        width=800,
+        height=450,
+        characters=[make_character("hero", x=160)],
+    )
+    timeline = AnimationTimeline(
+        id="smooth_camera_timeline",
+        duration_seconds=1,
+        clips=[
+            TimelineClip(
+                id="smooth_camera_clip",
+                clip=MotionClip(
+                    id="smooth_camera_motion",
+                    duration_seconds=1,
+                    tracks=[
+                        AnimationTrack(
+                            channel="actor.hero.position.x",
+                            keyframes=[
+                                MotionKeyframe(time_seconds=0, value=160),
+                                MotionKeyframe(time_seconds=1, value=560),
+                            ],
+                        )
+                    ],
+                ),
+                start_seconds=0,
+            )
+        ],
+    )
+
+    initial = render_scene_frame(
+        SceneFrameRequest(scene=scene, timeline=timeline, time_seconds=0)
+    )
+    smoothed = render_scene_frame(
+        SceneFrameRequest(
+            scene=scene,
+            timeline=timeline,
+            time_seconds=1,
+            previous_time_seconds=0,
+            previous_camera=initial["camera_state"],
+            camera_smoothing_seconds=1,
+            camera_dead_zone=0,
+        )
+    )
+
+    start_x = initial["camera_state"]["x"]
+    target_scene = scene.model_copy(
+        update={
+            "characters": [
+                scene.characters[0].model_copy(
+                    update={"position": Vec2(x=560, y=180)}
+                )
+            ]
+        }
+    )
+    target_x = resolve_camera_framing(target_scene)[0]
+    smoothed_x = smoothed["camera_state"]["x"]
+    assert min(start_x, target_x) < smoothed_x < max(start_x, target_x)
+
+    nearby = render_scene_frame(
+        SceneFrameRequest(
+            scene=scene,
+            timeline=timeline,
+            time_seconds=0.01,
+            previous_time_seconds=0,
+            previous_camera=initial["camera_state"],
+            camera_smoothing_seconds=1,
+            camera_dead_zone=0.1,
+        )
+    )
+    assert nearby["camera_state"]["x"] == pytest.approx(start_x)
+
+
+def test_manual_camera_override_ignores_previous_auto_camera_state():
+    scene = ScenePreviewRequest(
+        id="manual_camera_override",
+        title="Manual camera override",
+        width=800,
+        height=450,
+        camera_mode="manual",
+        camera_x=40,
+        camera_y=210,
+        camera_zoom=0.8,
+        characters=[make_character("hero", x=160)],
+    )
+    timeline = AnimationTimeline(id="manual_camera_timeline", duration_seconds=1)
+
+    frame = render_scene_frame(
+        SceneFrameRequest(
+            scene=scene,
+            timeline=timeline,
+            time_seconds=0.5,
+            previous_time_seconds=0,
+            previous_camera={"x": -500, "y": 900, "zoom": 0.5},
+        )
+    )
+
+    assert frame["camera_state"] == {"x": 40, "y": 210, "zoom": 0.8}

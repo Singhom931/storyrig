@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from html import escape
-from math import cos, radians, sin
+from math import cos, exp, radians, sin
 from pathlib import PurePosixPath
 from typing import Annotated, Literal
 
@@ -183,6 +183,14 @@ class ScenePreviewRequest(BaseModel):
         return self
 
 
+class CameraState(BaseModel):
+    """Resolved camera transform carried between consecutive preview frames."""
+
+    x: float
+    y: float
+    zoom: Annotated[float, Field(ge=0.05, le=2)]
+
+
 class SceneFrameRequest(BaseModel):
     """A scene and timeline sampled together to produce one animation frame."""
 
@@ -190,6 +198,9 @@ class SceneFrameRequest(BaseModel):
     timeline: AnimationTimeline
     time_seconds: Annotated[float, Field(ge=0)]
     previous_time_seconds: Annotated[float, Field(ge=-1)] = -1
+    previous_camera: CameraState | None = None
+    camera_smoothing_seconds: Annotated[float, Field(ge=0, le=5)] = 0.35
+    camera_dead_zone: Annotated[float, Field(ge=0, le=0.4)] = 0.06
 
 
 class AudioDucking(BaseModel):
@@ -1081,6 +1092,40 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
             ),
         }
     )
+    camera_x, camera_y, camera_zoom = resolve_camera_framing(frame_scene)
+    if (
+        frame_scene.camera_mode != "manual"
+        and request.previous_camera is not None
+        and request.previous_time_seconds < request.time_seconds
+        and request.camera_smoothing_seconds > 0
+    ):
+        elapsed = request.time_seconds - request.previous_time_seconds
+        alpha = 1.0 - exp(
+            -elapsed / request.camera_smoothing_seconds
+        )
+        previous = request.previous_camera
+        dead_x = frame_scene.width * request.camera_dead_zone / previous.zoom
+        dead_y = frame_scene.height * request.camera_dead_zone / previous.zoom
+        delta_x = camera_x - previous.x
+        delta_y = camera_y - previous.y
+        if abs(delta_x) <= dead_x:
+            camera_x = previous.x
+        else:
+            camera_x = previous.x + (delta_x - (dead_x if delta_x > 0 else -dead_x)) * alpha
+        if abs(delta_y) <= dead_y:
+            camera_y = previous.y
+        else:
+            camera_y = previous.y + (delta_y - (dead_y if delta_y > 0 else -dead_y)) * alpha
+        camera_zoom = previous.zoom + (camera_zoom - previous.zoom) * alpha
+        frame_scene = frame_scene.model_copy(
+            update={
+                "camera_x": camera_x,
+                "camera_y": camera_y,
+                "camera_zoom": camera_zoom,
+                "camera_mode": "manual",
+            }
+        )
+    camera_x, camera_y, camera_zoom = resolve_camera_framing(frame_scene)
     return {
         "scene_id": request.scene.id,
         "timeline_id": request.timeline.id,
@@ -1096,6 +1141,11 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
             for prop in frame_scene.loose_props
         },
         "camera_x": frame_scene.camera_x,
+        "camera_state": {
+            "x": camera_x,
+            "y": camera_y,
+            "zoom": camera_zoom,
+        },
         "camera_viewport": camera_viewport_bounds(frame_scene),
         "events": sampled["events"],
         "svg": render_scene_svg(frame_scene, environment_channels=channels),
