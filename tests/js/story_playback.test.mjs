@@ -564,3 +564,35 @@ test("late frame from the previous scene cannot restore its camera after a cut",
   assert.equal(harness.context.storyCameraState.x, 900);
   assert.equal(harness.stage.imageSrc, "blob:new scene frame");
 });
+
+
+test("environment positions clamp rectangles, images, and ellipses to scene bounds", () => {
+  const { context } = makeHarness(["clampEnvironmentPosition"]);
+  context.sceneState = { width: 100, height: 80 };
+
+  const rectangle = { kind: "rect", width: 30, height: 20 };
+  assert.deepEqual(
+    { ...context.clampEnvironmentPosition(rectangle, false, -12, 120) },
+    { x: 0, y: 60 },
+  );
+  assert.deepEqual(
+    { ...context.clampEnvironmentPosition(rectangle, false, 95, 75) },
+    { x: 70, y: 60 },
+  );
+
+  const image = { width: 45, height: 35 };
+  assert.deepEqual(
+    { ...context.clampEnvironmentPosition(image, true, 90, -8) },
+    { x: 55, y: 0 },
+  );
+
+  const ellipse = { kind: "ellipse", radius_x: 12, radius_y: 9 };
+  assert.deepEqual(
+    { ...context.clampEnvironmentPosition(ellipse, false, -50, 200) },
+    { x: 12, y: 71 },
+  );
+  assert.deepEqual(
+    { ...context.clampEnvironmentPosition(ellipse, false, 120, -20) },
+    { x: 88, y: 9 },
+  );
+});
