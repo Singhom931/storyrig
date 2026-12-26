@@ -10,6 +10,14 @@ from urllib.request import Request, urlopen
 from storyrig.core.catalog import motion_catalog
 from storyrig.core.director import DirectorProvider, StoryBrief
 
+_ACTION_FIELD_RULES = (
+    "Action field constraints: never set both target_actor_id and target; choose exactly "
+    "one. If target_actor_id is used, include starting_positions for both the actor and "
+    "target in that scene. Use reach_target only with prop_action='pickup'. For "
+    "prop_action='handover', use handover_reach_target and target_actor_id instead. "
+    "Do not include pickup or handover reach fields on other prop actions."
+)
+
 
 def _parse_json_response(response_text: str) -> object:
     """Parse a JSON value from a model response, tolerating fences and short preambles.
@@ -117,6 +125,7 @@ class OpenAICompatibleDirectorProvider:
                         "For each action, set motion to exactly one registered motion ID; "
                         "put natural-language acting instructions in description, never in motion. "
                         "Registered motions: " + json.dumps(motion_catalog(), ensure_ascii=False)
+                        + " " + _ACTION_FIELD_RULES
                     ),
                 },
                 {
@@ -216,6 +225,7 @@ class ChatGPTWebDirectorProvider:
             "one registered motion ID; put natural-language acting instructions in the "
             "optional description field, never in motion. Registered motions: "
             + json.dumps(motion_catalog(), ensure_ascii=False)
+            + "\n" + _ACTION_FIELD_RULES
             + "\n\nJSON Schema:\n"
             + json.dumps(schema, ensure_ascii=False)
             + "\n\nStory brief:\n"

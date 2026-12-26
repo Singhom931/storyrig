@@ -249,3 +249,13 @@ Last updated: 2026-12-26
 - Reordering characters or changing which characters appear in a scene no longer changes the generated appearance of recurring characters.
 - Added a regression test that compares full character definitions across scenes with reversed cast order.
 - Human approval remains mandatory before production rendering.
+
+
+## Director action output normalization (2026-12-26)
+- Story director output is normalized before strict draft validation when it combines mutually exclusive target fields or uses a pickup reach target on another action type.
+- Character targets take precedence over simultaneous absolute positions; handover reach coordinates are mapped to the dedicated handover field; unrelated reach targets are removed.
+- Both director provider prompts now state these action constraints explicitly.
+- Regression tests cover character targeting, handovers, invalid reach targets, and preserving valid pickup targets. Unknown fields and unrelated schema violations remain rejected.
+- Human approval remains mandatory.
+
+

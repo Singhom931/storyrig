@@ -1950,3 +1950,62 @@ def test_new_director_motions_compile_into_actor_scoped_timeline_clips():
     assert "actor.courier.joint.thigh_l" in kneel_channels
     assert "actor.courier.joint.shin_l" in kneel_channels
     assert "actor.courier.joint.torso" in nod_channels
+
+
+def test_provider_action_fields_are_normalized_without_losing_intended_interactions():
+    brief = make_brief()
+    payload = make_draft().model_dump(mode="json")
+    payload["scenes"][0]["starting_positions"] = {
+        "courier": {"x": 100, "y": 500},
+        "keeper": {"x": 500, "y": 500},
+    }
+    payload["scenes"][0]["actions"] = [
+        {
+            "actor_id": "courier",
+            "motion": "walk",
+            "target_actor_id": "keeper",
+            "target": {"x": 300, "y": 0},
+        },
+        {
+            "actor_id": "courier",
+            "motion": "walk",
+            "prop_id": "lantern",
+            "prop_action": "handover",
+            "target_actor_id": "keeper",
+            "handover_reach_target": None,
+            "reach_target": {"x": 74, "y": 34},
+        },
+        {
+            "actor_id": "courier",
+            "motion": "walk",
+            "reach_target": {"x": 30, "y": -10},
+        },
+    ]
+
+    draft = generate_story_draft(brief, FakeProvider(payload))
+    actions = draft.scenes[0].actions
+
+    assert actions[0].target_actor_id == "keeper"
+    assert actions[0].target is None
+    assert actions[1].prop_action == "handover"
+    assert actions[1].handover_reach_target == Vec2(x=74, y=34)
+    assert actions[1].reach_target is None
+    assert actions[2].reach_target is None
+
+
+def test_provider_pickup_reach_target_is_preserved():
+    brief = make_brief()
+    payload = make_draft().model_dump(mode="json")
+    payload["scenes"][0]["actions"] = [
+        {
+            "actor_id": "courier",
+            "motion": "walk",
+            "prop_id": "lantern",
+            "prop_action": "pickup",
+            "reach_target": {"x": 30, "y": -10},
+        }
+    ]
+
+    draft = generate_story_draft(brief, FakeProvider(payload))
+
+    assert draft.scenes[0].actions[0].reach_target == Vec2(x=30, y=-10)
