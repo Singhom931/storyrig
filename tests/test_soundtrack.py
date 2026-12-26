@@ -210,3 +210,52 @@ def test_character_leitmotifs_change_the_rendered_audio(tmp_path):
     assert hashlib.sha256(plain.read_bytes()).digest() != hashlib.sha256(
         themed.read_bytes()
     ).digest()
+
+
+def test_dialogue_and_action_descriptions_direct_scene_score(tmp_path):
+    from types import SimpleNamespace
+
+    scenes = [
+        SimpleNamespace(
+            scene_id="escape",
+            title="The escape",
+            summary="The travelers cross a narrow passage.",
+            dramatic_purpose="Move the story forward.",
+            duration_seconds=5,
+            dialogue=[
+                SimpleNamespace(
+                    text="I'm terrified. Run! They're chasing us!"
+                )
+            ],
+            actions=[],
+        ),
+        SimpleNamespace(
+            scene_id="quiet",
+            title="The refuge",
+            summary="The travelers reach shelter.",
+            dramatic_purpose="Let the danger pass.",
+            duration_seconds=5,
+            dialogue=[],
+            actions=[
+                SimpleNamespace(
+                    motion="idle",
+                    description="A gentle, quiet moment of relief.",
+                    prop_action=None,
+                )
+            ],
+        ),
+    ]
+    result = generate_story_soundtrack(
+        title="The passage",
+        tone="adventure",
+        scenes=scenes,
+        duration_seconds=10,
+        output_path=tmp_path / "dialogue-directed.wav",
+    )
+
+    escape, refuge = result["sections"]
+    assert escape["mood"] == "minor"
+    assert escape["intensity"] == 1.25
+    assert refuge["intensity"] == 0.58
+    assert "low_pulse" in escape["instruments"]
+    assert "low_pulse" not in refuge["instruments"]
