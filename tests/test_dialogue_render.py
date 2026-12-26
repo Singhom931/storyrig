@@ -152,6 +152,8 @@ def test_compile_dialogue_visemes_uses_local_rhubarb_timestamps(
     assert len(clips) == 1
     assert calls[0][0][0] == "rhubarb"
     assert "--exportFormat" in calls[0][0]
+    assert "--recognizer" in calls[0][0]
+    assert "pocketSphinx" in calls[0][0]
     assert "--dialogFile" in calls[0][0]
     assert calls[0][0][-1] == str(audio_file.resolve())
     channels = {
