@@ -702,18 +702,17 @@ def _execute_prepare(workflow_id: str) -> None:
                                 suffix += 1
                             existing_cue_ids.add(cue_id)
                             speaker = next(
-                                (
-                                    item for item in track.speakers
-                                    if item.id == speaker_id
-                                ),
-                                next(
+                                (item for item in track.speakers if item.id == speaker_id),
+                                None,
+                            )
+                            if speaker is None:
+                                speaker = next(
                                     (
                                         item for item in appended_speakers
                                         if item.id == speaker_id
                                     ),
                                     None,
-                                ),
-                            )
+                                )
                             appended_cues.append(
                                 DialogueCue(
                                     id=cue_id,
