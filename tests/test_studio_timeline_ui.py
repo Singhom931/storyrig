@@ -805,3 +805,25 @@ def test_studio_supports_keyboard_focus_skip_navigation_and_reduced_motion():
     assert ":focus-visible{outline:3px solid #91baff;outline-offset:3px}" in html
     assert "@media(prefers-reduced-motion:reduce)" in html
     assert "transition-duration:.01ms!important" in html
+
+
+
+def test_studio_project_and_json_controls_have_accessible_names():
+    html = studio_page().body.decode()
+    assert (
+        '<input id="q" aria-label="Search story ID or title" '
+        'placeholder="Search story ID or title">'
+    ) in html
+    assert (
+        '<select id="status" aria-label="Filter projects by approval status">'
+    ) in html
+    assert (
+        '<input id="file" type="file" '
+        'aria-label="Import StoryRig JSON package" accept="application/json">'
+    ) in html
+    assert (
+        '<textarea id="brief" aria-label="Story brief JSON" spellcheck="false">'
+    ) in html
+    assert (
+        '<textarea id="draft" aria-label="Story draft JSON" spellcheck="false">'
+    ) in html
