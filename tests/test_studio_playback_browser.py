@@ -13,7 +13,9 @@ from storyrig.studio import studio_page
 
 
 def _extract_function(script: str, name: str) -> str:
-    marker = f"function {name}("
+    marker = f"async function {name}("
+    if marker not in script:
+        marker = f"function {name}("
     start = script.index(marker)
     opening = script.index("{", start)
     depth = 0
@@ -349,5 +351,104 @@ def test_story_audio_clock_stays_synchronized_during_long_frame_stall() -> None:
                 "window.resolveFrame();"
             )
             page.wait_for_function("() => storyPlaybackFrameBusy === false")
+        finally:
+            browser.close()
+
+
+
+def test_story_audio_continues_across_scene_cut_during_full_story_preview() -> None:
+    playwright_api = pytest.importorskip("playwright.sync_api")
+    html = studio_page().body.decode()
+    script_match = re.search(r"<script>([\s\S]*?)</script>", html)
+    assert script_match, "Studio page must contain its playback script"
+    script = script_match.group(1)
+    functions = "\n".join(
+        _extract_function(script, name)
+        for name in (
+            "storyPlaybackPlayer",
+            "syncStoryPlaybackAudio",
+            "storyPlaybackTick",
+            "seekStoryTimeline",
+            "updateStoryTimelinePlayhead",
+        )
+    )
+    audio_uri = _wav_data_uri(duration_seconds=20.0)
+    harness = (
+        "<!doctype html><html><body>"
+        "<button id='start'>Start</button>"
+        "<input id='storyTimelineTime' value='7.65'>"
+        "<span id='storyTimelineTimeLabel'></span>"
+        "<span id='storyTimelineSceneLabel'></span>"
+        "<span id='storyTimelineStatus'></span>"
+        "<div id='storyTimelineTracks'></div><div id='sceneStage'></div>"
+        "<script>"
+        "var storyPlaybackAudioPlayers=new Map();"
+        "var storyPlaybackTimer=null;"
+        "var storyTimelineData={duration_seconds:15,preview_timeline:{},scenes:["
+        "{scene_id:'scene-1',title:'Scene 1',start_seconds:0,end_seconds:8,duration_seconds:8},"
+        "{scene_id:'scene-2',title:'Scene 2',start_seconds:8,end_seconds:15,duration_seconds:7}]};"
+        "var storyPlaybackAnchorTime=7.65,storyPlaybackStartedAt=0,storyPlaybackLastFrameAt=-1000;"
+        "var storyPlaybackFrameBusy=false,storyPlaybackTicking=false;"
+        "var storySeekSequence=0,storyCameraState=null,storyCameraTime=null,"
+        "storyCameraSceneId=null;"
+        "var scenePreviewUrl=null,selectedProjectSceneId=null,sceneState=null;"
+        "window.frameCalls=[];"
+        "function $(id){return document.getElementById(id);}"
+        "function storyPlaybackMedia(){return window.fixtureMedia;}"
+        "function storyPlaybackSetPosition(time){window.storyPosition=time;"
+        "$('storyTimelineTime').value=String(time);}"
+        "async function selectProjectScene(id){selectedProjectSceneId=id;sceneState={id};}"
+        "function readScene(){return {id:selectedProjectSceneId};}"
+        "async function call(path,options){const payload=JSON.parse(options.body);"
+        "window.frameCalls.push({scene:selectedProjectSceneId,payload});"
+        "return {svg:'<svg xmlns=\"http://www.w3.org/2000/svg\"/>',camera_state:{scene:selectedProjectSceneId},"
+        "camera_viewport:{x:0,y:0,width:100,height:100},character_positions:{},loose_prop_positions:{}};}"
+        "function drawCameraOverview(){}"
+        "function pauseStoryPlayback(){}"
+        + functions
+        + "window.fixtureMedia=[{key:'audio:music',url:"
+        + repr(audio_uri)
+        + ",start:0,end:15,sourceStart:0,volume:0.7}];"
+        + "document.getElementById('start').addEventListener('click',function(){"
+        + "storyPlaybackStartedAt=performance.now();"
+        + "storyPlaybackTimer=setInterval(storyPlaybackTick,50);"
+        + "storyPlaybackTick();});"
+        + "</script></body></html>"
+    )
+
+    with playwright_api.sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        try:
+            page = browser.new_page()
+            page.set_content(harness)
+            page.click("#start")
+            page.wait_for_function(
+                "() => window.frameCalls.some(item => item.scene === 'scene-2') && "
+                "window.storyPosition > 8.3 && "
+                "window.storyPlaybackAudioPlayers.get('audio:music')?.paused === false"
+            )
+            at_cut = page.evaluate(
+                "(() => {const audio=window.storyPlaybackAudioPlayers.get('audio:music');"
+                "const second=window.frameCalls.find(item=>item.scene==='scene-2');"
+                "return {audio:audio.currentTime,paused:audio.paused,"
+                "previousTime:second.payload.previous_time_seconds,"
+                "previousCamera:second.payload.previous_camera,"
+                "position:window.storyPosition};})()"
+            )
+            assert at_cut["position"] >= 8.3
+            assert at_cut["audio"] > 8.0
+            assert at_cut["paused"] is False
+            assert at_cut["previousTime"] == -1
+            assert at_cut["previousCamera"] is None
+
+            page.wait_for_timeout(350)
+            after_cut = page.evaluate(
+                "(() => {const audio=window.storyPlaybackAudioPlayers.get('audio:music');"
+                "return {audio:audio.currentTime,paused:audio.paused,"
+                "position:window.storyPosition};})()"
+            )
+            assert after_cut["audio"] > at_cut["audio"] + 0.2
+            assert after_cut["position"] > at_cut["position"] + 0.2
+            assert after_cut["paused"] is False
         finally:
             browser.close()
