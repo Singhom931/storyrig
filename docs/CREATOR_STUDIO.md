@@ -178,3 +178,8 @@ After dialogue authoring and speech synthesis, production preparation records sc
 ### Dialogue cues outside scene intervals
 
 The dialogue coverage preflight also identifies timed cues that do not overlap any scene interval. Studio lists their cue IDs as an advisory diagnostic so orphaned dialogue can be corrected during review. Cues that overlap a scene remain assigned even when they extend across a scene boundary; this check does not move, delete, or retime dialogue and does not affect the human approval gate.
+
+
+## Accessible Studio actions
+
+Dynamically generated controls in revision history, production-audio tracks, speaker presets, dialogue cues, and background synthesis jobs expose item-specific accessible names. Screen-reader users can distinguish which revision, track, speaker, cue, or job an Edit, Restore, Monitor, or Cancel action affects.
