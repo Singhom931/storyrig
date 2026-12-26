@@ -906,7 +906,10 @@ def _execute_prepare(workflow_id: str) -> None:
                     "updated_at": dialogue_store.get(workflow.story_id)["updated_at"],
                 }
 
-            if track is not None and track.cues:
+            has_measured_dialogue = track is not None and any(
+                cue.audio_duration_seconds is not None for cue in track.cues
+            )
+            if track is not None and track.cues and (synthesized_count > 0 or has_measured_dialogue):
                 audio_timed_track = _retime_dialogue_track_to_audio(track)
                 if audio_timed_track != track:
                     saved = dialogue_store.save(
