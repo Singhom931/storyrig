@@ -5,7 +5,7 @@ Last updated: 2026-12-27
 ## Repository
 - GitHub: https://github.com/Singhom931/storyrig
 - Default branch: main
-- Active development branch: `main` after PR #121; no open pull requests remain. Post-merge main CI run #1596 is in progress on `93d697b1822af105c18b475e99da77f9347f1bee`.
+- Active development branch: `main` after PR #121; PR #122 carries a documentation-only project-state refresh. Post-merge main CI run #1596 passed on `93d697b1822af105c18b475e99da77f9347f1bee`.
 - Architecture: Python-first engine; TypeScript is reserved for the future browser studio.
 
 ## Current status
