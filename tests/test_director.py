@@ -2009,3 +2009,66 @@ def test_provider_pickup_reach_target_is_preserved():
     draft = generate_story_draft(brief, FakeProvider(payload))
 
     assert draft.scenes[0].actions[0].reach_target == Vec2(x=30, y=-10)
+
+
+
+def test_local_same_origin_studio_can_approve_without_api_key(tmp_path, monkeypatch):
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
+    monkeypatch.delenv("STORYRIG_DIRECTOR_APPROVAL_API_KEY", raising=False)
+    payload = {"brief": make_brief().model_dump(), "draft": make_draft().model_dump()}
+    assert client.post("/api/v1/director/projects", json=payload).status_code == 201
+
+    local_client = TestClient(
+        app,
+        base_url="http://127.0.0.1:4310",
+        client=("127.0.0.1", 43100),
+    )
+    approved = local_client.post(
+        "/api/v1/director/projects/lantern-quest/approve",
+        headers={"Origin": "http://127.0.0.1:4310"},
+        json={
+            "expected_version": 1,
+            "approved_by": "local-studio-user",
+            "confirmation": True,
+        },
+    )
+    assert approved.status_code == 200
+    assert approved.json()["project"]["status"] == "approved"
+
+
+def test_director_approval_does_not_allow_remote_or_cross_origin_bypass(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
+    monkeypatch.delenv("STORYRIG_DIRECTOR_APPROVAL_API_KEY", raising=False)
+    payload = {"brief": make_brief().model_dump(), "draft": make_draft().model_dump()}
+    assert client.post("/api/v1/director/projects", json=payload).status_code == 201
+    body = {
+        "expected_version": 1,
+        "approved_by": "untrusted-client",
+        "confirmation": True,
+    }
+
+    remote_client = TestClient(
+        app,
+        base_url="http://127.0.0.1:4310",
+        client=("192.0.2.10", 43100),
+    )
+    remote = remote_client.post(
+        "/api/v1/director/projects/lantern-quest/approve",
+        headers={"Origin": "http://127.0.0.1:4310"},
+        json=body,
+    )
+    cross_origin = TestClient(
+        app,
+        base_url="http://127.0.0.1:4310",
+        client=("127.0.0.1", 43100),
+    ).post(
+        "/api/v1/director/projects/lantern-quest/approve",
+        headers={"Origin": "http://evil.example"},
+        json=body,
+    )
+    assert remote.status_code == 503
+    assert cross_origin.status_code == 503
+    current = client.get("/api/v1/director/projects/lantern-quest").json()["project"]
+    assert current["status"] == "pending_approval"
