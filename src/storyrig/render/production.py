@@ -65,6 +65,7 @@ def export_production_video(
     max_bytes: int = 512 * 1024 * 1024,
     max_total_pixels: int = 120_000_000,
     timeout_seconds: int = 900,
+    fps: int = 24,
     progress_callback=None,
     cancel_check=None,
 ) -> dict[str, object]:
@@ -102,7 +103,7 @@ def export_production_video(
             )
         audio_paths.append(audio_path)
 
-    requests = build_production_render_requests(manifest, scene_requests)
+    requests = build_production_render_requests(manifest, scene_requests, fps=fps)
     first = requests[0]
     dimensions = (first.scene.width, first.scene.height, first.fps)
     if any(
