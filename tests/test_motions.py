@@ -2,16 +2,14 @@ import pytest
 
 from storyrig.animation.clips import sample_clip
 from storyrig.animation.motions import build_motion_clip
+from storyrig.core.catalog import MOTIONS
 from storyrig.core.rig import build_default_rig
 
 
 def test_motion_library_builds_clips_for_every_supported_motion():
     rig = build_default_rig("hero")
     segment_ids = {segment.id for segment in rig.segments}
-    motions = (
-        "idle", "walk", "run", "jump", "wave",
-        "point", "punch", "kick", "talk", "fall",
-    )
+    motions = tuple(MOTIONS)
     for motion in motions:
         clip = build_motion_clip(motion, duration_seconds=2.5)
         assert clip.duration_seconds == 2.5
@@ -36,3 +34,21 @@ def test_motion_library_rejects_unknown_motion_and_nonpositive_duration():
         build_motion_clip("teleport")
     with pytest.raises(ValueError, match="positive"):
         build_motion_clip("walk", duration_seconds=0)
+
+
+
+def test_new_storytelling_motions_cover_distinct_body_actions():
+    expected_channels = {
+        "crouch": {"root.y", "joint.thigh_l", "joint.shin_r"},
+        "sit": {"joint.thigh_l", "joint.shin_l", "joint.torso"},
+        "shrug": {"joint.upper_arm_l", "joint.forearm_r"},
+        "celebrate": {"joint.upper_arm_l", "joint.upper_arm_r", "root.y"},
+        "recoil": {"root.x", "joint.torso", "joint.upper_arm_r"},
+        "reach": {"joint.upper_arm_r", "joint.forearm_r"},
+        "sneak": {"joint.thigh_l", "joint.shin_r", "root.y"},
+    }
+    for motion, required in expected_channels.items():
+        clip = build_motion_clip(motion, duration_seconds=2)
+        assert required <= {track.channel for track in clip.tracks}
+        assert clip.tracks
+        assert clip.loop is (motion == "sneak")
