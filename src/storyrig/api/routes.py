@@ -29,6 +29,7 @@ from starlette.background import BackgroundTask
 
 from storyrig.animation.clips import ClipSampleRequest, sample_clip
 from storyrig.animation.timeline import (
+    AnimationTimeline,
     ProjectTimelineRestoreRequest,
     ProjectTimelineUpdateRequest,
     TimelineSampleRequest,
@@ -69,7 +70,8 @@ from storyrig.core.ik import IKConstraint
 from storyrig.core.models import CharacterDefinition, ScenePlan, Vec2
 from storyrig.core.production_audio import ProductionAudioMixStore
 from storyrig.core.rig import build_default_rig
-from storyrig.core.scene_composer import compose_story_scenes\nfrom storyrig.core.story_timeline import build_story_timeline
+from storyrig.core.scene_composer import compose_story_scenes
+from storyrig.core.story_timeline import build_story_timeline\nfrom storyrig.core.story_timeline import build_story_timeline
 from storyrig.core.scene_compositions import SceneCompositionStore
 from storyrig.core.speech_provider import create_speech_provider_from_env
 from storyrig.core.story_parser import StoryTextParseRequest, parse_story_text
