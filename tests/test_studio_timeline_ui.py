@@ -669,3 +669,12 @@ def test_studio_uses_live_production_workflow_events_with_polling_fallback():
     assert "if(live)return live" in html
     assert "for(let attempt=0;attempt<600;attempt++)" in html
     assert "await watchProductionPreparation(storyId,job.id)" in html
+
+
+def test_studio_monitors_dialogue_synthesis_jobs_with_live_events_and_fallback():
+    html = studio_page().body.decode()
+    assert "new EventSource(url+'/events')" in html
+    assert "source.addEventListener('dialogue-job'" in html
+    assert "source.onerror=()=>finish(null)" in html
+    assert "if(!latest){for(let attempt=0;attempt<1200;attempt++)" in html
+    assert "Background synthesis '+current.status+progress" in html
