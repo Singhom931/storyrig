@@ -345,23 +345,16 @@ def generate_scene_sound_effects(
             })
 
         if prop_action in {"pickup", "release", "throw"}:
-            prop_position = (
-                _position_for_action_target(action, start_position)
-                if prop_action != "pickup"
-                else (
-                    (
-                        float(action.reach_target.x),
-                        float(action.reach_target.y),
-                    )
-                    if getattr(action, "reach_target", None) is not None
-                    else start_position
+            if getattr(action, "reach_target", None) is not None:
+                prop_position = (
+                    float(action.reach_target.x),
+                    float(action.reach_target.y),
                 )
-            )
-            prop_time = (
-                action_start + action_duration * 0.7
-                if prop_action == "pickup"
-                else action_start + action_duration * 0.7
-            )
+            else:
+                prop_position = _interpolate_position(
+                    start_position, end_position, 0.7
+                )
+            prop_time = action_start + action_duration * 0.7
             cues.append({
                 "kind": prop_action,
                 "start_seconds": round(prop_time, 3),
