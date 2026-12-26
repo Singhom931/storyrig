@@ -100,7 +100,34 @@ def test_create_video_generation_runs_brief_director_and_persistence_flow(
             "response_format": "json",
             "output_schema": {
                 "type": "object",
-                "properties": {"story_id": {"type": "string"}},
+                "additionalProperties": False,
+                "properties": {
+                    "story_id": {"type": "string", "pattern": "^[a-zA-Z0-9_-]+$"},
+                    "title": {"type": "string", "minLength": 1, "maxLength": 160},
+                    "premise": {"type": "string", "minLength": 20, "maxLength": 4000},
+                    "genre": {"type": "string", "minLength": 1, "maxLength": 60},
+                    "tone": {"type": "string", "minLength": 1, "maxLength": 60},
+                    "target_duration_seconds": {"type": "integer", "minimum": 5, "maximum": 3600},
+                    "desired_scene_count": {"type": "integer", "minimum": 1, "maximum": 12},
+                    "cast_ids": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 20,
+                        "uniqueItems": True,
+                        "items": {"type": "string", "minLength": 1},
+                    },
+                    "location_ids": {
+                        "type": "array",
+                        "maxItems": 30,
+                        "uniqueItems": True,
+                        "items": {"type": "string", "minLength": 1},
+                    },
+                },
+                "required": [
+                    "story_id", "title", "premise", "genre", "tone",
+                    "target_duration_seconds", "desired_scene_count",
+                    "cast_ids", "location_ids",
+                ],
             },
         },
     )
