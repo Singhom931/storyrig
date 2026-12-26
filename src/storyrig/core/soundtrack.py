@@ -263,7 +263,7 @@ def generate_story_soundtrack(
         "sample_rate": _SAMPLE_RATE,
         "channels": 2,
         "mood": overall_mood,
-        "key": f"{_NOTE_NAMES[root]} {'minor' if mood == 'minor' else 'major'}",
+        "key": f"{_NOTE_NAMES[root]} {'minor' if overall_mood == 'minor' else 'major'}",
         "tempo_bpm": bpm,
         "sections": section_metadata,
         "generator": "storyrig-procedural-v2",
