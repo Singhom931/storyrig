@@ -438,3 +438,10 @@ Last updated: 2026-12-26
 - Movement is constrained to the existing scene/IK coordinate bounds, updates the editable scene model, and refreshes the scene preview while restoring keyboard focus to the moved handle.
 - Keyboard preview requests use the existing scene-selection sequence guard so stale responses cannot replace a newer edit.
 - This improves scene-composition accessibility; edits remain in the normal unsaved composition state until the user explicitly saves scenes. Production rendering remains approval-gated.
+
+
+## Keyboard-operable environment stage handles (2026-12-27)
+- Environment vector-shape and image-layer markers can be moved with the arrow keys; Shift+Arrow moves in 10-unit increments.
+- Movement respects scene bounds (including ellipse radii), updates the unsaved scene composition, refreshes the preview, and restores focus to the same handle.
+- Preview refreshes use the scene-selection sequence guard so stale responses cannot overwrite a newer composition.
+- Added Studio HTML regression coverage. Scene edits still require an explicit save, and production rendering remains behind human approval.
