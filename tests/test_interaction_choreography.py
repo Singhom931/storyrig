@@ -7,11 +7,32 @@ from storyrig.animation.choreography import (
     sample_choreography,
 )
 from storyrig.animation.library import get_action_performance
+from storyrig.animation.performances import PerformanceMarker
 
 
 def _handoff():
-    giver = get_action_performance("point_right")
-    receiver = get_action_performance("wave_right")
+    giver = get_action_performance("point_right").model_copy(
+        update={
+            "markers": [
+                PerformanceMarker(
+                    id="offer",
+                    time_seconds=0.6,
+                    name="offer_object",
+                )
+            ]
+        }
+    )
+    receiver = get_action_performance("wave_right").model_copy(
+        update={
+            "markers": [
+                PerformanceMarker(
+                    id="accept",
+                    time_seconds=0.4,
+                    name="accept_object",
+                )
+            ]
+        }
+    )
     return InteractionChoreography(
         id="handoff",
         name="Two-character handoff",
@@ -71,27 +92,38 @@ def test_actor_markers_are_namespaced_in_choreography_events():
     choreography = _handoff()
     sample = sample_choreography(choreography, 3.0)
 
-    assert all(event.startswith(("giver:", "receiver:")) for event in sample.marker_events)
+    assert sample.marker_events == ["giver:offer", "receiver:accept"]
+
+
+def test_markers_do_not_fire_before_delayed_participant_starts():
+    choreography = _handoff()
+    before = sample_choreography(choreography, 0.25)
+    assert before.marker_events == []
+
+    started = sample_choreography(choreography, 0.75, previous_time_seconds=0.25)
+    assert "receiver:accept" in started.marker_events
 
 
 def test_choreography_rejects_unknown_contact_actor_and_duplicate_actor():
     base = _handoff()
     with pytest.raises(ValueError, match="unknown actor"):
-        base.model_copy(
-            update={
-                "contacts": [
-                    ChoreographyContact(
-                        id="bad",
-                        actor_a="giver",
-                        socket_a="right_hand",
-                        actor_b="missing",
-                        socket_b="left_hand",
-                        start_seconds=1,
-                        end_seconds=2,
-                        contact_type="hand_touch",
-                    )
-                ]
-            }
+        InteractionChoreography(
+            id="bad-contact",
+            name="Invalid contact",
+            duration_seconds=3,
+            participants=base.participants,
+            contacts=[
+                ChoreographyContact(
+                    id="bad",
+                    actor_a="giver",
+                    socket_a="right_hand",
+                    actor_b="missing",
+                    socket_b="left_hand",
+                    start_seconds=1,
+                    end_seconds=2,
+                    contact_type="hand_touch",
+                )
+            ],
         )
 
     with pytest.raises(ValueError, match="actor IDs must be unique"):
