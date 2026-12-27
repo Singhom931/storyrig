@@ -138,6 +138,52 @@ def test_builtin_story_and_scene_specialists_run_as_a_dependency_chain(tmp_path)
     assert provider.draft_calls == 1
 
 
+def test_story_specialist_persists_director_planned_scene_ids(tmp_path):
+    database = tmp_path / "director.sqlite3"
+    registry = create_core_specialist_registry(
+        FakeDirectorProvider(), database_path=database
+    )
+    capability = registry.get("story.generate")
+    assert capability is not None
+
+    result = capability.handler(
+        StoryGenerateInput(
+            prompt="A fox follows lanterns through a winter forest.",
+            story_id="planned-fox",
+            scene_ids=["arrival", "discovery"],
+        )
+    )
+
+    assert result["scene_ids"] == ["arrival", "discovery"]
+    saved = capability.handler(
+        StoryGenerateInput(
+            prompt="A different prompt should not replace the existing project.",
+            story_id="planned-fox",
+            scene_ids=["ignored"],
+        )
+    )
+    assert saved["scene_ids"] == ["arrival", "discovery"]
+
+
+def test_story_specialist_rejects_duplicate_planned_scene_ids(tmp_path):
+    registry = create_core_specialist_registry(
+        FakeDirectorProvider(), database_path=tmp_path / "director.sqlite3"
+    )
+    capability = registry.get("story.generate")
+    assert capability is not None
+
+    import pytest
+
+    with pytest.raises(ValueError, match="unique stable identifiers"):
+        capability.handler(
+            StoryGenerateInput(
+                prompt="A fox story",
+                story_id="duplicate-scenes",
+                scene_ids=["opening", "opening"],
+            )
+        )
+
+
 def test_builtin_specialists_are_idempotent_after_side_effect_before_task_ack(tmp_path):
     database = tmp_path / "director.sqlite3"
     provider = FakeDirectorProvider()
