@@ -482,7 +482,8 @@ def test_scene_compose_receives_resolved_asset_dependency_outputs(tmp_path):
     )
 
     submitted = director.submit_prompt("A lantern story", workflow_id="asset-placement")
-    assert submitted.tasks[1].input["resolved_assets"][0]["payload"] == {
+    compose_task = next(task for task in submitted.tasks if task.id == "compose")
+    assert compose_task.input["resolved_assets"][0]["payload"] == {
         "$task_output": {"task_id": "lantern", "path": "payload"}
     }
     dispatcher = director.dispatcher
