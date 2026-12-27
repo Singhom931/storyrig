@@ -25,7 +25,9 @@ from storyrig.render.visual_qa import (
     apply_collision_separation_proposal,
     choreography_contact_exclusions,
     evaluate_collision_separation,
+    evaluate_timeline_collision_separation,
     suggest_collision_separation,
+    suggest_timeline_collision_separation,
 )
 
 
