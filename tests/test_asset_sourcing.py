@@ -4,8 +4,8 @@ import pytest
 
 from storyrig.core.asset_sourcing import (
     AssetGenerationUnavailable,
-    AssetSourceResolver,
     AssetSourceRequest,
+    AssetSourceResolver,
     SavedAssetNotFound,
 )
 from storyrig.core.character_library import CharacterLibraryStore
