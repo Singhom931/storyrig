@@ -6,8 +6,8 @@ from math import hypot, isfinite
 
 from pydantic import BaseModel, Field
 
-from storyrig.core.ik import apply_ik_constraints
 from storyrig.animation.choreography import InteractionChoreography, sample_choreography
+from storyrig.core.ik import apply_ik_constraints
 from storyrig.core.rig import CharacterRig, evaluate_rig
 from storyrig.render.scene_svg import ScenePreviewRequest
 
