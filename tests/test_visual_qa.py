@@ -6,7 +6,11 @@ from storyrig.animation.choreography import (
     InteractionChoreography,
 )
 from storyrig.animation.clips import AnimationTrack, MotionKeyframe
-from storyrig.animation.performances import ActionPerformance, PerformancePhase, PerformancePhaseKind
+from storyrig.animation.performances import (
+    ActionPerformance,
+    PerformancePhase,
+    PerformancePhaseKind,
+)
 from storyrig.core.models import CharacterDefinition, Vec2
 from storyrig.core.rig import CharacterRig, RigSegment, build_default_rig
 from storyrig.render.scene_svg import ScenePreviewCharacter, ScenePreviewRequest
