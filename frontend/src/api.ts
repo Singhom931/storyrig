@@ -1,6 +1,12 @@
 import type {
   AutoComposeSceneCompositionsRequest,
   AutoComposeSceneCompositionsResult,
+  CharacterDefinition,
+  CharacterLibraryList,
+  StoredCharacter,
+  CharacterDefinition,
+  CharacterLibraryList,
+  StoredCharacter,
   CameraViewport,
   DirectorProject,
   DirectorSceneSummary,
@@ -36,6 +42,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function isStoredCharacter(value: unknown): value is StoredCharacter {
+  return (
+    isRecord(value) &&
+    isRecord(value.definition) &&
+    typeof value.definition.id === "string" &&
+    typeof value.definition.name === "string" &&
+    typeof value.version === "number" &&
+    typeof value.updated_at === "string"
+  );
+}
+
 /** Small, dependency-free client for the existing versioned StoryRig API. */
 export class StoryRigApi {
   private readonly baseUrl: string;
@@ -44,6 +61,34 @@ export class StoryRigApi {
   constructor(baseUrl = "/api/v1", fetchImpl: typeof fetch = fetch) {
     this.baseUrl = baseUrl.replace(/\/$/, "");
     this.fetchImpl = fetchImpl;
+  }
+
+  async listLibraryCharacters(query = ""): Promise<CharacterLibraryList> {
+    const params = new URLSearchParams();
+    if (query.trim()) params.set("q", query.trim());
+    const suffix = params.size ? `?${params.toString()}` : "";
+    const payload = await this.request<unknown>(`/library/characters${suffix}`);
+    if (
+      !isRecord(payload) ||
+      typeof payload.count !== "number" ||
+      !Array.isArray(payload.characters) ||
+      !payload.characters.every(isStoredCharacter)
+    ) {
+      throw new TypeError("Unexpected character-library response.");
+    }
+    return payload as unknown as CharacterLibraryList;
+  }
+
+  async createLibraryCharacter(definition: CharacterDefinition): Promise<StoredCharacter> {
+    const payload = await this.request<unknown>("/library/characters", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(definition),
+    });
+    if (!isStoredCharacter(payload)) {
+      throw new TypeError("Unexpected saved-character response.");
+    }
+    return payload;
   }
 
   async listProjects(options: ProjectListOptions = {}): Promise<ProjectList> {
