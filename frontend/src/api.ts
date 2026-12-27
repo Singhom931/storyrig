@@ -7,7 +7,6 @@ import type {
   PropDefinition,
   PropLibraryList,
   StoredProp,
-  ScenePreviewRequest,
   SceneTemplateDefinition,
   SceneTemplateLibraryList,
   StoredSceneTemplate,
@@ -257,23 +256,6 @@ export class StoryRigApi {
         body: JSON.stringify({ expected_version: expectedVersion }),
       },
     );
-  }
-
-  async previewScene(scene: ScenePreviewRequest): Promise<ScenePreviewResult> {
-    const payload = await this.request<unknown>("/scenes/preview", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(scene),
-    });
-    if (
-      !isRecord(payload) ||
-      typeof payload.scene_id !== "string" ||
-      typeof payload.svg !== "string" ||
-      !isRecord(payload.camera_viewport)
-    ) {
-      throw new TypeError("Unexpected scene-preview response.");
-    }
-    return payload as unknown as ScenePreviewResult;
   }
 
   async listProjects(options: ProjectListOptions = {}): Promise<ProjectList> {
