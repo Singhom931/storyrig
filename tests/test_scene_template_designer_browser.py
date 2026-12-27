@@ -49,6 +49,14 @@ def test_scene_template_designer_previews_creates_updates_and_deletes_templates(
             page.add_init_script(
                 """
                 window.templateRequests = [];
+                window.propRecords = [{
+                    definition: {
+                        id: "library_crate", name: "Wooden crate",
+                        width: 100, height: 80, color: "#8A5A32", material: "wood"
+                    },
+                    version: 2, updated_at: "2026-12-27T14:03:00+00:00"
+                }];
+
                 window.templateRecords = [{
                     definition: {
                         id: "market", name: "Market", description: "Outdoor market set",
@@ -75,6 +83,16 @@ def test_scene_template_designer_previews_creates_updates_and_deletes_templates(
                     const method = init.method || "GET";
                     const body = init.body ? JSON.parse(init.body) : null;
                     window.templateRequests.push({path: url.pathname, method, body});
+                    if (url.pathname === "/api/v1/library/props" && method === "GET") {
+                        const q = (url.searchParams.get("q") || "").toLowerCase();
+                        const matches = window.propRecords.filter((item) =>
+                            item.definition.name.toLowerCase().includes(q) ||
+                            item.definition.id.toLowerCase().includes(q)
+                        );
+                        return new Response(JSON.stringify({count: matches.length, props: matches}), {
+                            status: 200, headers: {"Content-Type": "application/json"}
+                        });
+                    }
                     if (url.pathname === "/api/v1/director/projects" && method === "GET") {
                         return new Response(JSON.stringify({
                             count: 1, limit: 100, offset: 0,
@@ -169,6 +187,16 @@ def test_scene_template_designer_previews_creates_updates_and_deletes_templates(
                 "() => document.querySelector('#template-list button') !== null"
             )
             page.locator("#template-list button").first.click()
+            page.wait_for_function(
+                "() => document.querySelector('#prop-library-select option[value=library_crate]') !== null"
+            )
+            page.locator("#prop-library-select").select_option("library_crate")
+            page.get_by_role("button", name="Add to scene").click()
+            added_props = page.locator("#loose-props").input_value()
+            assert len(__import__("json").loads(added_props)) == 1
+            assert __import__("json").loads(added_props)[0]["definition"]["name"] == "Wooden crate"
+            assert __import__("json").loads(added_props)[0]["definition"]["id"].startswith("library_crate_")
+
             assert page.locator("#template-id").is_editable() is False
             page.locator("#background-color").fill("#E8F0D8")
             page.get_by_role("button", name="Render preview").click()
@@ -183,6 +211,14 @@ def test_scene_template_designer_previews_creates_updates_and_deletes_templates(
             assert preview_request["body"]["background_color"].upper() == "#E8F0D8"
 
             page.get_by_role("button", name="Save changes").click()
+            page.wait_for_function(
+                "() => window.templateRequests.some((item) => item.path === '/api/v1/library/scene-templates/market' && item.method === 'PUT')"
+            )
+            saved_prop_scene = page.evaluate(
+                "window.templateRecords[0].definition.scene.loose_props[0]"
+            )
+            assert saved_prop_scene["definition"]["name"] == "Wooden crate"
+
             page.wait_for_function(
                 "() => document.querySelector('#status').textContent.includes('version 2')"
             )
