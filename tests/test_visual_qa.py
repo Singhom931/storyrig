@@ -18,12 +18,12 @@ from storyrig.core.models import CharacterDefinition, Vec2
 from storyrig.core.rig import CharacterRig, RigSegment, build_default_rig
 from storyrig.render.scene_svg import ScenePreviewCharacter, ScenePreviewRequest
 from storyrig.render.visual_qa import (
+    CollisionRootOffset,
+    CollisionSeparationProposal,
     analyze_scene_collisions,
     analyze_timeline_collisions,
     apply_collision_separation_proposal,
     choreography_contact_exclusions,
-    CollisionRootOffset,
-    CollisionSeparationProposal,
     suggest_collision_separation,
 )
 
