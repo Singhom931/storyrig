@@ -100,6 +100,20 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 </div>
 <p id="character-library-status" class="muted" role="status" aria-live="polite">Loading saved designs…</p>
 </section>
+<section class="panel" id="scene-template-library">
+<h2>Reusable scene templates</h2>
+<p class="muted">Apply a template's environment, free-standing props, canvas, and camera to the selected scene. Character placement is copied only for matching story character IDs. Existing character definitions, rigs, and unmatched story characters are preserved. Changes remain local until you save the scene layout.</p>
+<div class="library-controls">
+<label>Search templates<input id="scene-template-search" type="search" placeholder="Name, ID, or description"></label>
+<label>Saved scene template<select id="scene-template-choice"><option value="">Choose a template…</option></select></label>
+<button id="scene-template-search-button" type="button">Search</button>
+<button id="scene-template-apply" type="button" disabled>Apply layout to scene</button>
+</div>
+<div class="toolbar">
+<span id="scene-template-count" class="muted">Loading scene templates…</span>
+</div>
+<p id="scene-template-status" class="muted" role="status" aria-live="polite">Choose a pending-approval project and scene to apply a template.</p>
+</section>
 <section class="panel">
 <h2>Character placement</h2>
 <p class="muted">Edit X/Y position, layer order, facing, and mouth expression. Changes stay local until saved; a version conflict requires reloading before retrying.</p>

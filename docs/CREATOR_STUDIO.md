@@ -46,7 +46,7 @@ Scene templates store a self-contained `ScenePreviewRequest` together with a tem
 - `PUT /api/v1/library/scene-templates/{template_id}` to update with `expected_version`.
 - `DELETE /api/v1/library/scene-templates/{template_id}` to delete with `expected_version`.
 
-Templates retain their environment layers, free-standing props, camera settings, and self-contained character rigs. The library is separate from story projects and does not change any scene until a user explicitly applies a template. A visual scene-template editor and safe scene-application workflow are follow-up work.
+Templates retain their environment layers, free-standing props, camera settings, and self-contained character rigs. The library is separate from story projects and does not change any scene until a user explicitly applies a template. The standalone Scene Template Designer authors templates; Scene Studio's **Reusable scene templates** panel can now explicitly apply a template's environment, props, canvas, and camera to the selected pending-approval scene. Character placement is matched by character ID only. Existing story character definitions and rigs are never copied from the template; unmatched story characters keep their positions, and unmatched template characters are skipped. The operation remains local until the existing versioned scene-layout save action is used.
 
 ## Standalone prop designer
 
