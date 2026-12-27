@@ -26,7 +26,7 @@ from storyrig.core.director_store import (
     DirectorDraftNotFound,
     DirectorDraftStore,
 )
-from storyrig.core.models import CharacterDefinition
+from storyrig.core.models import CharacterDefinition, Vec2
 from storyrig.core.prop_library import PropLibraryStore
 from storyrig.core.props import PropDefinition
 from storyrig.core.scene_composer import compose_story_scenes
