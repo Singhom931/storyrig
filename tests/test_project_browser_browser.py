@@ -299,7 +299,7 @@ def test_project_browser_renders_saved_scene_previews_safely() -> None:
                 "() => document.querySelector('#scene-list img').complete && "
                 "document.querySelector('#scene-list img').naturalWidth === 1280"
             )
-            image = page.locator("#scene-list img")
+            image = page.locator("#scene-list img").first
             assert image.is_visible()
             assert image.get_attribute("alt") == "Preview of Intro <script>unsafe()</script>"
             assert image.evaluate("(node) => node.src.startsWith('blob:')")
