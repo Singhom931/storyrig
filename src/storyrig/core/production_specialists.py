@@ -39,7 +39,7 @@ from storyrig.core.specialist_dispatcher import (
     SpecialistCapability,
     SpecialistRegistry,
 )
-from storyrig.render.scene_svg import ScenePreviewRequest
+from storyrig.render.scene_svg import ScenePreviewProp, ScenePreviewRequest
 
 
 class ProductionDirectorProvider(Protocol):
@@ -79,6 +79,7 @@ class SceneComposeInput(BaseModel):
 
     story_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
     asset_policies: AssetSourcingPolicies = Field(default_factory=AssetSourcingPolicies)
+    resolved_assets: list[dict[str, object]] = Field(default_factory=list, max_length=100)
 
 
 class SceneComposeOutput(BaseModel):
@@ -180,6 +181,7 @@ class AssetResolveInput(BaseModel):
     stable_id: str | None = Field(
         default=None, min_length=1, max_length=80, pattern=r"^[a-zA-Z0-9_-]+$"
     )
+    scene_id: str | None = Field(default=None, min_length=1, max_length=64)
 
 
 class AssetResolveOutput(BaseModel):
@@ -191,6 +193,7 @@ class AssetResolveOutput(BaseModel):
     version: int = Field(ge=1)
     reused: bool
     payload: dict[str, object]
+    scene_id: str | None = None
 
 
 def _story_brief(
@@ -281,6 +284,39 @@ def create_core_specialist_registry(
             asset_policies=value.asset_policies.model_dump(mode="json"),
             asset_resolution=asset_resolution,
         )
+        for scene in draft.scenes:
+            scene_assets = [
+                item for item in value.resolved_assets
+                if item.get("scene_id") in (None, scene.scene_id)
+                and item.get("kind") in {"prop", "object"}
+            ]
+            if not scene_assets:
+                continue
+            request = generated[scene.scene_id]
+            props = list(request.loose_props)
+            existing_ids = {item.definition.id for item in props}
+            for index, item in enumerate(scene_assets):
+                definition = PropDefinition.model_validate(item["payload"])
+                if definition.id in existing_ids:
+                    continue
+                props.append(
+                    ScenePreviewProp(
+                        definition=definition,
+                        position=Vec2(x=180 + (index % 5) * 220, y=555),
+                        z_index=5 + index,
+                    )
+                )
+                existing_ids.add(definition.id)
+                asset_resolution.append({
+                    "kind": str(item["kind"]),
+                    "asset_id": str(item["asset_id"]),
+                    "name": str(item["name"]),
+                    "version": int(item["version"]),
+                    "reused": bool(item["reused"]),
+                })
+            generated[scene.scene_id] = request.model_copy(
+                update={"loose_props": props}
+            )
         current = composition_store.get(value.story_id)
         existing = current["scene_requests"]
         scene_ids = [scene.scene_id for scene in draft.scenes]
@@ -368,7 +404,9 @@ def create_core_specialist_registry(
                 "stable_id": value.stable_id,
             }
         )
-        return result.model_dump(mode="json")
+        output = result.model_dump(mode="json")
+        output["scene_id"] = value.scene_id
+        return output
 
     dialogue_store = DialogueTrackStore(database)
 
