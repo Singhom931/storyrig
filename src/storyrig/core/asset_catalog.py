@@ -1,8 +1,7 @@
 from __future__ import annotations
 
-from typing import Literal
-
 from pydantic import BaseModel, ConfigDict, Field
+from typing import Literal
 
 from storyrig.core.asset_registry import list_image_assets
 from storyrig.core.character_library import CharacterLibraryStore
@@ -170,7 +169,6 @@ class AssetCatalog:
             stored = self.character_store.get(source_id)
             if stored is None:
                 return None
-            definition = stored.definition
             return next(
                 (item for item in self.list(kinds={"character"}) if item.asset_id == asset_id),
                 None,
