@@ -16,6 +16,12 @@ _SILENCE_RE = re.compile(
     r"silence_end:\s*(?P<end>-?\d+(?:\.\d+)?)"
     r"\s*\|\s*silence_duration:\s*(?P<duration>-?\d+(?:\.\d+)?)"
 )
+_DURATION_RE = re.compile(
+    r"Duration:\s*(?P<hours>\d+):(?P<minutes>\d+):(?P<seconds>\d+(?:\.\d+)?)"
+)
+_SILENCE_EVENT_RE = re.compile(
+    r"silence_(?P<kind>start|end):\s*(?P<time>-?\d+(?:\.\d+)?)"
+)
 _PEAK_RE = re.compile(r"Peak level dB:\s*(?P<peak>-?\d+(?:\.\d+)?|-inf)", re.I)
 
 
@@ -82,6 +88,29 @@ def analyze_mp4_quality(
         for match in _SILENCE_RE.finditer(output)
         if float(match["duration"]) >= silence_min_duration
     ]
+    duration_match = _DURATION_RE.search(output) if expect_audio else None
+    if duration_match:
+        media_duration = (
+            int(duration_match["hours"]) * 3600
+            + int(duration_match["minutes"]) * 60
+            + float(duration_match["seconds"])
+        )
+        open_silence_start: float | None = None
+        for match in _SILENCE_EVENT_RE.finditer(output):
+            if match["kind"] == "start":
+                open_silence_start = float(match["time"])
+            else:
+                open_silence_start = None
+        if open_silence_start is not None:
+            trailing_duration = max(0.0, media_duration - open_silence_start)
+            if trailing_duration >= silence_min_duration:
+                silence_segments.append(
+                    {
+                        "start_seconds": open_silence_start,
+                        "end_seconds": media_duration,
+                        "duration_seconds": trailing_duration,
+                    }
+                )
     peak_matches = list(_PEAK_RE.finditer(output)) if expect_audio else []
     peak_values = [
         float(match["peak"])
