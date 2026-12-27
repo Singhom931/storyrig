@@ -1,9 +1,19 @@
 import pytest
 
+from storyrig.animation.choreography import (
+    ChoreographyContact,
+    ChoreographyParticipant,
+    InteractionChoreography,
+)
+from storyrig.animation.clips import AnimationTrack, MotionKeyframe
+from storyrig.animation.performances import ActionPerformance, PerformancePhase, PerformancePhaseKind
 from storyrig.core.models import CharacterDefinition, Vec2
 from storyrig.core.rig import CharacterRig, RigSegment, build_default_rig
 from storyrig.render.scene_svg import ScenePreviewCharacter, ScenePreviewRequest
-from storyrig.render.visual_qa import analyze_scene_collisions
+from storyrig.render.visual_qa import (
+    analyze_scene_collisions,
+    choreography_contact_exclusions,
+)
 
 
 def _character(actor_id, x=0, y=0, facing="right"):
@@ -107,3 +117,90 @@ def test_collision_results_are_bounded_and_report_truncation():
 def test_rejects_invalid_options(kwargs, message):
     with pytest.raises(ValueError, match=message):
         analyze_scene_collisions(_scene(_character("alice")), **kwargs)
+
+
+
+def _contact_choreography(*, socket_a="right_hand"):
+    performance = ActionPerformance(
+        id="hold_pose",
+        name="Hold pose",
+        duration_seconds=1,
+        tracks=[
+            AnimationTrack(
+                channel="root.x",
+                keyframes=[
+                    MotionKeyframe(time_seconds=0, value=0),
+                    MotionKeyframe(time_seconds=1, value=0),
+                ],
+            )
+        ],
+        phases=[
+            PerformancePhase(
+                id="hold",
+                kind=PerformancePhaseKind.HOLD,
+                start_seconds=0,
+                end_seconds=1,
+                label="Hold",
+            )
+        ],
+    )
+    return InteractionChoreography(
+        id="contact_qa",
+        name="Contact QA",
+        duration_seconds=1,
+        participants=[
+            ChoreographyParticipant(
+                actor_id="alice", role="Alice", performance=performance
+            ),
+            ChoreographyParticipant(
+                actor_id="bob", role="Bob", performance=performance
+            ),
+        ],
+        contacts=[
+            ChoreographyContact(
+                id="handshake",
+                actor_a="alice",
+                socket_a=socket_a,
+                actor_b="bob",
+                socket_b="left_hand",
+                start_seconds=0.2,
+                end_seconds=0.8,
+                contact_type="hand_touch",
+            )
+        ],
+    )
+
+
+def test_active_choreography_contact_excludes_only_socket_segments():
+    choreography = _contact_choreography()
+    rigs = {
+        "alice": build_default_rig("alice"),
+        "bob": build_default_rig("bob"),
+    }
+
+    before = choreography_contact_exclusions(choreography, rigs, 0.1)
+    during = choreography_contact_exclusions(choreography, rigs, 0.5)
+    after = choreography_contact_exclusions(choreography, rigs, 0.9)
+
+    assert before == set()
+    assert during == {("alice", "hand_r", "bob", "hand_l")}
+    assert after == set()
+
+
+def test_choreography_contact_exclusions_reject_unknown_socket():
+    choreography = _contact_choreography(socket_a="missing_socket")
+    rigs = {
+        "alice": build_default_rig("alice"),
+        "bob": build_default_rig("bob"),
+    }
+
+    with pytest.raises(ValueError, match="unknown socket"):
+        choreography_contact_exclusions(choreography, rigs, 0.5)
+
+
+def test_choreography_contact_exclusions_reject_missing_scene_actor():
+    choreography = _contact_choreography()
+    rigs = {"alice": build_default_rig("alice")}
+
+    with pytest.raises(ValueError, match="no scene rig"):
+        choreography_contact_exclusions(choreography, rigs, 0.5)
