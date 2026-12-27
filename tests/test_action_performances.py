@@ -133,3 +133,11 @@ def test_performance_rejects_overlapping_phases_and_out_of_range_markers():
 def test_performance_rejects_backwards_event_sampling():
     with pytest.raises(ValueError, match="cannot exceed"):
         sample_performance(make_performance(), 0.5, 1)
+
+
+
+def test_looping_performance_emits_markers_across_loop_boundary():
+    performance = make_performance().model_copy(update={"loop": True})
+    sample = sample_performance(performance, 2.5, 1.75)
+    assert sample.time_seconds == pytest.approx(0.5)
+    assert sample.marker_ids == ["wave-start"]
