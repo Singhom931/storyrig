@@ -52,7 +52,7 @@ class DirectorProductionPlan(BaseModel):
     tasks: list[PlannedProductionTask] = Field(min_length=1, max_length=100)
 
     @model_validator(mode="after")
-    def validate_task_identity_and_dependencies(self) -> "DirectorProductionPlan":
+    def validate_task_identity_and_dependencies(self) -> DirectorProductionPlan:
         task_ids = [task.id for task in self.tasks]
         if len(task_ids) != len(set(task_ids)):
             raise ValueError("Production task IDs must be unique.")
