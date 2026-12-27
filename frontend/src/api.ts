@@ -1,8 +1,16 @@
 import type {
+  AutoComposeSceneCompositionsRequest,
+  AutoComposeSceneCompositionsResult,
+  AutoComposeSceneCompositionsRequest,
+  AutoComposeSceneCompositionsResult,
   DirectorProject,
   ProjectList,
   ProjectListOptions,
+  SceneCompositionDocument,
+  SceneCompositionDocument,
   SceneCompositionSnapshot,
+  SceneStarter,
+  SceneStarter,
   SceneCompositionUpdate,
 } from "./types";
 
@@ -67,10 +75,56 @@ export class StoryRigApi {
     const payload = await this.request<unknown>(
       `/director/projects/${encodeURIComponent(storyId)}/scenes`,
     );
-    if (!isRecord(payload)) {
+    if (
+      !isRecord(payload) ||
+      typeof payload.version !== "number" ||
+      !isRecord(payload.scene_requests)
+    ) {
       throw new TypeError("Unexpected StoryRig scene-composition response.");
     }
-    return payload as SceneCompositionSnapshot;
+    return payload as unknown as SceneCompositionSnapshot;
+  }
+
+  async getSceneStarter(): Promise<SceneCompositionDocument> {
+    const payload = await this.request<unknown>("/studio/scenes/starter");
+    if (!isRecord(payload) || !isRecord(payload.scene)) {
+      throw new TypeError("Unexpected StoryRig scene-starter response.");
+    }
+    const scene = payload.scene;
+    if (
+      typeof scene.id !== "string" ||
+      typeof scene.title !== "string" ||
+      typeof scene.width !== "number" ||
+      typeof scene.height !== "number"
+    ) {
+      throw new TypeError("Unexpected StoryRig scene-starter document.");
+    }
+    return scene as unknown as SceneCompositionDocument;
+  }
+
+  async autoComposeSceneCompositions(
+    storyId: string,
+    request: AutoComposeSceneCompositionsRequest,
+  ): Promise<AutoComposeSceneCompositionsResult> {
+    const payload = await this.request<unknown>(
+      `/director/projects/${encodeURIComponent(storyId)}/scenes/auto-compose`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(request),
+      },
+    );
+    if (
+      !isRecord(payload) ||
+      typeof payload.version !== "number" ||
+      !isRecord(payload.scene_requests) ||
+      !Array.isArray(payload.generated_scene_ids) ||
+      !Array.isArray(payload.preserved_scene_ids) ||
+      typeof payload.complete !== "boolean"
+    ) {
+      throw new TypeError("Unexpected StoryRig auto-compose response.");
+    }
+    return payload as unknown as AutoComposeSceneCompositionsResult;
   }
 
   saveSceneCompositions(
