@@ -84,7 +84,7 @@ export class SceneStudio {
       this.projects.replaceChildren(
         new Option("Choose a project…", ""),
         ...result.projects.map((project) =>
-          new Option(`${project.brief.title || project.story_id} · ${project.story_id}`, project.story_id),
+          new Option(`${String(project.brief.title || project.story_id)} · ${project.story_id}`, project.story_id),
         ),
       );
       this.say(result.projects.length
