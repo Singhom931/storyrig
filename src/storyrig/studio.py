@@ -45,7 +45,7 @@ let failedProductionWorkflowId=null;
 function setProductionRetry(workflowId){failedProductionWorkflowId=workflowId||null;$('productionRetry').hidden=!failedProductionWorkflowId;$('productionRetry').disabled=false;}
 async function call(url,opt={}){const r=await fetch(url,{...opt,headers:{'Content-Type':'application/json',...(opt.headers||{})}}),t=await r.text();let d={};try{d=t?JSON.parse(t):{}}catch{d={detail:t}}if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:JSON.stringify(d.detail||d));return d}
 async function list(){if(s.busy)return;s.busy=true;try{const p=new URLSearchParams({limit:s.limit,offset:s.offset});if($('q').value.trim())p.set('q',$('q').value.trim());if($('status').value)p.set('status',$('status').value);const d=await call(api+'?'+p);s.count=d.count;$('count').textContent=d.count+' matching · '+(d.count? s.offset+1:0)+'–'+Math.min(s.offset+d.projects.length,d.count);$('list').replaceChildren(...d.projects.map(x=>{const b=document.createElement('button');b.className='project'+(s.p?.story_id===x.story_id?' active':'');const n=document.createElement('b'),m=document.createElement('small');n.textContent=x.brief.title;m.textContent=x.story_id+' · v'+x.version+' · '+x.status;b.append(n,m);b.addEventListener('click',()=>open(x.story_id));return b}))}catch(e){say(e.message,'error')}finally{s.busy=false}}
-function render(){const p=s.p;$('empty').hidden=true;$('work').hidden=false;$('title').textContent=p.brief.title;$('meta').textContent=p.story_id+' · v'+p.version+' · '+p.status+' · '+p.updated_at;$('brief').value=JSON.stringify(p.brief,null,2);$('draft').value=JSON.stringify(p.draft,null,2);$('save').disabled=false;$('approve').disabled=p.status==='approved';$('timelineSave').disabled=false;$('productionRender').disabled=!Object.keys(savedSceneRequests).length;$('productionPrepare').disabled=false;$('sceneCompositionSave').disabled=false;$('sceneAutoCompose').disabled=false;$('approve').textContent=p.status==='approved'?'Approved':'Approve'}
+function render(){const p=s.p;$('empty').hidden=true;$('work').hidden=false;$('title').textContent=p.brief.title;$('meta').textContent=p.story_id+' · v'+p.version+' · '+p.status+' · '+p.updated_at;$('brief').value=JSON.stringify(p.brief,null,2);$('draft').value=JSON.stringify(p.draft,null,2);$('save').disabled=false;$('approve').disabled=p.status==='approved';$('timelineSave').disabled=false;$('productionRender').disabled=!Object.keys(savedSceneRequests).length;$('productionPrepare').disabled=p.status==='approved';$('sceneCompositionSave').disabled=false;$('sceneAutoCompose').disabled=false;$('approve').textContent=p.status==='approved'?'Approved':'Approve'}
 async function open(id){clearTimelineContactSheet();try{s.p=(await call(api+'/'+encodeURIComponent(id))).project;render();await history();await loadProjectTimeline(false);await loadTimelineHistory(false);await loadProjectSceneCompositions(false);await loadEnvironmentAssets();await loadProductionAudioMix(false);await loadDialogueTrack(false);await loadStoryTimeline(false);await refreshProductionWorkflowStatus();await list();if(s.p.status==='approved')watchAutonomousProduction()}catch(e){say(e.message,'error')}}
 async function history(){if(!s.p)return;try{const d=await call(api+'/'+encodeURIComponent(s.p.story_id)+'/revisions');$('revisions').replaceChildren(...d.revisions.map(r=>{const line=document.createElement('div');line.className='revision';const label=document.createElement('span');label.textContent='v'+r.version+' · '+r.status+' · '+r.created_at;line.append(label);if(r.version!==s.p.version){const b=document.createElement('button');b.textContent='Restore';b.setAttribute('aria-label','Restore story revision '+r.version);b.onclick=()=>restore(r.version);line.append(b)}return line}))}catch(e){say(e.message,'error')}}
 async function save(){try{const d=await call(api+'/'+encodeURIComponent(s.p.story_id),{method:'PUT',body:JSON.stringify({brief:JSON.parse($('brief').value),draft:JSON.parse($('draft').value),expected_version:s.p.version,updated_by:'studio-editor'})});s.p=d.project;render();await history();await list();say('Saved version '+s.p.version,'good')}catch(e){say(e.message,'error')}}
@@ -388,7 +388,7 @@ async function loadProjectSceneCompositions(notify=true){
   else {sceneState=null;$('projectSceneSelect').replaceChildren();await loadSceneStarter()}
   $('sceneCompositionSave').disabled=false;
   $('sceneAutoCompose').disabled=false;
-  $('productionPrepare').disabled=false;
+  $('productionPrepare').disabled=p.status==='approved';
   $('productionRender').disabled=!Object.keys(savedSceneRequests).length;
   if(notify)say(Object.keys(savedSceneRequests).length?'Loaded saved scene compositions.':'No saved scene compositions yet; each story scene starts with its own editable layout.','good');
  }catch(e){say(e.message,'error')}
@@ -547,6 +547,7 @@ async function watchProductionPreparation(storyId,workflowId){
 }
 async function prepareAutonomousProduction(){
  if(!s.p){say('Select a project before preparing production.','error');return}
+ if(s.p.status==='approved'){say('Production preparation is only available before approval.','error');return}
  
  const button=$('productionPrepare');button.disabled=true;setProductionRetry(null);$('productionStatus').textContent='Starting autonomous production preparation…';
  try{
@@ -558,7 +559,7 @@ async function prepareAutonomousProduction(){
   if(current.status==='failed')throw Error(current.error||'Production preparation failed.');
   say('Production is prepared. Review the scenes and approve the project to start MP4 rendering automatically.','good');
  }catch(e){say(e.message,'error');$('productionStatus').textContent=e.message}
- finally{button.disabled=false}
+ finally{button.disabled=s.p?.status==='approved'}
 }
 async function refreshProductionWorkflowStatus(){
  if(!s.p)return;
