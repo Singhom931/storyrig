@@ -315,6 +315,8 @@ def _audio_quality_status(
     """Avoid reporting a pass when any WAV file was not fully inspected."""
     if warnings:
         return "warnings"
+    if not metrics:
+        return "not_applicable"
     if any(
         metric.get("status") != "inspected"
         or not metric.get("inspection_complete", False)
