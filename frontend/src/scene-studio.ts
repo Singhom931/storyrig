@@ -55,11 +55,22 @@ export class SceneStudio {
   }
 
   mount(): void {
-    this.projects.addEventListener("change", () => void this.loadProject(this.projects.value));
+    this.projects.addEventListener("change", () => {
+      if (this.dirty && !window.confirm("Discard unsaved scene changes?")) {
+        this.projects.value = this.project?.story_id ?? "";
+        return;
+      }
+      void this.loadProject(this.projects.value);
+    });
     this.scenes.addEventListener("change", () => void this.selectScene(this.scenes.value));
     one<HTMLButtonElement>(this.root, "#scene-render").addEventListener("click", () => void this.render());
     one<HTMLButtonElement>(this.root, "#scene-reload").addEventListener("click", () => {
-      if (this.project) void this.loadProject(this.project.story_id);
+      if (
+        this.project &&
+        (!this.dirty || window.confirm("Discard unsaved scene changes and reload?"))
+      ) {
+        void this.loadProject(this.project.story_id);
+      }
     });
     one<HTMLButtonElement>(this.root, "#scene-reset").addEventListener("click", () => void this.reset());
     this.saveButton.addEventListener("click", () => void this.save());
