@@ -39,6 +39,10 @@ export interface DirectorStoryDraft {
 export interface SceneCharacterComposition {
   definition: { id: string; name: string; [key: string]: unknown };
   position: { x: number; y: number; [key: string]: unknown };
+  facing?: "left" | "right";
+  mouth_open?: number;
+  mouth_round?: number;
+  mouth_width?: number;
   z_index: number;
   [key: string]: unknown;
 }

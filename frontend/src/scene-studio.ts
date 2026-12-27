@@ -187,6 +187,13 @@ export class SceneStudio {
     }
   }
 
+  private markCharacterDirty(sceneId: string, message: string): void {
+    this.dirtySceneIds.add(sceneId);
+    this.previewRequest += 1;
+    this.saveButton.disabled = false;
+    this.say(message);
+  }
+
   private renderPlacements(): void {
     if (!this.scene) return;
     this.placements.replaceChildren();
@@ -213,7 +220,6 @@ export class SceneStudio {
         input.type = "number";
         input.step = "1";
         input.dataset.axis = axis;
-        input.dataset.axis = axis;
         input.value = String(axis === "z_index" ? character.z_index : character.position[axis]);
         input.addEventListener("change", () => {
           const value = Number(input.value);
@@ -223,14 +229,59 @@ export class SceneStudio {
           this.dirtySceneIds.add(sceneId);
           this.previewRequest += 1;
           this.renderHandles();
-          this.renderHandles();
           this.saveButton.disabled = false;
           this.say("Placement changes are local. Render a preview, then save when ready.");
         });
         wrapper.append(input);
         grid.append(wrapper);
       }
-      fieldset.append(legend, grid);
+      const expressionGrid = document.createElement("div");
+      expressionGrid.className = "expression-grid";
+
+      const facingLabel = document.createElement("label");
+      facingLabel.textContent = "Facing";
+      const facingSelect = document.createElement("select");
+      facingSelect.dataset.facing = "true";
+      facingSelect.append(new Option("Right", "right"), new Option("Left", "left"));
+      facingSelect.value = character.facing ?? "right";
+      facingSelect.addEventListener("change", () => {
+        character.facing = facingSelect.value as "left" | "right";
+        this.markCharacterDirty(sceneId, `${legend.textContent} now faces ${facingSelect.value}.`);
+        void this.render();
+      });
+      facingLabel.append(facingSelect);
+      expressionGrid.append(facingLabel);
+
+      for (const [property, label, initial] of [
+        ["mouth_open", "Mouth open", 0],
+        ["mouth_round", "Mouth round", 0],
+        ["mouth_width", "Mouth width", 0.7],
+      ] as const) {
+        const wrapper = document.createElement("label");
+        wrapper.textContent = label;
+        const input = document.createElement("input");
+        input.type = "range";
+        input.min = "0";
+        input.max = "1";
+        input.step = "0.05";
+        input.dataset.expression = property;
+        input.value = String(character[property] ?? initial);
+        const output = document.createElement("output");
+        output.textContent = Number(input.value).toFixed(2);
+        input.addEventListener("input", () => {
+          character[property] = Number(input.value);
+          output.textContent = Number(input.value).toFixed(2);
+          this.markCharacterDirty(
+            sceneId,
+            `${legend.textContent} expression changed. Render a preview, then save when ready.`,
+          );
+        });
+        input.addEventListener("change", () => void this.render());
+        wrapper.append(input, output);
+        expressionGrid.append(wrapper);
+      }
+
+      fieldset.append(legend, grid, expressionGrid);
       this.placements.append(fieldset);
     });
   }

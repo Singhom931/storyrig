@@ -10,8 +10,10 @@ workspace modules.
   `/static/project-browser.js`; its API client is served alongside it.
 - The incremental TypeScript character-placement editor is available at
   `/scene-studio` and loads `/static/scene-studio.js`. It edits only pending-
-  approval projects, supports camera-aware drag handles, arrow-key nudging (Shift for larger steps), and numeric
-  placement controls, previews through the SVG renderer, and saves with optimistic version checks.
+  approval projects and supports camera-aware drag handles, arrow-key nudging
+  (Shift for larger steps), numeric placement, facing direction, and mouth-
+  expression controls. Previews use the SVG renderer and saves use optimistic
+  version checks.
 - The existing `/studio` remains the full editing and production workspace; this
   first TypeScript editor milestone does not replace or bypass its approval gate.
 
