@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 from pathlib import Path
-import pytest
 
+import pytest
 from storyrig.project_browser import project_browser_page
 
 
