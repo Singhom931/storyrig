@@ -265,7 +265,7 @@ def test_story_audio_clock_stays_synchronized_during_long_frame_stall(browser_na
             "storyPlaybackTick",
         )
     )
-    audio_uri = _wav_data_uri(duration_seconds=8.0)
+    audio_uri = _wav_data_uri(duration_seconds=16.0)
     harness = (
         "<!doctype html><html><body><button id='start'>Start</button><script>"
         "var storyPlaybackAudioPlayers=new Map();"
