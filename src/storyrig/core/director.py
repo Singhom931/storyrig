@@ -387,9 +387,11 @@ def approve_story_draft(draft: StoryDraft, *, approved_by: str, confirmation: bo
     return draft.model_copy(update={"approval_status": DraftApprovalStatus.APPROVED})
 
 
-def compile_approved_scenes(draft: StoryDraft) -> list[ScenePlan]:
-    """Convert approved scene descriptions into engine plans; never compile drafts."""
-    if draft.approval_status != DraftApprovalStatus.APPROVED:
+def compile_approved_scenes(
+    draft: StoryDraft, *, require_approval: bool = True
+) -> list[ScenePlan]:
+    """Compile scene descriptions; production callers may explicitly allow drafts."""
+    if require_approval and draft.approval_status != DraftApprovalStatus.APPROVED:
         raise ValueError("Story draft must be approved before scene compilation.")
     return [
         ScenePlan(
@@ -403,7 +405,7 @@ def compile_approved_scenes(draft: StoryDraft) -> list[ScenePlan]:
                 for character_id in scene.character_ids
             ],
             actions=scene.actions,
-            approval_status=DraftApprovalStatus.APPROVED.value,
+            approval_status=draft.approval_status.value,
         )
         for scene in draft.scenes
     ]
@@ -469,7 +471,9 @@ class DirectorProjectImportRequest(BaseModel):
     )
 
 
-def compile_approved_timeline(draft: StoryDraft) -> AnimationTimeline:
+def compile_approved_timeline(
+    draft: StoryDraft, *, require_approval: bool = True
+) -> AnimationTimeline:
     """Compile approved actions into actor-scoped pose and scene-position clips.
 
     Actions for one actor are sequential; different actors can act concurrently.
@@ -477,7 +481,7 @@ def compile_approved_timeline(draft: StoryDraft) -> AnimationTimeline:
     Per-actor position tracks interpolate from the previous position to each action
     target and hold the final position for the rest of the scene.
     """
-    if draft.approval_status != DraftApprovalStatus.APPROVED:
+    if require_approval and draft.approval_status != DraftApprovalStatus.APPROVED:
         raise ValueError("Story draft must be approved before timeline compilation.")
 
     clips: list[TimelineClip] = []
