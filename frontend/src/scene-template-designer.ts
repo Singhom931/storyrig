@@ -57,6 +57,7 @@ class SceneTemplateDesigner {
   private previewUrl: string | null = null;
   private applyProjects: DirectorProject[] = [];
   private applyVersion: number | null = null;
+  private templateDirty = false;
 
   mount(): void {
     one<HTMLButtonElement>("#search-button").addEventListener("click", () => void this.load());
@@ -127,6 +128,7 @@ class SceneTemplateDesigner {
     this.selectedId = stored.definition.id;
     this.selectedVersion = stored.version;
     this.selectedDefinition = stored.definition;
+    this.templateDirty = false;
     this.populate(stored.definition);
     fields.id.readOnly = true;
     this.editorTitle.textContent = `Edit ${stored.definition.name}`;
@@ -146,6 +148,7 @@ class SceneTemplateDesigner {
     this.selectedId = null;
     this.selectedVersion = null;
     this.selectedDefinition = null;
+    this.templateDirty = false;
     this.resetFields();
     fields.id.readOnly = false;
     this.editorTitle.textContent = "New scene template";
@@ -427,7 +430,8 @@ class SceneTemplateDesigner {
       this.selectedId &&
       this.applyProject.value &&
       this.applyScene.value &&
-      this.applyVersion !== null
+      this.applyVersion !== null &&
+      !this.templateDirty
     );
   }
 
@@ -469,6 +473,8 @@ class SceneTemplateDesigner {
 
   private markDirty(): void {
     if (this.selectedId) {
+      this.templateDirty = true;
+      this.updateApplyButton();
       this.status.dataset.kind = "";
       this.status.textContent = "Unsaved scene-template changes.";
       this.previewMeta.textContent = "Preview may be out of date; render again to refresh it.";
