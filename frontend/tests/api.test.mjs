@@ -61,6 +61,30 @@ test("saves a reusable character design through the library API", async () => {
   assert.deepEqual(JSON.parse(request.init.body), definition);
 });
 
+test("updates reusable character designs with optimistic version checks", async () => {
+  let request;
+  const definition = { id: "design-mara", name: "Mara", hair_style: "long" };
+  const saved = {
+    definition,
+    version: 3,
+    updated_at: "2026-12-27T12:30:00+00:00",
+  };
+  const api = new StoryRigApi("/api/v1", async (url, init) => {
+    request = { url, init };
+    return response(saved);
+  });
+  assert.deepEqual(
+    await api.updateLibraryCharacter("design/mara", definition, 2),
+    saved,
+  );
+  assert.equal(request.url, "/api/v1/library/characters/design%2Fmara");
+  assert.equal(request.init.method, "PUT");
+  assert.deepEqual(JSON.parse(request.init.body), {
+    character: definition,
+    expected_version: 2,
+  });
+});
+
 test("encodes project IDs and unwraps project responses", async () => {
   let requestedUrl;
   const project = { story_id: "story/one", status: "pending_approval", version: 2 };
