@@ -58,6 +58,264 @@ def _scene_palette(scene) -> tuple[str, str, str, str]:
     return _PALETTES[palette_by_biome.get(directive.biome, "default")]
 
 
+
+def _biome_shapes(scene) -> list[EnvironmentShape]:
+    """Add deterministic, editable silhouettes that make each biome recognizable."""
+    biome = infer_scene_environment(scene).biome
+    if biome == "forest":
+        shapes: list[EnvironmentShape] = []
+        trees = (
+            (90, 245, "#496B48"),
+            (270, 285, "#58794F"),
+            (1010, 250, "#496B48"),
+            (1190, 295, "#58794F"),
+        )
+        for x, top, canopy in trees:
+            shapes.extend(
+                [
+                    EnvironmentShape(
+                        kind="rect",
+                        x=x + 28,
+                        y=top + 65,
+                        width=24,
+                        height=250,
+                        fill="#76533C",
+                    ),
+                    EnvironmentShape(
+                        kind="circle",
+                        x=x + 40,
+                        y=top + 35,
+                        radius=76,
+                        fill=canopy,
+                    ),
+                    EnvironmentShape(
+                        kind="circle",
+                        x=x + 4,
+                        y=top + 72,
+                        radius=49,
+                        fill=canopy,
+                    ),
+                    EnvironmentShape(
+                        kind="circle",
+                        x=x + 78,
+                        y=top + 75,
+                        radius=52,
+                        fill=canopy,
+                    ),
+                ]
+            )
+        return shapes
+    if biome == "desert":
+        return [
+            EnvironmentShape(
+                kind="polygon",
+                points=[
+                    Vec2(x=0, y=535),
+                    Vec2(x=260, y=430),
+                    Vec2(x=560, y=545),
+                    Vec2(x=0, y=600),
+                ],
+                fill="#D6A65D",
+            ),
+            EnvironmentShape(
+                kind="polygon",
+                points=[
+                    Vec2(x=690, y=550),
+                    Vec2(x=1000, y=410),
+                    Vec2(x=1280, y=520),
+                    Vec2(x=1280, y=620),
+                    Vec2(x=690, y=620),
+                ],
+                fill="#C9954F",
+            ),
+            EnvironmentShape(
+                kind="rect", x=180, y=405, width=22, height=125, fill="#47734B"
+            ),
+            EnvironmentShape(
+                kind="rect", x=145, y=438, width=35, height=18, fill="#47734B"
+            ),
+            EnvironmentShape(
+                kind="rect", x=202, y=455, width=30, height=18, fill="#47734B"
+            ),
+        ]
+    if biome == "coastal":
+        return [
+            EnvironmentShape(
+                kind="polygon",
+                points=[
+                    Vec2(x=0, y=485),
+                    Vec2(x=320, y=470),
+                    Vec2(x=600, y=510),
+                    Vec2(x=900, y=480),
+                    Vec2(x=1280, y=505),
+                    Vec2(x=1280, y=620),
+                    Vec2(x=0, y=620),
+                ],
+                fill="#6EAAB5",
+            ),
+            EnvironmentShape(
+                kind="line",
+                x=80,
+                y=535,
+                width=230,
+                stroke="#D8F0EE",
+                stroke_width=5,
+            ),
+            EnvironmentShape(
+                kind="line",
+                x=470,
+                y=565,
+                width=190,
+                stroke="#D8F0EE",
+                stroke_width=4,
+            ),
+            EnvironmentShape(
+                kind="line",
+                x=850,
+                y=525,
+                width=260,
+                stroke="#D8F0EE",
+                stroke_width=5,
+            ),
+            EnvironmentShape(
+                kind="polygon",
+                points=[Vec2(x=0, y=490), Vec2(x=140, y=390), Vec2(x=260, y=500)],
+                fill="#7D8B83",
+            ),
+        ]
+    if biome == "urban":
+        shapes = []
+        buildings = (
+            (70, 145, 230),
+            (270, 180, 310),
+            (880, 170, 260),
+            (1090, 135, 205),
+        )
+        for x, width, height in buildings:
+            top = 620 - height
+            shapes.append(
+                EnvironmentShape(
+                    kind="rect",
+                    x=x,
+                    y=top,
+                    width=width,
+                    height=height,
+                    fill="#7E8C98",
+                    stroke="#586773",
+                    stroke_width=3,
+                )
+            )
+            for window_x in range(int(x + 24), int(x + width - 16), 42):
+                for window_y in range(int(top + 28), 590, 48):
+                    shapes.append(
+                        EnvironmentShape(
+                            kind="rect",
+                            x=window_x,
+                            y=window_y,
+                            width=17,
+                            height=24,
+                            fill="#D9D4B4",
+                        )
+                    )
+        return shapes
+    if biome == "snow":
+        return [
+            EnvironmentShape(
+                kind="polygon",
+                points=[Vec2(x=0, y=500), Vec2(x=230, y=220), Vec2(x=470, y=500)],
+                fill="#A9C4D4",
+            ),
+            EnvironmentShape(
+                kind="polygon",
+                points=[Vec2(x=330, y=500), Vec2(x=660, y=165), Vec2(x=970, y=500)],
+                fill="#B9D0DC",
+            ),
+            EnvironmentShape(
+                kind="polygon",
+                points=[
+                    Vec2(x=560, y=290),
+                    Vec2(x=660, y=165),
+                    Vec2(x=770, y=285),
+                    Vec2(x=700, y=260),
+                    Vec2(x=660, y=285),
+                ],
+                fill="#F7FBFF",
+            ),
+            EnvironmentShape(
+                kind="polygon",
+                points=[Vec2(x=900, y=500), Vec2(x=1090, y=285), Vec2(x=1280, y=500)],
+                fill="#A9C4D4",
+            ),
+        ]
+    if biome == "cavern":
+        return [
+            EnvironmentShape(
+                kind="polygon",
+                points=[
+                    Vec2(x=0, y=0),
+                    Vec2(x=1280, y=0),
+                    Vec2(x=1180, y=125),
+                    Vec2(x=1030, y=70),
+                    Vec2(x=870, y=150),
+                    Vec2(x=700, y=80),
+                    Vec2(x=500, y=145),
+                    Vec2(x=300, y=65),
+                    Vec2(x=130, y=135),
+                ],
+                fill="#394454",
+            ),
+            EnvironmentShape(
+                kind="polygon",
+                points=[Vec2(x=90, y=0), Vec2(x=155, y=0), Vec2(x=125, y=175)],
+                fill="#718090",
+            ),
+            EnvironmentShape(
+                kind="polygon",
+                points=[Vec2(x=920, y=0), Vec2(x=990, y=0), Vec2(x=955, y=190)],
+                fill="#718090",
+            ),
+            EnvironmentShape(
+                kind="circle", x=330, y=555, radius=13, fill="#83C8D0"
+            ),
+            EnvironmentShape(
+                kind="circle", x=355, y=560, radius=8, fill="#83C8D0"
+            ),
+        ]
+    if biome == "grassland":
+        grass_strokes = [
+            EnvironmentShape(
+                kind="line",
+                x=x,
+                y=525,
+                width=18,
+                height=35 + (x % 3) * 8,
+                stroke="#577C4C",
+                stroke_width=3,
+            )
+            for x in range(45, 1240, 55)
+        ]
+        return [
+            EnvironmentShape(
+                kind="ellipse",
+                x=210,
+                y=520,
+                radius_x=250,
+                radius_y=55,
+                fill="#9AB77C",
+            ),
+            EnvironmentShape(
+                kind="ellipse",
+                x=900,
+                y=530,
+                radius_x=310,
+                radius_y=60,
+                fill="#8EAD72",
+            ),
+            *grass_strokes,
+        ]
+    return []
+
+
 def _weather_shapes(scene) -> list[EnvironmentShape]:
     directive = infer_scene_environment(scene)
     if directive.weather in {"rain", "storm"}:
@@ -161,6 +419,7 @@ def compose_story_scenes(draft: StoryDraft) -> dict[str, ScenePreviewRequest]:
                     ],
                     fill=hills,
                 ),
+                *_biome_shapes(scene),
                 EnvironmentShape(
                     kind="circle",
                     x=1050,
