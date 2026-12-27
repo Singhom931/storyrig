@@ -382,7 +382,7 @@ def test_autonomous_production_generates_and_persists_scene_scoped_prop(
                     "width": 34,
                     "height": 52,
                     "color": "#D9A441",
-                    "material": "brass",
+                    "material": "metal",
                 }
             return super().generate_structured(
                 system_prompt=system_prompt,
@@ -415,7 +415,7 @@ def test_autonomous_production_generates_and_persists_scene_scoped_prop(
     assert asset_task["status"] == "succeeded"
     assert asset_task["output"]["reused"] is False
     assert asset_task["output"]["version"] == 1
-    assert asset_task["output"]["payload"]["material"] == "brass"
+    assert asset_task["output"]["payload"]["material"] == "metal"
 
     generated_id = asset_task["output"]["asset_id"].removeprefix("prop:")
     stored = PropLibraryStore(database).get(generated_id)
