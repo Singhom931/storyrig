@@ -86,7 +86,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 </section>
 <section class="panel" id="character-library">
 <h2>Reusable character designs</h2>
-<p class="muted">Save a scene character as a reusable design, then apply a saved design to another character. Applying copies its visual definition while keeping the story character ID. Save the scene layout to persist the change.</p>
+<p class="muted">Save a scene character as a reusable design, then apply a saved design to another character. Applying copies visual attributes while preserving the story character ID and name. Save the scene layout to persist the change.</p>
 <div class="library-controls">
 <label>Search saved designs<input id="character-library-search" type="search" placeholder="Search by name or ID"></label>
 <label>Saved design<select id="character-library-choice"><option value="">Choose a saved design…</option></select></label>
