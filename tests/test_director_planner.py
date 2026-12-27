@@ -106,3 +106,38 @@ def test_model_backed_planner_rejects_invalid_model_plan():
 
     with pytest.raises(ValueError):
         planner("A prompt")
+
+
+def test_planner_factory_uses_existing_configured_provider(monkeypatch):
+    from storyrig.core.director_planner import (
+        create_model_backed_director_planner_from_env,
+    )
+
+    provider = FakeStructuredProvider({})
+    monkeypatch.setattr(
+        "storyrig.core.director_planner.create_director_provider_from_env",
+        lambda: provider,
+    )
+
+    planner = create_model_backed_director_planner_from_env(
+        specialist_kinds=("story.plan",)
+    )
+
+    assert planner.provider is provider
+    assert planner.specialist_kinds == ("story.plan",)
+
+
+def test_planner_factory_requires_existing_provider_configuration(monkeypatch):
+    from storyrig.core.director_planner import (
+        create_model_backed_director_planner_from_env,
+    )
+
+    monkeypatch.setattr(
+        "storyrig.core.director_planner.create_director_provider_from_env",
+        lambda: None,
+    )
+
+    with pytest.raises(RuntimeError, match="STORYRIG_LLM_MODEL"):
+        create_model_backed_director_planner_from_env(
+            specialist_kinds=("story.plan",)
+        )
