@@ -217,6 +217,8 @@ export class SceneStudio {
       this.scene.id,
       `Applied “${saved.definition.name}” to ${actorName}. The story character ID and name are unchanged; save the scene layout to persist the design.`,
     );
+    this.libraryStatus.textContent =
+      `Applied “${saved.definition.name}” to ${actorName}. Save the scene layout to persist the design.`;
     this.renderPlacements();
     void this.render();
   }
