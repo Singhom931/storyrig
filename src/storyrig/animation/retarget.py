@@ -1,6 +1,4 @@
 
-from __future__ import annotations
-
 
 from __future__ import annotations
 
@@ -106,3 +104,4 @@ def retarget_performance(
         unmapped_channels=unmapped,
         mirrored_channels=mirrored,
     )
+
