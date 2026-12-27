@@ -145,7 +145,7 @@ def test_scene_template_designer_previews_creates_updates_and_deletes_templates(
             preview_request = page.evaluate(
                 "window.templateRequests.find((item) => item.path === '/api/v1/scenes/preview')"
             )
-            assert preview_request["body"]["background_color"] == "#E8F0D8"
+            assert preview_request["body"]["background_color"].upper() == "#E8F0D8"
 
             page.get_by_role("button", name="Save changes").click()
             page.wait_for_function(
