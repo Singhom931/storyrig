@@ -20,6 +20,7 @@ from storyrig.render.scene_svg import ScenePreviewCharacter, ScenePreviewRequest
 from storyrig.render.visual_qa import (
     CollisionRootOffset,
     CollisionSeparationProposal,
+    evaluate_collision_separation,
     analyze_scene_collisions,
     analyze_timeline_collisions,
     apply_collision_separation_proposal,
@@ -417,3 +418,63 @@ def test_collision_root_offset_rejects_non_finite_values():
         CollisionRootOffset(actor_id="alice", x=float("nan"), y=0)
     with pytest.raises(ValueError):
         CollisionRootOffset(actor_id="alice", x=0, y=float("inf"))
+
+
+def test_evaluate_collision_separation_accepts_only_non_worsening_improvement():
+    scene = _scene(_character("alice", x=-20), _character("bob", x=20))
+    proposal = suggest_collision_separation(scene, clearance=5)
+
+    result = evaluate_collision_separation(scene, proposal)
+
+    assert result.accepted
+    assert result.scene is not scene
+    assert result.after.total_collision_count <= result.before.total_collision_count
+    assert result.after.max_penetration_depth <= result.before.max_penetration_depth
+    assert (
+        result.after.total_collision_count < result.before.total_collision_count
+        or result.after.max_penetration_depth < result.before.max_penetration_depth
+    )
+
+
+def test_evaluate_collision_separation_rejects_no_op_and_returns_original_scene():
+    scene = _scene(_character("alice"), _character("bob"))
+    proposal = CollisionSeparationProposal(
+        offsets=[],
+        collisions_considered=0,
+        source_report_truncated=False,
+        max_displacement=20,
+        clearance=2,
+    )
+
+    result = evaluate_collision_separation(scene, proposal)
+
+    assert not result.accepted
+    assert result.scene is scene
+    assert result.after.total_collision_count == result.before.total_collision_count
+    assert result.after.max_penetration_depth == result.before.max_penetration_depth
+
+
+def test_evaluate_collision_separation_respects_ignored_contact_pairs():
+    scene = _scene(_character("alice"), _character("bob"))
+    ignored = {
+        (item.actor_a, item.segment_a, item.actor_b, item.segment_b)
+        for item in analyze_scene_collisions(scene).collisions
+    }
+    proposal = CollisionSeparationProposal(
+        offsets=[],
+        collisions_considered=0,
+        source_report_truncated=False,
+        max_displacement=20,
+        clearance=2,
+    )
+
+    result = evaluate_collision_separation(
+        scene,
+        proposal,
+        ignored_pairs=ignored,
+    )
+
+    assert result.before.collision_free
+    assert result.after.collision_free
+    assert not result.accepted
+    assert result.scene is scene
