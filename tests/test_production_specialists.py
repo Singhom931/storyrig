@@ -7,11 +7,14 @@ from storyrig.core.character_library import CharacterLibraryStore
 from storyrig.core.dialogue import DialogueTrack
 from storyrig.core.director import DirectorSceneDraft, StoryBrief, StoryDraft
 from storyrig.core.models import CharacterDefinition
-from storyrig.core.production_specialists import SceneComposeInput, StoryGenerateInput
 from storyrig.core.props import PropDefinition
 from storyrig.core.scene_compositions import SceneCompositionStore
 from storyrig.core.production_runtime import create_production_runtime_from_env
-from storyrig.core.production_specialists import create_core_specialist_registry
+from storyrig.core.production_specialists import (
+    SceneComposeInput,
+    StoryGenerateInput,
+    create_core_specialist_registry,
+)
 from storyrig.core.production_tasks import ProductionTaskGraphStore, ProductionTaskSpec
 from storyrig.core.specialist_dispatcher import ProductionTaskDispatcher
 
