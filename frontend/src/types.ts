@@ -1,4 +1,41 @@
 /** Stable API shapes used by the TypeScript Studio client. */
+export interface SpriteRegion {
+  source_width: number;
+  source_height: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface SpriteMapping {
+  region?: SpriteRegion | null;
+  pivot_x?: number;
+  pivot_y?: number;
+}
+
+export interface PropDefinition {
+  id: string;
+  name: string;
+  width: number;
+  height: number;
+  color: string;
+  material: "generic" | "metal" | "wood" | "glass" | "stone" | "cloth";
+  asset_id?: string | null;
+  sprite?: SpriteMapping | null;
+}
+
+export interface StoredProp {
+  definition: PropDefinition;
+  version: number;
+  updated_at: string;
+}
+
+export interface PropLibraryList {
+  count: number;
+  props: StoredProp[];
+}
+
 export interface CharacterDefinition {
   id: string;
   name: string;
