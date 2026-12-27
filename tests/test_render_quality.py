@@ -201,3 +201,14 @@ def test_rejects_invalid_quality_thresholds(tmp_path, threshold, value):
             ffmpeg_path="ffmpeg-test",
             **{threshold: value},
         )
+
+
+@pytest.mark.parametrize("timeout_seconds", [0, -1, float("nan"), float("inf")])
+def test_rejects_invalid_quality_analysis_timeout(tmp_path, timeout_seconds):
+    with pytest.raises(ValueError, match="timeout_seconds"):
+        analyze_mp4_quality(
+            tmp_path / "story.mp4",
+            expect_audio=True,
+            ffmpeg_path="ffmpeg-test",
+            timeout_seconds=timeout_seconds,
+        )

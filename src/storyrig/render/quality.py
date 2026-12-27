@@ -51,6 +51,8 @@ def analyze_mp4_quality(
         raise ValueError("silence_min_duration must be finite and non-negative")
     if not isfinite(clipping_threshold_db):
         raise ValueError("clipping_threshold_db must be finite")
+    if not isfinite(timeout_seconds) or timeout_seconds <= 0:
+        raise ValueError("timeout_seconds must be finite and positive")
 
     executable = ffmpeg_path or shutil.which("ffmpeg")
     if not executable:
