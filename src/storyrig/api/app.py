@@ -24,6 +24,7 @@ from storyrig.creator import creator_page
 from storyrig.project_browser import project_browser_page
 from storyrig.prop_designer import prop_designer_page
 from storyrig.scene_studio import scene_studio_page
+from storyrig.scene_template_designer import scene_template_designer_page
 from storyrig.studio import studio_page
 
 
@@ -77,6 +78,11 @@ def route_directory() -> HTMLResponse:
             "/prop-designer",
             "Prop Designer",
             "Create and version reusable prop definitions independently of a scene.",
+        ),
+        (
+            "/scene-template-designer",
+            "Scene Template Designer",
+            "Author and preview reusable scene templates independently of a story.",
         ),
         (
             "/prop-designer",
@@ -217,6 +223,7 @@ def frontend_asset(asset_name: str) -> FileResponse:
         "scene-studio.js",
         "character-designer.js",
         "prop-designer.js",
+        "scene-template-designer.js",
     }:
         raise HTTPException(status_code=404, detail="Frontend asset not found.")
     asset_path = Path(__file__).resolve().parent.parent / "static" / asset_name
@@ -244,6 +251,16 @@ def character_designer_workspace():
 def prop_designer_workspace():
     """Serve the standalone reusable prop authoring workspace."""
     return prop_designer_page()
+
+
+@app.get(
+    "/scene-template-designer",
+    response_class=HTMLResponse,
+    include_in_schema=False,
+)
+def scene_template_designer_workspace():
+    """Serve the standalone scene-template authoring workspace."""
+    return scene_template_designer_page()
 
 
 @app.get("/assets", include_in_schema=False)
