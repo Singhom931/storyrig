@@ -82,7 +82,11 @@ from storyrig.core.scene_library import (
     SceneTemplateLibraryConflict,
     SceneTemplateLibraryStore,
 )
-from storyrig.core.speech_provider import create_speech_provider_from_env
+from storyrig.core.speech_provider import (
+    create_speech_provider_from_env,
+    measure_wav_duration,
+    normalize_streaming_wav,
+)
 from storyrig.core.story_parser import StoryTextParseRequest, parse_story_text
 from storyrig.core.story_timeline import build_story_timeline
 from storyrig.core.validation import validate_scene, validate_world
@@ -2286,13 +2290,22 @@ def preview_dialogue_voice(request: SpeechSynthesisRequest) -> Response:
         "opus": "audio/opus",
         "aac": "audio/aac",
     }
+    headers = {
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+    }
+    if request.output_format.value == "wav":
+        try:
+            audio_bytes = normalize_streaming_wav(audio_bytes)
+            headers["X-Audio-Duration"] = f"{measure_wav_duration(audio_bytes):.6f}"
+        except (ValueError, wave.Error, EOFError) as exc:
+            raise HTTPException(
+                status_code=422, detail=f"Speech provider returned an invalid WAV file: {exc}"
+            ) from exc
     return Response(
         content=audio_bytes,
         media_type=media_types[request.output_format.value],
-        headers={
-            "Cache-Control": "private, no-store",
-            "X-Content-Type-Options": "nosniff",
-        },
+        headers=headers,
     )
 
 
@@ -2329,8 +2342,14 @@ def preview_director_dialogue_cue_audio(story_id: str, cue_id: str) -> FileRespo
     media_type = media_types.get(audio_path.suffix.lower())
     if media_type is None:
         raise HTTPException(status_code=422, detail="Unsupported dialogue audio format.")
-    return FileResponse(
-        audio_path,
-        media_type=media_type,
-        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
-    )
+    headers = {"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"}
+    if audio_path.suffix.lower() == ".wav":
+        try:
+            audio_bytes = normalize_streaming_wav(audio_path.read_bytes())
+            headers["X-Audio-Duration"] = f"{measure_wav_duration(audio_bytes):.6f}"
+        except (OSError, ValueError, wave.Error, EOFError) as exc:
+            raise HTTPException(
+                status_code=422, detail=f"Saved dialogue WAV is invalid: {exc}"
+            ) from exc
+        return Response(content=audio_bytes, media_type=media_type, headers=headers)
+    return FileResponse(audio_path, media_type=media_type, headers=headers)
