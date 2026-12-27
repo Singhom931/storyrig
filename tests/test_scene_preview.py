@@ -110,6 +110,26 @@ def test_scene_preview_auto_camera_fits_all_characters():
     assert len(root.findall(f".//{SVG}svg[@data-character-id]")) == 2
 
 
+def test_auto_camera_uses_required_fit_below_preferred_min_zoom():
+    request = ScenePreviewRequest(
+        id="wide_cast_below_min_zoom",
+        title="Wide cast",
+        width=800,
+        height=450,
+        camera_min_zoom=0.5,
+        characters=[
+            make_character("left", x=100),
+            make_character("right", x=3000),
+        ],
+    )
+
+    viewport = camera_viewport_bounds(request)
+
+    assert viewport["zoom"] < request.camera_min_zoom
+    assert viewport["x"] <= 100 - 160
+    assert viewport["x"] + viewport["width"] >= 3000 + 160
+
+
 @pytest.mark.parametrize("angle", [0, 30, 45, 90, 135])
 def test_auto_camera_frames_rotated_loose_props(angle: float):
     prop = ScenePreviewProp(

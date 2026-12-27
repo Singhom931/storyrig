@@ -165,7 +165,7 @@ After production preparation reaches the approval gate, Studio displays the `che
 
 ## Automatic camera framing
 
-Automatic scene framing includes the full rotated bounds of loose props as well as the cast and attached props. Rotation is accounted for using the rectangle's axis-aligned world-space bounds, so a long prop held or placed diagonally is not clipped by a camera fitted to its unrotated dimensions. Manual camera settings remain an explicit override.
+Automatic scene framing includes the full rotated bounds of loose props as well as the cast and attached props. Rotation is accounted for using the rectangle's axis-aligned world-space bounds, so a long prop held or placed diagonally is not clipped by a camera fitted to its unrotated dimensions. Manual camera settings remain an explicit override. The configured minimum zoom is a preferred floor rather than a hard limit: when the cast and props need a wider view, automatic framing can zoom out below it instead of cropping important subjects. The maximum zoom remains enforced, and manual camera settings remain unchanged.
 
 
 
