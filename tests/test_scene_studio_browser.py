@@ -112,6 +112,14 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
 
             page.locator("#character-placements input").nth(0).fill("420")
             page.locator("#character-placements input").nth(0).dispatch_event("change")
+            page.locator("#scene-choice").select_option("ending")
+            page.wait_for_function(
+                "() => document.querySelector('#scene-preview').naturalWidth === 1280"
+            )
+            page.locator("#scene-choice").select_option("opening")
+            page.wait_for_function(
+                "() => document.querySelector('#character-placements input').value === '420'"
+            )
             page.get_by_role("button", name="Render preview").click()
             page.wait_for_function(
                 "() => document.querySelector('#scene-status').textContent.includes('preview ready')"
