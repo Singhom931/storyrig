@@ -188,9 +188,12 @@ def test_requires_ffmpeg(tmp_path, monkeypatch):
         ("black_min_duration", float("nan")),
         ("silence_min_duration", -0.1),
         ("silence_min_duration", float("inf")),
+        ("clipping_threshold_db", float("nan")),
+        ("clipping_threshold_db", float("inf")),
+        ("clipping_threshold_db", float("-inf")),
     ],
 )
-def test_rejects_invalid_quality_duration_thresholds(tmp_path, threshold, value):
+def test_rejects_invalid_quality_thresholds(tmp_path, threshold, value):
     with pytest.raises(ValueError, match=threshold):
         analyze_mp4_quality(
             tmp_path / "story.mp4",
