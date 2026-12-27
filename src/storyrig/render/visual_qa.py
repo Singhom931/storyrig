@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 from storyrig.core.ik import apply_ik_constraints
 from storyrig.animation.choreography import InteractionChoreography, sample_choreography
-from storyrig.core.rig import CharacterRig, RigPose, evaluate_rig, evaluate_sockets
+from storyrig.core.rig import CharacterRig, evaluate_rig
 from storyrig.render.scene_svg import ScenePreviewRequest
 
 
@@ -112,29 +112,29 @@ def choreography_contact_exclusions(
                 f"Choreography actor '{participant.actor_id}' has no scene rig"
             )
         socket_maps[participant.actor_id] = {
-            socket.id: socket for socket in evaluate_sockets(rig, RigPose())
+            socket.id: socket.segment_id for socket in rig.sockets
         }
 
     exclusions: set[tuple[str, str, str, str]] = set()
     for contact in choreography.contacts:
         if contact.id not in active_ids:
             continue
-        socket_a = socket_maps[contact.actor_a].get(contact.socket_a)
-        socket_b = socket_maps[contact.actor_b].get(contact.socket_b)
-        if socket_a is None:
+        segment_a = socket_maps[contact.actor_a].get(contact.socket_a)
+        segment_b = socket_maps[contact.actor_b].get(contact.socket_b)
+        if segment_a is None:
             raise ValueError(
                 f"Choreography contact '{contact.id}' references unknown socket "
                 f"'{contact.socket_a}' on actor '{contact.actor_a}'"
             )
-        if socket_b is None:
+        if segment_b is None:
             raise ValueError(
                 f"Choreography contact '{contact.id}' references unknown socket "
                 f"'{contact.socket_b}' on actor '{contact.actor_b}'"
             )
         if contact.actor_a < contact.actor_b:
             exclusions.add((
-                contact.actor_a, socket_a.segment_id,
-                contact.actor_b, socket_b.segment_id,
+                contact.actor_a, segment_a,
+                contact.actor_b, segment_b,
             ))
         else:
             exclusions.add((
