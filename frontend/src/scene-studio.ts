@@ -278,7 +278,7 @@ export class SceneStudio {
         this.previewRequest += 1;
         this.saveButton.disabled = false;
         this.say(
-          `${name} moved to ${character.position.x}, ${character.position.y}. Press Enter to render or keep using the arrow keys.`,
+          `${name} moved to ${character.position.x}, ${character.position.y}. Release the arrow key to render the updated preview.`,
         );
       });
       handle.addEventListener("keyup", (event) => {
