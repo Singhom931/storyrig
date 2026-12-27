@@ -428,6 +428,7 @@ class SceneTemplateDesigner {
   private updateApplyButton(): void {
     this.applyButton.disabled = !(
       this.selectedId &&
+      this.selectedVersion !== null &&
       this.applyProject.value &&
       this.applyScene.value &&
       this.applyVersion !== null &&
@@ -450,6 +451,7 @@ class SceneTemplateDesigner {
     try {
       const result = await this.api.applySceneTemplate(projectId, {
         template_id: this.selectedId,
+        expected_template_version: this.selectedVersion,
         scene_id: sceneId,
         expected_version: this.applyVersion,
         updated_by: "scene-template-designer",
