@@ -1,13 +1,13 @@
 from __future__ import annotations
 
-from pathlib import Path
+import pathlib
 
 import pytest
 
 from storyrig.project_browser import project_browser_page
 
 
-STATIC_DIR = Path(__file__).resolve().parents[1] / "src" / "storyrig" / "static"
+STATIC_DIR = pathlib.Path(__file__).resolve().parents[1] / "src" / "storyrig" / "static"
 
 
 def _serve_project_browser(page, html: str) -> None:
