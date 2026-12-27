@@ -19,6 +19,7 @@ def test_scene_template_designer_route_and_browser_asset_are_registered() -> Non
     assert response.status_code == 200
     assert 'id="template-form"' in response.text
     assert 'id="preview-image"' in response.text
+    assert 'id="source-project-refresh"' in response.text
     assert 'src="/static/scene-template-designer.js"' in response.text
     assert 'href="/prop-designer"' in response.text
     directory = client.get("/").text
