@@ -66,7 +66,8 @@ function populateLoosePropControls(){
  selectedLoosePropId=props.some(prop=>prop.definition.id===previous)?previous:(props[0]?.definition.id||null);select.value=selectedLoosePropId||'';
  const prop=selectedLooseProp(),enabled=Boolean(prop);
  $('loosePropX').value=prop?prop.position.x:0;$('loosePropY').value=prop?prop.position.y:0;$('loosePropZ').value=prop?prop.z_index:0;
- $('loosePropApply').disabled=!enabled;$('loosePropForward').disabled=!enabled;$('loosePropBackward').disabled=!enabled;
+ const ordered=props.map((item,index)=>({item,index})).sort((a,b)=>(a.item.z_index-b.item.z_index)||a.index-b.index),index=ordered.findIndex(item=>item.item.definition.id===selectedLoosePropId);
+ $('loosePropApply').disabled=!enabled;$('loosePropForward').disabled=!enabled||index<0||index===ordered.length-1;$('loosePropBackward').disabled=!enabled||index<=0;
  $('loosePropStatus').textContent=enabled?'Higher Z renders in front · '+prop.definition.id:'No loose props in this scene.';
 }
 function applyLoosePropPosition(){
@@ -288,7 +289,7 @@ function drawSceneHandles(){if(!sceneState)return;const stage=$('sceneStage');st
   const step=event.shiftKey?10:1;
   prop.position.x=Math.max(prop.definition.width/2,Math.min(sceneState.width-prop.definition.width/2,prop.position.x+direction[0]*step));
   prop.position.y=Math.max(prop.definition.height/2,Math.min(sceneState.height-prop.definition.height/2,prop.position.y+direction[1]*step));
-  writeScene();const sequence=++sceneSelectionSequence;await renderScenePreview(sequence);
+  writeScene();populateLoosePropControls();const sequence=++sceneSelectionSequence;await renderScenePreview(sequence);
   Array.from($('sceneStage').querySelectorAll('.prop-handle')).find(item=>item.dataset.propId===prop.definition.id)?.focus();
  });
  marker.addEventListener('pointerdown',event=>{
@@ -303,6 +304,7 @@ function drawSceneHandles(){if(!sceneState)return;const stage=$('sceneStage');st
   prop.position.x=Math.max(width,Math.min(sceneState.width-width,loosePropDrag.x+(event.clientX-loosePropDrag.startX)*sceneState.width/rect.width));
   prop.position.y=Math.max(height,Math.min(sceneState.height-height,loosePropDrag.y+(event.clientY-loosePropDrag.startY)*sceneState.height/rect.height));
   marker.style.left=(prop.position.x/sceneState.width*100)+'%';marker.style.top=(prop.position.y/sceneState.height*100)+'%';
+  $('loosePropX').value=prop.position.x;$('loosePropY').value=prop.position.y;
   queueSceneDragPreview();
  });
  const finishPropDrag=event=>{
