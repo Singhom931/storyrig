@@ -253,6 +253,11 @@ def export_production_video(
                 expect_audio=bool(audio_paths),
                 timeout_seconds=remaining_timeout,
             )
+            remaining_timeout = timeout_seconds - (time.monotonic() - started)
+            if remaining_timeout <= 0:
+                raise RuntimeError(
+                    f"Production video export exceeded {timeout_seconds} seconds."
+                )
             quality_report = analyze_mp4_quality(
                 temporary_output,
                 expect_audio=bool(audio_paths),

@@ -329,7 +329,7 @@ def test_production_export_does_not_restart_expired_deadline_for_quality_analysi
         )
 
 
-def test_production_export_passes_fractional_deadline_to_quality_analysis(
+def test_production_export_passes_remaining_fractional_deadline_after_validation(
     tmp_path, monkeypatch
 ):
     import subprocess
@@ -357,17 +357,20 @@ def test_production_export_passes_fractional_deadline_to_quality_analysis(
         def kill(self):
             self.returncode = -9
 
-    clock_values = iter([0.0, 0.0, 0.5, 0.5])
     ffmpeg = tmp_path / "ffmpeg-test"
     ffmpeg.write_bytes(b"stub")
     analysis_kwargs = {}
     validation_kwargs = {}
     monkeypatch.setattr("storyrig.render.video.export_scene_video", fake_export)
     monkeypatch.setattr(subprocess, "Popen", FakeProcess)
-    monkeypatch.setattr(time, "monotonic", lambda: next(clock_values))
+
+    def inspect_validation(*args, **kwargs):
+        validation_kwargs.update(kwargs)
+        time.sleep(0.15)
+
     monkeypatch.setattr(
         "storyrig.render.validation.validate_mp4_output",
-        lambda *args, **kwargs: validation_kwargs.update(kwargs),
+        inspect_validation,
     )
     monkeypatch.setattr(
         "storyrig.render.quality.analyze_mp4_quality",
@@ -381,11 +384,11 @@ def test_production_export_passes_fractional_deadline_to_quality_analysis(
         cache_root=str(tmp_path / "cache"),
         asset_root=str(tmp_path / "assets"),
         ffmpeg_path=str(ffmpeg),
-        timeout_seconds=1,
+        timeout_seconds=3,
     )
 
-    assert analysis_kwargs["timeout_seconds"] == 0.5
-    assert validation_kwargs["timeout_seconds"] == 0.5
+    assert validation_kwargs["timeout_seconds"] > analysis_kwargs["timeout_seconds"]
+    assert validation_kwargs["timeout_seconds"] - analysis_kwargs["timeout_seconds"] >= 0.1
 
 
 def test_production_export_rejects_audio_path_escape_before_rendering(
