@@ -154,6 +154,47 @@ class DirectorOrchestrator:
                 "No registered specialist supports: " + ", ".join(missing)
             )
 
+        asset_tasks = {
+            task.id: task for task in plan.tasks if task.kind == "asset.resolve"
+        }
+        for compose_task in (
+            task for task in plan.tasks if task.kind == "scene.compose"
+        ):
+            missing_asset_dependencies = sorted(
+                set(asset_tasks) - set(compose_task.dependencies)
+            )
+            if missing_asset_dependencies:
+                raise DirectorPlanningError(
+                    "scene.compose tasks must depend on every asset.resolve task; "
+                    "missing dependencies: " + ", ".join(missing_asset_dependencies)
+                )
+        scoped_assets = [
+            task for task in asset_tasks.values() if task.input.get("scene_id")
+        ]
+        if scoped_assets:
+            story_tasks = [
+                task for task in plan.tasks if task.kind == "story.generate"
+            ]
+            if len(story_tasks) != 1:
+                raise DirectorPlanningError(
+                    "Scene-scoped assets require exactly one story.generate task."
+                )
+            planned_scene_ids = set(story_tasks[0].input.get("scene_ids", []))
+            if not planned_scene_ids:
+                raise DirectorPlanningError(
+                    "story.generate must declare scene_ids when assets target specific scenes."
+                )
+            unknown_scene_ids = sorted({
+                str(task.input["scene_id"])
+                for task in scoped_assets
+                if task.input["scene_id"] not in planned_scene_ids
+            })
+            if unknown_scene_ids:
+                raise DirectorPlanningError(
+                    "Scene-scoped assets target unknown planned scene IDs: "
+                    + ", ".join(unknown_scene_ids)
+                )
+
         identifier = workflow_id or uuid4().hex
         specs = []
         policy_fields = {
