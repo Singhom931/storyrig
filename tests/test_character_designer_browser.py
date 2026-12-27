@@ -121,6 +121,9 @@ def test_character_designer_creates_and_version_updates_library_designs() -> Non
                 "window.characterRequests.find((item) => item.method === 'PUT')"
             )
             assert update["body"]["expected_version"] == 1
+            page.locator("#name").fill("Unsaved draft")
+            page.get_by_role("button", name="Reset fields").click()
+            assert page.locator("#name").input_value() == "Mara Updated"
 
             page.get_by_role("button", name="New design").click()
             page.locator("#design-id").fill("new_hero")
