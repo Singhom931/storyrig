@@ -125,6 +125,7 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             assert page.locator("#scene-version").inner_text() == "Saved composition v2"
             assert page.locator("#character-placements legend").inner_text() == "Hero"
 
+            page.locator("#scene-stage").scroll_into_view_if_needed()
             handle = page.locator("#scene-handles button").first
             handle_box = handle.bounding_box()
             stage_box = page.locator("#scene-stage").bounding_box()
