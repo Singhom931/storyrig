@@ -1024,3 +1024,11 @@ def test_studio_timeline_can_render_a_bounded_contact_sheet():
     assert "scene:readScene(),timeline:timelinePayload()" in html
     assert "sample_count:8,columns:4,thumbnail_width:480" in html
     assert "Regenerate after scene or timeline edits." in html
+
+
+def test_story_frame_preview_refreshes_after_scene_and_timeline_edits():
+    html = studio_page().body.decode()
+    assert "activeStoryScene.scene_id===selectedProjectSceneId" in html
+    assert "await seekStoryTimeline(storyTime)" in html
+    assert "await loadStoryTimeline(false)" in html
+    assert "and refreshed the story preview." in html
