@@ -518,7 +518,7 @@ def create_core_specialist_registry(
             user_prompt=(
                 f"Story brief:\n{brief.model_dump_json()}\n\n"
                 f"Speaking characters:\n{cast}\n\n"
-                f"Dialogue speakers:\n{[speaker.model_dump(mode='json') for speaker in track.speakers]}"
+                f"Dialogue speakers:\n{[speaker.model_dump(mode='json') for speaker in track.speakers]}\n"
                 f"\n\nAvailable voices:\n{voices}"
             ),
             output_schema=VoiceCastingPlan.model_json_schema(),
