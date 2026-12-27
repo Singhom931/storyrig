@@ -2,6 +2,8 @@ from __future__ import annotations
 
 """Deterministic multi-actor choreography assembled from reusable performances."""
 
+from __future__ import annotations
+
 from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
