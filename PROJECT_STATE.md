@@ -526,9 +526,10 @@ Last updated: 2026-12-27
 
 ## TypeScript Scene Studio editor (2026-12-27)
 - PR #144 merged as `a0360b08762a93894164e43a369bf3c654457401`: the new `/scene-studio` workspace edits pending-approval character placement, previews scenes through the renderer, and saves scene maps with optimistic versions. It retains local edits across scene switching and prompts before discarding them. Exact-head CI #1672 and post-merge main CI #1673 passed both jobs.
-- PR #145 is open: camera-aware drag handles overlay the rendered preview and use the renderer's world-space camera viewport to translate pointer positions into scene coordinates. Numeric controls remain available as an accessible alternative.
+- PR #145 merged: camera-aware drag handles overlay the rendered preview and map pointer positions through the renderer's world-space camera viewport.
 
 
 ## Camera-aware Scene Studio manipulation (2026-12-27)
 - PR #145 merged as `27d4d9503054c0c874450722ecc5ab53a67d3f32`: scene preview responses now expose validated camera viewport bounds, and the TypeScript Scene Studio overlays draggable character handles. Pointer positions are mapped into scene-world coordinates, numeric controls stay synchronized, and the user can save with existing optimistic version checks. Exact-head CI #1678 passed both jobs, including 20 browser tests.
-- Next accessibility improvement: support arrow-key movement for focused character handles, with larger Shift+Arrow increments and matching numeric controls.
+- PR #146 merged as `71fac0c867a1a2be9238af20b33480228fdaafb7`: focused character handles support 10-unit arrow-key movement and 50-unit Shift+Arrow movement, keep numeric controls synchronized, and retain focus after preview refresh. Exact-head CI #1682 passed both jobs, including 20 browser tests.
+- Next scene-editing increment: expose renderer-supported character facing and mouth-expression controls in the TypeScript Scene Studio.
