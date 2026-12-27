@@ -69,7 +69,8 @@
 - [ ] TypeScript visual studio for character, scene, and timeline editing
 - [x] Initial TypeScript Scene Studio workspace for pending-project character placement, renderer-backed SVG preview, and optimistic scene-composition saves
 - [x] Direct manipulation: drag character markers on the rendered stage, mapped through the renderer's camera viewport
-- [ ] Keyboard-accessible character movement through focused scene handles
+- [x] Keyboard-accessible character movement through focused scene handles
+- [ ] TypeScript Scene Studio controls for character facing and mouth expression
 - [x] TypeScript API foundation for typed scene documents, scene-starter loading, and version-aware missing-scene composition
 - [x] Visual timeline keyframe selection and drag-to-reposition editing
 - [x] Timeline track visibility toggles and draggable/editable event markers
