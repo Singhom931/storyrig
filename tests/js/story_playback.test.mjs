@@ -649,3 +649,126 @@ test("numeric environment edits clamp rectangles, images, and ellipses to scene 
     { x: 50, y: 40, width: 50, height: 40 },
   );
 });
+
+
+test("dialogue preview fetches saved audio, validates metadata, and releases its blob URL", async () => {
+  const listeners = new Map();
+  const revoked = [];
+  const audio = {
+    paused: true,
+    hidden: true,
+    duration: 1.25,
+    src: "",
+    currentTime: 0,
+    removeAttribute(name) {
+      if (name === "src") this.src = "";
+    },
+    load() {
+      if (this.src) queueMicrotask(() => listeners.get("loadedmetadata")?.());
+    },
+    addEventListener(name, callback) {
+      listeners.set(name, callback);
+    },
+    removeEventListener(name) {
+      listeners.delete(name);
+    },
+    pause() {
+      this.paused = true;
+    },
+    play() {
+      this.paused = false;
+      return Promise.resolve();
+    },
+  };
+  const calls = [];
+  const context = vm.createContext({
+    URL: {
+      createObjectURL: () => "blob:storyrig-preview",
+      revokeObjectURL: (url) => revoked.push(url),
+    },
+    encodeURIComponent,
+    fetch: async (url, options) => {
+      calls.push({ url, options });
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: (name) => name === "content-type" ? "audio/wav" : null },
+        blob: async () => ({ size: 128 }),
+      };
+    },
+    selectedDialogueCue: () => ({
+      id: "line-1",
+      audio_file: "dialogue/line-1.wav",
+    }),
+    dialogueProjectUrl: (suffix) => "/api/v1/director/projects/story-1/dialogue" + suffix,
+    dialogueSay: (message, error = false) => {
+      context.previewStatus = message;
+      context.previewError = error;
+    },
+    dialogueVersion: 4,
+    dialoguePreviewRequest: 0,
+    dialoguePreviewObjectUrl: null,
+    $: (id) => {
+      assert.equal(id, "dialogueAudio");
+      return audio;
+    },
+  });
+  vm.runInContext(
+    [
+      extractFunction(script, "previewDialogueCue"),
+      extractFunction(script, "clearDialoguePreview"),
+    ].join("\\n"),
+    context,
+  );
+
+  await context.previewDialogueCue();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url,
+    "/api/v1/director/projects/story-1/dialogue/cues/line-1/audio?v=4");
+  assert.equal(calls[0].options.cache, "no-store");
+  assert.equal(audio.src, "blob:storyrig-preview");
+  assert.equal(audio.hidden, false);
+  assert.equal(audio.paused, false);
+  assert.match(context.previewStatus, /Playing saved audio · 1.25s/);
+
+  context.clearDialoguePreview();
+  assert.equal(audio.src, "");
+  assert.equal(audio.hidden, true);
+  assert.deepEqual(revoked, ["blob:storyrig-preview"]);
+});
+
+
+test("dialogue preview reports an invalid or empty audio response", async () => {
+  const audio = {
+    paused: true,
+    hidden: true,
+    src: "",
+    removeAttribute() { this.src = ""; },
+    load() {},
+    pause() { this.paused = true; },
+  };
+  const context = vm.createContext({
+    URL: { createObjectURL: () => "blob:unused", revokeObjectURL() {} },
+    encodeURIComponent,
+    fetch: async () => ({
+      ok: true,
+      status: 200,
+      headers: { get: () => "application/json" },
+      blob: async () => ({ size: 0 }),
+    }),
+    selectedDialogueCue: () => ({ id: "line-1", audio_file: "dialogue/line.wav" }),
+    dialogueProjectUrl: (suffix) => "/dialogue" + suffix,
+    dialogueSay: (message, error = false) => {
+      context.previewStatus = message;
+      context.previewError = error;
+    },
+    dialogueVersion: 1,
+    dialoguePreviewRequest: 0,
+    dialoguePreviewObjectUrl: null,
+    $: () => audio,
+  });
+  vm.runInContext(extractFunction(script, "previewDialogueCue"), context);
+  await context.previewDialogueCue();
+  assert.equal(context.previewError, true);
+  assert.match(context.previewStatus, /audio content type/);
+});
