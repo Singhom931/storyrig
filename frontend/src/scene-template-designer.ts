@@ -109,6 +109,7 @@ class SceneTemplateDesigner {
   }
 
   private select(stored: StoredSceneTemplate): void {
+    if (this.selectedId !== stored.definition.id) this.clearPreview();
     this.selectedId = stored.definition.id;
     this.selectedVersion = stored.version;
     this.selectedDefinition = stored.definition;
@@ -147,6 +148,7 @@ class SceneTemplateDesigner {
   private resetCurrent(): void {
     if (this.selectedDefinition) {
       this.populate(this.selectedDefinition);
+      this.clearPreview();
       this.status.dataset.kind = "";
       this.status.textContent = "Restored the last saved version in the editor.";
       return;
@@ -311,6 +313,7 @@ class SceneTemplateDesigner {
     if (this.selectedId) {
       this.status.dataset.kind = "";
       this.status.textContent = "Unsaved scene-template changes.";
+      this.previewMeta.textContent = "Preview may be out of date; render again to refresh it.";
     }
   }
 
