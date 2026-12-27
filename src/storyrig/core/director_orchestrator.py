@@ -142,17 +142,35 @@ class DirectorOrchestrator:
             )
 
         identifier = workflow_id or uuid4().hex
-        specs = [
-            ProductionTaskSpec(
-                id=task.id,
-                kind=task.kind,
-                input=task.input,
-                dependencies=tuple(task.dependencies),
-                max_attempts=task.max_attempts,
-                idempotency_key=f"{identifier}:{task.id}",
+        specs = []
+        policy_fields = {
+            "scene": "scenes",
+            "character": "characters",
+            "prop": "props",
+            "object": "objects",
+        }
+        for task in plan.tasks:
+            task_input = dict(task.input)
+            if task.kind == "asset.resolve":
+                asset_kind = task_input.get("kind")
+                policy_field = policy_fields.get(asset_kind)
+                if policy_field is None:
+                    raise DirectorPlanningError(
+                        "asset.resolve tasks must declare kind as scene, character, prop, or object."
+                    )
+                # The plan-level policy is authoritative; a model-generated task
+                # cannot silently override the user's per-category sourcing choice.
+                task_input["policy"] = getattr(plan.asset_policies, policy_field)
+            specs.append(
+                ProductionTaskSpec(
+                    id=task.id,
+                    kind=task.kind,
+                    input=task_input,
+                    dependencies=tuple(task.dependencies),
+                    max_attempts=task.max_attempts,
+                    idempotency_key=f"{identifier}:{task.id}",
+                )
             )
-            for task in plan.tasks
-        ]
         try:
             tasks = self.task_store.create_graph(identifier, specs)
         except ValueError as exc:
