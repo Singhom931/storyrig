@@ -40,6 +40,7 @@ from storyrig.animation.timeline import (
 from storyrig.core.asset_registry import get_image_asset, list_image_assets
 from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_asset
 from storyrig.core.catalog import motion_catalog
+from storyrig.core.character_library import CharacterLibraryConflict, CharacterLibraryStore
 from storyrig.core.dialogue import DialogueTrack, SpeechSynthesisRequest
 from storyrig.core.dialogue_store import DialogueTrackStore
 from storyrig.core.director import (
@@ -118,6 +119,13 @@ def _production_audio_mix_store() -> ProductionAudioMixStore:
     return ProductionAudioMixStore(database_path)
 
 
+def _character_library_store() -> CharacterLibraryStore:
+    database_path = os.environ.get(
+        "STORYRIG_DIRECTOR_DB", ".storyrig/director.sqlite3"
+    )
+    return CharacterLibraryStore(database_path)
+
+
 class SceneAssetAttachRequest(BaseModel):
     asset_id: str = Field(min_length=1, max_length=80, pattern=r"^[a-zA-Z0-9_-]+$")
     expected_version: int = Field(ge=0)
@@ -129,6 +137,15 @@ class SceneAssetAttachRequest(BaseModel):
     layer_z_index: int = Field(default=-100, ge=-1000, le=1000)
     opacity: float = Field(default=1, ge=0, le=1)
     parallax_factor: float = Field(default=1, ge=0, le=2)
+
+
+class CharacterLibraryUpdateRequest(BaseModel):
+    character: CharacterDefinition
+    expected_version: int = Field(ge=1)
+
+
+class CharacterLibraryDeleteRequest(BaseModel):
+    expected_version: int = Field(ge=1)
 
 
 class SceneCompositionUpdateRequest(BaseModel):
@@ -1822,6 +1839,82 @@ def approve_director_draft(
         "scenes": [scene.model_dump(mode="json") for scene in scenes],
         "timeline": timeline.model_dump(mode="json"),
     }
+
+
+@router.get("/library/characters", tags=["characters"])
+def list_library_characters(q: str | None = None) -> dict[str, object]:
+    characters = _character_library_store().list(q)
+    return {
+        "count": len(characters),
+        "characters": [
+            {
+                "definition": item.definition.model_dump(mode="json"),
+                "version": item.version,
+                "updated_at": item.updated_at,
+            }
+            for item in characters
+        ],
+    }
+
+
+@router.post("/library/characters", tags=["characters"], status_code=201)
+def create_library_character(definition: CharacterDefinition) -> dict[str, object]:
+    try:
+        stored = _character_library_store().save(definition)
+    except CharacterLibraryConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {
+        "definition": stored.definition.model_dump(mode="json"),
+        "version": stored.version,
+        "updated_at": stored.updated_at,
+    }
+
+
+@router.get("/library/characters/{character_id}", tags=["characters"])
+def get_library_character(character_id: str) -> dict[str, object]:
+    stored = _character_library_store().get(character_id)
+    if stored is None:
+        raise HTTPException(status_code=404, detail="Character not found.")
+    return {
+        "definition": stored.definition.model_dump(mode="json"),
+        "version": stored.version,
+        "updated_at": stored.updated_at,
+    }
+
+
+@router.put("/library/characters/{character_id}", tags=["characters"])
+def update_library_character(
+    character_id: str, request: CharacterLibraryUpdateRequest
+) -> dict[str, object]:
+    if request.character.id != character_id:
+        raise HTTPException(status_code=422, detail="Path and character IDs must match.")
+    try:
+        stored = _character_library_store().save(
+            request.character, expected_version=request.expected_version
+        )
+    except CharacterLibraryConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {
+        "definition": stored.definition.model_dump(mode="json"),
+        "version": stored.version,
+        "updated_at": stored.updated_at,
+    }
+
+
+@router.delete("/library/characters/{character_id}", tags=["characters"], status_code=204)
+def delete_library_character(
+    character_id: str,
+    request: CharacterLibraryDeleteRequest,
+) -> Response:
+    try:
+        deleted = _character_library_store().delete(
+            character_id, expected_version=request.expected_version
+        )
+    except CharacterLibraryConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Character not found.")
+    return Response(status_code=204)
 
 
 @router.post("/worlds/validate", tags=["worlds"])

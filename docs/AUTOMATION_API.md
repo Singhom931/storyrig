@@ -4,6 +4,20 @@ StoryRig exposes its director, production workflow, dialogue synthesis, and rend
 
 This is a client-facing HTTP/SSE integration, not an outbound webhook service. StoryRig does not currently POST callbacks to third-party URLs or sign webhook deliveries.
 
+## Reusable character library
+
+Character definitions can be stored independently of a story and retrieved for reuse. The library shares the local SQLite database configured by `STORYRIG_DIRECTOR_DB`.
+
+| Operation | Endpoint |
+| --- | --- |
+| Search or list saved characters | `GET /api/v1/library/characters?q=mara` |
+| Save a new definition | `POST /api/v1/library/characters` |
+| Read a definition | `GET /api/v1/library/characters/{character_id}` |
+| Update a definition | `PUT /api/v1/library/characters/{character_id}` |
+| Delete a definition | `DELETE /api/v1/library/characters/{character_id}` |
+
+Updates and deletes require the current `expected_version`; stale requests return `409 Conflict`. Deletion removes the library entry and does not rewrite existing story documents. Story and Studio selection UI for these saved definitions is still under development.
+
 ## Production workflows
 
 Start preparation for an existing pending director project:
