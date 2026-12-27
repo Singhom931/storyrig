@@ -2,8 +2,8 @@ from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 
-from storyrig.api.app import app
 from storyrig.api import scene_template_application as application
+from storyrig.api.app import app
 from storyrig.core.rig import build_default_rig
 from storyrig.core.scene_library import SceneTemplateDefinition
 
