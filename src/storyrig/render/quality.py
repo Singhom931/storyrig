@@ -11,6 +11,9 @@ _BLACK_RE = re.compile(
     r"black_end:(?P<end>-?\d+(?:\.\d+)?)\s+"
     r"black_duration:(?P<duration>-?\d+(?:\.\d+)?)"
 )
+_BLACK_EVENT_RE = re.compile(
+    r"black_(?P<kind>start|end):(?P<time>-?\d+(?:\.\d+)?)"
+)
 _SILENCE_RE = re.compile(
     r"(?s)silence_start:\s*(?P<start>-?\d+(?:\.\d+)?).*?"
     r"silence_end:\s*(?P<end>-?\d+(?:\.\d+)?)"
@@ -89,7 +92,8 @@ def analyze_mp4_quality(
         for match in _SILENCE_RE.finditer(output)
         if float(match["duration"]) >= silence_min_duration
     ]
-    duration_match = _DURATION_RE.search(output) if expect_audio else None
+    duration_match = _DURATION_RE.search(output)
+    media_end: float | None = None
     if duration_match:
         media_duration = (
             int(duration_match["hours"]) * 3600
@@ -98,6 +102,24 @@ def analyze_mp4_quality(
         )
         start_match = _START_RE.search(output)
         media_end = media_duration + (float(start_match["start"]) if start_match else 0.0)
+        open_black_start: float | None = None
+        for match in _BLACK_EVENT_RE.finditer(output):
+            if match["kind"] == "start":
+                open_black_start = float(match["time"])
+            else:
+                open_black_start = None
+        if open_black_start is not None:
+            trailing_duration = max(0.0, media_end - open_black_start)
+            if trailing_duration >= black_min_duration:
+                black_segments.append(
+                    {
+                        "start_seconds": open_black_start,
+                        "end_seconds": media_end,
+                        "duration_seconds": trailing_duration,
+                    }
+                )
+
+    if expect_audio and media_end is not None:
         open_silence_start: float | None = None
         for match in _SILENCE_EVENT_RE.finditer(output):
             if match["kind"] == "start":

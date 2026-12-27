@@ -192,7 +192,7 @@ Dynamically generated controls in revision history, production-audio tracks, spe
 
 ## Final MP4 quality report
 
-After an approved production render completes, Studio carries the final MP4 quality report into the production workflow's `render_mp4` stage. The report summarizes sustained black-video and silent-audio segments, the measured audio peak, likely clipping, and any advisory warnings. Segment time ranges are shown for review. These checks are advisory because black frames and silence may be intentional creative choices; decode and export validation remain separate, and the report never changes the approval gate or rewrites the rendered file. Older completed render jobs without a quality report remain supported.
+After an approved production render completes, Studio carries the final MP4 quality report into the production workflow's `render_mp4` stage. The report summarizes sustained black-video and silent-audio segments, including segments continuing through the end of the media, the measured audio peak, likely clipping, and any advisory warnings. Segment time ranges are shown for review. These checks are advisory because black frames and silence may be intentional creative choices; decode and export validation remain separate, and the report never changes the approval gate or rewrites the rendered file. Older completed render jobs without a quality report remain supported.
 
 
 ## Automatic biome-specific scenery
