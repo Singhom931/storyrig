@@ -392,7 +392,9 @@ def compose_story_scenes(
             scene_store=scene_template_store,
         )
 
-    def resolve_saved(kind: str, name: str, description: str, stable_id: str) -> dict[str, object] | None:
+    def resolve_saved(
+        kind: str, name: str, description: str, stable_id: str
+    ) -> dict[str, object] | None:
         if resolver is None:
             return None
         policy = policies.get("scenes" if kind == "scene" else "characters", "mixed")
