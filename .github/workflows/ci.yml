@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, feat/character-rig-system, feat/production-manifest, feat/general-ai-endpoint, feat/creator-studio-prompt-ui, feat/autonomous-production-orchestrator, feat/persisted-production-task-graph, feat/specialist-dispatcher-v2, feat/model-backed-production-planner-v3, feat/model-backed-production-planner-v4, feat/autonomous-production-api, feat/policy-aware-asset-sourcing]
+    branches: [main, feat/character-rig-system, feat/production-manifest, feat/general-ai-endpoint, feat/creator-studio-prompt-ui, feat/autonomous-production-orchestrator, feat/persisted-production-task-graph, feat/specialist-dispatcher-v2, feat/model-backed-production-planner-v3, feat/model-backed-production-planner-v4, feat/autonomous-production-api, feat/policy-aware-asset-sourcing, feat/dialogue-specialist]
   pull_request:
-    branches: [main, feat/production-manifest, feat/autonomous-scene-composition, feat/persisted-production-task-graph, feat/specialist-dispatcher-v2, feat/model-backed-production-planner-v3, feat/model-backed-production-planner-v5, feat/builtin-production-specialists-v2, feat/autonomous-production-api]
+    branches: [main, feat/production-manifest, feat/autonomous-scene-composition, feat/persisted-production-task-graph, feat/specialist-dispatcher-v2, feat/model-backed-production-planner-v3, feat/model-backed-production-planner-v5, feat/builtin-production-specialists-v2, feat/autonomous-production-api, feat/policy-aware-asset-sourcing]
   workflow_dispatch:
 
 permissions:
