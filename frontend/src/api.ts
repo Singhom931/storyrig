@@ -63,7 +63,8 @@ export class StoryRigApi {
   async listLibraryCharacters(query = ""): Promise<CharacterLibraryList> {
     const params = new URLSearchParams();
     if (query.trim()) params.set("q", query.trim());
-    const suffix = params.size ? `?${params.toString()}` : "";
+    const serialized = params.toString();
+    const suffix = serialized ? `?${serialized}` : "";
     const payload = await this.request<unknown>(`/library/characters${suffix}`);
     if (
       !isRecord(payload) ||
