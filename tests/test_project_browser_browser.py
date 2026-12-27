@@ -294,7 +294,7 @@ def test_project_browser_renders_saved_scene_previews_safely() -> None:
             assert page.locator("#scene-list script").count() == 0
             assert "1280 × 720" in page.locator("#scene-list").inner_text()
 
-            page.get_by_role("button", name="Preview scene").click()
+            page.get_by_role("button", name="Preview scene").first.click()
             page.wait_for_function(
                 "() => document.querySelector('#scene-list img').complete && "
                 "document.querySelector('#scene-list img').naturalWidth === 1280"
