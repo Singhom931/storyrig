@@ -324,10 +324,10 @@ def create_core_specialist_registry(
                 "every character who speaks. Do not add audio paths or invented voice IDs."
             ),
             user_prompt=(
-                f"story brief:\\n{brief.model_dump_json()}\\n\\n"
-                f"story draft:\\n{draft.model_dump_json()}\\n\\n"
-                f"scene timeline windows:\\n{scene_windows}\\n\\n"
-                f"required track ID: {value.story_id}\\n"
+                f"story brief:\n{brief.model_dump_json()}\n\n"
+                f"story draft:\n{draft.model_dump_json()}\n\n"
+                f"scene timeline windows:\n{scene_windows}\n\n"
+                f"required track ID: {value.story_id}\n"
                 f"required total duration_seconds: {duration}"
             ),
             output_schema=DialogueTrack.model_json_schema(),
