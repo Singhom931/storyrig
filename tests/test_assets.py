@@ -5,6 +5,7 @@ import json
 import pytest
 from PIL import Image
 
+import storyrig.core.assets as assets
 from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_asset
 
 
@@ -68,3 +69,33 @@ def test_import_rejects_invalid_id_and_oversized_input(tmp_path):
     args = dict(name="Test", **metadata())
     with pytest.raises(ValueError, match="Asset ID"):
         import_image_asset(source, tmp_path / "library", asset_id="../escape", **args)
+
+
+def test_import_rejects_excessive_pixel_count_before_decoding(tmp_path, monkeypatch):
+    source = tmp_path / "source.png"
+    source.write_bytes(b"image placeholder")
+
+    class ImageHeader:
+        format = "PNG"
+        width = 5000
+        height = 5000
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+        def seek(self, _frame):
+            raise AssertionError("oversized image must be rejected before decoding")
+
+    monkeypatch.setattr(assets.Image, "open", lambda _source: ImageHeader())
+
+    with pytest.raises(ValueError, match="16 million pixels"):
+        import_image_asset(
+            source,
+            tmp_path / "library",
+            asset_id="large",
+            name="Large image",
+            **metadata(),
+        )

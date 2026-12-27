@@ -55,6 +55,7 @@ _FORMATS: dict[str, tuple[str, str]] = {
     "GIF": ("image/gif", ".gif"),
 }
 _MAX_IMAGE_BYTES = 50 * 1024 * 1024
+_MAX_IMAGE_PIXELS = 16_000_000
 _THUMBNAIL_SIZE = (256, 256)
 
 
@@ -91,6 +92,8 @@ def import_image_asset(
             image_format = (image.format or "").upper()
             if image_format not in _FORMATS:
                 raise ValueError("Only PNG, JPEG, WebP, and GIF images are supported.")
+            if image.width * image.height > _MAX_IMAGE_PIXELS:
+                raise ValueError("Image dimensions cannot exceed 16 million pixels.")
             image.seek(0)
             oriented = ImageOps.exif_transpose(image).convert("RGBA")
             width, height = oriented.size
