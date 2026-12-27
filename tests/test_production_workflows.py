@@ -145,6 +145,24 @@ def test_wav_quality_inspection_reports_silence_and_clipping(tmp_path):
     assert clipped_result["duration_seconds"] == 0.001
 
 
+def test_wav_quality_inspection_detects_positive_full_scale_8_bit_pcm(tmp_path):
+    import wave
+
+    from storyrig.api.production_workflows import _inspect_wav_quality
+
+    saturated = tmp_path / "saturated-positive-8-bit.wav"
+    with wave.open(str(saturated), "wb") as audio:
+        audio.setnchannels(1)
+        audio.setsampwidth(1)
+        audio.setframerate(8000)
+        audio.writeframes(bytes([255] * 1000))
+
+    result = _inspect_wav_quality(saturated)
+
+    assert result["peak"] == pytest.approx(127 / 128)
+    assert "Audio contains a potentially clipped signal." in result["warnings"]
+
+
 def test_wav_quality_inspection_reports_significant_dc_offset(tmp_path):
     import struct
     import wave
@@ -357,3 +375,23 @@ def test_wav_quality_inspection_marks_budget_limited_files_incomplete(tmp_path):
     assert result["duration_seconds"] == 61.0
     assert result["inspected_duration_seconds"] == 60.0
     assert result["inspection_complete"] is False
+
+
+def test_wav_quality_inspection_checks_the_tail_of_long_files(tmp_path):
+    import wave
+
+    from storyrig.api.production_workflows import _inspect_wav_quality
+
+    long_wav = tmp_path / "silent-ending.wav"
+    with wave.open(str(long_wav), "wb") as audio:
+        audio.setnchannels(1)
+        audio.setsampwidth(2)
+        audio.setframerate(8000)
+        audio.writeframes(b"\x00\x20" * (8000 * 31))
+        audio.writeframes(b"\x00\x00" * (8000 * 30))
+
+    result = _inspect_wav_quality(long_wav)
+
+    assert result["inspected_duration_seconds"] == 60.0
+    assert result["inspection_complete"] is False
+    assert "Audio is silent or near-silent." in result["warnings"]

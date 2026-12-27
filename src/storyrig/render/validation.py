@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+from math import isfinite
 from pathlib import Path
 from typing import Any
 
@@ -17,11 +18,22 @@ def validate_mp4_output(
     duration_seconds: float,
     expect_audio: bool,
     ffprobe_path: str | None = None,
+    timeout_seconds: float = 120,
 ) -> dict[str, Any]:
     """Probe an encoded MP4 and reject incomplete or mismatched render output."""
+    if width < 1 or height < 1:
+        raise ValueError("width and height must be positive")
+    if fps < 1:
+        raise ValueError("fps must be positive")
+    if frame_count < 1:
+        raise ValueError("frame_count must be positive")
+    if not isfinite(duration_seconds) or duration_seconds <= 0:
+        raise ValueError("duration_seconds must be finite and positive")
     executable = ffprobe_path or shutil.which("ffprobe")
     if not executable:
         raise RuntimeError("FFprobe is required to validate rendered MP4 output.")
+    if not isfinite(timeout_seconds) or timeout_seconds <= 0:
+        raise ValueError("timeout_seconds must be finite and positive")
 
     command = [
         str(executable),
@@ -38,7 +50,7 @@ def validate_mp4_output(
             check=False,
             capture_output=True,
             text=True,
-            timeout=120,
+            timeout=timeout_seconds,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise RuntimeError(f"FFprobe could not validate the rendered MP4: {exc}") from exc
@@ -51,6 +63,8 @@ def validate_mp4_output(
         duration = float(metadata["format"]["duration"])
     except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
         raise RuntimeError("FFprobe returned incomplete MP4 metadata.") from exc
+    if not isfinite(duration) or duration <= 0:
+        raise RuntimeError("FFprobe returned a non-finite or non-positive MP4 duration.")
 
     video_streams = [stream for stream in streams if stream.get("codec_type") == "video"]
     audio_streams = [stream for stream in streams if stream.get("codec_type") == "audio"]

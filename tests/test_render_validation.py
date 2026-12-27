@@ -67,6 +67,85 @@ def test_validates_mp4_streams_dimensions_frames_duration_and_audio(tmp_path, mo
     assert captured["kwargs"]["timeout"] == 120
 
 
+def test_passes_configured_timeout_to_ffprobe(tmp_path, monkeypatch):
+    captured = _run_probe(monkeypatch, _probe_payload())
+    validate_mp4_output(
+        tmp_path / "story.mp4",
+        width=320,
+        height=180,
+        fps=24,
+        frame_count=48,
+        duration_seconds=2,
+        expect_audio=True,
+        ffprobe_path="ffprobe-test",
+        timeout_seconds=0.25,
+    )
+    assert captured["kwargs"]["timeout"] == 0.25
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("width", 0, "width and height"),
+        ("height", -1, "width and height"),
+        ("fps", 0, "fps"),
+        ("frame_count", 0, "frame_count"),
+        ("duration_seconds", 0, "duration_seconds"),
+        ("duration_seconds", float("nan"), "duration_seconds"),
+        ("duration_seconds", float("inf"), "duration_seconds"),
+    ],
+)
+def test_rejects_invalid_expected_render_metadata(tmp_path, monkeypatch, field, value, message):
+    def unexpected_probe(*_args, **_kwargs):
+        pytest.fail("FFprobe must not run for invalid expected metadata")
+
+    monkeypatch.setattr("storyrig.render.validation.subprocess.run", unexpected_probe)
+    arguments = {
+        "width": 320,
+        "height": 180,
+        "fps": 24,
+        "frame_count": 48,
+        "duration_seconds": 2,
+        "expect_audio": True,
+        "ffprobe_path": "ffprobe-test",
+    }
+    arguments[field] = value
+
+    with pytest.raises(ValueError, match=message):
+        validate_mp4_output(tmp_path / "story.mp4", **arguments)
+
+
+def test_rejects_non_positive_ffprobe_timeout(tmp_path):
+    with pytest.raises(ValueError, match="timeout_seconds"):
+        validate_mp4_output(
+            tmp_path / "story.mp4",
+            width=320,
+            height=180,
+            fps=24,
+            frame_count=48,
+            duration_seconds=2,
+            expect_audio=True,
+            ffprobe_path="ffprobe-test",
+            timeout_seconds=0,
+        )
+
+
+@pytest.mark.parametrize("timeout_seconds", [float("nan"), float("inf")])
+def test_rejects_non_finite_ffprobe_timeout(tmp_path, timeout_seconds):
+    with pytest.raises(ValueError, match="timeout_seconds"):
+        validate_mp4_output(
+            tmp_path / "story.mp4",
+            width=320,
+            height=180,
+            fps=24,
+            frame_count=48,
+            duration_seconds=2,
+            expect_audio=True,
+            ffprobe_path="ffprobe-test",
+            timeout_seconds=timeout_seconds,
+        )
+
+
 def test_accepts_even_padding_for_odd_requested_dimensions(tmp_path, monkeypatch):
     _run_probe(
         monkeypatch,
@@ -110,6 +189,24 @@ def test_rejects_mismatched_or_missing_mp4_content(
             frame_count=48,
             duration_seconds=2,
             expect_audio=expect_audio,
+            ffprobe_path="ffprobe-test",
+        )
+
+
+@pytest.mark.parametrize("duration", ["NaN", "Infinity", "-Infinity"])
+def test_rejects_non_finite_probed_duration(tmp_path, monkeypatch, duration):
+    payload = _probe_payload().replace('"duration": "2.0"', f'"duration": "{duration}"')
+    _run_probe(monkeypatch, payload)
+
+    with pytest.raises(RuntimeError, match="non-finite or non-positive MP4 duration"):
+        validate_mp4_output(
+            tmp_path / "invalid.mp4",
+            width=320,
+            height=180,
+            fps=24,
+            frame_count=48,
+            duration_seconds=2,
+            expect_audio=True,
             ffprobe_path="ffprobe-test",
         )
 
