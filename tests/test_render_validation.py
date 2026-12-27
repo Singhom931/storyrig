@@ -193,6 +193,24 @@ def test_rejects_mismatched_or_missing_mp4_content(
         )
 
 
+@pytest.mark.parametrize("duration", ["NaN", "Infinity", "-Infinity"])
+def test_rejects_non_finite_probed_duration(tmp_path, monkeypatch, duration):
+    payload = _probe_payload().replace('"duration": "2.0"', f'"duration": "{duration}"')
+    _run_probe(monkeypatch, payload)
+
+    with pytest.raises(RuntimeError, match="non-finite or non-positive MP4 duration"):
+        validate_mp4_output(
+            tmp_path / "invalid.mp4",
+            width=320,
+            height=180,
+            fps=24,
+            frame_count=48,
+            duration_seconds=2,
+            expect_audio=True,
+            ffprobe_path="ffprobe-test",
+        )
+
+
 def test_rejects_ffprobe_failure(tmp_path, monkeypatch):
     _run_probe(monkeypatch, "", returncode=1, stderr="moov atom not found")
     with pytest.raises(RuntimeError, match="moov atom not found"):

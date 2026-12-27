@@ -63,6 +63,8 @@ def validate_mp4_output(
         duration = float(metadata["format"]["duration"])
     except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
         raise RuntimeError("FFprobe returned incomplete MP4 metadata.") from exc
+    if not isfinite(duration) or duration <= 0:
+        raise RuntimeError("FFprobe returned a non-finite or non-positive MP4 duration.")
 
     video_streams = [stream for stream in streams if stream.get("codec_type") == "video"]
     audio_streams = [stream for stream in streams if stream.get("codec_type") == "audio"]
