@@ -3,16 +3,15 @@ from __future__ import annotations
 import pytest
 from pydantic import BaseModel
 
+from storyrig.core.director_orchestrator import (
+    DirectorOrchestrator,
+    DirectorPlanningError,
+)
 from storyrig.core.production_tasks import ProductionTaskGraphStore
 from storyrig.core.specialist_dispatcher import (
     ProductionTaskDispatcher,
     SpecialistCapability,
     SpecialistRegistry,
-)
-from storyrig.core.director_orchestrator import (
-    DirectorOrchestrator,
-    DirectorPlanningError,
-    DirectorProductionPlan,
 )
 
 
