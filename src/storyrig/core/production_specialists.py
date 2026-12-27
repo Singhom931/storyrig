@@ -362,12 +362,31 @@ def create_core_specialist_registry(
                 raise ValueError(
                     f"Dialogue speaker {cue.speaker_id!r} is not present in the cue's scene."
                 )
-        missing_speakers = {cue.speaker_id for cue in generated.cues} - speaker_ids
+        cue_speakers = {cue.speaker_id for cue in generated.cues}
+        unknown_speakers = speaker_ids - cast_ids
+        if unknown_speakers:
+            raise ValueError(
+                "Dialogue speaker presets reference characters outside the story cast: "
+                + ", ".join(sorted(unknown_speakers))
+            )
+        missing_speakers = cue_speakers - speaker_ids
         if missing_speakers:
             raise ValueError(
                 "Dialogue track is missing speaker presets for: "
                 + ", ".join(sorted(missing_speakers))
             )
+        unused_speakers = speaker_ids - cue_speakers
+        if unused_speakers:
+            raise ValueError(
+                "Dialogue track contains unused speaker presets for: "
+                + ", ".join(sorted(unused_speakers))
+            )
+        generated = generated.model_copy(update={
+            "speakers": [
+                speaker.model_copy(update={"voice_id": None})
+                for speaker in generated.speakers
+            ]
+        })
 
         saved = dialogue_store.save(
             value.story_id,
