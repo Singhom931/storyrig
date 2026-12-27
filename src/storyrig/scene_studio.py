@@ -1,0 +1,80 @@
+from fastapi.responses import HTMLResponse
+
+
+def scene_studio_page() -> HTMLResponse:
+    """Serve the incremental TypeScript scene-composition editor."""
+    return HTMLResponse(
+        """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>StoryRig · Scene Studio</title>
+<style>
+:root{font-family:Inter,ui-sans-serif,system-ui,sans-serif;color:#edf0f7;background:#10131b}
+*{box-sizing:border-box}
+body{margin:0;padding:28px 20px 64px}
+main{max-width:1120px;margin:auto}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+h1{font-size:clamp(2rem,5vw,3rem);letter-spacing:-.05em;margin:0}
+h2{font-size:1.1rem;margin:0}
+p{color:#aab3c5;line-height:1.55}
+a{color:#a9bcff}
+.toolbar,.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.panel{margin:18px 0;padding:18px;border:1px solid #30394b;border-radius:13px;background:#191f2b}
+.toolbar{margin:22px 0}
+label{display:grid;gap:6px;color:#aab3c5;font-size:.9rem}
+select,input,button{font:inherit;color:inherit;background:#111a27;border:1px solid #39445a;border-radius:8px;padding:10px 12px}
+select,input{width:100%}
+button{cursor:pointer}
+button:hover{border-color:#a9bcff}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #a9bcff;outline-offset:3px}
+.controls{display:grid;grid-template-columns:2fr 2fr auto auto;gap:12px;align-items:end}
+#scene-status{min-height:26px;color:#aab3c5}
+#scene-status[data-kind=error]{color:#ffaaaa}
+#scene-status[data-kind=success]{color:#8ce0ac}
+#scene-preview{display:block;width:100%;height:auto;max-height:640px;object-fit:contain;background:#0b1018;border:1px solid #39445a;border-radius:9px}
+#scene-preview[hidden]{display:none}
+#character-placements{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:12px}
+.character-card{min-width:0;border:1px solid #39445a;border-radius:10px;padding:14px}
+.character-card legend{padding:0 6px;font-weight:650;color:#edf0f7}
+.placement-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.placement-grid input{min-width:0}
+.muted{color:#aab3c5;font-size:.9rem}
+@media(max-width:760px){.controls{grid-template-columns:1fr 1fr}.controls button{width:100%}}
+@media(max-width:480px){body{padding:20px 12px 44px}.controls{grid-template-columns:1fr}.placement-grid{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body><main id="scene-studio">
+<header><div><h1>Scene Studio</h1><p>Adjust character positions in scene coordinates, preview the composition, and save a versioned scene layout.</p></div><a href="/studio">Open full Studio ↗</a></header>
+<section class="panel">
+<h2>Choose a project and scene</h2>
+<div class="controls">
+<label>Pending-approval project<select id="scene-project"><option value="">Loading projects…</option></select></label>
+<label>Story scene<select id="scene-choice"><option value="">Choose a project first…</option></select></label>
+<button id="scene-reload" type="button">Reload project</button>
+<button id="scene-reset" type="button">Reset scene</button>
+</div>
+<div class="toolbar">
+<button id="scene-render" type="button">Render preview</button>
+<button id="scene-save" type="button" disabled>Save scene layouts</button>
+<span id="scene-version" class="muted">No composition loaded</span>
+</div>
+<p id="scene-status" role="status" aria-live="polite">Loading projects…</p>
+</section>
+<section class="panel">
+<h2>Scene preview</h2>
+<p class="muted">The renderer uses the saved scene's camera framing. Position values below are scene-space coordinates, not screen pixels.</p>
+<img id="scene-preview" alt="Rendered scene composition preview" hidden>
+</section>
+<section class="panel">
+<h2>Character placement</h2>
+<p class="muted">Edit X, Y, and layer order for each character. Changes stay local until saved; a version conflict requires reloading before retrying.</p>
+<div id="character-placements"><p class="muted">Choose a project scene to edit its characters.</p></div>
+</section>
+</main>
+<script type="module" src="/static/scene-studio.js"></script>
+</body></html>"""
+    )
