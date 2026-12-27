@@ -156,6 +156,9 @@ def test_studio_exposes_autonomous_scene_composition_control():
 
     html = studio_page().body.decode()
     assert 'id="sceneAutoCompose"' in html
+    assert 'id="sceneAssetPolicy"' in html
+    assert 'id="characterAssetPolicy"' in html
+    assert "asset_policies:{scenes:$('sceneAssetPolicy').value,characters:$('characterAssetPolicy').value}" in html
     assert "async function autoComposeProjectScenes()" in html
     assert "/scenes/auto-compose" in html
 
