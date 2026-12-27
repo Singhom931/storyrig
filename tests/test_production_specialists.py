@@ -312,7 +312,7 @@ class FakeSpeechProvider:
             audio_file.setnchannels(1)
             audio_file.setsampwidth(2)
             audio_file.setframerate(8000)
-            audio_file.writeframes(b"\\x00\\x00" * 4000)
+            audio_file.writeframes(bytes(2) * 4000)
         return output.getvalue()
 
     def list_voices(self):
