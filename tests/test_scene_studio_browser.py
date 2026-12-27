@@ -169,6 +169,7 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             # Keyboard movement must stay within the renderer's camera-world viewport.
             x_input = page.locator('#character-placements input[data-axis="x"]')
             x_input.fill("950")
+            x_input.press("Tab")
             handle = page.locator("#scene-handles button").first
             handle.focus()
             page.keyboard.press("Shift+ArrowRight")
@@ -177,6 +178,7 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             )
             x_input = page.locator('#character-placements input[data-axis="x"]')
             x_input.fill("-300")
+            x_input.press("Tab")
             handle = page.locator("#scene-handles button").first
             handle.focus()
             page.keyboard.press("Shift+ArrowLeft")
