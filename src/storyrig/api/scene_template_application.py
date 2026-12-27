@@ -110,6 +110,7 @@ def apply_scene_template(
             story_id,
             updated_scenes,
             expected_version=request.expected_version,
+            expected_project_version=request.expected_project_version,
             actor=request.updated_by,
         )
     except DirectorDraftNotFound as exc:
