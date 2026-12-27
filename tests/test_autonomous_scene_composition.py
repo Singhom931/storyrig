@@ -265,3 +265,80 @@ def test_auto_composition_uses_deterministic_fallback_for_unblocked_characters()
     # Explicitly positioned actors default to the same right-facing state
     # used by the production timeline unless the director specifies a facing.
     assert characters["scout"].facing == "right"
+
+
+
+def test_auto_composition_reuses_saved_scene_template_and_character_design(tmp_path):
+    from storyrig.core.character_library import CharacterLibraryStore
+    from storyrig.core.models import CharacterDefinition
+    from storyrig.core.prop_library import PropLibraryStore
+    from storyrig.core.scene_library import SceneTemplateDefinition, SceneTemplateLibraryStore
+
+    database = tmp_path / "library.sqlite3"
+    characters = CharacterLibraryStore(database)
+    props = PropLibraryStore(database)
+    templates = SceneTemplateLibraryStore(database)
+    saved_character = CharacterDefinition(
+        id="hero",
+        name="Hero",
+        skin_color="#A86F52",
+        hair_style="long",
+        hair_color="#101820",
+        clothing_style="robe",
+        clothing_color="#7B3F91",
+    )
+    characters.save(saved_character)
+    templates.save(
+        SceneTemplateDefinition(
+            id="opening",
+            name="Forest path",
+            description="Reusable forest path environment.",
+            scene=ScenePreviewRequest(
+                id="opening",
+                title="Saved forest template",
+                width=1280,
+                height=720,
+                background_color="#123456",
+                ground_y=590,
+                ground_color="#234567",
+            ),
+        )
+    )
+    draft = StoryDraft(
+        story_id="library-reuse",
+        title="The Forest Gate",
+        scenes=[
+            DirectorSceneDraft(
+                scene_id="opening",
+                title="Forest path",
+                summary="The travelers enter a quiet forest.",
+                dramatic_purpose="Introduce the journey.",
+                duration_seconds=6,
+                character_ids=["hero"],
+                location_id="forest",
+            )
+        ],
+    )
+    resolution = []
+    compositions = compose_story_scenes(
+        draft,
+        character_store=characters,
+        prop_store=props,
+        scene_template_store=templates,
+        asset_resolution=resolution,
+    )
+
+    scene = compositions["opening"]
+    assert scene.background_color == "#123456"
+    assert scene.ground_y == 590
+    assert scene.ground_color == "#234567"
+    assert scene.characters[0].definition.id == "hero"
+    assert scene.characters[0].definition.skin_color == "#A86F52"
+    assert scene.characters[0].definition.hair_style == "long"
+    assert scene.characters[0].definition.clothing_color == "#7B3F91"
+    assert characters.get("hero").definition == saved_character
+    assert {item["asset_id"] for item in resolution} == {
+        "scene:opening",
+        "character:hero",
+    }
+    assert all(item["reused"] is True for item in resolution)
