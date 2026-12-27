@@ -527,7 +527,7 @@ def test_timeline_revision_migration_backfills_existing_saved_timeline(tmp_path)
     assert revisions[0]["actor"] == "migration"
 
 
-def test_store_prevents_timeline_restore_after_project_approval(tmp_path):
+def test_store_allows_timeline_restore_after_project_approval(tmp_path):
     from storyrig.animation.timeline import AnimationTimeline
 
     store = DirectorDraftStore(tmp_path / "director.sqlite3")
@@ -537,7 +537,7 @@ def test_store_prevents_timeline_restore_after_project_approval(tmp_path):
         expected_version=0, actor="studio",
     )
     store.approve("lantern", expected_version=1, approved_by="reviewer")
-    with pytest.raises(DirectorDraftConflict, match="cannot change"):
-        store.restore_timeline(
-            "lantern", source_version=1, expected_version=1, actor="editor"
-        )
+    restored = store.restore_timeline(
+        "lantern", source_version=1, expected_version=1, actor="editor"
+    )
+    assert restored["version"] == 2
