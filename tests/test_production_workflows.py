@@ -348,7 +348,7 @@ def test_wav_quality_inspection_marks_budget_limited_files_incomplete(tmp_path):
         audio.setnchannels(1)
         audio.setsampwidth(2)
         audio.setframerate(8000)
-        audio.writeframes(b"\\x00\\x00" * (8000 * 61))
+        audio.writeframes(b"\x00\x00" * (8000 * 61))
 
     result = _inspect_wav_quality(long_wav)
 
