@@ -1,3 +1,5 @@
+from math import hypot
+
 import pytest
 
 from storyrig.animation.choreography import (
@@ -19,6 +21,7 @@ from storyrig.render.visual_qa import (
     analyze_scene_collisions,
     analyze_timeline_collisions,
     choreography_contact_exclusions,
+    suggest_collision_separation,
 )
 
 
@@ -279,4 +282,71 @@ def test_timeline_collision_analysis_rejects_invalid_result_limit():
             timeline,
             [0],
             max_results=0,
+        )
+
+
+def test_collision_separation_proposal_splits_root_offset_between_actors():
+    scene = _scene(_character("alice", x=-20), _character("bob", x=20))
+    proposal = suggest_collision_separation(scene, clearance=4)
+
+    offsets = {item.actor_id: item for item in proposal.offsets}
+    assert set(offsets) == {"alice", "bob"}
+    assert offsets["alice"].x < 0
+    assert offsets["bob"].x > 0
+    assert offsets["alice"].x == pytest.approx(-offsets["bob"].x)
+    assert offsets["alice"].y == pytest.approx(0)
+    assert proposal.collisions_considered > 0
+    assert not proposal.source_report_truncated
+
+
+def test_collision_separation_proposal_moves_only_allowed_actor():
+    scene = _scene(_character("alice", x=-20), _character("bob", x=20))
+    proposal = suggest_collision_separation(
+        scene,
+        movable_actor_ids={"bob"},
+        clearance=3,
+    )
+
+    assert [item.actor_id for item in proposal.offsets] == ["bob"]
+    assert proposal.offsets[0].x > 0
+
+
+def test_collision_separation_proposal_is_bounded_and_does_not_mutate_scene():
+    scene = _scene(_character("alice"), _character("bob"))
+    before = [item.position.model_dump() for item in scene.characters]
+    proposal = suggest_collision_separation(
+        scene,
+        clearance=20,
+        max_displacement=5,
+    )
+
+    assert proposal.offsets
+    assert all(hypot(item.x, item.y) <= 5 + 1e-9 for item in proposal.offsets)
+    assert [item.position.model_dump() for item in scene.characters] == before
+
+
+def test_collision_separation_proposal_returns_empty_for_collision_free_scene():
+    scene = _scene(_character("alice", x=-400), _character("bob", x=400))
+
+    proposal = suggest_collision_separation(scene)
+
+    assert proposal.offsets == []
+    assert proposal.collisions_considered == 0
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({"clearance": -1}, "clearance"),
+        ({"clearance": float("inf")}, "clearance"),
+        ({"max_displacement": 0}, "max_displacement"),
+        ({"max_displacement": float("nan")}, "max_displacement"),
+        ({"movable_actor_ids": {"unknown"}}, "Unknown movable actor"),
+    ],
+)
+def test_collision_separation_proposal_rejects_invalid_options(kwargs, message):
+    with pytest.raises(ValueError, match=message):
+        suggest_collision_separation(
+            _scene(_character("alice"), _character("bob")),
+            **kwargs,
         )

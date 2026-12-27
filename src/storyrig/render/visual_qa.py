@@ -30,6 +30,24 @@ class SceneCollisionReport(BaseModel):
     collision_free: bool
 
 
+class CollisionRootOffset(BaseModel):
+    """A suggested, non-applied world-space translation for one actor."""
+
+    actor_id: str
+    x: float
+    y: float
+
+
+class CollisionSeparationProposal(BaseModel):
+    """Bounded root-translation suggestions derived from a collision report."""
+
+    offsets: list[CollisionRootOffset]
+    collisions_considered: int = Field(ge=0)
+    source_report_truncated: bool
+    max_displacement: float = Field(ge=0)
+    clearance: float = Field(ge=0)
+
+
 def _cross(a, b):
     return a[0] * b[1] - a[1] * b[0]
 
@@ -322,4 +340,105 @@ def analyze_timeline_collisions(
         collisions=findings,
         truncated=truncated,
         collision_free=total_collisions == 0,
+    )
+
+
+def suggest_collision_separation(
+    request: ScenePreviewRequest,
+    report: SceneCollisionReport | None = None,
+    *,
+    movable_actor_ids: set[str] | None = None,
+    clearance: float = 2.0,
+    max_displacement: float = 80.0,
+) -> CollisionSeparationProposal:
+    """Suggest bounded root offsets without changing the supplied scene.
+
+    Each reported actor pair contributes a symmetric separation vector based
+    on actor root positions and deepest segment penetration. If only one actor
+    is movable, it receives the full pair displacement. Multiple pair
+    suggestions are accumulated and each final vector is clamped.
+
+    These are coarse placement hints, not a collision solver: articulated
+    limbs, fixed contacts, props, and secondary effects must be re-evaluated
+    before a caller applies any suggestion.
+    """
+    if not isfinite(clearance) or clearance < 0:
+        raise ValueError("clearance must be finite and non-negative")
+    if not isfinite(max_displacement) or max_displacement <= 0:
+        raise ValueError("max_displacement must be finite and positive")
+
+    source = report if report is not None else analyze_scene_collisions(request)
+    actor_positions = {
+        character.definition.id: character.position
+        for character in request.characters
+    }
+    movable = (
+        set(actor_positions)
+        if movable_actor_ids is None
+        else set(movable_actor_ids)
+    )
+    unknown = movable - set(actor_positions)
+    if unknown:
+        raise ValueError("Unknown movable actor IDs: " + ", ".join(sorted(unknown)))
+
+    pair_penetration: dict[tuple[str, str], float] = {}
+    for collision in source.collisions:
+        pair = (collision.actor_a, collision.actor_b)
+        pair_penetration[pair] = max(
+            pair_penetration.get(pair, 0.0), collision.penetration_depth
+        )
+
+    accumulated = {actor_id: [0.0, 0.0] for actor_id in sorted(movable)}
+    for (actor_a, actor_b), penetration in sorted(pair_penetration.items()):
+        if actor_a not in actor_positions or actor_b not in actor_positions:
+            raise ValueError("Collision report references an actor missing from the scene")
+        can_move_a = actor_a in movable
+        can_move_b = actor_b in movable
+        if not can_move_a and not can_move_b:
+            continue
+
+        position_a = actor_positions[actor_a]
+        position_b = actor_positions[actor_b]
+        dx = position_b.x - position_a.x
+        dy = position_b.y - position_a.y
+        distance = hypot(dx, dy)
+        if distance <= 1e-9:
+            dx, dy, distance = 1.0, 0.0, 1.0
+        else:
+            dx /= distance
+            dy /= distance
+
+        required = penetration + clearance
+        if can_move_a and can_move_b:
+            share_a = share_b = required / 2
+        elif can_move_a:
+            share_a, share_b = required, 0.0
+        else:
+            share_a, share_b = 0.0, required
+
+        if can_move_a:
+            accumulated[actor_a][0] -= dx * share_a
+            accumulated[actor_a][1] -= dy * share_a
+        if can_move_b:
+            accumulated[actor_b][0] += dx * share_b
+            accumulated[actor_b][1] += dy * share_b
+
+    offsets = []
+    for actor_id, (offset_x, offset_y) in sorted(accumulated.items()):
+        magnitude = hypot(offset_x, offset_y)
+        if magnitude > max_displacement:
+            scale = max_displacement / magnitude
+            offset_x *= scale
+            offset_y *= scale
+        if hypot(offset_x, offset_y) > 1e-9:
+            offsets.append(
+                CollisionRootOffset(actor_id=actor_id, x=offset_x, y=offset_y)
+            )
+
+    return CollisionSeparationProposal(
+        offsets=offsets,
+        collisions_considered=len(source.collisions),
+        source_report_truncated=source.truncated,
+        max_displacement=max_displacement,
+        clearance=clearance,
     )
