@@ -389,7 +389,7 @@ async function loadProjectSceneCompositions(notify=true){
   $('sceneCompositionSave').disabled=false;
   $('sceneAutoCompose').disabled=false;
   $('productionPrepare').disabled=s.p.status==='approved';
-  $('productionRender').disabled=s.p.status!=='approved'||!Object.keys(savedSceneRequests).length;
+  $('productionRender').disabled=!Object.keys(savedSceneRequests).length;
   if(notify)say(Object.keys(savedSceneRequests).length?'Loaded saved scene compositions.':'No saved scene compositions yet; each story scene starts with its own editable layout.','good');
  }catch(e){say(e.message,'error')}
 }
@@ -547,7 +547,7 @@ async function watchProductionPreparation(storyId,workflowId){
 }
 async function prepareAutonomousProduction(){
  if(!s.p){say('Select a project before preparing production.','error');return}
- if(s.p.status==='approved'){say('Production preparation must happen before approval.','error');return}
+ 
  const button=$('productionPrepare');button.disabled=true;setProductionRetry(null);$('productionStatus').textContent='Starting autonomous production preparation…';
  try{
   const storyId=s.p.story_id;
@@ -637,7 +637,7 @@ async function saveProjectSceneCompositions(){
   const data=await call(api+'/'+encodeURIComponent(s.p.story_id)+'/scenes',{method:'PUT',body:JSON.stringify({scene_requests:requests,expected_version:sceneCompositionVersion,updated_by:'studio-editor'})});
   sceneCompositionVersion=data.version;savedSceneRequests=data.scene_requests;
   $('sceneCompositionVersion').textContent='Saved scene layouts v'+sceneCompositionVersion+' · '+Object.keys(savedSceneRequests).length+' scenes';
-  $('productionRender').disabled=s.p.status!=='approved';
+  $('productionRender').disabled=!Object.keys(savedSceneRequests).length;
   updateProjectSceneLabel();say('Saved '+Object.keys(savedSceneRequests).length+' independent scene compositions as version '+sceneCompositionVersion+'.','good');
  }catch(e){say(e.message,'error')}
 }
@@ -688,7 +688,7 @@ function appendProductionQualityReport(host,report){
  host.append(panel);
 }
 async function renderApprovedProduction(){
- if(!s.p||s.p.status!=='approved'){say('Approve the project before production rendering.','error');return}
+ if(!s.p){say('Select a project before production rendering.','error');return}
  if(productionAudioDirty){say('Save the production audio mix before rendering; unsaved Studio edits are not included.','error');return}
  if(!Object.keys(savedSceneRequests).length){say('Save scene compositions before production rendering.','error');return}
  const button=$('productionRender');button.disabled=true;$('productionCancel').disabled=true;$('productionStatus').textContent='Submitting production render…';
@@ -711,7 +711,7 @@ async function renderApprovedProduction(){
   }
   throw Error('Render is still running. Job ID: '+job.id);
  }catch(e){say(e.message,'error');$('productionStatus').textContent=e.message}
- finally{button.disabled=s.p?.status!=='approved'||!Object.keys(savedSceneRequests).length}
+ finally{button.disabled=!Object.keys(savedSceneRequests).length}
 }
 async function loadSceneStarter(){try{const d=await call('/api/v1/studio/scenes/starter');sceneState=d.scene;writeScene();populateSceneControls();await renderScenePreview()}catch(e){$('sceneStage').textContent=e.message}}
 async function renderScenePreview(selectionSequence=null){try{const scene=readScene();const d=await call('/api/v1/scenes/preview',{method:'POST',body:JSON.stringify(scene)});if(selectionSequence!==null&&selectionSequence!==sceneSelectionSequence)return;if(scenePreviewUrl)URL.revokeObjectURL(scenePreviewUrl);scenePreviewUrl=URL.createObjectURL(new Blob([d.svg],{type:'image/svg+xml'}));let img=document.createElement('img');img.alt='Rendered scene composition';img.src=scenePreviewUrl;$('sceneStage').replaceChildren(img);drawCameraOverview(scene,d.camera_viewport);populateSceneControls()}catch(e){if(selectionSequence===null||selectionSequence===sceneSelectionSequence)$('sceneStage').textContent=e.message}}
