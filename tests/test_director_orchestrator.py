@@ -295,3 +295,63 @@ def test_asset_resolver_plan_rejects_unknown_asset_kind(tmp_path):
 
     with pytest.raises(DirectorPlanningError, match="must declare kind"):
         director.submit_prompt("A story", workflow_id="bad-asset-kind")
+
+
+
+def test_explicit_asset_policy_overrides_model_selected_defaults(tmp_path):
+    prompt = "A fox story"
+    director, _store = make_orchestrator(
+        tmp_path,
+        lambda value: {
+            "title": "Fox Story",
+            "source_prompt": value,
+            "asset_policies": {
+                "scenes": "mixed",
+                "characters": "mixed",
+                "props": "mixed",
+                "objects": "mixed",
+            },
+            "tasks": [
+                {
+                    "id": "story",
+                    "kind": "story.plan",
+                    "input": {"prompt": value},
+                }
+            ],
+        },
+    )
+
+    submitted = director.submit_prompt(
+        prompt,
+        workflow_id="explicit-policies",
+        asset_policies={
+            "scenes": "saved_only",
+            "characters": "generate_new",
+            "props": "mixed",
+            "objects": "saved_only",
+        },
+    )
+
+    assert submitted.plan.asset_policies.scenes == "saved_only"
+    assert submitted.plan.asset_policies.characters == "generate_new"
+    assert submitted.plan.asset_policies.props == "mixed"
+    assert submitted.plan.asset_policies.objects == "saved_only"
+
+
+def test_invalid_explicit_asset_policy_is_rejected_before_persisting(tmp_path):
+    director, store = make_orchestrator(
+        tmp_path,
+        lambda value: {
+            "title": "Story",
+            "source_prompt": value,
+            "tasks": [{"id": "story", "kind": "story.plan", "input": {"prompt": value}}],
+        },
+    )
+
+    with pytest.raises(DirectorPlanningError, match="Invalid asset sourcing policies"):
+        director.submit_prompt(
+            "A fox story",
+            workflow_id="invalid-policies",
+            asset_policies={"characters": "reuse_everything"},
+        )
+    assert store.list("invalid-policies") == []
