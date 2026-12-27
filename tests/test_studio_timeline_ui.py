@@ -1032,3 +1032,10 @@ def test_story_frame_preview_refreshes_after_scene_and_timeline_edits():
     assert "await seekStoryTimeline(storyTime)" in html
     assert "await loadStoryTimeline(false)" in html
     assert "and refreshed the story preview." in html
+
+def test_studio_timeline_preview_ignores_stale_frame_responses():
+    html = studio_page().body.decode()
+    assert "timelineFrameRequest=0" in html
+    assert "const request=++timelineFrameRequest" in html
+    assert "if(request!==timelineFrameRequest)return" in html
+    assert "if(request===timelineFrameRequest)timelineBusy=false" in html
