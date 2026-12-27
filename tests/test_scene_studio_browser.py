@@ -162,7 +162,7 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             page.locator("#character-library-choice").select_option("design-mara")
             page.get_by_role("button", name="Apply design").click()
             page.wait_for_function(
-                "() => document.querySelector('#scene-status').textContent.includes('Applied')"
+                "() => document.querySelector('#scene-status').textContent.includes('preview ready')"
             )
             assert page.locator("#character-placements legend").inner_text() == "Hero"
             page.get_by_role("button", name="Save selected character as new design").click()
