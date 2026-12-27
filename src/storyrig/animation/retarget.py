@@ -10,7 +10,6 @@ from storyrig.animation.clips import AnimationTrack, MotionKeyframe
 from storyrig.animation.performances import ActionPerformance
 from storyrig.core.rig import CharacterRig
 
-
 Facing = Literal["right", "left"]
 
 
