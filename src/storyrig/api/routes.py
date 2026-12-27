@@ -41,7 +41,6 @@ from storyrig.core.asset_registry import get_image_asset, list_image_assets
 from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_asset
 from storyrig.core.catalog import motion_catalog
 from storyrig.core.character_library import CharacterLibraryConflict, CharacterLibraryStore
-from storyrig.core.prop_library import PropLibraryConflict, PropLibraryStore
 from storyrig.core.dialogue import DialogueTrack, SpeechSynthesisRequest
 from storyrig.core.dialogue_store import DialogueTrackStore
 from storyrig.core.director import (
@@ -73,6 +72,7 @@ from storyrig.core.director_store import (
 from storyrig.core.ik import IKConstraint
 from storyrig.core.models import CharacterDefinition, ScenePlan, Vec2
 from storyrig.core.production_audio import ProductionAudioMixStore
+from storyrig.core.prop_library import PropLibraryConflict, PropLibraryStore
 from storyrig.core.props import PropDefinition
 from storyrig.core.rig import build_default_rig
 from storyrig.core.scene_composer import compose_story_scenes
