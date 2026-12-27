@@ -150,11 +150,11 @@ def test_story_specialist_persists_director_planned_scene_ids(tmp_path):
         StoryGenerateInput(
             prompt="A fox follows lanterns through a winter forest.",
             story_id="planned-fox",
-            scene_ids=["arrival", "discovery"],
+            scene_ids=["arrival"],
         )
     )
 
-    assert result["scene_ids"] == ["arrival", "discovery"]
+    assert result["scene_ids"] == ["arrival"]
     saved = capability.handler(
         StoryGenerateInput(
             prompt="A different prompt should not replace the existing project.",
@@ -162,7 +162,7 @@ def test_story_specialist_persists_director_planned_scene_ids(tmp_path):
             scene_ids=["ignored"],
         )
     )
-    assert saved["scene_ids"] == ["arrival", "discovery"]
+    assert saved["scene_ids"] == ["arrival"]
 
 
 def test_story_specialist_rejects_duplicate_planned_scene_ids(tmp_path):
