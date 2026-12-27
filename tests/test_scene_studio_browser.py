@@ -49,7 +49,10 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
                             projects: [{
                                 story_id: "scene-demo",
                                 brief: {title: "Scene demo"},
-                                draft: {scenes: [{scene_id: "opening", title: "Opening"}]},
+                                draft: {scenes: [
+                                    {scene_id: "opening", title: "Opening"},
+                                    {scene_id: "ending", title: "Ending"}
+                                ]},
                                 status: "pending_approval", version: 2
                             }]
                         }), {status: 200, headers: {"Content-Type": "application/json"}});
@@ -58,7 +61,10 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
                         return new Response(JSON.stringify({project: {
                             story_id: "scene-demo",
                             brief: {title: "Scene demo"},
-                            draft: {scenes: [{scene_id: "opening", title: "Opening"}]},
+                            draft: {scenes: [
+                                    {scene_id: "opening", title: "Opening"},
+                                    {scene_id: "ending", title: "Ending"}
+                                ]},
                             status: "pending_approval", version: 2
                         }}), {status: 200, headers: {"Content-Type": "application/json"}});
                     }
@@ -76,6 +82,15 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
                                 }
                             }
                         }), {status: 200, headers: {"Content-Type": "application/json"}});
+                    }
+                    if (url.pathname === "/api/v1/studio/scenes/starter") {
+                        return new Response(JSON.stringify({scene: {
+                            id: "studio_scene", title: "Starter", width: 1280, height: 720,
+                            characters: [{
+                                definition: {id: "starter-hero", name: "Starter Hero"},
+                                position: {x: 200, y: 540}, z_index: 1
+                            }]
+                        }}), {status: 200, headers: {"Content-Type": "application/json"}});
                     }
                     if (url.pathname === "/api/v1/scenes/preview") {
                         return new Response(JSON.stringify({
