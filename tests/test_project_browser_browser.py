@@ -22,7 +22,7 @@ def _serve_project_browser(page, html: str) -> None:
         asset_path = STATIC_DIR / asset_name
         page.route(
             f"http://storyrig.test/static/{asset_name}",
-            lambda route, path=asset_path: route.fulfill(
+            lambda route, _request, path=asset_path: route.fulfill(
                 path=str(path),
                 content_type="text/javascript",
             ),
