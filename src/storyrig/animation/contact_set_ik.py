@@ -82,7 +82,7 @@ def solve_active_contact_set(
 
     driven_actors: set[str] = set()
     anchor_actors: set[str] = set()
-    used_chains: set[tuple[str, str, str]] = set()
+    used_chains: set[tuple[str, str]] = set()
     for contact in active_contacts:
         binding = binding_by_id[contact.id]
         if binding.driven_actor_id == contact.actor_a:
@@ -95,11 +95,7 @@ def solve_active_contact_set(
             )
         driven_actors.add(binding.driven_actor_id)
         anchor_actors.add(anchor_actor)
-        chain_key = (
-            binding.driven_actor_id,
-            binding.root_segment_id,
-            binding.mid_segment_id,
-        )
+        chain_key = (binding.driven_actor_id, binding.root_segment_id)
         if chain_key in used_chains:
             raise ValueError("A driven IK chain cannot satisfy multiple active contacts")
         used_chains.add(chain_key)
