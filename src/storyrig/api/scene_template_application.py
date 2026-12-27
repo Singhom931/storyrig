@@ -22,6 +22,7 @@ class SceneTemplateApplicationRequest(BaseModel):
     template_id: str = Field(min_length=1, max_length=80, pattern=r"^[a-zA-Z0-9_-]+$")
     scene_id: str = Field(min_length=1, max_length=80, pattern=r"^[a-zA-Z0-9_-]+$")
     expected_version: int = Field(ge=0)
+    expected_template_version: int = Field(ge=1)
     updated_by: str = Field(min_length=1, max_length=120)
 
 
@@ -40,6 +41,14 @@ def apply_scene_template(
     stored = templates.get(request.template_id)
     if stored is None:
         raise HTTPException(status_code=404, detail="Scene template was not found.")
+    if stored.version != request.expected_template_version:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"Stale scene template version; current version is {stored.version}. "
+                "Reload the template before applying it."
+            ),
+        )
 
     try:
         snapshot = compositions.get(story_id)
