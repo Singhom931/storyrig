@@ -551,6 +551,8 @@ class TimelineCollisionSeparationEvaluation(BaseModel):
     scene: ScenePreviewRequest
     before: TimelineCollisionReport
     after: TimelineCollisionReport
+    before_contacts: TimelineContactReport | None = None
+    after_contacts: TimelineContactReport | None = None
     accepted: bool
 
 
@@ -619,6 +621,7 @@ def evaluate_timeline_collision_separation(
     before_report: TimelineCollisionReport | None = None,
     tolerance: float = 0.5,
     max_results: int = 500,
+    contact_tolerance: float = 1e-6,
 ) -> TimelineCollisionSeparationEvaluation:
     """Accept a root correction only when sampled timeline QA does not worsen.
 
@@ -631,6 +634,13 @@ def evaluate_timeline_collision_separation(
     """
     if before_report is not None and before_report.sample_times != sample_times:
         raise ValueError("before_report sample_times must match sample_times")
+    if not isfinite(contact_tolerance) or contact_tolerance < 0:
+        raise ValueError("contact_tolerance must be finite and non-negative")
+    before_contacts = (
+        analyze_timeline_contacts(scene, timeline, choreography, sample_times)
+        if choreography is not None
+        else None
+    )
     before = before_report or analyze_timeline_collisions(
         scene,
         timeline,
@@ -648,8 +658,31 @@ def evaluate_timeline_collision_separation(
         tolerance=tolerance,
         max_results=max_results,
     )
+    after_contacts = (
+        analyze_timeline_contacts(candidate, timeline, choreography, sample_times)
+        if choreography is not None
+        else None
+    )
+    contacts_preserved = True
+    if before_contacts is not None and after_contacts is not None:
+        before_distances = {
+            (item.time_seconds, item.contact_id): item.distance
+            for item in before_contacts.findings
+        }
+        after_distances = {
+            (item.time_seconds, item.contact_id): item.distance
+            for item in after_contacts.findings
+        }
+        contacts_preserved = (
+            before_distances.keys() == after_distances.keys()
+            and all(
+                after_distances[key] <= distance + contact_tolerance
+                for key, distance in before_distances.items()
+            )
+        )
     accepted = (
-        after.total_collision_count <= before.total_collision_count
+        contacts_preserved
+        and after.total_collision_count <= before.total_collision_count
         and after.max_penetration_depth <= before.max_penetration_depth
         and (
             after.total_collision_count < before.total_collision_count
@@ -660,6 +693,8 @@ def evaluate_timeline_collision_separation(
         scene=candidate if accepted else scene,
         before=before,
         after=after,
+        before_contacts=before_contacts,
+        after_contacts=after_contacts,
         accepted=accepted,
     )
 
