@@ -1,6 +1,8 @@
 import { StoryRigApi, StoryRigApiError } from "./api.js";
 import type {
   SceneCharacterComposition,
+  DirectorProject,
+  DirectorSceneSummary,
   SceneCompositionDocument,
   SceneTemplateDefinition,
   StoredSceneTemplate,
@@ -49,6 +51,13 @@ class SceneTemplateDesigner {
   private templates: StoredSceneTemplate[] = [];
   private request = 0;
   private previewUrl: string | null = null;
+  private readonly importProject = one<HTMLSelectElement>("#import-project");
+  private readonly importScene = one<HTMLSelectElement>("#import-scene");
+  private readonly importButton = one<HTMLButtonElement>("#import-scene-button");
+  private readonly importStatus = one<HTMLSpanElement>("#import-status");
+  private importProjectRecord: DirectorProject | null = null;
+  private importScenes: DirectorSceneSummary[] = [];
+  private importSequence = 0;
 
   mount(): void {
     one<HTMLButtonElement>("#search-button").addEventListener("click", () => void this.load());
@@ -66,12 +75,16 @@ class SceneTemplateDesigner {
       event.preventDefault();
       void this.save();
     });
+    this.importProject.addEventListener("change", () => void this.loadImportProject());
+    this.importScene.addEventListener("change", () => this.updateImportButton());
+    this.importButton.addEventListener("click", () => void this.importProjectScene());
     for (const field of Object.values(fields)) {
       field.addEventListener("input", () => this.markDirty());
       field.addEventListener("change", () => this.markDirty());
     }
     window.addEventListener("pagehide", () => this.releasePreview());
     void this.load();
+    void this.loadImportProjects();
   }
 
   private async load(): Promise<void> {
@@ -106,6 +119,115 @@ class SceneTemplateDesigner {
     } catch (error) {
       if (request !== this.request) return;
       this.libraryStatus.textContent = `Could not load scene templates: ${this.describe(error)}`;
+    }
+  }
+
+  private async loadImportProjects(): Promise<void> {
+    this.importStatus.textContent = "Loading saved projects…";
+    try {
+      const result = await this.api.listProjects({ limit: 100 });
+      this.importProject.replaceChildren(
+        new Option("Choose a story project…", ""),
+        ...result.projects.map((project) =>
+          new Option(
+            `${String(project.brief.title || project.story_id)} · ${project.story_id} · ${project.status}`,
+            project.story_id,
+          ),
+        ),
+      );
+      this.importStatus.textContent = result.count
+        ? `${result.count} saved project(s) available.`
+        : "No saved projects found yet.";
+    } catch (error) {
+      this.importStatus.textContent = `Could not load projects: ${this.describe(error)}`;
+    }
+  }
+
+  private async loadImportProject(): Promise<void> {
+    const sequence = ++this.importSequence;
+    const storyId = this.importProject.value;
+    this.importProjectRecord = null;
+    this.importScenes = [];
+    this.importScene.replaceChildren(new Option("Choose a project scene…", ""));
+    this.importScene.disabled = true;
+    this.updateImportButton();
+    if (!storyId) {
+      this.importStatus.textContent = "Choose a story project.";
+      return;
+    }
+    this.importStatus.textContent = "Loading project scenes…";
+    try {
+      const project = await this.api.getProject(storyId);
+      const snapshot = await this.api.getSceneCompositions(storyId);
+      if (sequence !== this.importSequence) return;
+      this.importProjectRecord = project;
+      this.importScenes = (project.draft.scenes || []).filter(
+        (scene): scene is DirectorSceneSummary =>
+          typeof scene.scene_id === "string" && typeof scene.title === "string",
+      );
+      this.importScene.replaceChildren(
+        new Option("Choose a project scene…", ""),
+        ...this.importScenes.map((scene) =>
+          new Option(scene.title, scene.scene_id),
+        ),
+      );
+      this.importScene.disabled = !this.importScenes.length;
+      this.importScene.dataset.compositionVersion = String(snapshot.version);
+      this.importScene.dataset.hasSavedComposition = String(
+        Object.keys(snapshot.scene_requests).length > 0,
+      );
+      this.importStatus.textContent = this.importScenes.length
+        ? `Loaded ${this.importScenes.length} scene(s) from ${String(project.brief.title || storyId)}. Existing saved layouts will be imported where available.`
+        : "This project has no scenes to import.";
+    } catch (error) {
+      if (sequence !== this.importSequence) return;
+      this.importStatus.textContent = `Could not load project scenes: ${this.describe(error)}`;
+    }
+    this.updateImportButton();
+  }
+
+  private updateImportButton(): void {
+    this.importButton.disabled = !this.importProjectRecord || !this.importScene.value;
+  }
+
+  private async importProjectScene(): Promise<void> {
+    const project = this.importProjectRecord;
+    const sceneId = this.importScene.value;
+    const summary = this.importScenes.find((scene) => scene.scene_id === sceneId);
+    if (!project || !sceneId || !summary) return;
+    const sequence = ++this.importSequence;
+    this.importButton.disabled = true;
+    this.importStatus.textContent = `Loading ${summary.title}…`;
+    try {
+      const snapshot = await this.api.getSceneCompositions(project.story_id);
+      if (sequence !== this.importSequence) return;
+      const saved = snapshot.scene_requests[sceneId];
+      const scene = saved
+        ? structuredClone(saved)
+        : await this.api.getSceneStarter();
+      if (sequence !== this.importSequence) return;
+      const slug = (value: string): string =>
+        value.toLowerCase().replace(/[^a-z0-9_-]+/g, "_").replace(/^_+|_+$/g, "");
+      const templateId = `project_${slug(project.story_id)}_${slug(sceneId)}`.slice(0, 80);
+      this.newTemplate();
+      this.populate({ id: templateId, name: summary.title.slice(0, 160),
+        description: `Imported from story project ${project.story_id}, scene ${sceneId}.`,
+        scene: { ...scene, id: sceneId, title: summary.title } });
+      fields.id.value = templateId;
+      fields.id.readOnly = false;
+      this.editorTitle.textContent = `Import ${summary.title}`;
+      this.version.textContent = "Not saved · imported from project";
+      this.saveButton.textContent = "Save as reusable template";
+      this.status.dataset.kind = "success";
+      this.status.textContent = saved
+        ? `Loaded saved scene layout “${summary.title}”. Save it to create a reusable template; the source project is unchanged.`
+        : `Loaded starter layout for “${summary.title}”. This project has no saved composition for that scene yet. Save it to create a reusable template.`;
+      this.importStatus.textContent = `Loaded ${summary.title} into the editor.`;
+      this.clearPreview();
+    } catch (error) {
+      this.importStatus.textContent = `Could not import scene: ${this.describe(error)}`;
+    } finally {
+      this.updateImportButton();
     }
   }
 
