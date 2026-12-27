@@ -355,3 +355,56 @@ def test_invalid_explicit_asset_policy_is_rejected_before_persisting(tmp_path):
             asset_policies={"characters": "reuse_everything"},
         )
     assert store.list("invalid-policies") == []
+
+
+
+def test_generated_asset_task_gets_deterministic_stable_id(tmp_path):
+    prompt = "Create a fox story"
+    plan = {
+        "title": "Fox Story",
+        "source_prompt": prompt,
+        "asset_policies": {"characters": "generate_new"},
+        "tasks": [
+            {
+                "id": "hero",
+                "kind": "asset.resolve",
+                "input": {"kind": "character", "name": "Mira"},
+            }
+        ],
+    }
+
+    def make_director(database):
+        registry = SpecialistRegistry()
+
+        class AssetInput(BaseModel):
+            kind: str
+            policy: str
+            name: str
+            stable_id: str
+
+        registry.register(
+            SpecialistCapability(
+                kind="asset.resolve",
+                input_model=AssetInput,
+                output_model=PlanOutput,
+                handler=lambda value: {"plan_id": value.stable_id},
+            )
+        )
+        store = ProductionTaskGraphStore(database)
+        return DirectorOrchestrator(
+            planner=lambda _prompt: plan,
+            task_store=store,
+            dispatcher=ProductionTaskDispatcher(store, registry),
+        )
+
+    first = make_director(tmp_path / "first.sqlite3").submit_prompt(
+        prompt, workflow_id="same-workflow"
+    )
+    second = make_director(tmp_path / "second.sqlite3").submit_prompt(
+        prompt, workflow_id="same-workflow"
+    )
+
+    first_id = first.tasks[0].input["stable_id"]
+    second_id = second.tasks[0].input["stable_id"]
+    assert first_id == second_id
+    assert first_id.startswith("asset_")
