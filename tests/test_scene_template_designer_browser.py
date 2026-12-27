@@ -232,7 +232,6 @@ def test_scene_template_designer_previews_creates_updates_and_deletes_templates(
                 "window.templateRecords.some((item) => item.definition.id === 'new_market' && item.definition.scene.environment_layers[0].id === 'sky')"
             )
 
-            page.on("dialog", lambda dialog: dialog.accept())
             page.get_by_role("button", name="Delete template").click()
             page.wait_for_function(
                 "() => document.querySelector('#status').textContent.includes('Deleted')"
