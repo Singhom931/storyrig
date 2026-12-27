@@ -2264,6 +2264,35 @@ def list_dialogue_voices() -> dict[str, object]:
     }
 
 
+@router.post("/dialogue/voices/preview", tags=["dialogue", "catalog"])
+def preview_dialogue_voice(request: SpeechSynthesisRequest) -> Response:
+    """Synthesize a disposable voice sample without changing any project data."""
+    try:
+        provider = create_speech_provider_from_env()
+        audio_bytes = provider.synthesize(request)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    if not audio_bytes or len(audio_bytes) > 25 * 1024 * 1024:
+        raise HTTPException(status_code=422, detail="Voice preview audio is empty or exceeds 25 MiB.")
+    media_types = {
+        "wav": "audio/wav",
+        "mp3": "audio/mpeg",
+        "ogg": "audio/ogg",
+        "opus": "audio/opus",
+        "aac": "audio/aac",
+    }
+    return Response(
+        content=audio_bytes,
+        media_type=media_types[request.output_format.value],
+        headers={
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
 @router.get(
     "/director/projects/{story_id}/dialogue/cues/{cue_id}/audio",
     tags=["director", "dialogue"],
