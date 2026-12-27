@@ -533,3 +533,7 @@ Last updated: 2026-12-27
 - PR #145 merged as `27d4d9503054c0c874450722ecc5ab53a67d3f32`: scene preview responses now expose validated camera viewport bounds, and the TypeScript Scene Studio overlays draggable character handles. Pointer positions are mapped into scene-world coordinates, numeric controls stay synchronized, and the user can save with existing optimistic version checks. Exact-head CI #1678 passed both jobs, including 20 browser tests.
 - PR #146 merged as `71fac0c867a1a2be9238af20b33480228fdaafb7`: focused character handles support 10-unit arrow-key movement and 50-unit Shift+Arrow movement, keep numeric controls synchronized, and retain focus after preview refresh. Exact-head CI #1682 passed both jobs, including 20 browser tests.
 - Next scene-editing increment: expose renderer-supported character facing and mouth-expression controls in the TypeScript Scene Studio.
+
+
+## Character facing and mouth expression controls (2026-12-27)
+- PR #147 is open: the TypeScript Scene Studio adds per-character facing direction and bounded mouth-open, mouth-round, and mouth-width controls. These values use the existing renderer model, remain local until save, and are covered by browser persistence tests.
