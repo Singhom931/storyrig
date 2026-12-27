@@ -169,3 +169,101 @@ def test_apply_scene_template_requires_existing_composition(monkeypatch):
 
     assert response.status_code == 409
     assert "preserve its story character identities" in response.json()["detail"]
+
+
+def test_apply_scene_template_rejects_stale_project_version(monkeypatch):
+    template = SimpleNamespace(definition=template_definition(), version=1)
+
+    class TemplateStore:
+        def __init__(self, _path):
+            pass
+
+        def get(self, _template_id):
+            return template
+
+    class DraftStore:
+        def __init__(self, _path):
+            pass
+
+        def get(self, _story_id):
+            return SimpleNamespace(
+                status="pending_approval",
+                version=2,
+                draft=SimpleNamespace(scenes=[SimpleNamespace(id="scene_1")]),
+            )
+
+    class CompositionStore:
+        def __init__(self, _path):
+            pass
+
+        def get(self, _story_id):
+            raise AssertionError("stale project must be rejected before composition reads")
+
+    monkeypatch.setattr(application, "SceneTemplateLibraryStore", TemplateStore)
+    monkeypatch.setattr(application, "DirectorDraftStore", DraftStore)
+    monkeypatch.setattr(application, "SceneCompositionStore", CompositionStore)
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/director/projects/story_1/scenes/apply-template",
+            json={
+                "template_id": "market_template",
+                "expected_template_version": 1,
+                "scene_id": "scene_1",
+                "expected_version": 4,
+                "expected_project_version": 1,
+                "updated_by": "test",
+            },
+        )
+
+    assert response.status_code == 409
+    assert "Stale story project version" in response.json()["detail"]
+
+
+def test_apply_scene_template_rejects_scene_not_in_story(monkeypatch):
+    template = SimpleNamespace(definition=template_definition(), version=1)
+
+    class TemplateStore:
+        def __init__(self, _path):
+            pass
+
+        def get(self, _template_id):
+            return template
+
+    class DraftStore:
+        def __init__(self, _path):
+            pass
+
+        def get(self, _story_id):
+            return SimpleNamespace(
+                status="pending_approval",
+                version=1,
+                draft=SimpleNamespace(scenes=[SimpleNamespace(id="scene_2")]),
+            )
+
+    class CompositionStore:
+        def __init__(self, _path):
+            pass
+
+        def get(self, _story_id):
+            raise AssertionError("unknown story scene must be rejected before composition reads")
+
+    monkeypatch.setattr(application, "SceneTemplateLibraryStore", TemplateStore)
+    monkeypatch.setattr(application, "DirectorDraftStore", DraftStore)
+    monkeypatch.setattr(application, "SceneCompositionStore", CompositionStore)
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/director/projects/story_1/scenes/apply-template",
+            json={
+                "template_id": "market_template",
+                "expected_template_version": 1,
+                "scene_id": "scene_1",
+                "expected_version": 4,
+                "expected_project_version": 1,
+                "updated_by": "test",
+            },
+        )
+
+    assert response.status_code == 404
+    assert "Target scene is not part of this story" in response.json()["detail"]
