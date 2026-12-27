@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from math import acos, atan2, degrees, hypot, pi, radians
-
 from typing import Literal
 
 from pydantic import BaseModel, Field
