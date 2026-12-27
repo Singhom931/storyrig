@@ -6,8 +6,8 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from storyrig.core.director_store import DirectorDraftConflict, DirectorDraftNotFound
 from storyrig.api.routes import _validate_scene_assets
+from storyrig.core.director_store import DirectorDraftConflict, DirectorDraftNotFound
 from storyrig.core.scene_compositions import SceneCompositionStore
 from storyrig.render.scene_svg import ScenePreviewRequest
 from storyrig.core.scene_library import (
