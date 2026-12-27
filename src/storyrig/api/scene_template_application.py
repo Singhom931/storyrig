@@ -1,0 +1,89 @@
+from __future__ import annotations
+
+import os
+from typing import Any
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+
+from storyrig.core.director_store import DirectorDraftConflict, DirectorDraftNotFound
+from storyrig.core.scene_compositions import SceneCompositionStore
+from storyrig.core.scene_library import (
+    SceneTemplateLibraryConflict,
+    SceneTemplateLibraryStore,
+)
+
+router = APIRouter(prefix="/api/v1", tags=["scene-templates"])
+
+
+class SceneTemplateApplicationRequest(BaseModel):
+    template_id: str = Field(min_length=1, max_length=80, pattern=r"^[a-zA-Z0-9_-]+$")
+    scene_id: str = Field(min_length=1, max_length=80, pattern=r"^[a-zA-Z0-9_-]+$")
+    expected_version: int = Field(ge=0)
+    updated_by: str = Field(min_length=1, max_length=120)
+
+
+def _database_path() -> str:
+    return os.environ.get("STORYRIG_DIRECTOR_DB", ".storyrig/director.sqlite3")
+
+
+@router.post("/director/projects/{story_id}/scenes/apply-template")
+def apply_scene_template(
+    story_id: str, request: SceneTemplateApplicationRequest
+) -> dict[str, Any]:
+    """Copy a saved template into one pending scene without changing its identity or cast."""
+    templates = SceneTemplateLibraryStore(_database_path())
+    compositions = SceneCompositionStore(_database_path())
+
+    stored = templates.get(request.template_id)
+    if stored is None:
+        raise HTTPException(status_code=404, detail="Scene template was not found.")
+
+    try:
+        snapshot = compositions.get(story_id)
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    current_scenes = snapshot["scene_requests"]
+    current_scene = current_scenes.get(request.scene_id)
+    if current_scene is None:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "The target scene has no saved composition. Auto-compose or save its "
+                "current layout first so StoryRig can preserve its story character identities."
+            ),
+        )
+
+    # The template is a composition preset, not a replacement story. Keep the
+    # target scene's identity, title, and exact story-character definitions.
+    applied_scene = stored.definition.scene.model_dump(mode="json")
+    applied_scene["id"] = request.scene_id
+    applied_scene["title"] = current_scene.get("title", applied_scene["title"])
+    applied_scene["characters"] = current_scene.get("characters", [])
+
+    updated_scenes = dict(current_scenes)
+    updated_scenes[request.scene_id] = applied_scene
+    try:
+        saved = compositions.save(
+            story_id,
+            updated_scenes,
+            expected_version=request.expected_version,
+            actor=request.updated_by,
+        )
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (DirectorDraftConflict, SceneTemplateLibraryConflict) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    return {
+        "story_id": story_id,
+        "scene_id": request.scene_id,
+        "template_id": request.template_id,
+        "version": saved["version"],
+        "scene_requests": saved["scene_requests"],
+        "preserved_character_count": len(applied_scene["characters"]),
+        "approval_status": "pending_approval",
+    }
