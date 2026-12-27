@@ -186,13 +186,13 @@ class SceneTemplateDesigner {
     fields.sceneTitle.value = scene.title;
     fields.width.value = String(scene.width);
     fields.height.value = String(scene.height);
-    fields.backgroundColor.value = scene.background_color;
-    fields.groundColor.value = scene.ground_color;
-    fields.cameraZoom.value = String(scene.camera_zoom);
-    fields.cameraMode.value = scene.camera_mode;
-    fields.environmentLayers.value = JSON.stringify(scene.environment_layers, null, 2);
-    fields.looseProps.value = JSON.stringify(scene.loose_props, null, 2);
-    fields.characters.value = JSON.stringify(scene.characters, null, 2);
+    fields.backgroundColor.value = String(scene.background_color ?? "#DCE8F2");
+    fields.groundColor.value = String(scene.ground_color ?? "#53616D");
+    fields.cameraZoom.value = String(scene.camera_zoom ?? 0.88);
+    fields.cameraMode.value = scene.camera_mode ?? "auto";
+    fields.environmentLayers.value = JSON.stringify(scene.environment_layers ?? [], null, 2);
+    fields.looseProps.value = JSON.stringify(scene.loose_props ?? [], null, 2);
+    fields.characters.value = JSON.stringify(scene.characters ?? [], null, 2);
   }
 
   private parseObjectArray(text: string, label: string): Record<string, unknown>[] {
