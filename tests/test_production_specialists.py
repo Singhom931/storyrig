@@ -126,6 +126,7 @@ def test_builtin_story_and_scene_specialists_run_as_a_dependency_chain(tmp_path)
         "story_id": "lantern-fox",
         "scene_ids": ["opening"],
         "composition_version": 1,
+        "asset_resolution": [],
     }
     assert provider.brief_calls == 1
     assert provider.draft_calls == 1
