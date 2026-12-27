@@ -90,7 +90,7 @@ def test_scene_template_designer_previews_creates_updates_and_deletes_templates(
                         return new Response(JSON.stringify({
                             scene_id: body.id,
                             svg: '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><rect width="1280" height="720" fill="' + body.background_color + '"/></svg>',
-                            camera_viewport: {x: 0, y: 0, width: body.width, height: body.height}
+                            camera_viewport: {x: 0, y: 0, width: body.width, height: body.height, zoom: body.camera_zoom}
                         }), {status: 200, headers: {"Content-Type": "application/json"}});
                     }
                     if (url.pathname === "/api/v1/library/scene-templates/market" && method === "PUT") {
