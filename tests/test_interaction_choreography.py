@@ -1,12 +1,12 @@
 import pytest
 
-from storyrig.animation.clips import AnimationTrack, MotionKeyframe
 from storyrig.animation.choreography import (
     ChoreographyContact,
     ChoreographyParticipant,
     InteractionChoreography,
     sample_choreography,
 )
+from storyrig.animation.clips import AnimationTrack, MotionKeyframe
 from storyrig.animation.performances import (
     ActionPerformance,
     PerformanceMarker,
