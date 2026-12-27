@@ -20,6 +20,7 @@ class CharacterShape(StringEnum):
 
 class CharacterDefinition(BaseModel):
     """Stable identity; outfit and temporary state are separate layers."""
+
     id: str = Field(min_length=1, pattern=r"^[a-zA-Z0-9_-]+$")
     name: str = Field(min_length=1, max_length=80)
     head_radius: Annotated[float, Field(gt=0, le=200)] = 24
@@ -27,10 +28,24 @@ class CharacterDefinition(BaseModel):
     torso_height: Annotated[float, Field(gt=0, le=400)] = 58
     skin_color: str = "#E8B98A"
     outline_color: str = "#20242B"
+    hair_style: Literal["short", "swept", "curly", "long", "bun", "bald"] = "short"
+    hair_color: str = "#382820"
+    eye_color: str = "#20242B"
+    face_shape: Literal["round", "oval", "square"] = "round"
+    clothing_style: Literal["tunic", "jacket", "coat", "robe"] = "tunic"
+    clothing_color: str = "#477DB8"
+    clothing_accent_color: str = "#F0C75E"
     shape: CharacterShape = CharacterShape.GEOMETRIC
     asset_id: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]+$")
 
-    @field_validator("skin_color", "outline_color")
+    @field_validator(
+        "skin_color",
+        "outline_color",
+        "hair_color",
+        "eye_color",
+        "clothing_color",
+        "clothing_accent_color",
+    )
     @classmethod
     def validate_hex_color(cls, value: str) -> str:
         if len(value) != 7 or not value.startswith("#"):

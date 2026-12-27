@@ -31,6 +31,32 @@ def test_rig_svg_renders_attached_prop_geometry():
     assert prop.find(f"{SVG}title").text == "Training Sword"
 
 
+def test_rig_svg_renders_persistent_character_identity_details():
+    definition = CharacterDefinition(
+        id="mara",
+        name="Mara",
+        face_shape="square",
+        hair_style="long",
+        hair_color="#6A2C70",
+        eye_color="#167C80",
+        clothing_style="jacket",
+        clothing_color="#283D6A",
+        clothing_accent_color="#E8B84A",
+    )
+
+    root = ET.fromstring(render_rig_svg(definition, build_default_rig("mara")))
+    face = root.find(".//*[@data-face-shape='square']")
+    hair = root.find(".//*[@data-hair='long']")
+    jacket = root.find(".//*[@data-clothing='jacket']")
+    eyes = root.findall(".//*[@data-face='eye']")
+    torso = root.find(f".//{SVG}polygon")
+    assert face is not None
+    assert hair is not None and hair.attrib["fill"] == "#6A2C70"
+    assert jacket is not None and jacket.attrib["stroke"] == "#E8B84A"
+    assert len(eyes) == 2 and all(eye.attrib["fill"] == "#167C80" for eye in eyes)
+    assert torso is not None and torso.attrib["fill"] == "#283D6A"
+
+
 def test_rig_svg_grip_pose_changes_hand_finger_geometry():
     definition = CharacterDefinition(id="hero", name="Hero")
     rig = build_default_rig("hero")

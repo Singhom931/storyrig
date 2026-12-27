@@ -14,6 +14,8 @@
 - [x] Animation-channel to rig-pose mapping and animation sampling API
 - [x] Prop definitions, socket-relative attachments, and grip-pose preview
 - [x] Reusable outfit and material definitions
+- [x] Stable geometric character identity options for face shape, hairstyle, eye and hair color, and clothing silhouette/palette
+- [ ] Persistent reusable character, scene, and prop design library with Studio authoring and story reuse
 - [x] Deterministic two-bone IK solver and rig-pose integration
 - [x] Weighted IK constraints, shortest-angle blending, and pole-vector controls
 - [x] Global timeline placement, playback speed, crossfades, and structured events
