@@ -1,3 +1,7 @@
+
+from __future__ import annotations
+
+
 from __future__ import annotations
 
 """Curated, deterministic action performances built from StoryRig primitives."""
