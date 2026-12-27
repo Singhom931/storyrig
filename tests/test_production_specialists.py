@@ -526,32 +526,43 @@ def test_scene_specialist_places_resolved_prop_asset_in_scene(tmp_path):
     )
     story.handler(story_request)
 
-    prop = PropDefinition(
-        id="lantern",
-        name="Lantern",
-        width=30,
-        height=48,
-        color="#E9B44C",
-        material="metal",
-    )
+    props = [
+        PropDefinition(
+            id=f"lantern-{index}",
+            name=f"Lantern {index}",
+            width=30,
+            height=48,
+            color="#E9B44C",
+            material="metal",
+        )
+        for index in range(6)
+    ]
     compose_request = SceneComposeInput(
         story_id="lantern-fox",
         resolved_assets=[
             {
                 "kind": "prop",
-                "asset_id": "prop:lantern",
-                "name": "Lantern",
+                "asset_id": f"prop:{prop.id}",
+                "name": prop.name,
                 "version": 1,
                 "reused": True,
                 "payload": prop.model_dump(mode="json"),
                 "scene_id": "opening",
             }
+            for prop in props
         ],
     )
 
     output = compose.handler(compose_request)
     saved = SceneCompositionStore(database).get("lantern-fox")
     scene = saved["scene_requests"]["opening"]
-    assert output["asset_resolution"][0]["asset_id"] == "prop:lantern"
-    assert scene["loose_props"][0]["definition"]["id"] == "lantern"
-    assert scene["loose_props"][0]["definition"]["color"] == "#E9B44C"
+    loose_props = scene["loose_props"]
+    assert len(output["asset_resolution"]) == 6
+    assert [item["definition"]["id"] for item in loose_props] == [
+        f"lantern-{index}" for index in range(6)
+    ]
+    assert loose_props[0]["position"]["x"] == 180
+    assert loose_props[4]["position"]["x"] == 1060
+    assert loose_props[5]["position"]["x"] == 180
+    assert loose_props[5]["position"]["y"] == loose_props[0]["position"]["y"] - 70
+    assert loose_props[0]["definition"]["color"] == "#E9B44C"
