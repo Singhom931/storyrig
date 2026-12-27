@@ -3,12 +3,19 @@ from __future__ import annotations
 import io
 import json
 import subprocess
+import sys
+import types
 import wave
 
 import pytest
 
 from storyrig.core.dialogue import SpeechAudioFormat, SpeechSynthesisRequest
-from storyrig.core.speech_provider import EspeakNGProvider
+from storyrig.core.speech_provider import (
+    EspeakNGProvider,
+    KokoroProvider,
+    _load_kokoro_runtime,
+    measure_wav_duration,
+)
 
 
 def request(**overrides):
@@ -305,3 +312,62 @@ def test_piper_factory_rejects_malformed_voice_registry(monkeypatch):
     monkeypatch.setenv("STORYRIG_PIPER_VOICES", "{not-json")
     with pytest.raises(RuntimeError, match="valid JSON"):
         create_speech_provider_from_env()
+
+
+def test_kokoro_provider_uses_selected_character_voice_and_returns_valid_wav(
+    tmp_path, monkeypatch
+):
+    model_path = tmp_path / "kokoro.onnx"
+    voices_path = tmp_path / "voices.bin"
+    model_path.write_bytes(b"model")
+    voices_path.write_bytes(b"voices")
+    calls = {}
+
+    class FakeKokoro:
+        def __init__(self, model, voices):
+            calls["files"] = (model, voices)
+
+        def create(self, text, *, voice, speed, lang):
+            calls["request"] = (text, voice, speed, lang)
+            return [0.0] * 2400, 24000
+
+    def write_wav(target, samples, sample_rate, *, format, subtype):
+        assert format == "WAV"
+        assert subtype == "PCM_16"
+        with wave.open(target, "wb") as output:
+            output.setnchannels(1)
+            output.setsampwidth(2)
+            output.setframerate(sample_rate)
+            output.writeframes(b"\\x00\\x00" * len(samples))
+
+    kokoro_module = types.ModuleType("kokoro_onnx")
+    kokoro_module.Kokoro = FakeKokoro
+    soundfile_module = types.ModuleType("soundfile")
+    soundfile_module.write = write_wav
+    monkeypatch.setitem(sys.modules, "kokoro_onnx", kokoro_module)
+    monkeypatch.setitem(sys.modules, "soundfile", soundfile_module)
+    _load_kokoro_runtime.cache_clear()
+
+    provider = KokoroProvider(str(model_path), str(voices_path))
+    audio = provider.synthesize(
+        request(text="A natural character line.", voice_id="bf_emma", speaking_rate=0.9)
+    )
+
+    assert calls["files"] == (str(model_path.resolve()), str(voices_path.resolve()))
+    assert calls["request"] == ("A natural character line.", "bf_emma", 0.9, "en-gb")
+    assert audio.startswith(b"RIFF")
+    assert measure_wav_duration(audio) == pytest.approx(0.1)
+    assert len(provider.list_voices()) == 28
+
+
+def test_kokoro_provider_requires_model_assets_and_known_voice(tmp_path):
+    model_path = tmp_path / "kokoro.onnx"
+    voices_path = tmp_path / "voices.bin"
+    model_path.write_bytes(b"model")
+    voices_path.write_bytes(b"voices")
+    provider = KokoroProvider(str(model_path), str(voices_path))
+
+    with pytest.raises(ValueError, match="not available"):
+        provider.synthesize(request(voice_id="unknown-voice"))
+    with pytest.raises(RuntimeError, match="not found"):
+        KokoroProvider(str(tmp_path / "missing.onnx"), str(voices_path))
