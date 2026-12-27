@@ -78,3 +78,46 @@ test("rejects malformed successful payloads instead of silently accepting them",
   const api = new StoryRigApi("/api/v1", async () => response({ projects: "not-an-array" }));
   await assert.rejects(() => api.listProjects(), TypeError);
 });
+
+
+test("loads and validates the shared scene starter", async () => {
+  let requestedUrl;
+  const scene = { id: "studio_scene", title: "Starter", width: 1280, height: 720, characters: [] };
+  const api = new StoryRigApi("/api/v1", async (url) => {
+    requestedUrl = url;
+    return response({ scene });
+  });
+  assert.deepEqual(await api.getSceneStarter(), scene);
+  assert.equal(requestedUrl, "/api/v1/studio/scenes/starter");
+});
+
+test("auto-composes missing scenes with optimistic version metadata", async () => {
+  let request;
+  const resultPayload = {
+    version: 5,
+    scene_requests: { intro: { id: "intro", title: "Intro", width: 1280, height: 720 } },
+    generated_scene_ids: ["intro"],
+    preserved_scene_ids: ["ending"],
+    complete: true,
+  };
+  const api = new StoryRigApi("/api/v1", async (url, init) => {
+    request = { url, init };
+    return response(resultPayload);
+  });
+  const update = { expected_version: 4, updated_by: "typescript-studio", overwrite_existing: false };
+  assert.deepEqual(await api.autoComposeSceneCompositions("story/one", update), resultPayload);
+  assert.equal(request.url, "/api/v1/director/projects/story%2Fone/scenes/auto-compose");
+  assert.equal(request.init.method, "POST");
+  assert.equal(request.init.headers["Content-Type"], "application/json");
+  assert.deepEqual(JSON.parse(request.init.body), update);
+});
+
+test("rejects malformed auto-compose responses", async () => {
+  const api = new StoryRigApi("/api/v1", async () =>
+    response({ version: 1, scene_requests: {}, generated_scene_ids: [] }),
+  );
+  await assert.rejects(
+    () => api.autoComposeSceneCompositions("demo", { expected_version: 0, updated_by: "test" }),
+    TypeError,
+  );
+});
