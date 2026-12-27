@@ -4,7 +4,7 @@ export type ApprovalStatus = "pending_approval" | "approved" | string;
 export interface DirectorProject {
   story_id: string;
   brief: Record<string, unknown>;
-  draft: Record<string, unknown>;
+  draft: DirectorStoryDraft;
   status: ApprovalStatus;
   version: number;
   created_at: string;
@@ -25,6 +25,24 @@ export interface ProjectList {
  * documents opaque at this boundary; the editor will add narrower scene types
  * as its controls are introduced.
  */
+export interface DirectorSceneSummary {
+  scene_id: string;
+  title: string;
+  [key: string]: unknown;
+}
+
+export interface DirectorStoryDraft {
+  scenes?: DirectorSceneSummary[];
+  [key: string]: unknown;
+}
+
+export interface SceneCharacterComposition {
+  definition: { id: string; name: string; [key: string]: unknown };
+  position: { x: number; y: number; [key: string]: unknown };
+  z_index: number;
+  [key: string]: unknown;
+}
+
 export interface SceneCompositionDocument {
   id: string;
   title: string;
@@ -34,7 +52,7 @@ export interface SceneCompositionDocument {
   camera_x?: number;
   camera_y?: number;
   camera_zoom?: number;
-  characters?: Record<string, unknown>[];
+  characters?: SceneCharacterComposition[];
   environment_layers?: Record<string, unknown>[];
   loose_props?: Record<string, unknown>[];
   [key: string]: unknown;
