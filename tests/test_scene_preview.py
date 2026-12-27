@@ -11,7 +11,11 @@ from storyrig.animation.choreography import (
     InteractionChoreography,
 )
 from storyrig.animation.clips import AnimationTrack, MotionClip, MotionKeyframe
-from storyrig.animation.performances import ActionPerformance, PerformancePhase, PerformancePhaseKind
+from storyrig.animation.performances import (
+    ActionPerformance,
+    PerformancePhase,
+    PerformancePhaseKind,
+)
 from storyrig.animation.timeline import AnimationTimeline, TimelineClip
 from storyrig.api.app import app
 from storyrig.core.ik import IKConstraint
