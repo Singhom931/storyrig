@@ -1,16 +1,11 @@
 import type {
   AutoComposeSceneCompositionsRequest,
   AutoComposeSceneCompositionsResult,
-  AutoComposeSceneCompositionsRequest,
-  AutoComposeSceneCompositionsResult,
   DirectorProject,
   ProjectList,
   ProjectListOptions,
   SceneCompositionDocument,
-  SceneCompositionDocument,
   SceneCompositionSnapshot,
-  SceneStarter,
-  SceneStarter,
   SceneCompositionUpdate,
 } from "./types";
 
@@ -165,9 +160,12 @@ export class StoryRigApi {
 }
 
 export type {
+  AutoComposeSceneCompositionsRequest,
+  AutoComposeSceneCompositionsResult,
   DirectorProject,
   ProjectList,
   ProjectListOptions,
+  SceneCompositionDocument,
   SceneCompositionSnapshot,
   SceneCompositionUpdate,
 } from "./types";
