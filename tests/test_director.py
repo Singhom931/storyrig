@@ -1639,7 +1639,7 @@ def test_project_timeline_revision_api_lists_and_restores_snapshots(
     assert stale.status_code == 409
 
 
-def test_project_timeline_revision_api_rejects_approved_and_unknown_projects(
+def test_project_timeline_revision_api_allows_restore_after_approval(
     tmp_path, monkeypatch
 ):
     monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
@@ -1666,7 +1666,8 @@ def test_project_timeline_revision_api_rejects_approved_and_unknown_projects(
         base + "/timeline/restore",
         json={"source_version": 1, "expected_version": 1, "restored_by": "reviewer"},
     )
-    assert locked.status_code == 409
+    assert locked.status_code == 200
+    assert locked.json()["version"] == 2
 
 
 def test_scene_action_schema_constrains_motion_and_preserves_acting_description():
