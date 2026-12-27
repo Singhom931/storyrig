@@ -123,8 +123,8 @@ def test_director_rejects_unavailable_specialist_before_persisting_tasks(tmp_pat
         },
     )
     with pytest.raises(DirectorPlanningError, match="image.generate"):
-        director.submit_prompt("Generate a story")
-    assert store.list("2" * 32) == []
+        director.submit_prompt("Generate a story", workflow_id="missing-specialist")
+    assert store.list("missing-specialist") == []
 
 
 def test_director_rejects_invalid_or_cyclic_plans_before_execution(tmp_path):
