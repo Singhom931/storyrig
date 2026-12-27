@@ -117,7 +117,7 @@ def _biome_shapes(scene) -> list[EnvironmentShape]:
             EnvironmentShape(kind="ellipse", x=210, y=520, radius_x=250, radius_y=55, fill="#9AB77C"),
             EnvironmentShape(kind="ellipse", x=900, y=530, radius_x=310, radius_y=60, fill="#8EAD72"),
             *[
-                EnvironmentShape(kind="line", x=x, y=560, width=18, height=-35 - (x % 3) * 8, stroke="#577C4C", stroke_width=3)
+                EnvironmentShape(kind="line", x=x, y=560, width=18, height=35 + (x % 3) * 8, stroke="#577C4C", stroke_width=3)
                 for x in range(45, 1240, 55)
             ],
         ]
