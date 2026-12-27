@@ -125,6 +125,11 @@ def test_character_designer_creates_and_version_updates_library_designs() -> Non
             page.locator("#name").fill("Unsaved draft")
             page.get_by_role("button", name="Reset fields").click()
             assert page.locator("#name").input_value() == "Mara Updated"
+            page.locator("#name").fill("Conflicting edit")
+            page.get_by_role("button", name="Save changes").click()
+            page.wait_for_function(
+                "() => document.querySelector('#status').textContent.includes('changed elsewhere')"
+            )
 
             page.get_by_role("button", name="New design").click()
             page.locator("#design-id").fill("new_hero")
