@@ -131,7 +131,8 @@ export class SceneStudio {
       this.say(this.sceneList.length
         ? `Loaded ${this.sceneList.length} scenes. Choose one to edit.`
         : "This project has no scenes.");
-      if (this.sceneList.length) await this.selectScene(this.sceneList[0].scene_id);
+      const firstScene = this.sceneList[0];
+      if (firstScene) await this.selectScene(firstScene.scene_id);
     } catch (error) {
       if (request === this.projectRequest) this.say(`Could not load project: ${describeError(error)}`, "error");
     }
