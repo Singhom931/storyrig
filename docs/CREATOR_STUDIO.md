@@ -27,7 +27,7 @@ Open `/assets` from the Creator to import and browse image assets. The library a
 
 ## Reusable character designs
 
-Open **Scene Studio** at `/scene-studio` and choose a pending-approval project and scene. The reusable character design panel can search saved designs, apply a saved visual definition to a character in the selected scene, and save the current character as a new reusable design. Applying a design preserves the story character ID and changes only the local scene composition; use **Save scene layouts** to persist it. Saving a design creates a separate library entry and does not modify the story or approve the project. The library API uses versioned records to prevent stale updates.
+Open **Scene Studio** at `/scene-studio` and choose a pending-approval project and scene. The reusable character design panel can search saved designs, apply a saved visual definition to a character in the selected scene, and save the current character as a new reusable design. Applying a design preserves the story character ID and name and changes only its visual attributes in the local scene composition; use **Save scene layouts** to persist it. Saving a design creates a separate library entry and does not modify the story or approve the project. The library API uses versioned records to prevent stale updates.
 
 ## Image generation API
 
