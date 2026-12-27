@@ -179,9 +179,9 @@ def test_runtime_factory_exposes_registered_contracts_to_model_planner(
     assert runtime.specialists.kinds() == (
         "asset.resolve",
         "dialogue.generate",
-        "voice.assign",
         "scene.compose",
         "story.generate",
+        "voice.assign",
     )
     assert set(runtime.planner.specialist_contracts) == {
         "asset.resolve",
