@@ -1084,3 +1084,35 @@ def test_live_drag_preview_updates_image_without_replacing_active_handles():
     assert "image.src=scenePreviewUrl;drawCameraOverview(scene,data.camera_viewport)" in html
     assert "void renderSceneDragPreview()" in html
     assert "sceneDragPreviewRequest++" in html
+
+
+def test_studio_loose_prop_inspector_supports_exact_position_and_layer_order():
+    html = studio_page().body.decode()
+    assert 'id="loosePropEditor"' in html
+    assert 'id="loosePropSelect"' in html
+    assert 'id="loosePropX"' in html
+    assert 'id="loosePropY"' in html
+    assert 'id="loosePropZ"' in html
+    assert 'id="loosePropForward"' in html
+    assert 'id="loosePropBackward"' in html
+    assert "function selectedLooseProp()" in html
+    assert "function populateLoosePropControls()" in html
+    assert "function applyLoosePropPosition()" in html
+    assert "function moveLoosePropLayer(direction)" in html
+    assert "prop.z_index=Math.round(z)" in html
+    assert "current.prop.z_index=neighborZ;neighbor.prop.z_index=currentZ" in html
+    assert "Higher Z renders in front" in html
+    assert "$('loosePropForward').onclick=()=>moveLoosePropLayer(1)" in html
+    assert "$('loosePropBackward').onclick=()=>moveLoosePropLayer(-1)" in html
+
+
+def test_studio_loose_prop_inspector_tracks_drag_and_keyboard_positions():
+    html = studio_page().body.decode()
+    handles = html[
+        html.index("function drawSceneHandles") : html.index("function populateSceneControls")
+    ]
+    assert "populateLoosePropControls()" in handles
+    assert "$('loosePropX').value=prop.position.x" in handles
+    assert "$('loosePropY').value=prop.position.y" in handles
+    assert "populateLoosePropControls();const sequence=++sceneSelectionSequence" in handles
+    assert "populateLoosePropControls();drawSceneHandles()" in html
