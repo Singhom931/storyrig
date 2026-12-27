@@ -350,14 +350,24 @@ export class SceneStudio {
       );
       if (!storyCharacter) continue;
       storyCharacter.position = copy(templateCharacter.position);
-      storyCharacter.facing = templateCharacter.facing ?? storyCharacter.facing;
+      if (templateCharacter.facing) {
+        storyCharacter.facing = templateCharacter.facing;
+      }
       storyCharacter.z_index = templateCharacter.z_index;
-      storyCharacter.mouth_open = templateCharacter.mouth_open;
-      storyCharacter.mouth_round = templateCharacter.mouth_round;
-      storyCharacter.mouth_width = templateCharacter.mouth_width;
+      if (typeof templateCharacter.mouth_open === "number") {
+        storyCharacter.mouth_open = templateCharacter.mouth_open;
+      }
+      if (typeof templateCharacter.mouth_round === "number") {
+        storyCharacter.mouth_round = templateCharacter.mouth_round;
+      }
+      if (typeof templateCharacter.mouth_width === "number") {
+        storyCharacter.mouth_width = templateCharacter.mouth_width;
+      }
     }
 
     const scene = this.scene;
+    const targetScene = scene as Record<string, unknown>;
+    const templateScene = template as Record<string, unknown>;
     for (const key of [
       "width",
       "height",
@@ -374,8 +384,8 @@ export class SceneStudio {
       "environment_layers",
       "loose_props",
     ] as const) {
-      if (key in template) {
-        scene[key] = copy(template[key]);
+      if (key in templateScene) {
+        targetScene[key] = copy(templateScene[key]);
       }
     }
 
