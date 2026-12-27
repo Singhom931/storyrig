@@ -575,6 +575,16 @@ def test_scene_specialist_places_resolved_prop_asset_in_scene(tmp_path):
     # tasks must enrich this saved composition without replacing its layout.
     initial = compose.handler(SceneComposeInput(story_id="lantern-fox"))
     assert initial["composition_version"] == 1
+    composition_store = SceneCompositionStore(database)
+    saved_initial = composition_store.get("lantern-fox")
+    customized_scenes = saved_initial["scene_requests"]
+    customized_scenes["opening"]["camera_x"] = 123
+    composition_store.save(
+        "lantern-fox",
+        customized_scenes,
+        expected_version=saved_initial["version"],
+        actor="test",
+    )
 
     props = [
         PropDefinition(
@@ -607,7 +617,8 @@ def test_scene_specialist_places_resolved_prop_asset_in_scene(tmp_path):
     saved = SceneCompositionStore(database).get("lantern-fox")
     scene = saved["scene_requests"]["opening"]
     loose_props = scene["loose_props"]
-    assert output["composition_version"] == 2
+    assert output["composition_version"] == 3
+    assert scene["camera_x"] == 123
     assert len(output["asset_resolution"]) == 6
     assert [item["definition"]["id"] for item in loose_props] == [
         f"lantern-{index}" for index in range(6)
