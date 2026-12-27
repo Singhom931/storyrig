@@ -67,3 +67,17 @@ collision-free, and actor-position channels that override base placement can
 make a root-only correction ineffective. Increase sampling density for
 production validation and retain authored contact exclusions through the
 same choreography input.
+
+## Preserving authored choreography contacts
+
+When timeline correction evaluation receives an `InteractionChoreography`,
+it also measures every active socket-to-socket contact at the requested sample
+times. Actor root position, facing, animation channels, and configured/director
+IK are resolved through the same character-state evaluation helper used by
+scene rendering.
+
+A candidate is rejected if it increases the distance of any active contact at
+any sampled time (within the configurable `contact_tolerance`). This is an
+additional acceptance gate; it does not solve contact IK or guarantee
+continuous contact between samples. Use a sufficiently dense sample schedule
+and run the coupled contact IK solver when the pose itself needs correction.
