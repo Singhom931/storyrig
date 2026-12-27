@@ -308,6 +308,22 @@ def _inspect_wav_quality(path: Path) -> dict[str, object]:
         "warnings": warnings,
     }
 
+def _audio_quality_status(
+    metrics: list[dict[str, object]],
+    warnings: list[str],
+) -> str:
+    """Avoid reporting a pass when any WAV file was not fully inspected."""
+    if warnings:
+        return "warnings"
+    if any(
+        metric.get("status") != "inspected"
+        or not metric.get("inspection_complete", False)
+        for metric in metrics
+    ):
+        return "partial"
+    return "passed"
+
+
 def _serialize(workflow: ProductionWorkflow) -> dict[str, object]:
     completed = sum(stage.get("status") in {"completed", "skipped"} for stage in workflow.stages)
     total = len(workflow.stages)
@@ -1234,8 +1250,10 @@ def _execute_prepare(workflow_id: str) -> None:
             for metric in quality_metrics
             for warning in metric.get("warnings", [])
         ]
-        unavailable_count = sum(
-            metric["status"] == "unavailable" for metric in quality_metrics
+        incomplete_count = sum(
+            metric.get("status") != "inspected"
+            or not metric.get("inspection_complete", False)
+            for metric in quality_metrics
         )
         audio_detail = (
             "Dialogue audio and soundtrack references validated."
@@ -1244,6 +1262,11 @@ def _execute_prepare(workflow_id: str) -> None:
         )
         if quality_warnings:
             audio_detail += f" {len(quality_warnings)} audio quality warning(s) need review."
+        elif incomplete_count:
+            audio_detail += (
+                f" Signal inspection was partial for {incomplete_count} WAV file(s); "
+                "one or more files exceeded inspection limits."
+            )
         elif quality_metrics:
             audio_detail += f" Signal inspection passed for {len(quality_metrics)} WAV file(s)."
         else:
@@ -1255,9 +1278,8 @@ def _execute_prepare(workflow_id: str) -> None:
                 "check_audio": {
                     "status": "completed",
                     "detail": audio_detail,
-                    "quality_status": (
-                        "warnings" if quality_warnings else
-                        "partial" if unavailable_count else "passed"
+                    "quality_status": _audio_quality_status(
+                        quality_metrics, quality_warnings
                     ),
                     "quality_metrics": quality_metrics,
                     "quality_warnings": quality_warnings,
