@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import pathlib
 
-from fastapi.testclient import TestClient
 import pytest
+from fastapi.testclient import TestClient
 
 from storyrig.api.app import app
 from storyrig.character_designer import character_designer_page
