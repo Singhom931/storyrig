@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 
 from storyrig.api.app import app
 from storyrig.api import scene_template_application as application
+from storyrig.core.rig import build_default_rig
 from storyrig.core.scene_library import SceneTemplateDefinition
 
 
@@ -30,11 +31,8 @@ def template_definition() -> SceneTemplateDefinition:
 def test_apply_scene_template_preserves_scene_and_character_identity(monkeypatch):
     template = SimpleNamespace(definition=template_definition(), version=1)
     original_character = {
-        "definition": {
-            "id": "story_actor_1",
-            "name": "Maya",
-            "description": "The story's protagonist.",
-        },
+        "definition": {"id": "story_actor_1", "name": "Maya"},
+        "rig": build_default_rig("story_actor_1").model_dump(mode="json"),
         "position": {"x": 180, "y": 620},
         "z_index": 3,
     }
