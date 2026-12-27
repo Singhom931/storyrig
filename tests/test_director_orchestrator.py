@@ -1,0 +1,220 @@
+from __future__ import annotations
+
+import pytest
+from pydantic import BaseModel
+
+from storyrig.core.production_tasks import ProductionTaskGraphStore
+from storyrig.core.specialist_dispatcher import (
+    ProductionTaskDispatcher,
+    SpecialistCapability,
+    SpecialistRegistry,
+)
+from storyrig.core.director_orchestrator import (
+    DirectorOrchestrator,
+    DirectorPlanningError,
+    DirectorProductionPlan,
+)
+
+
+class PromptInput(BaseModel):
+    prompt: str
+
+
+class PlanOutput(BaseModel):
+    plan_id: str
+
+
+class SceneInput(BaseModel):
+    scene_prompt: str
+
+
+class SceneOutput(BaseModel):
+    scene_id: str
+
+
+def make_orchestrator(tmp_path, planner):
+    store = ProductionTaskGraphStore(tmp_path / "tasks.sqlite3")
+    registry = SpecialistRegistry()
+    registry.register(
+        SpecialistCapability(
+            kind="story.plan",
+            input_model=PromptInput,
+            output_model=PlanOutput,
+            handler=lambda value: {"plan_id": "plan-" + value.prompt[:12]},
+        )
+    )
+    registry.register(
+        SpecialistCapability(
+            kind="scene.compose",
+            input_model=SceneInput,
+            output_model=SceneOutput,
+            handler=lambda value: {"scene_id": value.scene_prompt.lower().replace(" ", "-")},
+        )
+    )
+    dispatcher = ProductionTaskDispatcher(store, registry)
+    return DirectorOrchestrator(planner=planner, task_store=store, dispatcher=dispatcher), store
+
+
+def test_director_turns_prompt_into_a_persisted_dependency_graph(tmp_path):
+    prompt = "Create a fox story in a moonlit forest"
+
+    def planner(value):
+        return {
+            "title": "The Lantern Fox",
+            "source_prompt": value,
+            "asset_policies": {
+                "scenes": "mixed",
+                "characters": "saved_only",
+                "props": "generate_new",
+                "objects": "mixed",
+            },
+            "tasks": [
+                {
+                    "id": "story",
+                    "kind": "story.plan",
+                    "input": {"prompt": value},
+                },
+                {
+                    "id": "forest",
+                    "kind": "scene.compose",
+                    "input": {"scene_prompt": "Moonlit forest"},
+                    "dependencies": ["story"],
+                },
+            ],
+        }
+
+    director, store = make_orchestrator(tmp_path, planner)
+    submitted = director.submit_prompt(prompt, workflow_id="fox-story")
+
+    assert submitted.workflow_id == "fox-story"
+    assert submitted.plan.asset_policies.characters == "saved_only"
+    assert [task.id for task in submitted.tasks] == ["story", "forest"]
+    assert [result.task_id for result in director.dispatch_ready("fox-story")] == ["story"]
+    assert director.progress("fox-story").succeeded == 1
+    assert [result.task_id for result in director.dispatch_ready("fox-story")] == ["forest"]
+    progress = director.progress("fox-story")
+    assert progress.succeeded == 2
+    assert progress.completed_ratio == 1.0
+    assert store.get("fox-story", "forest").output == {"scene_id": "moonlit-forest"}
+
+
+def test_director_rejects_blank_prompts_and_mismatched_plan_source(tmp_path):
+    director, _ = make_orchestrator(
+        tmp_path,
+        lambda value: {
+            "title": "Story",
+            "source_prompt": "not the submitted prompt",
+            "tasks": [{"id": "story", "kind": "story.plan", "input": {"prompt": value}}],
+        },
+    )
+    with pytest.raises(DirectorPlanningError, match="1 to 10000"):
+        director.submit_prompt(" ")
+    with pytest.raises(DirectorPlanningError, match="must match"):
+        director.submit_prompt("A prompt")
+
+
+def test_director_rejects_unavailable_specialist_before_persisting_tasks(tmp_path):
+    director, store = make_orchestrator(
+        tmp_path,
+        lambda value: {
+            "title": "Story",
+            "source_prompt": value,
+            "tasks": [{"id": "unknown", "kind": "image.generate", "input": {}}],
+        },
+    )
+    with pytest.raises(DirectorPlanningError, match="image.generate"):
+        director.submit_prompt("Generate a story", workflow_id="missing-specialist")
+    assert store.list("missing-specialist") == []
+
+
+def test_director_rejects_invalid_or_cyclic_plans_before_execution(tmp_path):
+    director, store = make_orchestrator(
+        tmp_path,
+        lambda value: {
+            "title": "Story",
+            "source_prompt": value,
+            "tasks": [
+                {
+                    "id": "first",
+                    "kind": "story.plan",
+                    "input": {"prompt": value},
+                    "dependencies": ["second"],
+                },
+                {
+                    "id": "second",
+                    "kind": "scene.compose",
+                    "input": {"scene_prompt": "Forest"},
+                    "dependencies": ["first"],
+                },
+            ],
+        },
+    )
+    with pytest.raises(DirectorPlanningError, match="dependency cycle"):
+        director.submit_prompt("A prompt", workflow_id="cycle")
+    assert store.list("cycle") == []
+
+
+def test_director_reuses_idempotent_workflow_id_for_same_prompt_plan(tmp_path):
+    prompt = "A tiny robot explores a garden"
+    plan = {
+        "title": "Robot Garden",
+        "source_prompt": prompt,
+        "tasks": [{"id": "story", "kind": "story.plan", "input": {"prompt": prompt}}],
+    }
+    director, store = make_orchestrator(tmp_path, lambda _value: plan)
+
+    first = director.submit_prompt(prompt, workflow_id="robot-garden")
+    second = director.submit_prompt(prompt, workflow_id="robot-garden")
+
+    assert first.tasks[0].id == second.tasks[0].id
+    assert len(store.list("robot-garden")) == 1
+
+
+def test_director_runs_dependency_chain_until_quiescent(tmp_path):
+    prompt = "Create a fox story in a moonlit forest"
+    plan = {
+        "title": "The Lantern Fox",
+        "source_prompt": prompt,
+        "tasks": [
+            {
+                "id": "story",
+                "kind": "story.plan",
+                "input": {"prompt": prompt},
+            },
+            {
+                "id": "forest",
+                "kind": "scene.compose",
+                "input": {"scene_prompt": "Moonlit forest"},
+                "dependencies": ["story"],
+            },
+        ],
+    }
+    director, _store = make_orchestrator(tmp_path, lambda _value: plan)
+    director.submit_prompt(prompt, workflow_id="quiescent-story")
+
+    results = director.run_until_quiescent("quiescent-story")
+
+    assert [result.task_id for result in results] == ["story", "forest"]
+    assert all(result.status == "succeeded" for result in results)
+    assert director.progress("quiescent-story").completed_ratio == 1.0
+
+
+def test_director_bounds_quiescent_dispatch_loop(tmp_path):
+    director, _store = make_orchestrator(
+        tmp_path,
+        lambda prompt: {
+            "title": "Story",
+            "source_prompt": prompt,
+            "tasks": [
+                {
+                    "id": "story",
+                    "kind": "story.plan",
+                    "input": {"prompt": prompt},
+                }
+            ],
+        },
+    )
+    director.submit_prompt("A fox story", workflow_id="bounded-story")
+
+    with pytest.raises(ValueError, match="between 1 and 1000"):
+        director.run_until_quiescent("bounded-story", max_dispatches=0)
