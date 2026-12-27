@@ -488,3 +488,57 @@ def apply_collision_separation_proposal(
         )
 
     return request.model_copy(update={"characters": updated_characters})
+
+
+class CollisionSeparationEvaluation(BaseModel):
+    """Before/after QA result for a proposed scene correction."""
+
+    scene: ScenePreviewRequest
+    before: SceneCollisionReport
+    after: SceneCollisionReport
+    accepted: bool
+
+
+def evaluate_collision_separation(
+    request: ScenePreviewRequest,
+    proposal: CollisionSeparationProposal,
+    *,
+    before_report: SceneCollisionReport | None = None,
+    ignored_pairs: set[tuple[str, str, str, str]] | None = None,
+    tolerance: float = 0.5,
+    max_results: int = 500,
+) -> CollisionSeparationEvaluation:
+    """Apply a proposal to a copy and accept it only when both QA metrics improve safely.
+
+    A candidate is accepted only if collision count and maximum penetration
+    both do not increase, and at least one strictly decreases. Otherwise the
+    returned scene is the original request. This conservative gate avoids
+    trading fewer collisions for a more severe overlap (or vice versa).
+    """
+    before = before_report or analyze_scene_collisions(
+        request,
+        ignored_pairs=ignored_pairs,
+        tolerance=tolerance,
+        max_results=max_results,
+    )
+    candidate = apply_collision_separation_proposal(request, proposal)
+    after = analyze_scene_collisions(
+        candidate,
+        ignored_pairs=ignored_pairs,
+        tolerance=tolerance,
+        max_results=max_results,
+    )
+    accepted = (
+        after.total_collision_count <= before.total_collision_count
+        and after.max_penetration_depth <= before.max_penetration_depth
+        and (
+            after.total_collision_count < before.total_collision_count
+            or after.max_penetration_depth < before.max_penetration_depth
+        )
+    )
+    return CollisionSeparationEvaluation(
+        scene=candidate if accepted else request,
+        before=before,
+        after=after,
+        accepted=accepted,
+    )
