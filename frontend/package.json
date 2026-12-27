@@ -1,11 +1,12 @@
 {
   "name": "storyrig-studio-client",
   "private": true,
+  "type": "module",
   "version": "0.1.0",
   "description": "Typed browser client foundation for the StoryRig visual studio",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "tsc --outDir dist",
+    "build": "tsc --outDir dist && node scripts/copy-browser-assets.mjs",
     "test": "npm run build && node --test tests/*.test.mjs"
   },
   "devDependencies": {
