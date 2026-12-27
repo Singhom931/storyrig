@@ -61,7 +61,10 @@ from storyrig.core.director import (
     validate_story_continuity,
     validate_story_draft,
 )
-from storyrig.core.director_orchestrator import DirectorPlanningError
+from storyrig.core.director_orchestrator import (
+    AssetSourcingPolicies,
+    DirectorPlanningError,
+)
 from storyrig.core.director_provider import create_director_provider_from_env
 from storyrig.core.director_store import (
     DirectorDraftConflict,
@@ -204,6 +207,7 @@ class AutoComposeScenesRequest(BaseModel):
 
 class AutonomousProductionRequest(BaseModel):
     prompt: str = Field(min_length=1, max_length=10_000)
+    asset_policies: AssetSourcingPolicies | None = None
     workflow_id: str | None = Field(
         default=None,
         min_length=1,
@@ -387,6 +391,7 @@ def create_autonomous_production(
         submitted = runtime.director.submit_prompt(
             request.prompt,
             workflow_id=request.workflow_id,
+            asset_policies=request.asset_policies,
         )
     except DirectorPlanningError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
