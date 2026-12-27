@@ -155,7 +155,9 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             page.wait_for_function(
                 "() => document.querySelector('#scene-status').textContent.includes('preview ready')"
             )
-            page.locator("#scene-handles button").first.focus()
+            assert page.evaluate(
+                "document.activeElement.matches('#scene-handles button')"
+            )
             page.keyboard.press("Shift+ArrowUp")
             page.wait_for_function(
                 "() => document.querySelector('#character-placements input[data-axis=y]').value === '410'"
