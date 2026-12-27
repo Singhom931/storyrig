@@ -20,6 +20,7 @@ from storyrig.api.render_jobs import router as render_jobs_router
 from storyrig.api.routes import router
 from storyrig.asset_library import asset_library_page
 from storyrig.creator import creator_page
+from storyrig.character_designer import character_designer_page
 from storyrig.project_browser import project_browser_page
 from storyrig.scene_studio import scene_studio_page
 from storyrig.studio import studio_page
@@ -65,6 +66,11 @@ def route_directory() -> HTMLResponse:
             "/scene-studio",
             "Scene Studio",
             "Edit character placement with the TypeScript scene composition editor.",
+        ),
+        (
+            "/character-designer",
+            "Character Designer",
+            "Create and version reusable character designs independently of a story.",
         ),
         ("/assets", "Asset library", "Browse and manage imported/generated image assets."),
         ("/docs", "Interactive API docs", "Explore and try API requests with Swagger UI."),
@@ -194,7 +200,7 @@ def project_browser():
 @app.get("/static/{asset_name}", include_in_schema=False)
 def frontend_asset(asset_name: str) -> FileResponse:
     """Serve only the compiled TypeScript browser modules packaged with StoryRig."""
-    if asset_name not in {"api.js", "project-browser.js", "scene-studio.js"}:
+    if asset_name not in {"api.js", "project-browser.js", "scene-studio.js", "character-designer.js"}:
         raise HTTPException(status_code=404, detail="Frontend asset not found.")
     asset_path = Path(__file__).resolve().parent.parent / "static" / asset_name
     if not asset_path.is_file():
@@ -209,6 +215,12 @@ def frontend_asset(asset_name: str) -> FileResponse:
 def scene_studio_workspace():
     """Serve the incremental TypeScript scene composition editor."""
     return scene_studio_page()
+
+
+@app.get("/character-designer", response_class=HTMLResponse, include_in_schema=False)
+def character_designer_workspace():
+    """Serve the standalone reusable character authoring workspace."""
+    return character_designer_page()
 
 
 @app.get("/assets", include_in_schema=False)
