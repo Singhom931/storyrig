@@ -21,7 +21,9 @@ def test_scene_template_designer_route_and_browser_asset_are_registered() -> Non
     assert 'id="preview-image"' in response.text
     assert 'src="/static/scene-template-designer.js"' in response.text
     assert 'href="/prop-designer"' in response.text
-    assert 'href="/scene-template-designer"' in client.get("/").text
+    directory = client.get("/").text
+    assert 'href="/scene-template-designer"' in directory
+    assert directory.count('href="/prop-designer"') == 1
     assert client.get("/static/scene-template-designer.js").status_code in {200, 503}
 
 
