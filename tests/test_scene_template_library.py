@@ -7,7 +7,6 @@ from storyrig.core.scene_library import (
     SceneTemplateLibraryConflict,
     SceneTemplateLibraryStore,
 )
-from storyrig.render.scene_svg import ScenePreviewRequest
 
 
 def scene_template_payload() -> dict[str, object]:
