@@ -122,6 +122,12 @@ def test_prop_designer_creates_updates_and_deletes_versioned_props() -> None:
             assert page.locator("#prop-id").is_editable() is False
             page.locator("#width").fill("25")
             assert page.locator("#preview-caption").inner_text().endswith("25 × 40")
+            invalid_fields = page.evaluate(
+                "() => Array.from(document.querySelector('#prop-form').elements) " +
+                ".filter((field) => field.willValidate && !field.checkValidity()) " +
+                ".map((field) => ({id: field.id, value: field.value, message: field.validationMessage}))"
+            )
+            assert invalid_fields == []
             page.get_by_role("button", name="Save changes").click()
             page.wait_for_function(
                 "() => window.propRequests.some((item) => item.method === 'PUT')"
