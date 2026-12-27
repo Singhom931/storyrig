@@ -2275,7 +2275,10 @@ def preview_dialogue_voice(request: SpeechSynthesisRequest) -> Response:
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     if not audio_bytes or len(audio_bytes) > 25 * 1024 * 1024:
-        raise HTTPException(status_code=422, detail="Voice preview audio is empty or exceeds 25 MiB.")
+        raise HTTPException(
+            status_code=422,
+            detail="Voice preview audio is empty or exceeds 25 MiB.",
+        )
     media_types = {
         "wav": "audio/wav",
         "mp3": "audio/mpeg",
