@@ -100,3 +100,43 @@ def test_scene_composer_renders_weather_and_night_direction():
     assert scene.background_color == "#202B49"
     assert sum(shape.kind == "line" for shape in shapes) == 14
     assert sum(shape.kind == "circle" and shape.fill == "#F7F1D5" for shape in shapes) == 5
+
+
+@pytest.mark.parametrize(
+    ("title", "expected_kind"),
+    [
+        ("The forest trail", "circle"),
+        ("Across the desert", "polygon"),
+        ("Along the coast", "line"),
+        ("A busy city street", "rect"),
+        ("The snowy mountain", "polygon"),
+        ("Inside the cavern", "polygon"),
+        ("The open meadow", "line"),
+    ],
+)
+def test_scene_composer_adds_deterministic_biome_specific_scenery(title, expected_kind):
+    from storyrig.core.director import StoryDraft
+    from storyrig.core.scene_composer import compose_story_scenes
+
+    draft = StoryDraft(
+        story_id="biome-details",
+        title="A journey through many places",
+        scenes=[
+            {
+                "scene_id": "location",
+                "title": title,
+                "summary": "A quiet establishing view.",
+                "dramatic_purpose": "Establish the setting.",
+                "duration_seconds": 5,
+                "character_ids": [],
+            }
+        ],
+    )
+
+    first = compose_story_scenes(draft)["location"]
+    second = compose_story_scenes(draft)["location"]
+    shapes = first.environment_layers[0].shapes
+
+    assert any(shape.kind == expected_kind for shape in shapes)
+    assert first.model_dump(mode="json") == second.model_dump(mode="json")
+    assert len(shapes) > 10
