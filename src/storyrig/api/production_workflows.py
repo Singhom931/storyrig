@@ -147,10 +147,16 @@ def _retime_dialogue_track_to_audio(track, scenes):
             cursor = local_end
         scene_durations.append(max(scene.duration_seconds, ceil(cursor)))
 
-    # Preserve any existing tail after the final scene as part of that scene.
+    # Preserve the original track end without adding its tail twice when
+    # audio-driven dialogue has already extended the final scene into that tail.
     expanded_total = sum(scene_durations)
     if track.duration_seconds > original_total:
-        scene_durations[-1] += ceil(track.duration_seconds - original_total)
+        minimum_final_scene_duration = (
+            track.duration_seconds - sum(scene_durations[:-1])
+        )
+        scene_durations[-1] = max(
+            scene_durations[-1], minimum_final_scene_duration
+        )
         expanded_total = sum(scene_durations)
     if expanded_total > 3600:
         longest_cues = sorted(
