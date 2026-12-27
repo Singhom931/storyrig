@@ -164,7 +164,7 @@ def test_autonomous_production_passes_saved_asset_policies_into_scene_compositio
         lambda: FakeDirectorProvider(),
     )
     CharacterLibraryStore(database).save(
-        CharacterDefinition(id="fox", name="Fox", hair_style="long", clothing_style="cloak")
+        CharacterDefinition(id="fox", name="Fox", hair_style="long", clothing_style="robe")
     )
     SceneTemplateLibraryStore(database).save(
         SceneTemplateDefinition(
