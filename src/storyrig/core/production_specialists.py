@@ -6,7 +6,11 @@ from typing import Any, Protocol
 from pydantic import BaseModel, ConfigDict, Field
 
 from storyrig.core.director import StoryBrief, StoryDraft, generate_story_draft
-from storyrig.core.director_store import DirectorDraftConflict, DirectorDraftNotFound, DirectorDraftStore
+from storyrig.core.director_store import (
+    DirectorDraftConflict,
+    DirectorDraftNotFound,
+    DirectorDraftStore,
+)
 from storyrig.core.scene_composer import compose_story_scenes
 from storyrig.core.scene_compositions import SceneCompositionStore
 from storyrig.core.specialist_dispatcher import (
