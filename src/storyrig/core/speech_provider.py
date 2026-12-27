@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import array
 import io
 import json
 import math
@@ -8,7 +7,6 @@ import os
 import re
 import shutil
 import subprocess
-import sys
 import tempfile
 import wave
 from pathlib import Path
@@ -166,25 +164,23 @@ class KokoroONNXProvider:
             sample_rate = int(sample_rate)
             if sample_rate < 8000 or sample_rate > 192000:
                 raise ValueError("Kokoro returned an unsupported sample rate.")
-            pcm = array.array("h")
+            pcm = bytearray()
             for sample in samples:
                 value = float(sample)
                 if not math.isfinite(value):
                     raise ValueError("Kokoro returned non-finite audio samples.")
                 clipped = max(-1.0, min(1.0, value))
-                pcm.append(round(clipped * 32767))
+                pcm.extend(round(clipped * 32767).to_bytes(2, byteorder="little", signed=True))
         except (TypeError, ValueError, OverflowError) as exc:
             raise RuntimeError(f"Kokoro returned invalid audio samples: {exc}") from exc
         if not pcm:
             raise RuntimeError("Kokoro returned an empty audio payload.")
-        if sys.byteorder != "little":
-            pcm.byteswap()
         output = io.BytesIO()
         with wave.open(output, "wb") as wav:
             wav.setnchannels(1)
             wav.setsampwidth(2)
             wav.setframerate(sample_rate)
-            wav.writeframes(pcm.tobytes())
+            wav.writeframes(bytes(pcm))
         audio = output.getvalue()
         if len(audio) > self.max_output_bytes:
             raise RuntimeError("Generated speech exceeds the configured output limit.")
