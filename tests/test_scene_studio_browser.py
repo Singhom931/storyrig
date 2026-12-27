@@ -166,6 +166,34 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
                 "() => document.querySelector('#scene-status').textContent.includes('preview ready')"
             )
 
+            # Keyboard movement must stay within the renderer's camera-world viewport.
+            x_input = page.locator('#character-placements input[data-axis="x"]')
+            x_input.fill("950")
+            x_input.press("Tab")
+            handle = page.locator("#scene-handles button").first
+            handle.focus()
+            page.keyboard.press("Shift+ArrowRight")
+            page.wait_for_function(
+                "() => document.querySelector('#character-placements input[data-axis=x]').value === '960'"
+            )
+            x_input = page.locator('#character-placements input[data-axis="x"]')
+            x_input.fill("-300")
+            x_input.press("Tab")
+            handle = page.locator("#scene-handles button").first
+            handle.focus()
+            page.keyboard.press("Shift+ArrowLeft")
+            page.wait_for_function(
+                "() => document.querySelector('#character-placements input[data-axis=x]').value === '-320'"
+            )
+
+            # Restore the earlier placement before checking scene-switch persistence.
+            x_input = page.locator('#character-placements input[data-axis="x"]')
+            x_input.fill("330")
+            x_input.press("Tab")
+            page.wait_for_function(
+                "() => document.querySelector('#character-placements input[data-axis=x]').value === '330'"
+            )
+
             page.locator("#scene-choice").select_option("ending")
             page.wait_for_function(
                 "() => document.querySelector('#scene-preview').naturalWidth === 1280"
