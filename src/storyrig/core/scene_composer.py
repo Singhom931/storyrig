@@ -441,7 +441,7 @@ def compose_story_scenes(
             facing = scene.starting_facings.get(character_id, default_facing)
             name = character_id.replace("_", " ").replace("-", " ").title()
             saved_character = resolve_saved(
-                "character", name, f"Story character {character_id}", character_id
+                "character", name, "", character_id
             )
             definition = (
                 CharacterDefinition.model_validate(saved_character).model_copy(
@@ -508,7 +508,7 @@ def compose_story_scenes(
             ],
         )
         saved_template = resolve_saved(
-            "scene", scene.title, scene.summary, scene.scene_id
+            "scene", scene.title, "", scene.scene_id
         )
         template_scene = (
             SceneTemplateDefinition.model_validate(saved_template).scene
