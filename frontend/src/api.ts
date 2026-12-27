@@ -265,6 +265,7 @@ export class StoryRigApi {
       expected_template_version: number;
       scene_id: string;
       expected_version: number;
+      expected_project_version: number;
       updated_by: string;
     },
   ): Promise<{ version: number; preserved_character_count: number }> {
