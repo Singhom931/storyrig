@@ -189,3 +189,8 @@ Dynamically generated controls in revision history, production-audio tracks, spe
 ## Final MP4 quality report
 
 After an approved production render completes, Studio carries the final MP4 quality report into the production workflow's `render_mp4` stage. The report summarizes sustained black-video and silent-audio segments, the measured audio peak, likely clipping, and any advisory warnings. Segment time ranges are shown for review. These checks are advisory because black frames and silence may be intentional creative choices; decode and export validation remain separate, and the report never changes the approval gate or rewrites the rendered file. Older completed render jobs without a quality report remain supported.
+
+
+## Automatic biome-specific scenery
+
+The deterministic scene composer adds editable vector silhouettes based on the inferred scene biome. Forests receive layered tree canopies and trunks; deserts receive dune contours and cactus silhouettes; coastal scenes receive water bands, wave highlights, and shoreline rock; urban scenes receive building facades and windows; snowy scenes receive mountain ridges and snowcaps; caverns receive a ceiling profile, stalactites, and crystal accents; and grasslands receive rolling ground and grass strokes. These shapes are stored in the existing environment layer and use the normal Studio shape editor, timeline animation channels, and SVG renderer. They are deterministic starter scenery, not generated image assets, and can be edited or replaced before approval.
