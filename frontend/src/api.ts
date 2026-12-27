@@ -4,6 +4,12 @@ import type {
   CharacterDefinition,
   CharacterLibraryList,
   StoredCharacter,
+  PropDefinition,
+  PropLibraryList,
+  StoredProp,
+  PropDefinition,
+  PropLibraryList,
+  StoredProp,
   CameraViewport,
   DirectorProject,
   DirectorSceneSummary,
@@ -49,6 +55,18 @@ function isStoredCharacter(value: unknown): value is StoredCharacter {
     typeof value.updated_at === "string"
   );
 }
+
+function isStoredProp(value: unknown): value is StoredProp {
+  return (
+    isRecord(value) &&
+    isRecord(value.definition) &&
+    typeof value.definition.id === "string" &&
+    typeof value.definition.name === "string" &&
+    typeof value.version === "number" &&
+    typeof value.updated_at === "string"
+  );
+}
+
 
 /** Small, dependency-free client for the existing versioned StoryRig API. */
 export class StoryRigApi {
@@ -109,6 +127,62 @@ export class StoryRigApi {
       throw new TypeError("Unexpected updated-character response.");
     }
     return payload;
+  }
+
+  async listLibraryProps(query = ""): Promise<PropLibraryList> {
+    const params = new URLSearchParams();
+    if (query.trim()) params.set("q", query.trim());
+    const serialized = params.toString();
+    const suffix = serialized ? `?${serialized}` : "";
+    const payload = await this.request<unknown>(`/library/props${suffix}`);
+    if (
+      !isRecord(payload) ||
+      typeof payload.count !== "number" ||
+      !Array.isArray(payload.props) ||
+      !payload.props.every(isStoredProp)
+    ) {
+      throw new TypeError("Unexpected prop-library response.");
+    }
+    return payload as unknown as PropLibraryList;
+  }
+
+  async createLibraryProp(definition: PropDefinition): Promise<StoredProp> {
+    const payload = await this.request<unknown>("/library/props", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(definition),
+    });
+    if (!isStoredProp(payload)) {
+      throw new TypeError("Unexpected saved-prop response.");
+    }
+    return payload;
+  }
+
+  async updateLibraryProp(
+    propId: string,
+    definition: PropDefinition,
+    expectedVersion: number,
+  ): Promise<StoredProp> {
+    const payload = await this.request<unknown>(
+      `/library/props/${encodeURIComponent(propId)}`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prop: definition, expected_version: expectedVersion }),
+      },
+    );
+    if (!isStoredProp(payload)) {
+      throw new TypeError("Unexpected updated-prop response.");
+    }
+    return payload;
+  }
+
+  async deleteLibraryProp(propId: string, expectedVersion: number): Promise<void> {
+    await this.request<void>(`/library/props/${encodeURIComponent(propId)}`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ expected_version: expectedVersion }),
+    });
   }
 
   async listProjects(options: ProjectListOptions = {}): Promise<ProjectList> {
