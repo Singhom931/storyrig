@@ -20,6 +20,7 @@ from storyrig.core.dialogue import (
 )
 from storyrig.core.dialogue_store import DialogueTrackStore
 from storyrig.core.director import StoryBrief, StoryDraft, generate_story_draft
+from storyrig.core.director_orchestrator import AssetSourcingPolicies
 from storyrig.core.director_store import (
     DirectorDraftConflict,
     DirectorDraftNotFound,
@@ -77,6 +78,7 @@ class SceneComposeInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     story_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    asset_policies: AssetSourcingPolicies = Field(default_factory=AssetSourcingPolicies)
 
 
 class SceneComposeOutput(BaseModel):
@@ -85,6 +87,7 @@ class SceneComposeOutput(BaseModel):
     story_id: str
     scene_ids: list[str]
     composition_version: int = Field(ge=1)
+    asset_resolution: list[dict[str, object]] = Field(default_factory=list)
 
 
 class DialogueGenerateInput(BaseModel):
@@ -266,7 +269,15 @@ def create_core_specialist_registry(
         value = SceneComposeInput.model_validate(request.model_dump())
         project = director_store.get(value.story_id)
         draft = StoryDraft.model_validate(project.draft)
-        generated = compose_story_scenes(draft)
+        asset_resolution: list[dict[str, object]] = []
+        generated = compose_story_scenes(
+            draft,
+            character_store=character_store,
+            prop_store=prop_store,
+            scene_template_store=scene_template_store,
+            asset_policies=value.asset_policies.model_dump(mode="json"),
+            asset_resolution=asset_resolution,
+        )
         current = composition_store.get(value.story_id)
         existing = current["scene_requests"]
         scene_ids = [scene.scene_id for scene in draft.scenes]
@@ -295,6 +306,7 @@ def create_core_specialist_registry(
             "story_id": value.story_id,
             "scene_ids": scene_ids,
             "composition_version": saved["version"],
+            "asset_resolution": asset_resolution,
         }
 
     def generate_asset(
@@ -332,10 +344,12 @@ def create_core_specialist_registry(
         return definition
 
     character_store = CharacterLibraryStore(database)
+    prop_store = PropLibraryStore(database)
+    scene_template_store = SceneTemplateLibraryStore(database)
     asset_resolver = AssetSourceResolver(
         character_store=character_store,
-        prop_store=PropLibraryStore(database),
-        scene_store=SceneTemplateLibraryStore(database),
+        prop_store=prop_store,
+        scene_store=scene_template_store,
         generator=generate_asset,
     )
 
