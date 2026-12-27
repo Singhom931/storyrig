@@ -7,6 +7,7 @@ import type {
   DirectorSceneSummary,
   SceneCharacterComposition,
   SceneCompositionDocument,
+  StoredSceneTemplate,
 } from "./types.js";
 
 const one = <T extends Element>(root: ParentNode, selector: string): T => {
@@ -49,6 +50,11 @@ export class SceneStudio {
   private readonly librarySave: HTMLButtonElement;
   private readonly libraryStatus: HTMLElement;
   private readonly libraryCount: HTMLElement;
+  private readonly templateSearch: HTMLInputElement;
+  private readonly templateChoice: HTMLSelectElement;
+  private readonly templateApply: HTMLButtonElement;
+  private readonly templateStatus: HTMLElement;
+  private readonly templateCount: HTMLElement;
   private project: DirectorProject | null = null;
   private sceneList: DirectorSceneSummary[] = [];
   private version = 0;
@@ -61,6 +67,8 @@ export class SceneStudio {
   private previewRequest = 0;
   private readonly dirtySceneIds = new Set<string>();
   private savedCharacters: StoredCharacter[] = [];
+  private savedSceneTemplates: StoredSceneTemplate[] = [];
+  private templateRequest = 0;
   private libraryRequest = 0;
 
   constructor(root: HTMLElement) {
@@ -81,6 +89,11 @@ export class SceneStudio {
     this.librarySave = one(root, "#character-library-save");
     this.libraryStatus = one(root, "#character-library-status");
     this.libraryCount = one(root, "#character-library-count");
+    this.templateSearch = one(root, "#scene-template-search");
+    this.templateChoice = one(root, "#scene-template-choice");
+    this.templateApply = one(root, "#scene-template-apply");
+    this.templateStatus = one(root, "#scene-template-status");
+    this.templateCount = one(root, "#scene-template-count");
   }
 
   mount(): void {
@@ -117,7 +130,20 @@ export class SceneStudio {
     this.libraryChoice.addEventListener("change", () => this.updateLibraryButtons());
     this.libraryApply.addEventListener("click", () => this.applyLibraryCharacter());
     this.librarySave.addEventListener("click", () => void this.saveLibraryCharacter());
+    one<HTMLButtonElement>(this.root, "#scene-template-search-button").addEventListener(
+      "click",
+      () => void this.loadSceneTemplates(),
+    );
+    this.templateSearch.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        void this.loadSceneTemplates();
+      }
+    });
+    this.templateChoice.addEventListener("change", () => this.updateSceneTemplateButtons());
+    this.templateApply.addEventListener("click", () => this.applySceneTemplate());
     void this.loadLibraryCharacters();
+    void this.loadSceneTemplates();
     void this.loadProjects();
   }
 
@@ -251,6 +277,118 @@ export class SceneStudio {
     }
   }
 
+  private async loadSceneTemplates(): Promise<void> {
+    const request = ++this.templateRequest;
+    this.templateStatus.textContent = "Loading reusable scene templates…";
+    try {
+      const result = await this.api.listSceneTemplates(this.templateSearch.value);
+      if (request !== this.templateRequest) return;
+      this.savedSceneTemplates = result.templates;
+      this.templateChoice.replaceChildren(
+        new Option("Choose a template…", ""),
+        ...this.savedSceneTemplates.map(
+          (item) => new Option(
+            `${item.definition.name} · ${item.definition.id}`,
+            item.definition.id,
+          ),
+        ),
+      );
+      this.templateCount.textContent = `${result.count} saved scene template(s)`;
+      this.templateStatus.textContent = result.count
+        ? "Choose a template and a pending-approval story scene to apply its layout."
+        : "No scene templates match this search. Create one in Scene Template Designer.";
+      this.updateSceneTemplateButtons();
+    } catch (error) {
+      if (request !== this.templateRequest) return;
+      this.templateCount.textContent = "Scene template library unavailable";
+      this.templateStatus.textContent =
+        `Could not load scene templates: ${describeError(error)}`;
+      this.updateSceneTemplateButtons();
+    }
+  }
+
+  private updateSceneTemplateButtons(): void {
+    const selected = this.savedSceneTemplates.some(
+      (item) => item.definition.id === this.templateChoice.value,
+    );
+    this.templateApply.disabled =
+      !selected || !this.scene || this.project?.status !== "pending_approval";
+  }
+
+  private applySceneTemplate(): void {
+    if (!this.scene || this.project?.status !== "pending_approval") return;
+    const stored = this.savedSceneTemplates.find(
+      (item) => item.definition.id === this.templateChoice.value,
+    );
+    if (!stored) return;
+    const template = stored.definition.scene;
+    const storyCharacters = characters(this.scene);
+    const templateCharacters = Array.isArray(template.characters)
+      ? template.characters
+      : [];
+    const matchingCharacters = templateCharacters.filter((templateCharacter) =>
+      storyCharacters.some(
+        (storyCharacter) =>
+          storyCharacter.definition.id === templateCharacter.definition.id,
+      ),
+    );
+    const skippedTemplateCharacters = templateCharacters.length - matchingCharacters.length;
+    const unchangedStoryCharacters = storyCharacters.length - matchingCharacters.length;
+    const message = [
+      `Apply “${stored.definition.name}” to “${this.scene.title}”?`,
+      "This replaces the scene's environment layers, loose props, canvas size, and camera settings.",
+      `It copies placement only for ${matchingCharacters.length} matching story character(s).`,
+      `${unchangedStoryCharacters} unmatched story character(s) keep their current placement.`,
+      `${skippedTemplateCharacters} template character(s) without a matching story ID are skipped.`,
+      "Story character definitions, rigs, authored dialogue, and project approval status are not changed.",
+    ].join("\\n\\n");
+    if (!window.confirm(message)) return;
+
+    for (const templateCharacter of matchingCharacters) {
+      const storyCharacter = storyCharacters.find(
+        (item) => item.definition.id === templateCharacter.definition.id,
+      );
+      if (!storyCharacter) continue;
+      storyCharacter.position = copy(templateCharacter.position);
+      storyCharacter.facing = templateCharacter.facing ?? storyCharacter.facing;
+      storyCharacter.z_index = templateCharacter.z_index;
+      storyCharacter.mouth_open = templateCharacter.mouth_open;
+      storyCharacter.mouth_round = templateCharacter.mouth_round;
+      storyCharacter.mouth_width = templateCharacter.mouth_width;
+    }
+
+    const scene = this.scene;
+    for (const key of [
+      "width",
+      "height",
+      "background_color",
+      "ground_y",
+      "ground_color",
+      "camera_x",
+      "camera_y",
+      "camera_zoom",
+      "camera_mode",
+      "camera_padding",
+      "camera_min_zoom",
+      "camera_max_zoom",
+      "environment_layers",
+      "loose_props",
+    ] as const) {
+      if (key in template) {
+        scene[key] = copy(template[key]);
+      }
+    }
+
+    this.markCharacterDirty(
+      scene.id,
+      `Applied “${stored.definition.name}”: ${matchingCharacters.length} character placement(s) matched; ${skippedTemplateCharacters} template actor(s) skipped. Save scene layout to persist.`,
+    );
+    this.templateStatus.textContent =
+      `Applied “${stored.definition.name}”. Character definitions and rigs were preserved. Save the scene layout to persist.`;
+    this.renderPlacements();
+    void this.render();
+  }
+
   private async loadProjects(): Promise<void> {
     this.say("Loading pending-approval projects…");
     try {
@@ -348,6 +486,7 @@ export class SceneStudio {
     const sceneId = this.scene.id;
     const list = characters(this.scene);
     this.renderLibraryTargets();
+    this.updateSceneTemplateButtons();
     if (!list.length) {
       const empty = document.createElement("p");
       empty.textContent = "No characters in this composition.";
