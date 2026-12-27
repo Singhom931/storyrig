@@ -48,9 +48,13 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 .character-card legend{padding:0 6px;font-weight:650;color:#edf0f7}
 .placement-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .placement-grid input{min-width:0}
+.expression-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+.expression-grid label{display:grid;gap:6px}
+.expression-grid input[type=range]{width:100%;padding:0;accent-color:#a9bcff}
+.expression-grid output{color:#edf0f7;font-size:.85rem;font-variant-numeric:tabular-nums}
 .muted{color:#aab3c5;font-size:.9rem}
 @media(max-width:760px){.controls{grid-template-columns:1fr 1fr}.controls button{width:100%}}
-@media(max-width:480px){body{padding:20px 12px 44px}.controls{grid-template-columns:1fr}.placement-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:480px){body{padding:20px 12px 44px}.controls{grid-template-columns:1fr}.placement-grid{grid-template-columns:1fr 1fr}.expression-grid{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body><main id="scene-studio">
@@ -80,7 +84,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 </section>
 <section class="panel">
 <h2>Character placement</h2>
-<p class="muted">Edit X, Y, and layer order for each character. Changes stay local until saved; a version conflict requires reloading before retrying.</p>
+<p class="muted">Edit X/Y position, layer order, facing, and mouth expression. Changes stay local until saved; a version conflict requires reloading before retrying.</p>
 <div id="character-placements"><p class="muted">Choose a project scene to edit its characters.</p></div>
 </section>
 </main>
