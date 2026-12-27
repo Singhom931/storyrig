@@ -721,6 +721,7 @@ async function renderScenePreview(selectionSequence=null){
   const storyTime=Number($('storyTimelineTime')?.value)||0;
   const activeStoryScene=typeof storyTimelineData!=='undefined'?storyTimelineData?.scenes?.find(item=>item.start_seconds<=storyTime&&storyTime<item.end_seconds):null;
   if(activeStoryScene&&activeStoryScene.scene_id===selectedProjectSceneId){
+   storyCameraState=null;storyCameraTime=null;storyCameraSceneId=null;
    await seekStoryTimeline(storyTime);
    if(selectionSequence!==null&&selectionSequence!==sceneSelectionSequence)return;
    populateSceneControls();
