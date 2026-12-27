@@ -24,7 +24,11 @@ def test_scene_template_designer_route_and_browser_asset_are_registered() -> Non
     directory = client.get("/").text
     assert 'href="/scene-template-designer"' in directory
     assert directory.count('href="/prop-designer"') == 1
-    assert client.get("/static/scene-template-designer.js").status_code in {200, 503}
+    asset_response = client.get("/static/scene-template-designer.js")
+    assert asset_response.status_code in {200, 503}
+    if asset_response.status_code == 503:
+        assert "npm install" in asset_response.json()["detail"]
+        assert "npm run build" in asset_response.json()["detail"]
 
 
 def test_scene_template_designer_previews_creates_updates_and_deletes_templates() -> None:
