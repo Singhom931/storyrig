@@ -52,9 +52,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 .expression-grid label{display:grid;gap:6px}
 .expression-grid input[type=range]{width:100%;padding:0;accent-color:#a9bcff}
 .expression-grid output{color:#edf0f7;font-size:.85rem;font-variant-numeric:tabular-nums}
+.library-controls{display:grid;grid-template-columns:2fr 2fr 2fr auto auto;gap:10px;align-items:end}
+#character-library-status{min-height:22px}
 .muted{color:#aab3c5;font-size:.9rem}
-@media(max-width:760px){.controls{grid-template-columns:1fr 1fr}.controls button{width:100%}}
-@media(max-width:480px){body{padding:20px 12px 44px}.controls{grid-template-columns:1fr}.placement-grid{grid-template-columns:1fr 1fr}.expression-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:760px){.controls,.library-controls{grid-template-columns:1fr 1fr}.controls button,.library-controls button{width:100%}}
+@media(max-width:480px){body{padding:20px 12px 44px}.controls,.library-controls{grid-template-columns:1fr}.placement-grid{grid-template-columns:1fr 1fr}.expression-grid{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body><main id="scene-studio">
@@ -81,6 +83,22 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 <img id="scene-preview" alt="Rendered scene composition preview" hidden>
 <div id="scene-handles" aria-label="Draggable character positions"></div>
 </div>
+</section>
+<section class="panel" id="character-library">
+<h2>Reusable character designs</h2>
+<p class="muted">Save a scene character as a reusable design, then apply a saved design to another character. Applying copies its visual definition while keeping the story character ID. Save the scene layout to persist the change.</p>
+<div class="library-controls">
+<label>Search saved designs<input id="character-library-search" type="search" placeholder="Search by name or ID"></label>
+<label>Saved design<select id="character-library-choice"><option value="">Choose a saved design…</option></select></label>
+<label>Apply to scene character<select id="character-library-target"><option value="">Choose a character…</option></select></label>
+<button id="character-library-search-button" type="button">Search</button>
+<button id="character-library-apply" type="button" disabled>Apply design</button>
+</div>
+<div class="toolbar">
+<button id="character-library-save" type="button" disabled>Save selected character as new design</button>
+<span id="character-library-count" class="muted">Loading saved designs…</span>
+</div>
+<p id="character-library-status" class="muted" role="status" aria-live="polite">Loading saved designs…</p>
 </section>
 <section class="panel">
 <h2>Character placement</h2>
