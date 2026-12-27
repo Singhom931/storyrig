@@ -159,8 +159,6 @@ export class SceneStudio {
     const summary = this.sceneList.find((item) => item.scene_id === sceneId);
     if (!summary) return;
     this.scene = null;
-    this.dirty = false;
-    this.scenes.disabled = false;
     this.clearPreview();
     this.placements.replaceChildren();
     this.say(`Loading ${summary.title}…`);
@@ -179,6 +177,7 @@ export class SceneStudio {
   private renderPlacements(): void {
     if (!this.scene) return;
     this.placements.replaceChildren();
+    const sceneId = this.scene.id;
     const list = characters(this.scene);
     if (!list.length) {
       const empty = document.createElement("p");
@@ -205,7 +204,7 @@ export class SceneStudio {
           if (!Number.isFinite(value)) return;
           if (axis === "z_index") character.z_index = value;
           else character.position[axis] = value;
-          this.dirtySceneIds.add(this.scene?.id ?? "");
+          this.dirtySceneIds.add(sceneId);
           this.previewRequest += 1;
           this.saveButton.disabled = false;
           this.say("Placement changes are local. Render a preview, then save when ready.");
