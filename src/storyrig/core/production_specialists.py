@@ -270,7 +270,7 @@ def create_core_specialist_registry(
                 )
             ):
                 raise ValueError(
-                    "Planned scene IDs must be unique stable ASCII identifiers."
+                    "Planned scene IDs must be unique stable identifiers using ASCII characters."
                 )
             brief = brief.model_copy(
                 update={"desired_scene_count": len(value.scene_ids)}
