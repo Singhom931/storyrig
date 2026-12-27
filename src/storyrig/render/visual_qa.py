@@ -542,3 +542,123 @@ def evaluate_collision_separation(
         after=after,
         accepted=accepted,
     )
+
+
+
+class TimelineCollisionSeparationEvaluation(BaseModel):
+    """Before/after timeline QA result for a proposed scene correction."""
+
+    scene: ScenePreviewRequest
+    before: TimelineCollisionReport
+    after: TimelineCollisionReport
+    accepted: bool
+
+
+def suggest_timeline_collision_separation(
+    scene: ScenePreviewRequest,
+    timeline: AnimationTimeline,
+    sample_times: list[float],
+    *,
+    choreography: InteractionChoreography | None = None,
+    movable_actor_ids: set[str] | None = None,
+    clearance: float = 2.0,
+    max_displacement: float = 80.0,
+    tolerance: float = 0.5,
+    max_results: int = 500,
+) -> CollisionSeparationProposal:
+    """Suggest one bounded root correction using collisions across sampled frames.
+
+    Segment-pair findings are aggregated across time using their maximum
+    observed penetration. The resulting proposal is only a starting point:
+    evaluate it with `evaluate_timeline_collision_separation` before use.
+    """
+    report = analyze_timeline_collisions(
+        scene,
+        timeline,
+        sample_times,
+        choreography=choreography,
+        tolerance=tolerance,
+        max_results=max_results,
+    )
+    deepest_by_pair: dict[tuple[str, str, str, str], SegmentCollision] = {}
+    for finding in report.collisions:
+        collision = finding.collision
+        key = (
+            collision.actor_a,
+            collision.segment_a,
+            collision.actor_b,
+            collision.segment_b,
+        )
+        previous = deepest_by_pair.get(key)
+        if previous is None or collision.penetration_depth > previous.penetration_depth:
+            deepest_by_pair[key] = collision
+
+    scene_report = SceneCollisionReport(
+        collisions=list(deepest_by_pair.values()),
+        total_collision_count=len(deepest_by_pair),
+        max_penetration_depth=report.max_penetration_depth,
+        truncated=report.truncated,
+        collision_free=report.collision_free,
+    )
+    return suggest_collision_separation(
+        scene,
+        scene_report,
+        movable_actor_ids=movable_actor_ids,
+        clearance=clearance,
+        max_displacement=max_displacement,
+    )
+
+
+def evaluate_timeline_collision_separation(
+    scene: ScenePreviewRequest,
+    timeline: AnimationTimeline,
+    proposal: CollisionSeparationProposal,
+    sample_times: list[float],
+    *,
+    choreography: InteractionChoreography | None = None,
+    before_report: TimelineCollisionReport | None = None,
+    tolerance: float = 0.5,
+    max_results: int = 500,
+) -> TimelineCollisionSeparationEvaluation:
+    """Accept a root correction only when sampled timeline QA does not worsen.
+
+    The candidate is applied to a copied base scene and the complete requested
+    sample schedule is re-evaluated. A correction is accepted only when total
+    collision count and maximum penetration are both non-increasing and at
+    least one strictly improves. Absolute actor-position animation channels
+    may override base positions; in that case a root-only proposal naturally
+    fails this gate unless the evaluated timeline actually improves.
+    """
+    if before_report is not None and before_report.sample_times != sample_times:
+        raise ValueError("before_report sample_times must match sample_times")
+    before = before_report or analyze_timeline_collisions(
+        scene,
+        timeline,
+        sample_times,
+        choreography=choreography,
+        tolerance=tolerance,
+        max_results=max_results,
+    )
+    candidate = apply_collision_separation_proposal(scene, proposal)
+    after = analyze_timeline_collisions(
+        candidate,
+        timeline,
+        sample_times,
+        choreography=choreography,
+        tolerance=tolerance,
+        max_results=max_results,
+    )
+    accepted = (
+        after.total_collision_count <= before.total_collision_count
+        and after.max_penetration_depth <= before.max_penetration_depth
+        and (
+            after.total_collision_count < before.total_collision_count
+            or after.max_penetration_depth < before.max_penetration_depth
+        )
+    )
+    return TimelineCollisionSeparationEvaluation(
+        scene=candidate if accepted else scene,
+        before=before,
+        after=after,
+        accepted=accepted,
+    )
