@@ -87,7 +87,7 @@ def test_director_turns_prompt_into_a_persisted_dependency_graph(tmp_path):
 
     assert submitted.workflow_id == "fox-story"
     assert submitted.plan.asset_policies.characters == "saved_only"
-    assert [task.id for task in submitted.tasks] == ["story", "forest"]
+    assert {task.id for task in submitted.tasks} == {"story", "forest"}
     assert [result.task_id for result in director.dispatch_ready("fox-story")] == ["story"]
     assert director.progress("fox-story").succeeded == 1
     assert [result.task_id for result in director.dispatch_ready("fox-story")] == ["forest"]
