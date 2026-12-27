@@ -545,6 +545,120 @@ def evaluate_collision_separation(
 
 
 
+class TimelineContactFinding(BaseModel):
+    """One active choreography socket contact measured at a sampled time."""
+
+    time_seconds: float = Field(ge=0)
+    contact_id: str
+    distance: float = Field(ge=0)
+
+
+class TimelineContactReport(BaseModel):
+    """Socket-separation diagnostics for active choreography contacts."""
+
+    sample_times: list[float]
+    contacts_checked: int = Field(ge=0)
+    findings: list[TimelineContactFinding]
+    max_distance: float = Field(ge=0)
+
+
+def analyze_timeline_contacts(
+    scene: ScenePreviewRequest,
+    timeline: AnimationTimeline,
+    choreography: InteractionChoreography,
+    sample_times: list[float],
+) -> TimelineContactReport:
+    """Measure active authored socket distances using evaluated timeline poses.
+
+    Actor position, facing, animation channels, and configured/director IK are
+    resolved through the same character-state helper used by scene rendering.
+    This reports contact quality; it does not run a contact IK solver.
+    """
+    if not sample_times:
+        raise ValueError("sample_times must contain at least one timestamp")
+    if len(sample_times) > 10_000:
+        raise ValueError("sample_times cannot exceed 10000 timestamps")
+    if any(
+        not isfinite(value) or value < 0 or value > timeline.duration_seconds
+        for value in sample_times
+    ):
+        raise ValueError("sample_times must be finite and within timeline duration")
+    if any(
+        right <= left
+        for left, right in zip(sample_times, sample_times[1:], strict=False)
+    ):
+        raise ValueError("sample_times must be strictly increasing")
+    if any(value > choreography.duration_seconds for value in sample_times):
+        raise ValueError("sample_times must be within choreography duration")
+
+    from storyrig.animation.choreography import sample_choreography
+    from storyrig.core.rig import evaluate_sockets
+    from storyrig.render.scene_svg import _sample_character_state
+
+    characters = {
+        character.definition.id: character for character in scene.characters
+    }
+    socket_positions: dict[tuple[float, str, str], Vec2] = {}
+    findings: list[TimelineContactFinding] = []
+    for time_seconds in sample_times:
+        sample = sample_choreography(choreography, time_seconds)
+        active = set(sample.active_contact_ids)
+        if not active:
+            continue
+        for contact in choreography.contacts:
+            if contact.id not in active:
+                continue
+            for actor_id, socket_id in (
+                (contact.actor_a, contact.socket_a),
+                (contact.actor_b, contact.socket_b),
+            ):
+                character = characters.get(actor_id)
+                if character is None:
+                    raise ValueError(
+                        f"Choreography actor '{actor_id}' has no scene character"
+                    )
+                position, facing, pose = _sample_character_state(
+                    character, timeline, time_seconds
+                )
+                sockets = {
+                    item.id: item
+                    for item in evaluate_sockets(character.rig, pose)
+                }
+                socket = sockets.get(socket_id)
+                if socket is None:
+                    raise ValueError(
+                        f"Choreography contact '{contact.id}' references unknown "
+                        f"socket '{socket_id}' on actor '{actor_id}'"
+                    )
+                sign = -1.0 if facing == "left" else 1.0
+                socket_positions[(time_seconds, contact.id, actor_id)] = Vec2(
+                    x=position.x + sign * socket.position.x,
+                    y=position.y + socket.position.y,
+                )
+            point_a = socket_positions[(time_seconds, contact.id, contact.actor_a)]
+            point_b = socket_positions[(time_seconds, contact.id, contact.actor_b)]
+            findings.append(
+                TimelineContactFinding(
+                    time_seconds=time_seconds,
+                    contact_id=contact.id,
+                    distance=hypot(
+                        point_a.x - point_b.x,
+                        point_a.y - point_b.y,
+                    ),
+                )
+            )
+
+    return TimelineContactReport(
+        sample_times=list(sample_times),
+        contacts_checked=len(findings),
+        findings=findings,
+        max_distance=max(
+            (finding.distance for finding in findings),
+            default=0.0,
+        ),
+    )
+
+
 class TimelineCollisionSeparationEvaluation(BaseModel):
     """Before/after timeline QA result for a proposed scene correction."""
 
@@ -696,118 +810,4 @@ def evaluate_timeline_collision_separation(
         before_contacts=before_contacts,
         after_contacts=after_contacts,
         accepted=accepted,
-    )
-
-
-class TimelineContactFinding(BaseModel):
-    """One active choreography socket contact measured at a sampled time."""
-
-    time_seconds: float = Field(ge=0)
-    contact_id: str
-    distance: float = Field(ge=0)
-
-
-class TimelineContactReport(BaseModel):
-    """Socket-separation diagnostics for active choreography contacts."""
-
-    sample_times: list[float]
-    contacts_checked: int = Field(ge=0)
-    findings: list[TimelineContactFinding]
-    max_distance: float = Field(ge=0)
-
-
-def analyze_timeline_contacts(
-    scene: ScenePreviewRequest,
-    timeline: AnimationTimeline,
-    choreography: InteractionChoreography,
-    sample_times: list[float],
-) -> TimelineContactReport:
-    """Measure active authored socket distances using evaluated timeline poses.
-
-    Actor position, facing, animation channels, and configured/director IK are
-    resolved through the same character-state helper used by scene rendering.
-    This reports contact quality; it does not run a contact IK solver.
-    """
-    if not sample_times:
-        raise ValueError("sample_times must contain at least one timestamp")
-    if len(sample_times) > 10_000:
-        raise ValueError("sample_times cannot exceed 10000 timestamps")
-    if any(
-        not isfinite(value) or value < 0 or value > timeline.duration_seconds
-        for value in sample_times
-    ):
-        raise ValueError("sample_times must be finite and within timeline duration")
-    if any(
-        right <= left
-        for left, right in zip(sample_times, sample_times[1:], strict=False)
-    ):
-        raise ValueError("sample_times must be strictly increasing")
-    if timeline.duration_seconds + 1e-9 < choreography.duration_seconds:
-        raise ValueError("timeline must cover the choreography duration")
-
-    from storyrig.animation.choreography import sample_choreography
-    from storyrig.core.rig import evaluate_sockets
-    from storyrig.render.scene_svg import _sample_character_state
-
-    characters = {
-        character.definition.id: character for character in scene.characters
-    }
-    socket_positions: dict[tuple[float, str, str], Vec2] = {}
-    findings: list[TimelineContactFinding] = []
-    for time_seconds in sample_times:
-        sample = sample_choreography(choreography, time_seconds)
-        active = set(sample.active_contact_ids)
-        if not active:
-            continue
-        for contact in choreography.contacts:
-            if contact.id not in active:
-                continue
-            for actor_id, socket_id in (
-                (contact.actor_a, contact.socket_a),
-                (contact.actor_b, contact.socket_b),
-            ):
-                character = characters.get(actor_id)
-                if character is None:
-                    raise ValueError(
-                        f"Choreography actor '{actor_id}' has no scene character"
-                    )
-                position, facing, pose = _sample_character_state(
-                    character, timeline, time_seconds
-                )
-                sockets = {
-                    item.id: item
-                    for item in evaluate_sockets(character.rig, pose)
-                }
-                socket = sockets.get(socket_id)
-                if socket is None:
-                    raise ValueError(
-                        f"Choreography contact '{contact.id}' references unknown "
-                        f"socket '{socket_id}' on actor '{actor_id}'"
-                    )
-                sign = -1.0 if facing == "left" else 1.0
-                socket_positions[(time_seconds, contact.id, actor_id)] = Vec2(
-                    x=position.x + sign * socket.position.x,
-                    y=position.y + socket.position.y,
-                )
-            point_a = socket_positions[(time_seconds, contact.id, contact.actor_a)]
-            point_b = socket_positions[(time_seconds, contact.id, contact.actor_b)]
-            findings.append(
-                TimelineContactFinding(
-                    time_seconds=time_seconds,
-                    contact_id=contact.id,
-                    distance=hypot(
-                        point_a.x - point_b.x,
-                        point_a.y - point_b.y,
-                    ),
-                )
-            )
-
-    return TimelineContactReport(
-        sample_times=list(sample_times),
-        contacts_checked=len(findings),
-        findings=findings,
-        max_distance=max(
-            (finding.distance for finding in findings),
-            default=0.0,
-        ),
     )
