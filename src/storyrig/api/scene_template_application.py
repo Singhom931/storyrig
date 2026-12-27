@@ -7,7 +7,9 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from storyrig.core.director_store import DirectorDraftConflict, DirectorDraftNotFound
+from storyrig.api.routes import _validate_scene_assets
 from storyrig.core.scene_compositions import SceneCompositionStore
+from storyrig.render.scene_svg import ScenePreviewRequest
 from storyrig.core.scene_library import (
     SceneTemplateLibraryConflict,
     SceneTemplateLibraryStore,
@@ -61,6 +63,11 @@ def apply_scene_template(
     applied_scene["id"] = request.scene_id
     applied_scene["title"] = current_scene.get("title", applied_scene["title"])
     applied_scene["characters"] = current_scene.get("characters", [])
+
+    try:
+        _validate_scene_assets(ScenePreviewRequest.model_validate(applied_scene))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     updated_scenes = dict(current_scenes)
     updated_scenes[request.scene_id] = applied_scene
