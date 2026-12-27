@@ -1,6 +1,4 @@
 
-from __future__ import annotations
-
 
 from __future__ import annotations
 
@@ -186,3 +184,4 @@ def get_action_performance(performance_id: str) -> ActionPerformance:
         raise KeyError(
             f"Unknown action performance '{performance_id}'. Available: {available}"
         ) from exc
+
