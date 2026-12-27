@@ -423,7 +423,7 @@ def test_studio_submits_authored_audio_tracks_with_production_render():
     assert "function editProductionAudioTrack(index)" in html
     assert "function clearProductionAudioEditor()" in html
     assert "productionAudioTracks.splice(index,1)" in html
-    assert "A maximum of 16 custom audio tracks" in html
+    assert "productionAudioTracks.length>=16" not in html
 
 
 def test_studio_persists_and_reloads_project_audio_mix():
