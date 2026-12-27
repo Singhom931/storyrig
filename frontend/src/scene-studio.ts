@@ -207,14 +207,15 @@ export class SceneStudio {
     );
     if (!character || !saved) return;
     const actorId = character.definition.id;
+    const actorName = character.definition.name;
     character.definition = {
       ...copy(saved.definition),
       id: actorId,
+      name: actorName,
     } as CharacterDefinition;
-    const name = character.definition.name;
     this.markCharacterDirty(
       this.scene.id,
-      `Applied “${saved.definition.name}” to ${name}. Save the scene layout to persist it.`,
+      `Applied “${saved.definition.name}” to ${actorName}. The story character ID and name are unchanged; save the scene layout to persist the design.`,
     );
     this.renderPlacements();
     void this.render();
