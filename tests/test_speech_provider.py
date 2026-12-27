@@ -15,6 +15,7 @@ from storyrig.core.speech_provider import (
     KokoroProvider,
     _load_kokoro_runtime,
     measure_wav_duration,
+    create_speech_provider_from_env,
 )
 
 
@@ -371,3 +372,27 @@ def test_kokoro_provider_requires_model_assets_and_known_voice(tmp_path):
         provider.synthesize(request(voice_id="unknown-voice"))
     with pytest.raises(RuntimeError, match="not found"):
         KokoroProvider(str(tmp_path / "missing.onnx"), str(voices_path))
+
+
+def test_kokoro_provider_is_selected_from_environment(tmp_path, monkeypatch):
+    model_path = tmp_path / "kokoro.onnx"
+    voices_path = tmp_path / "voices.bin"
+    model_path.write_bytes(b"model")
+    voices_path.write_bytes(b"voices")
+    monkeypatch.setenv("STORYRIG_TTS_PROVIDER", "kokoro")
+    monkeypatch.setenv("STORYRIG_KOKORO_MODEL", str(model_path))
+    monkeypatch.setenv("STORYRIG_KOKORO_VOICES", str(voices_path))
+
+    provider = create_speech_provider_from_env()
+
+    assert isinstance(provider, KokoroProvider)
+    assert provider.provider_name == "kokoro"
+
+
+def test_kokoro_provider_requires_both_model_paths(monkeypatch):
+    monkeypatch.setenv("STORYRIG_TTS_PROVIDER", "kokoro")
+    monkeypatch.delenv("STORYRIG_KOKORO_MODEL", raising=False)
+    monkeypatch.delenv("STORYRIG_KOKORO_VOICES", raising=False)
+
+    with pytest.raises(RuntimeError, match="STORYRIG_KOKORO_MODEL"):
+        create_speech_provider_from_env()
