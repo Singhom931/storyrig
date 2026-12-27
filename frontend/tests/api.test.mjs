@@ -216,7 +216,7 @@ test("previews a validated scene template payload", async () => {
   const preview = {
     scene_id: "market_scene",
     svg: "<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>",
-    camera_viewport: {x: 0, y: 0, width: 1280, height: 720},
+    camera_viewport: {x: 0, y: 0, width: 1280, height: 720, zoom: 0.88},
   };
   const api = new StoryRigApi("/api/v1", async (url, init) => {
     request = {url, init};
