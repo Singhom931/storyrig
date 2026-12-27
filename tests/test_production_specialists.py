@@ -15,9 +15,19 @@ class FakeDirectorProvider:
         self.brief_calls = 0
         self.draft_calls = 0
         self.dialogue_calls = 0
+        self.voice_casting_calls = 0
         self.dialogue_result = None
 
     def generate_structured(self, *, user_prompt, schema_name="story_brief", **_kwargs):
+        if schema_name == "storyrig_voice_casting_plan":
+            self.voice_casting_calls += 1
+            return {
+                "assignments": [{
+                    "speaker_id": "fox",
+                    "voice_id": "warm-en",
+                    "speaking_rate": 0.98,
+                }],
+            }
         if schema_name == "storyrig_dialogue_track":
             self.dialogue_calls += 1
             return self.dialogue_result or {
@@ -169,6 +179,7 @@ def test_runtime_factory_exposes_registered_contracts_to_model_planner(
     assert runtime.specialists.kinds() == (
         "asset.resolve",
         "dialogue.generate",
+        "voice.assign",
         "scene.compose",
         "story.generate",
     )
@@ -176,6 +187,7 @@ def test_runtime_factory_exposes_registered_contracts_to_model_planner(
         "asset.resolve",
         "dialogue.generate",
         "scene.compose",
+        "voice.assign",
         "story.generate",
     }
     assert "story_id" in runtime.planner.specialist_contracts["scene.compose"]["input"][
@@ -285,3 +297,101 @@ def test_dialogue_specialist_rejects_speakers_outside_story_cast(tmp_path):
                 {"story_id": "lantern-fox"}
             )
         )
+
+
+class FakeSpeechProvider:
+    def list_voices(self):
+        return [
+            {
+                "id": "warm-en",
+                "name": "Warm English",
+                "language": "en",
+                "age_gender": "unknown",
+                "priority": 1,
+            },
+            {
+                "id": "bright-en",
+                "name": "Bright English",
+                "language": "en",
+                "age_gender": "unknown",
+                "priority": 2,
+            },
+        ]
+
+
+def test_voice_casting_uses_available_catalog_and_persists_assignments(tmp_path):
+    from storyrig.core.dialogue_store import DialogueTrackStore
+
+    database = tmp_path / "director.sqlite3"
+    provider = FakeDirectorProvider()
+    registry = create_core_specialist_registry(
+        provider,
+        database_path=database,
+        speech_provider=FakeSpeechProvider(),
+    )
+    story = registry.get("story.generate")
+    dialogue = registry.get("dialogue.generate")
+    voice = registry.get("voice.assign")
+    assert story is not None and dialogue is not None and voice is not None
+    story.handler(story.input_model.model_validate({
+        "prompt": "A fox follows lanterns through a winter forest.",
+        "story_id": "lantern-fox",
+    }))
+    dialogue.handler(dialogue.input_model.model_validate({"story_id": "lantern-fox"}))
+
+    first = voice.handler(voice.input_model.model_validate({"story_id": "lantern-fox"}))
+    second = voice.handler(voice.input_model.model_validate({"story_id": "lantern-fox"}))
+    saved = DialogueTrackStore(database).get("lantern-fox")
+    track = DialogueTrack.model_validate(saved["track"])
+
+    assert first == {
+        "story_id": "lantern-fox",
+        "dialogue_version": 2,
+        "assigned_speakers": 1,
+        "available_voices": 2,
+    }
+    assert second == first
+    assert track.speakers[0].voice_id == "warm-en"
+    assert track.cues[0].voice_id == "warm-en"
+    assert track.cues[0].speaking_rate == 0.98
+    assert provider.voice_casting_calls == 1
+
+
+def test_voice_casting_rejects_voice_ids_not_in_provider_inventory(tmp_path):
+    from storyrig.core.dialogue_store import DialogueTrackStore
+
+    class InvalidVoicePlanner(FakeDirectorProvider):
+        def generate_structured(self, *, schema_name="story_brief", **kwargs):
+            if schema_name == "storyrig_voice_casting_plan":
+                return {
+                    "assignments": [{
+                        "speaker_id": "fox",
+                        "voice_id": "made-up-voice",
+                        "speaking_rate": 1.0,
+                    }],
+                }
+            return super().generate_structured(schema_name=schema_name, **kwargs)
+
+    database = tmp_path / "director.sqlite3"
+    provider = InvalidVoicePlanner()
+    registry = create_core_specialist_registry(
+        provider,
+        database_path=database,
+        speech_provider=FakeSpeechProvider(),
+    )
+    story = registry.get("story.generate")
+    dialogue = registry.get("dialogue.generate")
+    voice = registry.get("voice.assign")
+    assert story is not None and dialogue is not None and voice is not None
+    story.handler(story.input_model.model_validate({
+        "prompt": "A fox follows lanterns through a winter forest.",
+        "story_id": "lantern-fox",
+    }))
+    dialogue.handler(dialogue.input_model.model_validate({"story_id": "lantern-fox"}))
+
+    import pytest
+
+    with pytest.raises(ValueError, match="unavailable voice IDs"):
+        voice.handler(voice.input_model.model_validate({"story_id": "lantern-fox"}))
+    assert DialogueTrackStore(database).get("lantern-fox")["version"] == 1
+
