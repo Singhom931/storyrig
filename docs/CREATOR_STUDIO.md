@@ -19,7 +19,7 @@ After checking out the repository or changing TypeScript source, build the brows
 
 ```powershell
 cd frontend
-npm ci
+npm install
 npm run build
 cd ..
 storyrig run
