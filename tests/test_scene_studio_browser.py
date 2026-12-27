@@ -98,7 +98,11 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
                 }];
                 window.fetch = async (input, init = {}) => {
                     const url = new URL(String(input), "http://storyrig.test");
-                    window.sceneStudioRequests.push({path: url.pathname, method: init.method || "GET"});
+                    window.sceneStudioRequests.push({
+                        path: url.pathname,
+                        method: init.method || "GET",
+                        body: init.body ? JSON.parse(init.body) : null
+                    });
                     if (url.pathname === "/api/v1/library/scene-templates" &&
                         (init.method || "GET") === "GET") {
                         return new Response(JSON.stringify({
@@ -223,6 +227,11 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             assert page.locator('#character-placements input[data-axis="y"]').input_value() == "500"
             assert page.locator('#character-placements select[data-facing]').input_value() == "left"
             assert page.locator("#character-placements legend").inner_text() == "Hero"
+            applied_preview = page.evaluate(
+                "window.sceneStudioRequests.filter((item) => item.path === '/api/v1/scenes/preview').at(-1)"
+            )
+            assert applied_preview["body"]["characters"][0]["definition"]["hair_style"] == "story-hair"
+            assert applied_preview["body"]["characters"][0]["rig"]["marker"] == "story-rig"
 
             page.wait_for_function(
                 "() => document.querySelector('#character-library-choice option[value=design-mara]')"
@@ -360,7 +369,7 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             ) == "Hero"
             assert page.evaluate(
                 "window.savedScenePayload.scene_requests.opening.characters[0].definition.hair_style"
-            ) == "story-hair"
+            ) == "long"
             assert page.evaluate(
                 "window.savedScenePayload.scene_requests.opening.characters[0].rig.marker"
             ) == "story-rig"
