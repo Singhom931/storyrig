@@ -17,12 +17,20 @@ Content-Type: application/json
 
 {
   "prompt": "A fox follows a trail of lanterns through a snowy forest.",
-  "workflow_id": "lantern-fox"
+  "workflow_id": "lantern-fox",
+  "asset_policies": {
+    "scenes": "mixed",
+    "characters": "saved_only",
+    "props": "generate_new",
+    "objects": "mixed"
+  }
 }
 ```
 
-The workflow ID is optional. When omitted, StoryRig generates one. The response includes the
-Director's selected asset sourcing policies, persisted task states, task outputs, and progress.
+Both the workflow ID and `asset_policies` are optional. When omitted, StoryRig generates a
+workflow ID and the Director chooses per-category sourcing policies. Supplying `asset_policies`
+overrides the model's choices. The response includes the effective policies, persisted task
+states, task outputs, and progress.
 Use the returned workflow ID to inspect progress later:
 
 ```http
