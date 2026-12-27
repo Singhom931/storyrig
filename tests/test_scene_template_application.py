@@ -90,6 +90,7 @@ def test_apply_scene_template_preserves_scene_and_character_identity(monkeypatch
             "/api/v1/director/projects/story_1/scenes/apply-template",
             json={
                 "template_id": "market_template",
+                "expected_template_version": 1,
                 "scene_id": "scene_1",
                 "expected_version": 4,
                 "updated_by": "test",
@@ -133,6 +134,7 @@ def test_apply_scene_template_requires_existing_composition(monkeypatch):
             "/api/v1/director/projects/story_1/scenes/apply-template",
             json={
                 "template_id": "market_template",
+                "expected_template_version": 1,
                 "scene_id": "scene_1",
                 "expected_version": 0,
                 "updated_by": "test",
