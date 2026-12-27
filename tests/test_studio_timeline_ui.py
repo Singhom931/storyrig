@@ -151,7 +151,7 @@ def test_studio_persists_scene_compositions_and_renders_approved_production():
     assert 'id="productionRender"' in html
     assert "async function loadProjectSceneCompositions(notify=true)" in html
     assert "async function saveProjectSceneCompositions()" in html
-    assert "async function renderApprovedProduction()" in html
+    assert "async function renderProductionVideo()" in html
     assert "expected_version:sceneCompositionVersion" in html
     assert "scene_requests:requests" in html
     assert "story_id:s.p.story_id" in html
