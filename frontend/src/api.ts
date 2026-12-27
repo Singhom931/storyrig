@@ -89,6 +89,28 @@ export class StoryRigApi {
     return payload;
   }
 
+  async updateLibraryCharacter(
+    characterId: string,
+    definition: CharacterDefinition,
+    expectedVersion: number,
+  ): Promise<StoredCharacter> {
+    const payload = await this.request<unknown>(
+      `/library/characters/${encodeURIComponent(characterId)}`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          character: definition,
+          expected_version: expectedVersion,
+        }),
+      },
+    );
+    if (!isStoredCharacter(payload)) {
+      throw new TypeError("Unexpected updated-character response.");
+    }
+    return payload;
+  }
+
   async listProjects(options: ProjectListOptions = {}): Promise<ProjectList> {
     const query = new URLSearchParams();
     if (options.limit !== undefined) query.set("limit", String(options.limit));

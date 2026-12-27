@@ -82,4 +82,8 @@ jobs:
         run: python -m playwright install --with-deps chromium firefox webkit
       - name: Test real browser audio synchronization and Studio workspaces
         timeout-minutes: 8
-        run: pytest -q tests/test_studio_playback_browser.py tests/test_project_browser_browser.py tests/test_scene_studio_browser.py
+        run: >-
+          pytest -q tests/test_studio_playback_browser.py
+          tests/test_project_browser_browser.py
+          tests/test_scene_studio_browser.py
+          tests/test_character_designer_browser.py
