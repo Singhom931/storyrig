@@ -400,18 +400,21 @@ export class SceneStudio {
   }
 
   private async loadProjects(): Promise<void> {
-    this.say("Loading pending-approval projects…");
+    this.say("Loading saved projects…");
     try {
-      const result = await this.api.listProjects({ limit: 100, status: "pending_approval" });
+      const result = await this.api.listProjects({ limit: 100 });
       this.projects.replaceChildren(
         new Option("Choose a project…", ""),
         ...result.projects.map((project) =>
-          new Option(`${String(project.brief.title || project.story_id)} · ${project.story_id}`, project.story_id),
+          new Option(
+            `${String(project.brief.title || project.story_id)} · ${project.story_id} · ${project.status === "approved" ? "read-only" : "pending"}`,
+            project.story_id,
+          ),
         ),
       );
       this.say(result.projects.length
-        ? `Loaded ${result.projects.length} pending-approval projects.`
-        : "No pending-approval projects found.");
+        ? `Loaded ${result.projects.length} projects. Approved projects are available for read-only inspection.`
+        : "No saved projects found.");
     } catch (error) {
       this.say(`Could not load projects: ${describeError(error)}`, "error");
     }
@@ -431,7 +434,7 @@ export class SceneStudio {
     this.placements.replaceChildren();
     this.scenes.replaceChildren(new Option("Choose a scene…", ""));
     this.saveButton.disabled = true;
-    if (!storyId) return this.say("Choose a pending-approval project.");
+    if (!storyId) return this.say("Choose a saved project.");
     this.say("Loading project and scene compositions…");
     try {
       const [project, snapshot] = await Promise.all([
@@ -439,7 +442,6 @@ export class SceneStudio {
         this.api.getSceneCompositions(storyId),
       ]);
       if (request !== this.projectRequest) return;
-      if (project.status !== "pending_approval") throw new Error("Approved projects are locked.");
       this.project = project;
       this.version = snapshot.version;
       this.compositions = copy(snapshot.scene_requests);
@@ -449,9 +451,11 @@ export class SceneStudio {
         ...this.sceneList.map((scene) => new Option(scene.title, scene.scene_id)),
       );
       this.versionLabel.textContent = `Saved composition v${this.version}`;
-      this.saveButton.disabled = !this.sceneList.length;
+      this.saveButton.disabled = !this.sceneList.length || project.status !== "pending_approval";
       this.say(this.sceneList.length
-        ? `Loaded ${this.sceneList.length} scenes. Choose one to edit.`
+        ? project.status === "pending_approval"
+          ? `Loaded ${this.sceneList.length} scenes. Choose one to edit.`
+          : `Loaded ${this.sceneList.length} scenes in read-only mode because this project is approved.`
         : "This project has no scenes.");
       const firstScene = this.sceneList[0];
       if (firstScene) await this.selectScene(firstScene.scene_id);
@@ -479,6 +483,11 @@ export class SceneStudio {
       if (request !== this.sceneRequest) return;
       this.scene = { ...loaded, id: sceneId, title: summary.title };
       this.renderPlacements();
+      if (this.project.status === "approved") {
+        this.placements.querySelectorAll("input, select, button").forEach((control) => {
+          (control as HTMLInputElement | HTMLSelectElement | HTMLButtonElement).disabled = true;
+        });
+      }
       await this.render(request);
     } catch (error) {
       if (request === this.sceneRequest) this.say(`Could not load scene: ${describeError(error)}`, "error");
@@ -488,7 +497,7 @@ export class SceneStudio {
   private markCharacterDirty(sceneId: string, message: string): void {
     this.dirtySceneIds.add(sceneId);
     this.previewRequest += 1;
-    this.saveButton.disabled = false;
+    this.saveButton.disabled = this.project?.status !== "pending_approval";
     this.say(message);
   }
 
