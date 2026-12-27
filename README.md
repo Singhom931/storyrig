@@ -207,3 +207,7 @@ During production preparation, StoryRig derives a bounded asset requirement for 
 ### Prompt-ready scene visual briefs
 
 Autonomous production preparation now derives a validated, provider-neutral visual brief for every scene and records it in the `select_visual_assets` stage. Each brief includes the scene environment, mood, 16:9 side-view composition, restrained palette, explicit cast, stable character/location continuity anchors, and exclusions that prevent text/watermarks, unlisted characters, and style drift. The brief is deterministic and editable; it is a safe handoff contract for a future image-generation adapter, not a claim that images are currently generated or fetched. Existing hand-authored scene compositions remain preserved.
+
+## External research and third-party notices
+
+StoryRig's animation design references and license-aware acknowledgements are recorded in [docs/THIRD_PARTY_REFERENCES.md](docs/THIRD_PARTY_REFERENCES.md). These are research references; the notice identifies whether any code or assets are included and records the relevant terms to check before reuse.
