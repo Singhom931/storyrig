@@ -64,6 +64,7 @@ class StoryGenerateInput(BaseModel):
 
     prompt: str = Field(min_length=1, max_length=10_000)
     story_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    scene_ids: list[str] = Field(default_factory=list, min_length=0, max_length=20)
 
 
 class StoryGenerateOutput(BaseModel):
