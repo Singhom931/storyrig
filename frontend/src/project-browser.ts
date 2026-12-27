@@ -190,6 +190,7 @@ export class ProjectBrowser {
   }
 
   private async inspectScenes(storyId: string): Promise<void> {
+    this.detailSequence += 1;
     const sequence = ++this.sceneSequence;
     this.detail.hidden = false;
     this.sceneInspector.hidden = false;
