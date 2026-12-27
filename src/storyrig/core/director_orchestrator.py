@@ -173,7 +173,8 @@ class DirectorOrchestrator:
                 )
                 if policy_field is None:
                     raise DirectorPlanningError(
-                        "asset.resolve tasks must declare kind as scene, character, prop, or object."
+                        "asset.resolve tasks must declare kind as scene, character, "
+                        "prop, or object."
                     )
                 # The plan-level policy is authoritative; a model-generated task
                 # cannot silently override the user's per-category sourcing choice.
