@@ -1,6 +1,7 @@
 import type {
   AutoComposeSceneCompositionsRequest,
   AutoComposeSceneCompositionsResult,
+  CameraViewport,
   DirectorProject,
   DirectorSceneSummary,
   DirectorStoryDraft,
@@ -183,6 +184,7 @@ export class StoryRigApi {
 export type {
   AutoComposeSceneCompositionsRequest,
   AutoComposeSceneCompositionsResult,
+  CameraViewport,
   DirectorProject,
   DirectorSceneSummary,
   DirectorStoryDraft,
