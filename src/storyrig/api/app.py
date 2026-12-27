@@ -21,6 +21,7 @@ from storyrig.api.routes import router
 from storyrig.asset_library import asset_library_page
 from storyrig.creator import creator_page
 from storyrig.project_browser import project_browser_page
+from storyrig.scene_studio import scene_studio_page
 from storyrig.studio import studio_page
 
 
@@ -60,6 +61,7 @@ def route_directory() -> HTMLResponse:
         ("/create", "Creator", "Generate story, character, scene, and dialogue drafts."),
         ("/projects", "Projects", "Browse saved stories and inspect their current draft state."),
         ("/studio", "Studio", "Edit projects, scenes, timelines, dialogue, and production audio."),
+        ("/scene-studio", "Scene Studio", "Edit character placement with the TypeScript scene composition editor."),
         ("/assets", "Asset library", "Browse and manage imported/generated image assets."),
         ("/docs", "Interactive API docs", "Explore and try API requests with Swagger UI."),
         ("/redoc", "API reference", "Browse the API reference in ReDoc."),
@@ -188,7 +190,7 @@ def project_browser():
 @app.get("/static/{asset_name}", include_in_schema=False)
 def frontend_asset(asset_name: str) -> FileResponse:
     """Serve only the compiled TypeScript browser modules packaged with StoryRig."""
-    if asset_name not in {"api.js", "project-browser.js"}:
+    if asset_name not in {"api.js", "project-browser.js", "scene-studio.js"}:
         raise HTTPException(status_code=404, detail="Frontend asset not found.")
     asset_path = Path(__file__).resolve().parent.parent / "static" / asset_name
     if not asset_path.is_file():
@@ -199,7 +201,7 @@ def frontend_asset(asset_name: str) -> FileResponse:
     return FileResponse(asset_path, media_type="text/javascript")
 
 
-@app.get("/assets", include_in_schema=False)
+@app.get("/scene-studio", response_class=HTMLResponse, include_in_schema=False)\ndef scene_studio_workspace():\n    """Serve the incremental TypeScript scene composition editor."""\n    return scene_studio_page()\n\n\n@app.get("/assets", include_in_schema=False)
 def asset_library():
     """Serve the browser-based image asset library."""
     return asset_library_page()
