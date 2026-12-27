@@ -238,6 +238,11 @@ def export_production_video(
             raise ValueError(f"Production MP4 export exceeds {max_bytes} bytes.")
         quality_report: dict[str, object] = {}
         if shutil.which(str(executable)) or Path(executable).is_file():
+            remaining_timeout = timeout_seconds - (time.monotonic() - started)
+            if remaining_timeout <= 0:
+                raise RuntimeError(
+                    f"Production video export exceeded {timeout_seconds} seconds."
+                )
             validate_mp4_output(
                 temporary_output,
                 width=first.scene.width,
@@ -251,7 +256,7 @@ def export_production_video(
                 temporary_output,
                 expect_audio=bool(audio_paths),
                 ffmpeg_path=str(executable),
-                timeout_seconds=max(1, int(timeout_seconds - (time.monotonic() - started))),
+                timeout_seconds=max(1, int(remaining_timeout)),
             )
         os.replace(temporary_output, destination)
         if progress_callback is not None:
