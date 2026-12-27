@@ -401,10 +401,9 @@ def get_autonomous_production(workflow_id: str) -> dict[str, object]:
         runtime = create_production_runtime_from_env()
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
-    payload = _autonomous_production_payload(runtime, workflow_id)
-    if payload["progress"]["total"] == 0:
+    if not runtime.task_store.list(workflow_id):
         raise HTTPException(status_code=404, detail="Production workflow not found.")
-    return payload
+    return _autonomous_production_payload(runtime, workflow_id)
 
 
 @router.get("/catalog/motions", tags=["catalog"])
