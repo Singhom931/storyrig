@@ -19,13 +19,7 @@ def template_definition() -> SceneTemplateDefinition:
                 "width": 1600,
                 "height": 900,
                 "background_color": "#DCE8F2",
-                "characters": [
-                    {
-                        "definition": {"id": "template_actor", "name": "Template actor"},
-                        "position": {"x": 500, "y": 600},
-                        "z_index": 1,
-                    }
-                ],
+                "characters": [],
                 "environment_layers": [],
                 "loose_props": [],
             },
