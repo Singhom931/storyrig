@@ -118,6 +118,7 @@ class SceneTemplateDesigner {
         this.list.append(button);
       }
       this.libraryStatus.textContent = `${result.count} saved scene template(s)`;
+      this.updateApplyButton();
     } catch (error) {
       if (request !== this.request) return;
       this.libraryStatus.textContent = `Could not load scene templates: ${this.describe(error)}`;
