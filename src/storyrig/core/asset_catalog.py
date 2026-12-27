@@ -207,7 +207,7 @@ class AssetSourcingPolicies(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    scenes: Literal["saved_only", "generate_new", "mixed"] = "mixed"
-    characters: Literal["saved_only", "generate_new", "mixed"] = "mixed"
-    props: Literal["saved_only", "generate_new", "mixed"] = "mixed"
-    objects: Literal["saved_only", "generate_new", "mixed"] = "mixed"
+    scenes: typing.Literal["saved_only", "generate_new", "mixed"] = "mixed"
+    characters: typing.Literal["saved_only", "generate_new", "mixed"] = "mixed"
+    props: typing.Literal["saved_only", "generate_new", "mixed"] = "mixed"
+    objects: typing.Literal["saved_only", "generate_new", "mixed"] = "mixed"
