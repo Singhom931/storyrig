@@ -72,7 +72,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 </section>
 <section class="panel">
 <h2>Scene preview</h2>
-<p class="muted">The renderer uses the saved scene's camera framing. Position values below are scene-space coordinates, not screen pixels.</p>
+<p class="muted">The renderer uses the saved scene's camera framing. Drag a marker, or focus it and use arrow keys; hold Shift for 50-unit steps. Numeric controls remain available.</p>
 <div id="scene-stage" aria-label="Interactive scene stage">
 <img id="scene-preview" alt="Rendered scene composition preview" hidden>
 <div id="scene-handles" aria-label="Draggable character positions"></div>
