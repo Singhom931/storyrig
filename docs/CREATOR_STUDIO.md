@@ -263,5 +263,10 @@ Dialogue Studio includes **Audition selected voice** beside the saved-cue synthe
 
 The preview endpoint is `POST /api/v1/dialogue/voices/preview` and accepts the provider-neutral `SpeechSynthesisRequest` fields (`text`, `voice_id`, optional `speaking_rate`, and optional `output_format`). It streams the generated audio directly with private no-store headers. It does not create an audio file, update a dialogue cue, advance a dialogue revision, or change project approval status. Preview output is limited to 25 MiB per request.
 
+
+## Real-time story frame preview
+
+The unified story timeline in Studio includes a dedicated 16:9 frame viewport. Scrubbing renders the scene at the playhead's story time; Play advances the playhead and requests frames at up to 10 frames per second when the renderer can keep up. If a project has no saved animation clips yet, the viewport still displays the current scene composition as a static frame. This is an interactive authoring preview, not the final encoded MP4; use the approval-gated production render for the finished video.
+
 For more natural offline English speech, the optional Kokoro-82M provider can be installed with `python -m pip install -e ".[kokoro]"`. Download the ONNX model and voice pack from the upstream Kokoro ONNX release, then set `STORYRIG_TTS_PROVIDER=kokoro`, `STORYRIG_KOKORO_MODEL`, and `STORYRIG_KOKORO_VOICES` to their local paths. Kokoro offers 28 English American and British voice presets. It is an optional local neural model; eSpeak NG remains the default fallback and is noticeably more robotic. Kokoro emits WAV, and the Studio preview validates its WAV header and reports the measured duration before playback.
 
