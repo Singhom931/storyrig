@@ -20,6 +20,9 @@ def test_prop_designer_route_and_browser_asset_are_registered() -> None:
     assert 'id="prop-form"' in response.text
     assert 'id="preview"' in response.text
     assert 'src="/static/prop-designer.js"' in response.text
+    assert 'href="/character-designer"' in response.text
+    assert 'href="/scene-studio"' in response.text
+    assert 'href="/prop-designer"' in client.get("/").text
     assert client.get("/static/prop-designer.js").status_code in {200, 503}
 
 
