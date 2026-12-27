@@ -210,9 +210,14 @@ class SceneTemplateDesigner {
         value.toLowerCase().replace(/[^a-z0-9_-]+/g, "_").replace(/^_+|_+$/g, "");
       const templateId = `project_${slug(project.story_id)}_${slug(sceneId)}`.slice(0, 80);
       this.newTemplate();
-      this.populate({ id: templateId, name: summary.title.slice(0, 160),
+      const importedDefinition: SceneTemplateDefinition = {
+        id: templateId,
+        name: summary.title.slice(0, 160),
         description: `Imported from story project ${project.story_id}, scene ${sceneId}.`,
-        scene: { ...scene, id: sceneId, title: summary.title } });
+        scene: { ...scene, id: sceneId, title: summary.title },
+      };
+      this.populate(importedDefinition);
+      this.selectedDefinition = importedDefinition;
       fields.id.value = templateId;
       fields.id.readOnly = false;
       this.editorTitle.textContent = `Import ${summary.title}`;
