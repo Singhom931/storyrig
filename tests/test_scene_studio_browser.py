@@ -96,7 +96,7 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
                         return new Response(JSON.stringify({
                             scene_id: "opening",
                             svg: '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><rect width="1280" height="720" fill="#202b3a"/></svg>',
-                            camera_viewport: {x: 0, y: 0, width: 1280, height: 720, zoom: 1}
+                            camera_viewport: {x: -320, y: 100, width: 1280, height: 720, zoom: 1}
                         }), {status: 200, headers: {"Content-Type": "application/json"}});
                     }
                     if (url.pathname.endsWith("/director/projects/scene-demo/scenes") &&
@@ -141,9 +141,9 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             )
             page.mouse.up()
             page.wait_for_function(
-                "() => document.querySelector('#character-placements input[data-axis=x]').value === '640'"
+                "() => document.querySelector('#character-placements input[data-axis=x]').value === '320'"
             )
-            assert page.locator('#character-placements input[data-axis="y"]').input_value() == "360"
+            assert page.locator('#character-placements input[data-axis="y"]').input_value() == "460"
             page.locator("#scene-choice").select_option("ending")
             page.wait_for_function(
                 "() => document.querySelector('#scene-preview').naturalWidth === 1280"
@@ -161,7 +161,7 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             assert page.evaluate("window.savedScenePayload.expected_version") == 2
             assert page.evaluate(
                 "window.savedScenePayload.scene_requests.opening.characters[0].position.x"
-            ) == 640
+            ) == 320
             page.wait_for_function(
                 "() => document.querySelector('#scene-version').textContent.includes('v3')"
             )
