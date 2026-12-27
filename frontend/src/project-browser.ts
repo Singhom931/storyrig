@@ -1,5 +1,5 @@
 import { StoryRigApi } from "./api.js";
-import type { DirectorProject } from "./types.js";
+import type { DirectorProject, ProjectListOptions } from "./types.js";
 
 function required<T extends Element>(root: ParentNode, selector: string): T {
   const element = root.querySelector<T>(selector);
@@ -99,13 +99,16 @@ export class ProjectBrowser {
     this.status.textContent = "Loading projects…";
     this.projects.replaceChildren();
     this.pager.hidden = true;
+    const options: ProjectListOptions = {
+      limit: this.pageSize,
+      offset: this.offset,
+    };
+    const selectedStatus = this.statusSelect.value;
+    const query = this.queryInput.value.trim();
+    if (selectedStatus) options.status = selectedStatus;
+    if (query) options.query = query;
     try {
-      const result = await this.api.listProjects({
-        limit: this.pageSize,
-        offset: this.offset,
-        status: this.statusSelect.value || undefined,
-        query: this.queryInput.value.trim() || undefined,
-      });
+      const result = await this.api.listProjects(options);
       if (sequence !== this.listSequence) return;
       this.total = result.count;
       for (const project of result.projects) {
