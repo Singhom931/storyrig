@@ -1,8 +1,33 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from storyrig.project_browser import project_browser_page
+
+
+STATIC_DIR = Path(__file__).resolve().parents[1] / "src" / "storyrig" / "static"
+
+
+def _serve_project_browser(page, html: str) -> None:
+    page.route(
+        "http://storyrig.test/projects",
+        lambda route: route.fulfill(
+            status=200,
+            content_type="text/html",
+            body=html,
+        ),
+    )
+    for asset_name in ("api.js", "project-browser.js"):
+        asset_path = STATIC_DIR / asset_name
+        page.route(
+            f"http://storyrig.test/static/{asset_name}",
+            lambda route, path=asset_path: route.fulfill(
+                path=str(path),
+                content_type="text/javascript",
+            ),
+        )
 
 
 def test_project_browser_search_pagination_and_detail_are_safe_in_browser() -> None:
@@ -16,7 +41,7 @@ def test_project_browser_search_pagination_and_detail_are_safe_in_browser() -> N
             page.add_init_script(
                 """
                 window.storyRigRequests = [];
-                window.fetch = async (input) => {
+                window.fetch = async (input, init) => {
                     const url = new URL(String(input), "http://storyrig.test");
                     window.storyRigRequests.push(url.pathname + url.search);
                     if (url.pathname.endsWith("/story%2Funsafe")) {
@@ -46,14 +71,7 @@ def test_project_browser_search_pagination_and_detail_are_safe_in_browser() -> N
                 };
                 """
             )
-            page.route(
-                "http://storyrig.test/projects",
-                lambda route: route.fulfill(
-                    status=200,
-                    content_type="text/html",
-                    body=html,
-                ),
-            )
+            _serve_project_browser(page, html)
             page.goto("http://storyrig.test/projects")
             page.get_by_role("status").wait_for()
             page.wait_for_function(
@@ -147,14 +165,7 @@ def test_project_browser_ignores_stale_detail_responses_and_reports_errors() -> 
                 };
                 """
             )
-            page.route(
-                "http://storyrig.test/projects",
-                lambda route: route.fulfill(
-                    status=200,
-                    content_type="text/html",
-                    body=html,
-                ),
-            )
+            _serve_project_browser(page, html)
             page.goto("http://storyrig.test/projects")
             page.wait_for_function(
                 "() => document.querySelectorAll('#projects article').length === 2"
