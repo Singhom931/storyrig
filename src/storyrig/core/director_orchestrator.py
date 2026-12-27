@@ -117,7 +117,11 @@ class DirectorOrchestrator:
         self.dispatcher = dispatcher
 
     def submit_prompt(
-        self, prompt: str, *, workflow_id: str | None = None
+        self,
+        prompt: str,
+        *,
+        workflow_id: str | None = None,
+        asset_policies: AssetSourcingPolicies | dict[str, str] | None = None,
     ) -> SubmittedProduction:
         normalized_prompt = prompt.strip()
         if not normalized_prompt or len(normalized_prompt) > 10_000:
@@ -130,6 +134,15 @@ class DirectorOrchestrator:
             raise DirectorPlanningError(
                 "Director plan source_prompt must match the submitted prompt."
             )
+
+        if asset_policies is not None:
+            try:
+                selected_policies = AssetSourcingPolicies.model_validate(asset_policies)
+            except Exception as exc:
+                raise DirectorPlanningError(
+                    f"Invalid asset sourcing policies: {exc}"
+                ) from exc
+            plan = plan.model_copy(update={"asset_policies": selected_policies})
 
         missing = sorted({
             task.kind
