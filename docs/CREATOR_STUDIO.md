@@ -250,4 +250,4 @@ Open **Scene Template Designer** at `/scene-template-designer`, select a saved t
 
 Applying a template copies its environment layers, loose props, dimensions, and camera settings into the selected scene. StoryRig preserves the target scene ID and title and keeps its existing story-character definitions and rig/placement data. Other scenes are left unchanged. The operation uses optimistic version checking and is rejected for approved projects. If a project has no saved scene composition yet, use Scene Studio to auto-compose or save its scenes first.
 
-The API endpoint is `POST /api/v1/director/projects/{story_id}/scenes/apply-template`. Its request includes `template_id`, `scene_id`, `expected_version`, and `updated_by`.
+The API endpoint is `POST /api/v1/director/projects/{story_id}/scenes/apply-template`. Its request includes `template_id`, `expected_template_version`, `scene_id`, `expected_version`, and `updated_by`.
