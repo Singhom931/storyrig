@@ -42,7 +42,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:520px;overflow:auto;b
 @media(prefers-reduced-motion:no-preference){button{transition:border-color .15s ease}}
 </style>
 </head>
-<body><main>
+<body><main id="project-browser">
 <header><div><h1>Projects</h1><p class="subtle">Browse saved stories and inspect their current draft state.</p></div><a href="/studio">Open existing Studio</a></header>
 <form class="toolbar" id="filters">
 <label class="sr-only" for="query">Search projects</label>
