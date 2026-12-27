@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
 from storyrig.core.director_orchestrator import DirectorProductionPlan
+from storyrig.core.director_provider import create_director_provider_from_env
 
 
 class StructuredGenerationProvider(Protocol):
@@ -82,3 +83,24 @@ class ModelBackedDirectorPlanner:
             schema_name="director_production_plan",
         )
         return DirectorProductionPlan.model_validate(raw)
+
+
+
+def create_model_backed_director_planner_from_env(
+    *, specialist_kinds: tuple[str, ...] | list[str]
+) -> ModelBackedDirectorPlanner:
+    """Build the production planner from StoryRig's existing configured provider."""
+    provider = create_director_provider_from_env()
+    if provider is None:
+        raise RuntimeError(
+            "Configure STORYRIG_LLM_MODEL to enable the autonomous production Director."
+        )
+    generate_structured = getattr(provider, "generate_structured", None)
+    if not callable(generate_structured):
+        raise RuntimeError(
+            "The configured Director provider does not support structured production planning."
+        )
+    return ModelBackedDirectorPlanner(
+        cast(StructuredGenerationProvider, provider),
+        specialist_kinds=specialist_kinds,
+    )
