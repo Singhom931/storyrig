@@ -258,7 +258,39 @@ def create_core_specialist_registry(
             }
 
         brief = _story_brief(provider, value)
+        if value.scene_ids:
+            if (
+                len(set(value.scene_ids)) != len(value.scene_ids)
+                or any(
+                    not scene_id
+                    or len(scene_id) > 64
+                    or not scene_id.isascii()
+                    or not all(char.isalnum() or char in "_-" for char in scene_id)
+                    for scene_id in value.scene_ids
+                )
+            ):
+                raise ValueError(
+                    "Planned scene IDs must be unique stable ASCII identifiers."
+                )
+            brief = brief.model_copy(
+                update={"desired_scene_count": len(value.scene_ids)}
+            )
         draft = generate_story_draft(brief, provider)
+        if value.scene_ids:
+            if len(draft.scenes) != len(value.scene_ids):
+                raise ValueError(
+                    "Generated scene count does not match the Director-planned scene IDs."
+                )
+            draft = draft.model_copy(
+                update={
+                    "scenes": [
+                        scene.model_copy(update={"scene_id": scene_id})
+                        for scene, scene_id in zip(
+                            draft.scenes, value.scene_ids, strict=True
+                        )
+                    ]
+                }
+            )
         try:
             stored = director_store.create(brief, draft, actor="autonomous-director")
         except DirectorDraftConflict:
@@ -321,19 +353,28 @@ def create_core_specialist_registry(
         current = composition_store.get(value.story_id)
         existing = current["scene_requests"]
         scene_ids = [scene.scene_id for scene in draft.scenes]
-        merged = {
-            scene_id: (
-                ScenePreviewRequest.model_validate(existing[scene_id])
-                if scene_id in existing
-                else generated[scene_id]
+        merged: dict[str, ScenePreviewRequest] = {}
+        for scene_id in scene_ids:
+            generated_request = generated[scene_id]
+            if scene_id not in existing:
+                merged[scene_id] = generated_request
+                continue
+            existing_request = ScenePreviewRequest.model_validate(existing[scene_id])
+            existing_props = list(existing_request.loose_props)
+            existing_prop_ids = {item.definition.id for item in existing_props}
+            additions = [
+                item
+                for item in generated_request.loose_props
+                if item.definition.id not in existing_prop_ids
+            ]
+            merged[scene_id] = existing_request.model_copy(
+                update={"loose_props": existing_props + additions}
             )
-            for scene_id in scene_ids
-        }
         serialized = {
             scene_id: scene.model_dump(mode="json")
             for scene_id, scene in merged.items()
         }
-        if set(existing) != set(scene_ids):
+        if serialized != existing:
             saved = composition_store.save(
                 value.story_id,
                 serialized,
