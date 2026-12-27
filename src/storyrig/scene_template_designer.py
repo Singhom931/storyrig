@@ -91,6 +91,16 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 <h3>Environment and scene contents</h3>
 <label class="full">Environment layers JSON<textarea id="environment-layers" spellcheck="false" placeholder="[]">[]</textarea></label>
 <label class="full">Loose props JSON<textarea id="loose-props" spellcheck="false" placeholder="[]">[]</textarea></label>
+<div class="full" id="reusable-prop-library">
+<h3>Reusable prop library</h3>
+<div class="toolbar">
+<label style="flex:1;min-width:180px">Search saved props<input id="prop-library-search" type="search" placeholder="Name or prop ID"></label>
+<button id="prop-library-search-button" type="button">Search props</button>
+<label style="flex:1;min-width:180px">Saved prop<select id="prop-library-select"><option value="">Loading saved props…</option></select></label>
+<button id="prop-library-add" type="button" disabled>Add to scene</button>
+</div>
+<p id="prop-library-status" class="muted" role="status" aria-live="polite">Loading reusable props…</p>
+</div>
 <label class="full">Characters JSON<textarea id="characters" spellcheck="false" placeholder="[]">[]</textarea></label>
 <p class="muted full">Advanced content uses the same validated schema as Scene Studio. Character entries include their character definition, rig, position, and optional attachments.</p>
 </div>
