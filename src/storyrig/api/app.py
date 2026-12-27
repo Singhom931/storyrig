@@ -61,7 +61,11 @@ def route_directory() -> HTMLResponse:
         ("/create", "Creator", "Generate story, character, scene, and dialogue drafts."),
         ("/projects", "Projects", "Browse saved stories and inspect their current draft state."),
         ("/studio", "Studio", "Edit projects, scenes, timelines, dialogue, and production audio."),
-        ("/scene-studio", "Scene Studio", "Edit character placement with the TypeScript scene composition editor."),
+        (
+            "/scene-studio",
+            "Scene Studio",
+            "Edit character placement with the TypeScript scene composition editor.",
+        ),
         ("/assets", "Asset library", "Browse and manage imported/generated image assets."),
         ("/docs", "Interactive API docs", "Explore and try API requests with Swagger UI."),
         ("/redoc", "API reference", "Browse the API reference in ReDoc."),
@@ -201,7 +205,13 @@ def frontend_asset(asset_name: str) -> FileResponse:
     return FileResponse(asset_path, media_type="text/javascript")
 
 
-@app.get("/scene-studio", response_class=HTMLResponse, include_in_schema=False)\ndef scene_studio_workspace():\n    """Serve the incremental TypeScript scene composition editor."""\n    return scene_studio_page()\n\n\n@app.get("/assets", include_in_schema=False)
+@app.get("/scene-studio", response_class=HTMLResponse, include_in_schema=False)
+def scene_studio_workspace():
+    """Serve the incremental TypeScript scene composition editor."""
+    return scene_studio_page()
+
+
+@app.get("/assets", include_in_schema=False)
 def asset_library():
     """Serve the browser-based image asset library."""
     return asset_library_page()
