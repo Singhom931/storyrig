@@ -192,15 +192,6 @@ def test_dispatcher_resolves_direct_dependency_outputs_before_input_validation(t
             ),
         ],
     )
-    registry = SpecialistRegistry()
-    registry.register(
-        SpecialistCapability(
-            kind="story.generate",
-            input_model=SceneInput,
-            output_model=BaseModel.model_construct().__class__,
-            handler=lambda _value: {"story_id": "fox-story", "scene_ids": ["forest"]},
-        )
-    )
     # Use an explicit output model for the upstream task's structured result.
     class StoryOutput(BaseModel):
         story_id: str
