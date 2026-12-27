@@ -452,16 +452,6 @@ def create_core_specialist_registry(
                 "assigned_speakers": 0,
                 "available_voices": 0,
             }
-        if all(speaker.voice_id for speaker in track.speakers) and all(
-            cue.voice_id for cue in track.cues
-        ):
-            return {
-                "story_id": value.story_id,
-                "dialogue_version": current["version"],
-                "assigned_speakers": len(track.speakers),
-                "available_voices": 0,
-            }
-
         catalog_provider = speech_provider
         if catalog_provider is None:
             from storyrig.core.speech_provider import create_speech_provider_from_env
@@ -490,6 +480,18 @@ def create_core_specialist_registry(
                 "priority": int(voice.get("priority") or 0),
             })
         if not voices:
+            raise ValueError("The configured speech provider exposes no usable voices.")
+
+        if all(speaker.voice_id for speaker in track.speakers) and all(
+            cue.voice_id for cue in track.cues
+        ):
+            return {
+                "story_id": value.story_id,
+                "dialogue_version": current["version"],
+                "assigned_speakers": len(track.speakers),
+                "available_voices": 0,
+            }
+
             raise ValueError("The configured speech provider exposes no usable voices.")
 
         brief = StoryBrief.model_validate(project.brief)
