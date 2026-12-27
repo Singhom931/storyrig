@@ -164,6 +164,11 @@ class DirectorOrchestrator:
         }
         for task in plan.tasks:
             task_input = dict(task.input)
+            if task.kind == "scene.compose":
+                # Scene composition must receive the same user-selected policies as
+                # standalone asset-resolution tasks; otherwise prompt-level choices
+                # would be persisted but silently ignored by the production pipeline.
+                task_input["asset_policies"] = plan.asset_policies.model_dump(mode="json")
             if task.kind == "asset.resolve":
                 asset_kind = task_input.get("kind")
                 policy_field = (
