@@ -131,3 +131,14 @@ def test_task_graph_rejects_invalid_limits_and_non_json_inputs(tmp_path):
         store.claim_ready("story-1", limit=0)
     with pytest.raises(ProductionTaskError, match="JSON serializable"):
         store.create_graph("story-1", [ProductionTaskSpec("plan", "story.plan", {"bad": object()})])
+
+
+def test_task_ids_are_scoped_to_the_workflow(tmp_path):
+    store = ProductionTaskGraphStore(tmp_path / "tasks.sqlite3")
+    store.create_graph("story-1", [ProductionTaskSpec("plan", "story.plan", {})])
+    store.create_graph("story-2", [ProductionTaskSpec("plan", "story.plan", {})])
+
+    assert store.get("story-1", "plan").workflow_id == "story-1"
+    assert store.get("story-2", "plan").workflow_id == "story-2"
+    assert len(store.list("story-1")) == 1
+    assert len(store.list("story-2")) == 1
