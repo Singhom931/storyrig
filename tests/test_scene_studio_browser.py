@@ -53,9 +53,19 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
                             ground_y: 570, camera_x: 15, camera_y: 510,
                             camera_zoom: 0.92, camera_mode: "manual",
                             camera_padding: 0.2, camera_min_zoom: 0.1, camera_max_zoom: 1.3,
-                            environment_layers: [{id: "market-backdrop", shapes: []}],
+                            environment_layers: [{
+                                id: "market-backdrop",
+                                shapes: [{
+                                    kind: "rect", x: 0, y: 0, width: 1280,
+                                    height: 570, fill: "#E8F0D8"
+                                }]
+                            }],
                             loose_props: [{
-                                definition: {id: "market-lantern", name: "Lantern"},
+                                definition: {
+                                    id: "market-lantern", name: "Lantern",
+                                    width: 20, height: 36, color: "#D49A38",
+                                    material: "metal"
+                                },
                                 position: {x: 700, y: 500}, z_index: 2
                             }],
                             characters: [
