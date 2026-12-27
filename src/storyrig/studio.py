@@ -330,7 +330,7 @@ async function seekStoryTimeline(time){
    if(!sceneState||selectedProjectSceneId!==scene.scene_id)await selectProjectScene(scene.scene_id);
    if(sequence!==storySeekSequence)return;
    const sceneRequest=readScene();
-   const previewTimeline=storyTimelineData.preview_timeline||{id:'story-preview-'+scene.scene_id,duration_seconds:Math.max(0.1,Number(scene.duration_seconds)||1),clips:[],transitions:[],events:[]};
+   const previewTimeline=storyTimelineData.preview_timeline||{id:'story-preview-'+scene.scene_id,duration_seconds:Math.max(0.1,Number(storyTimelineData.duration_seconds)||1),clips:[],transitions:[],events:[]};
    const sceneChanged=storyCameraSceneId!==scene.scene_id;
    const resetCamera=sceneChanged||storyCameraTime===null||target<storyCameraTime;
    const previousTime=resetCamera?-1:storyCameraTime;
