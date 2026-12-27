@@ -774,3 +774,63 @@ test("dialogue preview reports an invalid or empty audio response", async () => 
   assert.equal(audio.src, "");
   assert.match(context.previewStatus, /audio content type/);
 });
+
+function makeTimelineFrameHarness() {
+  const elements = new Map();
+  const stage = {
+    imageSrc: null,
+    imageAlt: null,
+    replaceChildren(image) {
+      this.imageSrc = image.src;
+      this.imageAlt = image.alt;
+    },
+  };
+  const pending = [];
+  const context = vm.createContext({
+    Blob: class FakeBlob {
+      constructor(parts) { this.value = parts.join(""); }
+    },
+    URL: {
+      createObjectURL: (blob) => "blob:" + blob.value,
+      revokeObjectURL: () => {},
+    },
+    document: { createElement: () => ({ alt: "", src: "" }) },
+    timelineFrameRequest: 0,
+    timelineBusy: false,
+    lastTimelineSampleTime: -1,
+    studioCameraState: null,
+    studioCameraSceneId: null,
+    scenePreviewUrl: null,
+    timelinePayload: () => ({ id: "timeline" }),
+    readScene: () => ({ id: "scene" }),
+    call: (_url, options) => {
+      const request = JSON.parse(options.body);
+      const response = deferred();
+      pending.push({ request, response });
+      return response.promise;
+    },
+    drawCameraOverview: () => {},
+    $: (id) => {
+      if (id === "sceneStage") return stage;
+      if (!elements.has(id)) elements.set(id, { value: "", textContent: "" });
+      return elements.get(id);
+    },
+  });
+  vm.runInContext(extractFunction(script, "renderTimelineFrame"), context);
+  return { context, pending, stage };
+}
+
+test("latest timeline frame wins when render requests resolve out of order", async () => {
+  const harness = makeTimelineFrameHarness();
+  const first = harness.context.renderTimelineFrame(0.25);
+  const second = harness.context.renderTimelineFrame(1.5);
+  assert.equal(harness.pending.length, 2);
+  harness.pending[1].response.resolve({ svg: "latest frame", camera_state: { x: 10 } });
+  await second;
+  assert.equal(harness.stage.imageSrc, "blob:latest frame");
+  harness.pending[0].response.resolve({ svg: "stale frame", camera_state: { x: 2 } });
+  await first;
+  assert.equal(harness.stage.imageSrc, "blob:latest frame");
+  assert.equal(harness.context.lastTimelineSampleTime, 1.5);
+  assert.equal(harness.context.timelineBusy, false);
+});
