@@ -77,6 +77,11 @@ from storyrig.core.props import PropDefinition
 from storyrig.core.rig import build_default_rig
 from storyrig.core.scene_composer import compose_story_scenes
 from storyrig.core.scene_compositions import SceneCompositionStore
+from storyrig.core.scene_library import (
+    SceneTemplateDefinition,
+    SceneTemplateLibraryConflict,
+    SceneTemplateLibraryStore,
+)
 from storyrig.core.speech_provider import create_speech_provider_from_env
 from storyrig.core.story_parser import StoryTextParseRequest, parse_story_text
 from storyrig.core.story_timeline import build_story_timeline
@@ -135,6 +140,13 @@ def _prop_library_store() -> PropLibraryStore:
     return PropLibraryStore(database_path)
 
 
+def _scene_template_library_store() -> SceneTemplateLibraryStore:
+    database_path = os.environ.get(
+        "STORYRIG_DIRECTOR_DB", ".storyrig/director.sqlite3"
+    )
+    return SceneTemplateLibraryStore(database_path)
+
+
 class SceneAssetAttachRequest(BaseModel):
     asset_id: str = Field(min_length=1, max_length=80, pattern=r"^[a-zA-Z0-9_-]+$")
     expected_version: int = Field(ge=0)
@@ -163,6 +175,15 @@ class PropLibraryUpdateRequest(BaseModel):
 
 
 class PropLibraryDeleteRequest(BaseModel):
+    expected_version: int = Field(ge=1)
+
+
+class SceneTemplateLibraryUpdateRequest(BaseModel):
+    template: SceneTemplateDefinition
+    expected_version: int = Field(ge=1)
+
+
+class SceneTemplateLibraryDeleteRequest(BaseModel):
     expected_version: int = Field(ge=1)
 
 
@@ -2007,6 +2028,91 @@ def delete_library_prop(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     if not deleted:
         raise HTTPException(status_code=404, detail="Prop not found.")
+    return Response(status_code=204)
+
+
+@router.get("/library/scene-templates", tags=["scene-templates"])
+def list_scene_templates(q: str | None = None) -> dict[str, object]:
+    templates = _scene_template_library_store().list(q)
+    return {
+        "count": len(templates),
+        "templates": [
+            {
+                "definition": item.definition.model_dump(mode="json"),
+                "version": item.version,
+                "updated_at": item.updated_at,
+            }
+            for item in templates
+        ],
+    }
+
+
+@router.post(
+    "/library/scene-templates", tags=["scene-templates"], status_code=201
+)
+def create_scene_template(
+    definition: SceneTemplateDefinition,
+) -> dict[str, object]:
+    try:
+        stored = _scene_template_library_store().save(definition)
+    except SceneTemplateLibraryConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {
+        "definition": stored.definition.model_dump(mode="json"),
+        "version": stored.version,
+        "updated_at": stored.updated_at,
+    }
+
+
+@router.get("/library/scene-templates/{template_id}", tags=["scene-templates"])
+def get_scene_template(template_id: str) -> dict[str, object]:
+    stored = _scene_template_library_store().get(template_id)
+    if stored is None:
+        raise HTTPException(status_code=404, detail="Scene template not found.")
+    return {
+        "definition": stored.definition.model_dump(mode="json"),
+        "version": stored.version,
+        "updated_at": stored.updated_at,
+    }
+
+
+@router.put("/library/scene-templates/{template_id}", tags=["scene-templates"])
+def update_scene_template(
+    template_id: str, request: SceneTemplateLibraryUpdateRequest
+) -> dict[str, object]:
+    if request.template.id != template_id:
+        raise HTTPException(
+            status_code=422, detail="Path and scene-template IDs must match."
+        )
+    try:
+        stored = _scene_template_library_store().save(
+            request.template, expected_version=request.expected_version
+        )
+    except SceneTemplateLibraryConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {
+        "definition": stored.definition.model_dump(mode="json"),
+        "version": stored.version,
+        "updated_at": stored.updated_at,
+    }
+
+
+@router.delete(
+    "/library/scene-templates/{template_id}",
+    tags=["scene-templates"],
+    status_code=204,
+)
+def delete_scene_template(
+    template_id: str, request: SceneTemplateLibraryDeleteRequest
+) -> Response:
+    try:
+        deleted = _scene_template_library_store().delete(
+            template_id, expected_version=request.expected_version
+        )
+    except SceneTemplateLibraryConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Scene template not found.")
     return Response(status_code=204)
 
 
