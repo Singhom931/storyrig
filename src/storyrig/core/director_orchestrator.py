@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from storyrig.core.production_tasks import (
     ProductionTask,
@@ -50,6 +50,22 @@ class DirectorProductionPlan(BaseModel):
     source_prompt: str = Field(min_length=1, max_length=10_000)
     asset_policies: AssetSourcingPolicies = Field(default_factory=AssetSourcingPolicies)
     tasks: list[PlannedProductionTask] = Field(min_length=1, max_length=100)
+
+    @model_validator(mode="after")
+    def validate_task_identity_and_dependencies(self) -> "DirectorProductionPlan":
+        task_ids = [task.id for task in self.tasks]
+        if len(task_ids) != len(set(task_ids)):
+            raise ValueError("Production task IDs must be unique.")
+        known = set(task_ids)
+        for task in self.tasks:
+            if task.id in task.dependencies:
+                raise ValueError(f"Task {task.id!r} cannot depend on itself.")
+            unknown = sorted(set(task.dependencies) - known)
+            if unknown:
+                raise ValueError(
+                    f"Task {task.id!r} has unknown dependencies: {', '.join(unknown)}."
+                )
+        return self
 
 
 @dataclass(frozen=True, slots=True)
