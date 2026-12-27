@@ -105,6 +105,10 @@ export class SceneStudio {
       void this.loadProject(this.projects.value);
     });
     this.scenes.addEventListener("change", () => void this.selectScene(this.scenes.value));
+    one<HTMLButtonElement>(this.root, "#scene-project-refresh").addEventListener(
+      "click",
+      () => void this.loadProjects(),
+    );
     one<HTMLButtonElement>(this.root, "#scene-render").addEventListener("click", () => void this.render());
     one<HTMLButtonElement>(this.root, "#scene-reload").addEventListener("click", () => {
       if (
