@@ -2313,7 +2313,7 @@ def preview_dialogue_voice(request: SpeechSynthesisRequest) -> Response:
     "/director/projects/{story_id}/dialogue/cues/{cue_id}/audio",
     tags=["director", "dialogue"],
 )
-def preview_director_dialogue_cue_audio(story_id: str, cue_id: str) -> FileResponse:
+def preview_director_dialogue_cue_audio(story_id: str, cue_id: str) -> Response:
     """Stream only the generated audio attached to a cue in the requested project."""
     try:
         current = _dialogue_store().get(story_id)
