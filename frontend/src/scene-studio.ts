@@ -41,7 +41,6 @@ export class SceneStudio {
   private projectRequest = 0;
   private sceneRequest = 0;
   private previewRequest = 0;
-  private saving = false;
   private dirty = false;
 
   constructor(root: HTMLElement) {
@@ -222,19 +221,23 @@ export class SceneStudio {
       this.preview.hidden = false;
       this.say(`${scene.title} preview ready · ${characters(scene).length} characters.`, "success");
     } catch (error) {
-      if (request === this.sceneRequest) this.say(`Preview failed: ${describeError(error)}`, "error");
+      if (request === this.sceneRequest && previewRequest === this.previewRequest) {
+        this.say(`Preview failed: ${describeError(error)}`, "error");
+      }
     }
   }
 
   private async reset(): Promise<void> {
-    if (!this.scene) return;
+    const current = this.scene;
+    if (!current) return;
     const request = ++this.sceneRequest;
     this.say("Restoring starter composition locally…");
     try {
       const starter = await this.api.getSceneStarter();
       if (request !== this.sceneRequest || !this.scene) return;
-      this.scene = { ...starter, id: this.scene.id, title: this.scene.title };
+      this.scene = { ...starter, id: current.id, title: current.title };
       this.dirty = true;
+      this.saveButton.disabled = false;
       this.renderPlacements();
       await this.render(request);
       this.say("Starter composition restored locally. Save to persist the reset.");
@@ -251,8 +254,10 @@ export class SceneStudio {
     }
     this.compositions[this.scene.id] = copy(this.scene);
     const request = ++this.projectRequest;
-    this.saving = true;
     this.scenes.disabled = true;
+    this.placements.querySelectorAll("input").forEach((input) => {
+      input.disabled = true;
+    });
     this.saveButton.disabled = true;
     this.say("Saving with optimistic version check…");
     try {
@@ -265,14 +270,18 @@ export class SceneStudio {
       this.version = result.version;
       this.compositions = copy(result.scene_requests);
       this.dirty = false;
-      this.saving = false;
       this.scenes.disabled = false;
+      this.placements.querySelectorAll("input").forEach((input) => {
+        input.disabled = false;
+      });
       this.versionLabel.textContent = `Saved composition v${this.version}`;
       this.say(`Saved ${Object.keys(this.compositions).length} scene composition(s) · version ${this.version}.`, "success");
     } catch (error) {
       if (request !== this.projectRequest) return;
-      this.saving = false;
       this.scenes.disabled = false;
+      this.placements.querySelectorAll("input").forEach((input) => {
+        input.disabled = false;
+      });
       this.say(`Save failed: ${describeError(error)}`, "error");
       this.saveButton.disabled = false;
     }
