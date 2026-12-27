@@ -6,10 +6,7 @@ from math import isfinite
 
 from pydantic import BaseModel, Field
 
-from storyrig.animation.choreography import (
-    ChoreographyContact,
-    InteractionChoreography,
-)
+from storyrig.animation.choreography import InteractionChoreography
 from storyrig.animation.contact_ik import (
     SocketContactIKResult,
     solve_socket_contact,
