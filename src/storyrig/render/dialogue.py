@@ -29,10 +29,6 @@ def compile_dialogue_audio_tracks(
         (cue for cue in track.cues if cue.audio_file is not None),
         key=lambda cue: (cue.start_seconds, cue.id),
     )
-    if len(cues) > 16:
-        raise ValueError(
-            "Production exports support at most 16 dialogue audio cues."
-        )
     return [
         AudioTrack(
             file=cue.audio_file,
