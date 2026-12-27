@@ -473,12 +473,13 @@ class SceneTemplateDesigner {
         this.applyStatus.textContent =
           "The project changed or the scene is no longer editable. Reload the project's saved scenes before trying again.";
         await this.loadApplicationProjects();
+        this.applyProject.value = projectId;
+        await this.loadApplicationScenes();
         await this.load();
         const latest = this.templates.find(
           (item) => item.definition.id === this.selectedId,
         );
         if (latest) this.select(latest);
-        await this.loadApplicationScenes();
       } else {
         this.applyStatus.textContent = `Could not apply scene template: ${this.describe(error)}`;
       }
