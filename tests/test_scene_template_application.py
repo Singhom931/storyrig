@@ -62,6 +62,17 @@ def test_apply_scene_template_preserves_scene_and_character_identity(monkeypatch
         def get(self, template_id):
             return template if template_id == "market_template" else None
 
+    class DraftStore:
+        def __init__(self, _path):
+            pass
+
+        def get(self, _story_id):
+            return SimpleNamespace(
+                status="pending_approval",
+                version=1,
+                draft=SimpleNamespace(scenes=[SimpleNamespace(id="scene_1")]),
+            )
+
     class CompositionStore:
         def __init__(self, _path):
             self.saved = None
@@ -81,6 +92,7 @@ def test_apply_scene_template_preserves_scene_and_character_identity(monkeypatch
 
     composition_store = CompositionStore("unused")
     monkeypatch.setattr(application, "SceneTemplateLibraryStore", TemplateStore)
+    monkeypatch.setattr(application, "DirectorDraftStore", DraftStore)
     monkeypatch.setattr(
         application, "SceneCompositionStore", lambda _path: composition_store
     )
@@ -93,6 +105,7 @@ def test_apply_scene_template_preserves_scene_and_character_identity(monkeypatch
                 "expected_template_version": 1,
                 "scene_id": "scene_1",
                 "expected_version": 4,
+                "expected_project_version": 1,
                 "updated_by": "test",
             },
         )
@@ -119,6 +132,17 @@ def test_apply_scene_template_requires_existing_composition(monkeypatch):
         def get(self, _template_id):
             return template
 
+    class DraftStore:
+        def __init__(self, _path):
+            pass
+
+        def get(self, _story_id):
+            return SimpleNamespace(
+                status="pending_approval",
+                version=1,
+                draft=SimpleNamespace(scenes=[SimpleNamespace(id="scene_1")]),
+            )
+
     class CompositionStore:
         def __init__(self, _path):
             pass
@@ -127,6 +151,7 @@ def test_apply_scene_template_requires_existing_composition(monkeypatch):
             return {"scene_requests": {}, "version": 0, "updated_at": None}
 
     monkeypatch.setattr(application, "SceneTemplateLibraryStore", TemplateStore)
+    monkeypatch.setattr(application, "DirectorDraftStore", DraftStore)
     monkeypatch.setattr(application, "SceneCompositionStore", CompositionStore)
 
     with TestClient(app) as client:
@@ -137,6 +162,7 @@ def test_apply_scene_template_requires_existing_composition(monkeypatch):
                 "expected_template_version": 1,
                 "scene_id": "scene_1",
                 "expected_version": 0,
+                "expected_project_version": 1,
                 "updated_by": "test",
             },
         )
