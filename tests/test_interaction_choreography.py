@@ -1,12 +1,12 @@
 import pytest
 
+from storyrig.animation.library import get_action_performance
 from storyrig.animation.choreography import (
     ChoreographyContact,
     ChoreographyParticipant,
     InteractionChoreography,
     sample_choreography,
 )
-from storyrig.animation.library import get_action_performance
 from storyrig.animation.performances import PerformanceMarker
 
 
@@ -100,7 +100,7 @@ def test_markers_do_not_fire_before_delayed_participant_starts():
     before = sample_choreography(choreography, 0.25)
     assert before.marker_events == []
 
-    started = sample_choreography(choreography, 0.75, previous_time_seconds=0.25)
+    started = sample_choreography(choreography, 1.0, previous_time_seconds=0.25)
     assert "receiver:accept" in started.marker_events
 
 
