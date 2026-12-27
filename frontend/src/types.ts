@@ -47,7 +47,7 @@ export interface SceneCompositionSnapshot {
 }
 
 export interface SceneCompositionUpdate {
-  scene_requests: Record<string, unknown>;
+  scene_requests: Record<string, SceneCompositionDocument>;
   expected_version: number;
   updated_by: string;
 }
@@ -70,8 +70,4 @@ export interface AutoComposeSceneCompositionsResult extends SceneCompositionSnap
   generated_scene_ids: string[];
   preserved_scene_ids: string[];
   complete: boolean;
-}
-
-export interface SceneStarter {
-  scene: SceneCompositionDocument;
 }
