@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 from fastapi.testclient import TestClient
 
 from storyrig.api.app import app
