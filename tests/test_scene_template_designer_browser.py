@@ -237,7 +237,7 @@ def test_scene_template_designer_previews_creates_updates_and_deletes_templates(
             )
             assert page.locator("#scene-title").input_value() == "Opening scene"
             assert page.locator("#background-color").input_value().upper() == "#E8F0D8"
-            assert page.locator("#environment-layers").input_value().includes("saved-backdrop")
+            assert "saved-backdrop" in page.locator("#environment-layers").input_value()
             assert "source project is unchanged" in page.locator("#status").inner_text()
             page.get_by_role("button", name="Save as reusable template").click()
             page.wait_for_function(
