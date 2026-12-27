@@ -371,6 +371,12 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
                 "window.savedScenePayload.scene_requests.opening.loose_props[0].definition.id"
             ) == "market-lantern"
             assert page.evaluate(
+                "window.savedScenePayload.scene_requests.opening.characters.length"
+            ) == 1
+            assert page.evaluate(
+                "window.savedScenePayload.scene_requests.opening.camera_mode"
+            ) == "manual"
+            assert page.evaluate(
                 "window.savedScenePayload.scene_requests.opening.background_color"
             ) == "#E8F0D8"
             assert page.evaluate(
