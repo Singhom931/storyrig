@@ -388,7 +388,7 @@ async function loadProjectSceneCompositions(notify=true){
   else {sceneState=null;$('projectSceneSelect').replaceChildren();await loadSceneStarter()}
   $('sceneCompositionSave').disabled=false;
   $('sceneAutoCompose').disabled=false;
-  $('productionPrepare').disabled=p.status==='approved';
+  $('productionPrepare').disabled=s.p.status==='approved';
   $('productionRender').disabled=!Object.keys(savedSceneRequests).length;
   if(notify)say(Object.keys(savedSceneRequests).length?'Loaded saved scene compositions.':'No saved scene compositions yet; each story scene starts with its own editable layout.','good');
  }catch(e){say(e.message,'error')}
