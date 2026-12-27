@@ -43,3 +43,27 @@ The helper can receive a precomputed `before_report` and the same exact
 exclusions for the after-report as well. This is a conservative single-step
 gate, not an iterative optimizer: it does not guarantee collision freedom,
 preserve every animation constraint, or search alternate offsets.
+
+
+## Correcting collisions across a timeline
+
+`suggest_timeline_collision_separation` analyzes an explicit ordered sample
+schedule and aggregates the deepest observed penetration for each colliding
+actor/segment pair. It produces a bounded root-offset proposal from those
+multi-frame findings; it does not assume that a correction safe in one frame
+will be safe throughout the sequence.
+
+Always pass that proposal to `evaluate_timeline_collision_separation` with
+the same timeline, sample schedule, choreography, and collision tolerance.
+The evaluator applies the offsets to a copied base scene, re-renders every
+sampled frame, and accepts only if the total collision count and maximum
+penetration are both non-increasing and at least one improves. It returns the
+original scene on rejection. The schedule is explicit and bounded by the
+timeline collision analyzer's 10,000-sample limit.
+
+This is still a conservative root-translation correction, not a continuous
+physics solver. It cannot guarantee that unsampled in-between frames are
+collision-free, and actor-position channels that override base placement can
+make a root-only correction ineffective. Increase sampling density for
+production validation and retain authored contact exclusions through the
+same choreography input.
