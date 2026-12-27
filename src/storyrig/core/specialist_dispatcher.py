@@ -50,6 +50,8 @@ class SpecialistRegistry:
         kind = capability.kind.strip()
         if not kind or len(kind) > 100:
             raise SpecialistError("Specialist task kind must contain 1 to 100 characters.")
+        if kind != capability.kind:
+            raise SpecialistError("Specialist task kind cannot contain surrounding whitespace.")
         if kind in self._capabilities:
             raise SpecialistError(f"Specialist {kind!r} is already registered.")
         self._capabilities[kind] = capability
