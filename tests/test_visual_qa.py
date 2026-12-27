@@ -20,11 +20,11 @@ from storyrig.render.scene_svg import ScenePreviewCharacter, ScenePreviewRequest
 from storyrig.render.visual_qa import (
     CollisionRootOffset,
     CollisionSeparationProposal,
-    evaluate_collision_separation,
     analyze_scene_collisions,
     analyze_timeline_collisions,
     apply_collision_separation_proposal,
     choreography_contact_exclusions,
+    evaluate_collision_separation,
     suggest_collision_separation,
 )
 
@@ -130,7 +130,6 @@ def test_collision_results_are_bounded_and_report_truncation():
 def test_rejects_invalid_options(kwargs, message):
     with pytest.raises(ValueError, match=message):
         analyze_scene_collisions(_scene(_character("alice")), **kwargs)
-
 
 
 def _contact_choreography(*, socket_a="right_hand"):
