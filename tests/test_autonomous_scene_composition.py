@@ -345,3 +345,58 @@ def test_auto_composition_reuses_saved_scene_template_and_character_design(tmp_p
         "character:hero",
     }
     assert all(item["reused"] is True for item in resolution)
+
+
+
+def test_auto_compose_api_honors_saved_only_asset_policies(tmp_path, monkeypatch):
+    from storyrig.core.character_library import CharacterLibraryStore
+    from storyrig.core.models import CharacterDefinition
+    from storyrig.core.prop_library import PropLibraryStore
+    from storyrig.core.scene_library import SceneTemplateDefinition, SceneTemplateLibraryStore
+
+    database = tmp_path / "director.sqlite3"
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
+    _create_project(database)
+
+    characters = CharacterLibraryStore(database)
+    characters.save(CharacterDefinition(id="hero", name="Hero", hair_style="long"))
+    characters.save(CharacterDefinition(id="guide", name="Guide", clothing_style="robe"))
+    templates = SceneTemplateLibraryStore(database)
+    for scene_id, name in (("opening", "Forest path"), ("arrival", "Castle arrival")):
+        templates.save(
+            SceneTemplateDefinition(
+                id=scene_id,
+                name=name,
+                description="Reusable environment template.",
+                scene=ScenePreviewRequest(
+                    id=scene_id,
+                    title=name,
+                    width=1280,
+                    height=720,
+                    background_color="#123456",
+                ),
+            )
+        )
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/director/projects/auto-compose/scenes/auto-compose",
+            json={
+                "expected_version": 0,
+                "updated_by": "strict-library-composer",
+                "asset_policies": {
+                    "scenes": "saved_only",
+                    "characters": "saved_only",
+                },
+            },
+        )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert set(payload["generated_scene_ids"]) == {"opening", "arrival"}
+    assert payload["scene_requests"]["opening"]["background_color"] == "#123456"
+    assert payload["scene_requests"]["arrival"]["background_color"] == "#123456"
+    reused_ids = {item["asset_id"] for item in payload["asset_resolution"]}
+    assert {"scene:opening", "scene:arrival", "character:hero", "character:guide"} <= reused_ids
+    assert all(item["reused"] is True for item in payload["asset_resolution"])
