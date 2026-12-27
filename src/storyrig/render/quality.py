@@ -19,6 +19,7 @@ _SILENCE_RE = re.compile(
 _DURATION_RE = re.compile(
     r"Duration:\s*(?P<hours>\d+):(?P<minutes>\d+):(?P<seconds>\d+(?:\.\d+)?)"
 )
+_START_RE = re.compile(r"Duration:[^\n]*?\bstart:\s*(?P<start>-?\d+(?:\.\d+)?)")
 _SILENCE_EVENT_RE = re.compile(
     r"silence_(?P<kind>start|end):\s*(?P<time>-?\d+(?:\.\d+)?)"
 )
@@ -95,6 +96,8 @@ def analyze_mp4_quality(
             + int(duration_match["minutes"]) * 60
             + float(duration_match["seconds"])
         )
+        start_match = _START_RE.search(output)
+        media_end = media_duration + (float(start_match["start"]) if start_match else 0.0)
         open_silence_start: float | None = None
         for match in _SILENCE_EVENT_RE.finditer(output):
             if match["kind"] == "start":
@@ -102,12 +105,12 @@ def analyze_mp4_quality(
             else:
                 open_silence_start = None
         if open_silence_start is not None:
-            trailing_duration = max(0.0, media_duration - open_silence_start)
+            trailing_duration = max(0.0, media_end - open_silence_start)
             if trailing_duration >= silence_min_duration:
                 silence_segments.append(
                     {
                         "start_seconds": open_silence_start,
-                        "end_seconds": media_duration,
+                        "end_seconds": media_end,
                         "duration_seconds": trailing_duration,
                     }
                 )

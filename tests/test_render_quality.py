@@ -85,6 +85,25 @@ def test_reports_sustained_trailing_silence_from_media_duration(tmp_path, monkey
     assert result["warnings"] == ["Detected 1 sustained silent audio segment(s)."]
 
 
+def test_offsets_trailing_silence_end_by_input_start_time(tmp_path, monkeypatch):
+    _run(
+        monkeypatch,
+        "Input #0, mov, from 'story.mp4':\n"
+        "  Duration: 00:00:05.00, start: 10.000000, bitrate: 100 kb/s\n"
+        "silence_start:13.5\n",
+    )
+
+    result = analyze_mp4_quality(
+        tmp_path / "story.mp4",
+        expect_audio=True,
+        ffmpeg_path="ffmpeg-test",
+    )
+
+    assert result["silence_segments"] == [
+        {"start_seconds": 13.5, "end_seconds": 15.0, "duration_seconds": 1.5}
+    ]
+
+
 def test_skips_audio_filters_when_audio_is_not_expected(tmp_path, monkeypatch):
     captured = _run(monkeypatch, "black_start:0 black_end:1 black_duration:1")
     result = analyze_mp4_quality(
