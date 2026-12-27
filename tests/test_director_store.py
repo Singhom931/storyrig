@@ -104,21 +104,26 @@ def test_store_rejects_stale_revision_without_overwriting_newer_data(tmp_path):
     assert len(store.events("lantern")) == 2
 
 
-def test_store_prevents_updates_and_repeat_approval_after_approval(tmp_path):
+def test_store_allows_updates_after_approval_and_clears_approval(tmp_path):
     store = DirectorDraftStore(tmp_path / "director.sqlite3")
     store.create(make_brief(), make_draft())
     store.approve("lantern", expected_version=1, approved_by="reviewer")
 
-    with pytest.raises(DirectorDraftConflict, match="immutable"):
-        store.update(
-            "lantern",
-            make_brief(),
-            make_draft(title="Mutated after approval"),
-            expected_version=2,
-            actor="editor",
-        )
     with pytest.raises(DirectorDraftConflict, match="Only pending"):
         store.approve("lantern", expected_version=2, approved_by="reviewer")
+
+    updated = store.update(
+        "lantern",
+        make_brief(),
+        make_draft(title="Edited after approval"),
+        expected_version=2,
+        actor="editor",
+    )
+    assert updated.version == 3
+    assert updated.status == "pending_approval"
+    assert updated.approved_by is None
+    assert updated.approved_at is None
+    assert updated.draft["approval_status"] == "pending_approval"
 
 
 def test_store_rejects_duplicate_story_and_unknown_story(tmp_path):
@@ -207,15 +212,18 @@ def test_store_branches_from_historical_revision_without_mutating_source(tmp_pat
     }
 
 
-def test_store_rejects_restore_from_approved_revision_and_stale_restore(tmp_path):
+def test_store_restores_approved_revision_and_rejects_stale_restore(tmp_path):
     store = DirectorDraftStore(tmp_path / "director.sqlite3")
     store.create(make_brief(), make_draft())
     store.approve("lantern", expected_version=1, approved_by="reviewer")
 
-    with pytest.raises(DirectorDraftConflict, match="immutable"):
-        store.restore(
-            "lantern", source_version=1, expected_version=2, actor="editor"
-        )
+    restored = store.restore(
+        "lantern", source_version=2, expected_version=2, actor="editor"
+    )
+    assert restored.version == 3
+    assert restored.status == "pending_approval"
+    assert restored.approved_by is None
+    assert restored.draft["approval_status"] == "pending_approval"
 
     other = DirectorDraftStore(tmp_path / "other.sqlite3")
     other.create(make_brief(), make_draft())
@@ -380,19 +388,20 @@ def test_store_persists_project_timeline_with_optimistic_versions(tmp_path):
         )
 
 
-def test_store_rejects_timeline_edits_after_project_approval(tmp_path):
+def test_store_allows_timeline_edits_after_project_approval(tmp_path):
     from storyrig.animation.timeline import AnimationTimeline
 
     store = DirectorDraftStore(tmp_path / "director.sqlite3")
     store.create(make_brief(), make_draft())
     store.approve("lantern", expected_version=1, approved_by="reviewer")
-    with pytest.raises(DirectorDraftConflict, match="cannot change"):
-        store.save_timeline(
-            "lantern",
-            AnimationTimeline(id="locked", duration_seconds=1),
-            expected_version=0,
-            actor="studio",
-        )
+    saved = store.save_timeline(
+        "lantern",
+        AnimationTimeline(id="editable", duration_seconds=1),
+        expected_version=0,
+        actor="studio",
+    )
+    assert saved["version"] == 1
+    assert saved["timeline"]["id"] == "editable"
 
 
 def test_project_package_round_trip_preserves_timeline_and_branch_copies_it(tmp_path):
