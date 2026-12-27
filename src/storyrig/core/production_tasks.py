@@ -77,7 +77,7 @@ class ProductionTaskGraphStore:
             connection.execute(
                 """
                 CREATE TABLE IF NOT EXISTS production_tasks (
-                    id TEXT PRIMARY KEY,
+                    id TEXT NOT NULL,
                     workflow_id TEXT NOT NULL,
                     kind TEXT NOT NULL,
                     input_json TEXT NOT NULL,
@@ -92,6 +92,7 @@ class ProductionTaskGraphStore:
                     idempotency_key TEXT,
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL,
+                    PRIMARY KEY(workflow_id, id),
                     UNIQUE(workflow_id, idempotency_key)
                 )
                 """
@@ -438,11 +439,12 @@ class ProductionTaskGraphStore:
                 status = "queued" if retry else "failed"
                 connection.execute(
                     "UPDATE production_tasks SET status = ?, error = ?, updated_at = ? "
-                    "WHERE id = ?",
+                    "WHERE workflow_id = ? AND id = ?",
                     (
                         status,
                         "Worker restarted during task execution.",
                         now,
+                        row["workflow_id"],
                         row["id"],
                     ),
                 )
