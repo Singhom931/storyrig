@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from storyrig.animation.choreography import InteractionChoreography, sample_choreography
 from storyrig.animation.timeline import AnimationTimeline
 from storyrig.core.ik import apply_ik_constraints
+from storyrig.core.models import Vec2
 from storyrig.core.rig import CharacterRig, evaluate_rig
 from storyrig.render.scene_svg import ScenePreviewRequest
 
@@ -34,8 +35,8 @@ class CollisionRootOffset(BaseModel):
     """A suggested, non-applied world-space translation for one actor."""
 
     actor_id: str
-    x: float
-    y: float
+    x: float = Field(allow_inf_nan=False)
+    y: float = Field(allow_inf_nan=False)
 
 
 class CollisionSeparationProposal(BaseModel):
@@ -442,3 +443,48 @@ def suggest_collision_separation(
         max_displacement=max_displacement,
         clearance=clearance,
     )
+
+
+def apply_collision_separation_proposal(
+    request: ScenePreviewRequest,
+    proposal: CollisionSeparationProposal,
+) -> ScenePreviewRequest:
+    """Apply a proposal to a validated copy of a scene, never the input object.
+
+    This helper only applies root translations. It does not promise that the
+    resulting scene is collision-free; callers must re-run collision QA and
+    reject or revise the candidate when other constraints are affected.
+    """
+    characters = {
+        character.definition.id: character
+        for character in request.characters
+    }
+    offsets: dict[str, CollisionRootOffset] = {}
+    for offset in proposal.offsets:
+        if offset.actor_id not in characters:
+            raise ValueError(
+                f"Collision proposal references unknown actor: {offset.actor_id}"
+            )
+        if offset.actor_id in offsets:
+            raise ValueError(
+                f"Collision proposal contains duplicate actor offset: {offset.actor_id}"
+            )
+        if not isfinite(offset.x) or not isfinite(offset.y):
+            raise ValueError("Collision proposal offsets must be finite")
+        offsets[offset.actor_id] = offset
+
+    updated_characters = []
+    for actor_id, character in characters.items():
+        offset = offsets.get(actor_id)
+        if offset is None:
+            updated_characters.append(character)
+            continue
+        updated_position = Vec2(
+            x=character.position.x + offset.x,
+            y=character.position.y + offset.y,
+        )
+        updated_characters.append(
+            character.model_copy(update={"position": updated_position})
+        )
+
+    return request.model_copy(update={"characters": updated_characters})
