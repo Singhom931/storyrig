@@ -30,6 +30,18 @@ Open `/assets` from the Creator to import and browse image assets. The library a
 
 Open **Character Designer** at `/character-designer` to create reusable character definitions without opening a story project. Search and select an existing design to edit its identity, proportions, face, hair, palette, clothing, and optional image asset reference. New designs are created as separate library records; edits use the library's expected-version check. A stale edit returns a conflict instead of overwriting another writer's changes. The live preview is a lightweight shape-and-palette guide, not a final render. Saved designs can then be reused in Scene Studio.
 
+## Reusable prop library API
+
+Reusable prop definitions can be stored independently of any scene through the versioned API:
+
+- `GET /api/v1/library/props?q=lantern` searches by prop ID or name.
+- `POST /api/v1/library/props` creates a prop definition.
+- `GET /api/v1/library/props/{prop_id}` retrieves a saved prop.
+- `PUT /api/v1/library/props/{prop_id}` updates a prop with its `expected_version`.
+- `DELETE /api/v1/library/props/{prop_id}` deletes a prop with its `expected_version`.
+
+The library shares StoryRig's persistent director SQLite database. Version conflicts return HTTP 409 rather than overwriting a newer edit. A visual prop-authoring interface and scene/prop reuse controls are separate follow-up work.
+
 ## Reusable character designs
 
 Open **Scene Studio** at `/scene-studio` and choose a pending-approval project and scene. The reusable character design panel can search saved designs, apply a saved visual definition to a character in the selected scene, and save the current character as a new reusable design. Applying a design preserves the story character ID and name and changes only its visual attributes in the local scene composition; use **Save scene layouts** to persist it. Saving a design creates a separate library entry and does not modify the story or approve the project. The library API uses versioned records to prevent stale updates.
