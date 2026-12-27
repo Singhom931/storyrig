@@ -150,7 +150,7 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             )
             page.locator("#scene-choice").select_option("opening")
             page.wait_for_function(
-                "() => document.querySelector('#character-placements input[data-axis=x]').value === '640'"
+                "() => document.querySelector('#character-placements input[data-axis=x]').value === '320'"
             )
             page.get_by_role("button", name="Render preview").click()
             page.wait_for_function(
