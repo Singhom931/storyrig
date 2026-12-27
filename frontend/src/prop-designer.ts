@@ -1,7 +1,7 @@
 import { StoryRigApi, StoryRigApiError } from "./api.js";
 import type { PropDefinition, SpriteMapping, StoredProp } from "./types.js";
 
-const one = <T extends HTMLElement>(selector: string): T => {
+const one = <T extends Element>(selector: string): T => {
   const element = document.querySelector<T>(selector);
   if (!element) throw new Error(`Prop Designer is missing ${selector}.`);
   return element;
