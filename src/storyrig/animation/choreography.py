@@ -119,17 +119,25 @@ def sample_choreography(
             if previous is None
             else previous - participant.start_offset_seconds
         )
+        has_started = local_time >= 0
+        crossed_start = (
+            previous is not None
+            and previous < participant.start_offset_seconds <= current
+        )
         sample = sample_performance(
             participant.performance,
-            local_time,
+            max(0.0, local_time),
             previous_time_seconds=(
-                None if local_previous is None else max(0.0, local_previous)
+                None
+                if local_previous is None or crossed_start
+                else max(0.0, local_previous)
             ),
         )
         actor_samples[participant.actor_id] = sample
-        marker_events.extend(
-            f"{participant.actor_id}:{marker_id}" for marker_id in sample.marker_ids
-        )
+        if has_started:
+            marker_events.extend(
+                f"{participant.actor_id}:{marker_id}" for marker_id in sample.marker_ids
+            )
 
     active_contacts = [
         contact.id
