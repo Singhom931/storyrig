@@ -116,7 +116,8 @@ class SceneCompositionStore:
                 and project["version"] != expected_project_version
             ):
                 raise DirectorDraftConflict(
-                    "Stale story project version; reload the project before saving scene compositions."
+                    "Stale story project version; reload the project before "
+                    "saving scene compositions."
                 )
             current = connection.execute(
                 "SELECT version FROM director_scene_compositions WHERE story_id = ?",
