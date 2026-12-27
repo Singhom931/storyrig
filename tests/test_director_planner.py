@@ -32,7 +32,9 @@ def test_model_backed_planner_requests_a_schema_constrained_dynamic_plan():
                 {
                     "id": "story",
                     "kind": "story.plan",
-                    "input": {"prompt": "A fox follows a trail of lanterns through a winter forest."},
+                    "input": {
+                        "prompt": "A fox follows a trail of lanterns through a winter forest."
+                    },
                 },
                 {
                     "id": "scene",
