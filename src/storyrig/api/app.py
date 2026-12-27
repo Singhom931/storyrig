@@ -200,7 +200,12 @@ def project_browser():
 @app.get("/static/{asset_name}", include_in_schema=False)
 def frontend_asset(asset_name: str) -> FileResponse:
     """Serve only the compiled TypeScript browser modules packaged with StoryRig."""
-    if asset_name not in {"api.js", "project-browser.js", "scene-studio.js", "character-designer.js"}:
+    if asset_name not in {
+        "api.js",
+        "project-browser.js",
+        "scene-studio.js",
+        "character-designer.js",
+    }:
         raise HTTPException(status_code=404, detail="Frontend asset not found.")
     asset_path = Path(__file__).resolve().parent.parent / "static" / asset_name
     if not asset_path.is_file():
