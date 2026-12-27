@@ -1,11 +1,11 @@
 # ruff: noqa: E501
 from __future__ import annotations
 
+from fastapi.testclient import TestClient
+
 import pathlib
 
 import pytest
-
-from fastapi.testclient import TestClient
 
 from storyrig.api.app import app
 from storyrig.scene_studio import scene_studio_page
