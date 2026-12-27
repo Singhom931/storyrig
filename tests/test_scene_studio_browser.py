@@ -145,6 +145,9 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
                 "() => document.querySelector('#character-placements input[data-axis=x]').value === '320'"
             )
             assert page.locator('#character-placements input[data-axis="y"]').input_value() == "460"
+            page.wait_for_function(
+                "() => document.querySelector('#scene-status').textContent.includes('preview ready')"
+            )
 
             handle = page.locator("#scene-handles button").first
             handle.focus()
@@ -161,6 +164,16 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             page.keyboard.press("Shift+ArrowUp")
             page.wait_for_function(
                 "() => document.querySelector('#character-placements input[data-axis=y]').value === '410'"
+            )
+            page.wait_for_function(
+                "() => document.querySelector('#scene-status').textContent.includes('preview ready')"
+            )
+
+            page.locator('#character-placements select[data-facing]').select_option("left")
+            page.locator('input[data-expression="mouth_open"]').evaluate(
+                "(node) => { node.value = '0.8'; "
+                "node.dispatchEvent(new Event('input', {bubbles: true})); "
+                "node.dispatchEvent(new Event('change', {bubbles: true})); }"
             )
             page.wait_for_function(
                 "() => document.querySelector('#scene-status').textContent.includes('preview ready')"
@@ -203,6 +216,8 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
                 "() => document.querySelector('#character-placements input[data-axis=x]').value === '330'"
             )
             assert page.locator('#character-placements input[data-axis="y"]').input_value() == "410"
+            assert page.locator('#character-placements select[data-facing]').input_value() == "left"
+            assert page.locator('input[data-expression="mouth_open"]').input_value() == "0.8"
             page.get_by_role("button", name="Render preview").click()
             page.wait_for_function(
                 "() => document.querySelector('#scene-status').textContent.includes('preview ready')"
@@ -213,6 +228,12 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             assert page.evaluate(
                 "window.savedScenePayload.scene_requests.opening.characters[0].position.x"
             ) == 330
+            assert page.evaluate(
+                "window.savedScenePayload.scene_requests.opening.characters[0].facing"
+            ) == "left"
+            assert page.evaluate(
+                "window.savedScenePayload.scene_requests.opening.characters[0].mouth_open"
+            ) == 0.8
             page.wait_for_function(
                 "() => document.querySelector('#scene-version').textContent.includes('v3')"
             )
