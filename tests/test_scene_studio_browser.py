@@ -132,7 +132,7 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
                     }
                     if (url.pathname === "/api/v1/director/projects") {
                         return new Response(JSON.stringify({
-                            count: 1, limit: 100, offset: 0,
+                            count: 2, limit: 100, offset: 0,
                             projects: [{
                                 story_id: "scene-demo",
                                 brief: {title: "Scene demo"},
@@ -141,8 +141,21 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
                                     {scene_id: "ending", title: "Ending"}
                                 ]},
                                 status: "pending_approval", version: 2
+                            }, {
+                                story_id: "approved-demo",
+                                brief: {title: "Approved demo"},
+                                draft: {scenes: [{scene_id: "finale", title: "Finale"}]},
+                                status: "approved", version: 4
                             }]
                         }), {status: 200, headers: {"Content-Type": "application/json"}});
+                    }
+                    if (url.pathname.endsWith("/director/projects/approved-demo")) {
+                        return new Response(JSON.stringify({project: {
+                            story_id: "approved-demo",
+                            brief: {title: "Approved demo"},
+                            draft: {scenes: [{scene_id: "finale", title: "Finale"}]},
+                            status: "approved", version: 4
+                        }}), {status: 200, headers: {"Content-Type": "application/json"}});
                     }
                     if (url.pathname.endsWith("/director/projects/scene-demo")) {
                         return new Response(JSON.stringify({project: {
@@ -154,6 +167,21 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
                                 ]},
                             status: "pending_approval", version: 2
                         }}), {status: 200, headers: {"Content-Type": "application/json"}});
+                    }
+                    if (url.pathname.endsWith("/director/projects/approved-demo/scenes") &&
+                        (init.method || "GET") === "GET") {
+                        return new Response(JSON.stringify({
+                            version: 4,
+                            scene_requests: {
+                                finale: {
+                                    id: "finale", title: "Finale", width: 1280, height: 720,
+                                    characters: [{
+                                        definition: {id: "hero", name: "Hero"},
+                                        position: {x: 600, y: 540}, z_index: 10
+                                    }]
+                                }
+                            }
+                        }), {status: 200, headers: {"Content-Type": "application/json"}});
                     }
                     if (url.pathname.endsWith("/director/projects/scene-demo/scenes") &&
                         (init.method || "GET") === "GET") {
@@ -385,6 +413,13 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             assert page.evaluate(
                 "window.savedScenePayload.scene_requests.opening.camera_mode"
             ) == "manual"
+            page.locator("#scene-project").select_option("approved-demo")
+            page.wait_for_function(
+                "() => document.querySelector('#scene-preview').naturalWidth === 1280 && " +
+                "document.querySelector('#scene-status').textContent.includes('read-only mode')"
+            )
+            assert page.locator("#scene-save").is_disabled()
+            assert "approved-demo" in page.locator("#scene-project").input_value()
             assert page.evaluate(
                 "window.savedScenePayload.scene_requests.opening.background_color"
             ) == "#E8F0D8"
