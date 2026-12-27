@@ -65,6 +65,7 @@ const pageSize = 12;
 let offset = 0;
 let total = 0;
 let requestSequence = 0;
+let detailRequestSequence = 0;
 const projects = document.querySelector("#projects");
 const status = document.querySelector("#status");
 const pager = document.querySelector("#pager");
@@ -132,6 +133,7 @@ async function loadProjects() {
 }
 
 async function inspectProject(storyId) {
+  const sequence = ++detailRequestSequence;
   detail.hidden = false;
   document.querySelector("#detail-title").textContent = storyId;
   document.querySelector("#detail-meta").textContent = "Loading project…";
@@ -139,10 +141,12 @@ async function inspectProject(storyId) {
   detail.scrollIntoView({behavior: "auto", block: "start"});
   try {
     const data = await readJson(await fetch(`${endpoint}/${encodeURIComponent(storyId)}`, {headers: {Accept: "application/json"}}));
+    if (sequence !== detailRequestSequence || detail.hidden) return;
     const project = data.project;
     document.querySelector("#detail-meta").textContent = `Status: ${project.status || "unknown"} · Version: ${project.version ?? "—"}`;
     document.querySelector("#detail-json").textContent = JSON.stringify({brief: project.brief, draft: project.draft}, null, 2);
   } catch (error) {
+    if (sequence !== detailRequestSequence || detail.hidden) return;
     document.querySelector("#detail-meta").textContent = `Could not load project: ${error.message}`;
   }
 }
@@ -150,12 +154,16 @@ async function inspectProject(storyId) {
 document.querySelector("#filters").addEventListener("submit", event => {
   event.preventDefault();
   offset = 0;
+  detailRequestSequence += 1;
   detail.hidden = true;
   loadProjects();
 });
 document.querySelector("#previous").addEventListener("click", () => { offset = Math.max(0, offset - pageSize); loadProjects(); });
 document.querySelector("#next").addEventListener("click", () => { if (offset + pageSize < total) { offset += pageSize; loadProjects(); } });
-document.querySelector("#close-detail").addEventListener("click", () => { detail.hidden = true; });
+document.querySelector("#close-detail").addEventListener("click", () => {
+  detailRequestSequence += 1;
+  detail.hidden = true;
+});
 loadProjects();
 </script>
 </body></html>"""
