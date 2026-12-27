@@ -63,7 +63,7 @@ class AssetCatalog:
         tags: set[str] | None = None,
     ) -> list[AssetCatalogEntry]:
         """Return deterministic, filtered summaries across all existing libraries."""
-        wanted_kinds = kinds or {"scene", "character", "prop", "object", "image"}
+        wanted_kinds = (\n            kinds\n            if kinds is not None\n            else {"scene", "character", "prop", "object", "image"}\n        )
         wanted_tags = {tag.strip().casefold() for tag in (tags or set()) if tag.strip()}
         search = (query or "").strip().casefold()
         entries: list[AssetCatalogEntry] = []
