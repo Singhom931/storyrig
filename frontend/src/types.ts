@@ -14,6 +14,24 @@ export interface SpriteMapping {
   pivot_y?: number;
 }
 
+export interface SceneTemplateDefinition {
+  id: string;
+  name: string;
+  description: string;
+  scene: SceneCompositionDocument;
+}
+
+export interface StoredSceneTemplate {
+  definition: SceneTemplateDefinition;
+  version: number;
+  updated_at: string;
+}
+
+export interface SceneTemplateLibraryList {
+  count: number;
+  templates: StoredSceneTemplate[];
+}
+
 export interface PropDefinition {
   id: string;
   name: string;

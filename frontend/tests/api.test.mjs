@@ -142,6 +142,92 @@ test("updates and deletes reusable props with expected versions", async () => {
   assert.deepEqual(JSON.parse(deleteRequest.init.body), {expected_version: 2});
 });
 
+test("lists and creates reusable scene templates", async () => {
+  const definition = {
+    id: "market", name: "Market", description: "Outdoor set",
+    scene: {
+      id: "market_scene", title: "Market", width: 1280, height: 720,
+      background_color: "#DCE8F2", ground_color: "#53616D",
+      camera_zoom: 0.88, camera_mode: "auto",
+      environment_layers: [], loose_props: [], characters: [],
+    },
+  };
+  const saved = {
+    definition, version: 1, updated_at: "2026-12-27T13:00:00+00:00",
+  };
+  const requests = [];
+  const api = new StoryRigApi("/api/v1", async (url, init = {}) => {
+    requests.push({url, init});
+    return url.includes("?")
+      ? response({count: 1, templates: [saved]})
+      : response(saved, 201, "Created");
+  });
+  assert.deepEqual((await api.listSceneTemplates("Outdoor")).templates, [saved]);
+  assert.deepEqual(await api.createSceneTemplate(definition), saved);
+  assert.equal(requests[0].url, "/api/v1/library/scene-templates?q=Outdoor");
+  assert.equal(requests[1].init.method, "POST");
+  assert.deepEqual(JSON.parse(requests[1].init.body), definition);
+});
+
+test("updates and deletes scene templates with expected versions", async () => {
+  let updateRequest;
+  let deleteRequest;
+  const definition = {
+    id: "market", name: "Market", description: "Revised",
+    scene: {
+      id: "market_scene", title: "Market", width: 1600, height: 900,
+      background_color: "#E8F0D8", ground_color: "#53616D",
+      camera_zoom: 0.88, camera_mode: "auto",
+      environment_layers: [], loose_props: [], characters: [],
+    },
+  };
+  const saved = {
+    definition, version: 2, updated_at: "2026-12-27T13:01:00+00:00",
+  };
+  const api = new StoryRigApi("/api/v1", async (url, init = {}) => {
+    if (init.method === "PUT") {
+      updateRequest = {url, init};
+      return response(saved);
+    }
+    if (init.method === "DELETE") {
+      deleteRequest = {url, init};
+      return new Response(null, {status: 204});
+    }
+    throw new Error("Unexpected request");
+  });
+  assert.deepEqual(await api.updateSceneTemplate("scene/market", definition, 1), saved);
+  await api.deleteSceneTemplate("scene/market", 2);
+  assert.equal(updateRequest.url, "/api/v1/library/scene-templates/scene%2Fmarket");
+  assert.deepEqual(JSON.parse(updateRequest.init.body), {
+    template: definition, expected_version: 1,
+  });
+  assert.equal(deleteRequest.init.method, "DELETE");
+  assert.deepEqual(JSON.parse(deleteRequest.init.body), {expected_version: 2});
+});
+
+test("previews a validated scene template payload", async () => {
+  let request;
+  const scene = {
+    id: "market_scene", title: "Market", width: 1280, height: 720,
+    background_color: "#DCE8F2", ground_color: "#53616D",
+    camera_zoom: 0.88, camera_mode: "auto",
+    environment_layers: [], loose_props: [], characters: [],
+  };
+  const preview = {
+    scene_id: "market_scene",
+    svg: "<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>",
+    camera_viewport: {x: 0, y: 0, width: 1280, height: 720, zoom: 0.88},
+  };
+  const api = new StoryRigApi("/api/v1", async (url, init) => {
+    request = {url, init};
+    return response(preview);
+  });
+  assert.deepEqual(await api.previewScene(scene), preview);
+  assert.equal(request.url, "/api/v1/scenes/preview");
+  assert.equal(request.init.method, "POST");
+  assert.deepEqual(JSON.parse(request.init.body), scene);
+});
+
 test("encodes project IDs and unwraps project responses", async () => {
   let requestedUrl;
   const project = { story_id: "story/one", status: "pending_approval", version: 2 };

@@ -7,6 +7,7 @@ Start the local StoryRig server with `storyrig run` and open:
 - Scene Studio: http://127.0.0.1:4310/scene-studio
 - Character Designer: http://127.0.0.1:4310/character-designer
 - Prop Designer: http://127.0.0.1:4310/prop-designer
+- Scene Template Designer: http://127.0.0.1:4310/scene-template-designer
 - Asset library: http://127.0.0.1:4310/assets
 - API reference: http://127.0.0.1:4310/docs
 
@@ -30,6 +31,10 @@ Open `/assets` from the Creator to import and browse image assets. The library a
 ## Standalone character designer
 
 Open **Character Designer** at `/character-designer` to create reusable character definitions without opening a story project. Search and select an existing design to edit its identity, proportions, face, hair, palette, clothing, and optional image asset reference. New designs are created as separate library records; edits use the library's expected-version check. A stale edit returns a conflict instead of overwriting another writer's changes. The live preview is a lightweight shape-and-palette guide, not a final render. Saved designs can then be reused in Scene Studio.
+
+## Standalone scene-template designer
+
+Open **Scene Template Designer** at `/scene-template-designer` to create and edit scene templates without selecting a story project. Basic controls cover scene identity, dimensions, background/ground palette, and camera settings. Advanced JSON editors retain the complete validated environment-layer, loose-prop, and character-rig structures. **Render preview** calls the same validated scene-preview endpoint used by StoryRig and displays its generated SVG in an isolated image context. Saving and deleting use expected-version checks. This workspace authors templates; applying a template to an existing story scene remains an explicit follow-up workflow.
 
 ## Reusable scene template API
 

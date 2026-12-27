@@ -7,6 +7,9 @@ import type {
   PropDefinition,
   PropLibraryList,
   StoredProp,
+  SceneTemplateDefinition,
+  SceneTemplateLibraryList,
+  StoredSceneTemplate,
   CameraViewport,
   DirectorProject,
   DirectorSceneSummary,
@@ -63,6 +66,18 @@ function isStoredProp(value: unknown): value is StoredProp {
     typeof value.updated_at === "string"
   );
 }
+
+function isStoredSceneTemplate(value: unknown): value is StoredSceneTemplate {
+  return (
+    isRecord(value) &&
+    isRecord(value.definition) &&
+    typeof value.definition.id === "string" &&
+    typeof value.definition.name === "string" &&
+    typeof value.version === "number" &&
+    typeof value.updated_at === "string"
+  );
+}
+
 
 
 /** Small, dependency-free client for the existing versioned StoryRig API. */
@@ -180,6 +195,67 @@ export class StoryRigApi {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ expected_version: expectedVersion }),
     });
+  }
+
+  async listSceneTemplates(query = ""): Promise<SceneTemplateLibraryList> {
+    const params = new URLSearchParams();
+    if (query.trim()) params.set("q", query.trim());
+    const serialized = params.toString();
+    const suffix = serialized ? `?${serialized}` : "";
+    const payload = await this.request<unknown>(`/library/scene-templates${suffix}`);
+    if (
+      !isRecord(payload) ||
+      typeof payload.count !== "number" ||
+      !Array.isArray(payload.templates) ||
+      !payload.templates.every(isStoredSceneTemplate)
+    ) {
+      throw new TypeError("Unexpected scene-template library response.");
+    }
+    return payload as unknown as SceneTemplateLibraryList;
+  }
+
+  async createSceneTemplate(
+    definition: SceneTemplateDefinition,
+  ): Promise<StoredSceneTemplate> {
+    const payload = await this.request<unknown>("/library/scene-templates", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(definition),
+    });
+    if (!isStoredSceneTemplate(payload)) {
+      throw new TypeError("Unexpected saved scene-template response.");
+    }
+    return payload;
+  }
+
+  async updateSceneTemplate(
+    templateId: string,
+    definition: SceneTemplateDefinition,
+    expectedVersion: number,
+  ): Promise<StoredSceneTemplate> {
+    const payload = await this.request<unknown>(
+      `/library/scene-templates/${encodeURIComponent(templateId)}`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ template: definition, expected_version: expectedVersion }),
+      },
+    );
+    if (!isStoredSceneTemplate(payload)) {
+      throw new TypeError("Unexpected updated scene-template response.");
+    }
+    return payload;
+  }
+
+  async deleteSceneTemplate(templateId: string, expectedVersion: number): Promise<void> {
+    await this.request<void>(
+      `/library/scene-templates/${encodeURIComponent(templateId)}`,
+      {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ expected_version: expectedVersion }),
+      },
+    );
   }
 
   async listProjects(options: ProjectListOptions = {}): Promise<ProjectList> {
@@ -333,6 +409,9 @@ export type {
   PropDefinition,
   PropLibraryList,
   StoredProp,
+  SceneTemplateDefinition,
+  SceneTemplateLibraryList,
+  StoredSceneTemplate,
   CameraViewport,
   DirectorProject,
   DirectorSceneSummary,
