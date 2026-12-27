@@ -79,7 +79,6 @@ test("rejects malformed successful payloads instead of silently accepting them",
   await assert.rejects(() => api.listProjects(), TypeError);
 });
 
-
 test("loads and validates the shared scene starter", async () => {
   let requestedUrl;
   const scene = { id: "studio_scene", title: "Starter", width: 1280, height: 720, characters: [] };
@@ -118,6 +117,35 @@ test("rejects malformed auto-compose responses", async () => {
   );
   await assert.rejects(
     () => api.autoComposeSceneCompositions("demo", { expected_version: 0, updated_by: "test" }),
+    TypeError,
+  );
+});
+
+test("renders a typed scene preview through the scene preview endpoint", async () => {
+  let request;
+  const scene = { id: "intro", title: "Intro", width: 1280, height: 720, characters: [] };
+  const preview = {
+    scene_id: "intro",
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" />',
+    camera_viewport: { x: 0, y: 0, width: 1280, height: 720 },
+  };
+  const api = new StoryRigApi("/api/v1", async (url, init) => {
+    request = { url, init };
+    return response(preview);
+  });
+  assert.deepEqual(await api.previewScene(scene), preview);
+  assert.equal(request.url, "/api/v1/scenes/preview");
+  assert.equal(request.init.method, "POST");
+  assert.equal(request.init.headers["Content-Type"], "application/json");
+  assert.deepEqual(JSON.parse(request.init.body), scene);
+});
+
+test("rejects malformed scene preview responses", async () => {
+  const api = new StoryRigApi("/api/v1", async () =>
+    response({ scene_id: "intro", svg: 42, camera_viewport: {} }),
+  );
+  await assert.rejects(
+    () => api.previewScene({ id: "intro", title: "Intro", width: 1280, height: 720 }),
     TypeError,
   );
 });
