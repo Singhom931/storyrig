@@ -1,5 +1,10 @@
 from __future__ import annotations
 
+import io
+import os
+import tempfile
+import uuid
+import wave
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
@@ -7,7 +12,11 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from storyrig.core.asset_sourcing import AssetSourceResolver
 from storyrig.core.character_library import CharacterLibraryStore
-from storyrig.core.dialogue import DialogueTrack
+from storyrig.core.dialogue import (
+    DialogueTrack,
+    SpeechSynthesisProvider,
+    SpeechSynthesisRequest,
+)
 from storyrig.core.dialogue_store import DialogueTrackStore
 from storyrig.core.director import StoryBrief, StoryDraft, generate_story_draft
 from storyrig.core.director_store import (
@@ -118,10 +127,25 @@ class VoiceAssignOutput(BaseModel):
     story_id: str
     dialogue_version: int = Field(ge=1)
     assigned_speakers: int = Field(ge=0)
-    available_voices: int = Field(ge=1)
+    available_voices: int = Field(ge=0)
 
 
-class VoiceCatalogProvider(Protocol):
+class DialogueSynthesizeInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    story_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+
+
+class DialogueSynthesizeOutput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    story_id: str
+    dialogue_version: int = Field(ge=1)
+    synthesized_cues: int = Field(ge=0)
+    total_cues: int = Field(ge=0)
+
+
+class VoiceCatalogProvider(SpeechSynthesisProvider, Protocol):
     def list_voices(self) -> list[dict[str, str | int]]:
         """Return the configured provider's available voice inventory."""
 
@@ -582,6 +606,139 @@ def create_core_specialist_registry(
             "assigned_speakers": len(updated_speakers),
             "available_voices": len(voices),
         }
+
+    def synthesize_dialogue(request: BaseModel) -> dict[str, Any]:
+        value = DialogueSynthesizeInput.model_validate(request.model_dump())
+        current = dialogue_store.get(value.story_id)
+        if current["track"] is None:
+            raise ValueError("Dialogue synthesis requires a generated dialogue track.")
+        track = DialogueTrack.model_validate(current["track"])
+        pending = [cue for cue in track.cues if not cue.audio_file]
+        if not pending:
+            return {
+                "story_id": value.story_id,
+                "dialogue_version": current["version"],
+                "synthesized_cues": 0,
+                "total_cues": len(track.cues),
+            }
+
+        provider_for_synthesis = speech_provider
+        if provider_for_synthesis is None:
+            from storyrig.core.speech_provider import create_speech_provider_from_env
+
+            provider_for_synthesis = create_speech_provider_from_env()
+
+        speakers = {speaker.id: speaker for speaker in track.speakers}
+        prepared: list[tuple[Any, bytes, float]] = []
+        for cue in pending:
+            speaker = speakers.get(cue.speaker_id)
+            voice_id = cue.voice_id or (speaker.voice_id if speaker else None)
+            if not voice_id:
+                raise ValueError(
+                    f"Dialogue cue {cue.id!r} has no assigned voice; run voice.assign first."
+                )
+            speaking_rate = (
+                cue.speaking_rate
+                if cue.speaking_rate is not None
+                else speaker.speaking_rate
+                if speaker is not None
+                else 1.0
+            )
+            audio_bytes = provider_for_synthesis.synthesize(
+                SpeechSynthesisRequest(
+                    text=cue.text,
+                    voice_id=voice_id,
+                    speaking_rate=speaking_rate,
+                )
+            )
+            try:
+                with wave.open(io.BytesIO(audio_bytes), "rb") as audio_file:
+                    frames = audio_file.getnframes()
+                    sample_rate = audio_file.getframerate()
+                    if frames <= 0 or sample_rate <= 0:
+                        raise ValueError("Generated WAV must contain audio frames.")
+                    duration = frames / sample_rate
+            except (wave.Error, EOFError) as exc:
+                raise ValueError(
+                    f"Speech provider returned invalid WAV for cue {cue.id!r}."
+                ) from exc
+            if duration > cue.end_seconds - cue.start_seconds:
+                raise ValueError(
+                    f"Generated speech for cue {cue.id!r} exceeds its cue window; "
+                    "extend end_seconds and retry."
+                )
+            prepared.append((cue, audio_bytes, duration))
+
+        audio_root = Path(
+            os.environ.get("STORYRIG_AUDIO_ROOT", ".storyrig/audio")
+        ).resolve()
+        audio_root.mkdir(parents=True, exist_ok=True)
+        written_paths: list[Path] = []
+        updated_audio: dict[str, tuple[str, float]] = {}
+        try:
+            for cue, audio_bytes, duration in prepared:
+                relative_path = Path("dialogue") / f"{uuid.uuid4().hex}.wav"
+                destination = audio_root / relative_path
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                if audio_root not in destination.parent.resolve().parents:
+                    raise ValueError(
+                        "Dialogue audio directory resolves outside STORYRIG_AUDIO_ROOT."
+                    )
+                temporary_path: Path | None = None
+                try:
+                    with tempfile.NamedTemporaryFile(
+                        mode="wb",
+                        dir=destination.parent,
+                        prefix=".speech-",
+                        suffix=".tmp",
+                        delete=False,
+                    ) as temporary:
+                        temporary.write(audio_bytes)
+                        temporary.flush()
+                        os.fsync(temporary.fileno())
+                        temporary_path = Path(temporary.name)
+                    os.replace(temporary_path, destination)
+                    written_paths.append(destination)
+                except Exception:
+                    if temporary_path is not None:
+                        temporary_path.unlink(missing_ok=True)
+                    raise
+                updated_audio[cue.id] = (relative_path.as_posix(), duration)
+
+            updated_cues = [
+                cue.model_copy(update={
+                    "audio_file": updated_audio[cue.id][0],
+                    "audio_duration_seconds": updated_audio[cue.id][1],
+                }) if cue.id in updated_audio else cue
+                for cue in track.cues
+            ]
+            updated_track = track.model_copy(update={"cues": updated_cues})
+            saved = dialogue_store.save(
+                value.story_id,
+                updated_track,
+                expected_version=current["version"],
+                actor="autonomous-dialogue-synthesizer",
+            )
+        except Exception:
+            for path in written_paths:
+                path.unlink(missing_ok=True)
+            raise
+
+        return {
+            "story_id": value.story_id,
+            "dialogue_version": saved["version"],
+            "synthesized_cues": len(updated_audio),
+            "total_cues": len(updated_cues),
+        }
+
+    registry.register(
+        SpecialistCapability(
+            kind="dialogue.synthesize",
+            input_model=DialogueSynthesizeInput,
+            output_model=DialogueSynthesizeOutput,
+            handler=synthesize_dialogue,
+        )
+    )
 
     registry.register(
         SpecialistCapability(
