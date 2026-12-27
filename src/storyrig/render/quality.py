@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 import shutil
 import subprocess
+from math import isfinite
 from pathlib import Path
 from typing import Any
 
@@ -44,6 +45,11 @@ def analyze_mp4_quality(
     Findings are warnings, not automatic failures: black and silence can be
     intentional creative choices. Decode errors still fail validation.
     """
+    if not isfinite(black_min_duration) or black_min_duration < 0:
+        raise ValueError("black_min_duration must be finite and non-negative")
+    if not isfinite(silence_min_duration) or silence_min_duration < 0:
+        raise ValueError("silence_min_duration must be finite and non-negative")
+
     executable = ffmpeg_path or shutil.which("ffmpeg")
     if not executable:
         raise RuntimeError("FFmpeg is required for production media-quality analysis.")

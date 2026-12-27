@@ -179,3 +179,22 @@ def test_requires_ffmpeg(tmp_path, monkeypatch):
     monkeypatch.setattr("storyrig.render.quality.shutil.which", lambda _: None)
     with pytest.raises(RuntimeError, match="FFmpeg is required"):
         analyze_mp4_quality(tmp_path / "story.mp4", expect_audio=False)
+
+
+@pytest.mark.parametrize(
+    ("threshold", "value"),
+    [
+        ("black_min_duration", -0.1),
+        ("black_min_duration", float("nan")),
+        ("silence_min_duration", -0.1),
+        ("silence_min_duration", float("inf")),
+    ],
+)
+def test_rejects_invalid_quality_duration_thresholds(tmp_path, threshold, value):
+    with pytest.raises(ValueError, match=threshold):
+        analyze_mp4_quality(
+            tmp_path / "story.mp4",
+            expect_audio=True,
+            ffmpeg_path="ffmpeg-test",
+            **{threshold: value},
+        )
