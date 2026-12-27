@@ -3,11 +3,8 @@
 from __future__ import annotations
 
 from storyrig.animation.clips import AnimationTrack, MotionKeyframe
-from storyrig.animation.performances import (
-    ActionPerformance,
-    PerformancePhase,
-    PerformancePhaseKind as Phase,
-)
+from storyrig.animation.performances import ActionPerformance, PerformancePhase
+from storyrig.animation.performances import PerformancePhaseKind as Phase
 
 
 def _track(channel: str, points: list[tuple[float, float]]) -> AnimationTrack:
@@ -74,13 +71,28 @@ def _build_library() -> dict[str, ActionPerformance]:
             "Friendly right-hand wave",
             1.8,
             [
-                _track("joint.upper_arm_r", [(0, 0), (0.25, -22), (0.55, -72), (1.35, -72), (1.8, 0)]),
-                _track("joint.forearm_r", [(0, 0), (0.25, -18), (0.55, -42), (0.8, -25), (1.05, -48), (1.3, -25), (1.55, -40), (1.8, 0)]),
+                _track(
+                    "joint.upper_arm_r",
+                    [(0, 0), (0.25, -22), (0.55, -72), (1.35, -72), (1.8, 0)],
+                ),
+                _track(
+                    "joint.forearm_r",
+                    [
+                        (0, 0), (0.25, -18), (0.55, -42), (0.8, -25),
+                        (1.05, -48), (1.3, -25), (1.55, -40), (1.8, 0),
+                    ],
+                ),
                 _track("joint.hand_r", [(0, 0), (0.55, 10), (1.35, 10), (1.8, 0)]),
             ],
             [
-                _phase("anticipation", Phase.ANTICIPATION, 0, 0.25, "Lift the shoulder before the gesture"),
-                _phase("execution", Phase.EXECUTION, 0.25, 1.35, "Wave with two clear wrist beats"),
+                _phase(
+                    "anticipation", Phase.ANTICIPATION, 0, 0.25,
+                    "Lift the shoulder before the gesture",
+                ),
+                _phase(
+                    "execution", Phase.EXECUTION, 0.25, 1.35,
+                    "Wave with two clear wrist beats",
+                ),
                 _phase("recovery", Phase.RECOVERY, 1.35, 1.8, "Return the arm to rest"),
             ],
             tags=["greeting", "gesture", "upper-body"],
@@ -94,8 +106,14 @@ def _build_library() -> dict[str, ActionPerformance]:
                 _track("joint.upper_arm_l", [(0, 0), (0.9, 0)]),
             ],
             [
-                _phase("anticipation", Phase.ANTICIPATION, 0, 0.18, "Prepare a small head and torso dip"),
-                _phase("execution", Phase.EXECUTION, 0.18, 0.65, "Nod once with a soft overshoot"),
+                _phase(
+                    "anticipation", Phase.ANTICIPATION, 0, 0.18,
+                    "Prepare a small head and torso dip",
+                ),
+                _phase(
+                    "execution", Phase.EXECUTION, 0.18, 0.65,
+                    "Nod once with a soft overshoot",
+                ),
                 _phase("recovery", Phase.RECOVERY, 0.65, 0.9, "Settle back to neutral"),
             ],
             tags=["reaction", "affirmative", "head"],
@@ -112,7 +130,10 @@ def _build_library() -> dict[str, ActionPerformance]:
                 _track("joint.torso", [(0, 0), (0.35, -3), (0.95, -3), (1.5, 0)]),
             ],
             [
-                _phase("anticipation", Phase.ANTICIPATION, 0, 0.35, "Raise shoulders and open the arms"),
+                _phase(
+                    "anticipation", Phase.ANTICIPATION, 0, 0.35,
+                    "Raise shoulders and open the arms",
+                ),
                 _phase("hold", Phase.HOLD, 0.35, 0.95, "Hold the questioning pose"),
                 _phase("recovery", Phase.RECOVERY, 0.95, 1.5, "Relax the shoulders and arms"),
             ],
@@ -123,15 +144,24 @@ def _build_library() -> dict[str, ActionPerformance]:
             "Joyful celebration",
             1.6,
             [
-                _track("joint.upper_arm_l", [(0, 0), (0.25, -75), (0.8, -82), (1.2, -78), (1.6, -5)]),
-                _track("joint.upper_arm_r", [(0, 0), (0.25, 75), (0.8, 82), (1.2, 78), (1.6, 5)]),
+                _track(
+                    "joint.upper_arm_l",
+                    [(0, 0), (0.25, -75), (0.8, -82), (1.2, -78), (1.6, -5)],
+                ),
+                _track(
+                    "joint.upper_arm_r",
+                    [(0, 0), (0.25, 75), (0.8, 82), (1.2, 78), (1.6, 5)],
+                ),
                 _track("joint.forearm_l", [(0, 0), (0.25, -25), (0.8, -12), (1.6, 0)]),
                 _track("joint.forearm_r", [(0, 0), (0.25, 25), (0.8, 12), (1.6, 0)]),
                 _track("root.y", [(0, 0), (0.25, -8), (0.55, 0), (0.8, -5), (1.1, 0), (1.6, 0)]),
             ],
             [
                 _phase("anticipation", Phase.ANTICIPATION, 0, 0.25, "Gather energy"),
-                _phase("execution", Phase.EXECUTION, 0.25, 1.1, "Throw both arms up with a light bounce"),
+                _phase(
+                    "execution", Phase.EXECUTION, 0.25, 1.1,
+                    "Throw both arms up with a light bounce",
+                ),
                 _phase("recovery", Phase.RECOVERY, 1.1, 1.6, "Settle into a relaxed stance"),
             ],
             tags=["emotion", "celebration", "full-body"],
