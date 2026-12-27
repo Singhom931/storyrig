@@ -31,7 +31,18 @@ class CharacterLibraryStore:
 
     def __init__(self, database_path: str | Path) -> None:
         self.database_path = str(database_path)
-        if self.database_path != ":memory:":
+        self._uri = self.database_path == ":memory:"
+        self._anchor_connection: sqlite3.Connection | None = None
+        if self._uri:
+            # Keep an anchor connection open so this store's shared in-memory
+            # database survives the short-lived connections used per operation.
+            self.database_path = (
+                f"file:storyrig-character-library-{id(self)}?mode=memory&cache=shared"
+            )
+            self._anchor_connection = sqlite3.connect(
+                self.database_path, uri=True, timeout=10
+            )
+        else:
             Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
         with self._connection() as connection:
             connection.execute(
@@ -47,7 +58,7 @@ class CharacterLibraryStore:
 
     @contextmanager
     def _connection(self) -> Iterator[sqlite3.Connection]:
-        connection = sqlite3.connect(self.database_path, timeout=10)
+        connection = sqlite3.connect(self.database_path, timeout=10, uri=self._uri)
         connection.row_factory = sqlite3.Row
         try:
             with connection:
