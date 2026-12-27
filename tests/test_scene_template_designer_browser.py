@@ -49,6 +49,14 @@ def test_scene_template_designer_previews_creates_updates_and_deletes_templates(
             page.add_init_script(
                 """
                 window.templateRequests = [];
+                window.characterRecords = [{
+                    definition: {
+                        id: "library_mara", name: "Mara",
+                        skin_color: "#D9A47C", hair_style: "long",
+                        hair_color: "#2B1B16", clothing_color: "#6B4E9B"
+                    },
+                    version: 3, updated_at: "2026-12-27T14:04:00+00:00"
+                }];
                 window.propRecords = [{
                     definition: {
                         id: "library_crate", name: "Wooden crate",
@@ -83,6 +91,30 @@ def test_scene_template_designer_previews_creates_updates_and_deletes_templates(
                     const method = init.method || "GET";
                     const body = init.body ? JSON.parse(init.body) : null;
                     window.templateRequests.push({path: url.pathname, method, body});
+                    if (url.pathname === "/api/v1/library/characters" && method === "GET") {
+                        const q = (url.searchParams.get("q") || "").toLowerCase();
+                        const matches = window.characterRecords.filter((item) =>
+                            item.definition.name.toLowerCase().includes(q) ||
+                            item.definition.id.toLowerCase().includes(q)
+                        );
+                        return new Response(JSON.stringify({count: matches.length, characters: matches}), {
+                            status: 200, headers: {"Content-Type": "application/json"}
+                        });
+                    }
+                    if (url.pathname === "/api/v1/studio/scenes/starter" && method === "GET") {
+                        const rig = {
+                            definition: {id: "hero", name: "Hero"},
+                            rig: {segments: [{id: "torso"}, {id: "head"}]},
+                            ik_constraints: [{id: "left_hand", root_segment_id: "upper_arm_l"}],
+                            position: {x: 420, y: 560},
+                            z_index: 10
+                        };
+                        return new Response(JSON.stringify({scene: {
+                            id: "studio_scene", title: "A new story scene",
+                            width: 1280, height: 720, ground_y: 620,
+                            characters: [rig]
+                        }}), {status: 200, headers: {"Content-Type": "application/json"}});
+                    }
                     if (url.pathname === "/api/v1/library/props" && method === "GET") {
                         const q = (url.searchParams.get("q") || "").toLowerCase();
                         const matches = window.propRecords.filter((item) =>
@@ -190,6 +222,20 @@ def test_scene_template_designer_previews_creates_updates_and_deletes_templates(
             page.wait_for_function(
                 "() => document.querySelector('#prop-library-select option[value=library_crate]') !== null"
             )
+            page.wait_for_function(
+                "() => document.querySelector('#character-library-select option[value=library_mara]') !== null"
+            )
+            page.locator("#character-library-select").select_option("library_mara")
+            page.get_by_role("button", name="Add to scene").last.click()
+            page.wait_for_function(
+                "() => document.querySelector('#status').textContent.includes('Added Mara')"
+            )
+            added_characters = __import__("json").loads(page.locator("#characters").input_value())
+            assert len(added_characters) == 1
+            assert added_characters[0]["definition"]["name"] == "Mara"
+            assert added_characters[0]["definition"]["id"].startswith("library_mara_")
+            assert added_characters[0]["rig"]["segments"][0]["id"] == "torso"
+            assert added_characters[0]["ik_constraints"][0]["id"] == "left_hand"
             page.locator("#prop-library-select").select_option("library_crate")
             page.get_by_role("button", name="Add to scene").click()
             added_props = page.locator("#loose-props").input_value()
