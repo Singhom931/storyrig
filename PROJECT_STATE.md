@@ -516,3 +516,9 @@ Last updated: 2026-12-27
 ## TypeScript Studio API milestone (2026-12-27)
 - PR #142 merged as `ca01d575bf433428c0dc778adba23c06782e6376`: the TypeScript client now has typed scene-composition documents, scene-starter loading, and version-aware missing-scene auto-composition. Auto-compose preserves existing layouts by default and remains restricted by the backend to pending-approval stories. Exact-head CI #1654 and post-merge main CI #1655 passed both Python 3.10 and cross-browser jobs.
 - The API foundation remains non-mutating from the new browser project list; approval and production controls stay in the existing Studio.
+
+
+## TypeScript Scene Studio milestone (2026-12-27)
+- PR #143 merged as `5281cb8ccb1464195cb2be8e82152d851c548e45`: the read-only project browser can inspect saved scene compositions and request renderer-backed SVG previews. Exact-head CI #1659 passed both jobs.
+- The next TypeScript Studio slice is a separate `/scene-studio` workspace for pending-approval projects. It edits character scene-space X/Y placement and layer order, previews through the existing SVG renderer, and saves all locally edited scene compositions with optimistic version checks.
+- The legacy `/studio` remains the full scene, timeline, dialogue, approval, and production workspace. This incremental editor does not change or bypass the human approval gate.
