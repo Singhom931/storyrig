@@ -489,7 +489,7 @@ def create_core_specialist_registry(
                 "story_id": value.story_id,
                 "dialogue_version": current["version"],
                 "assigned_speakers": len(track.speakers),
-                "available_voices": 0,
+                "available_voices": len(voices),
             }
 
             raise ValueError("The configured speech provider exposes no usable voices.")
