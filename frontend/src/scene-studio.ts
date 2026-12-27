@@ -419,6 +419,9 @@ export class SceneStudio {
       this.say(result.projects.length
         ? `Loaded ${result.projects.length} projects. Approved projects are available for read-only inspection.`
         : "No saved projects found.");
+      if (this.project && result.projects.some((project) => project.story_id === this.project?.story_id)) {
+        this.projects.value = this.project.story_id;
+      }
     } catch (error) {
       this.say(`Could not load projects: ${describeError(error)}`, "error");
     }
