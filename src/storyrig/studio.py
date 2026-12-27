@@ -912,7 +912,11 @@ async function previewDialogueCue(){
   try{await audio.play();dialogueSay('Playing saved audio · '+audio.duration.toFixed(2)+'s')}
   catch{dialogueSay('Audio ready · '+audio.duration.toFixed(2)+'s. Press Play in the audio control to listen.')}
  }catch(error){
-  if(request===dialoguePreviewRequest)dialogueSay('Audio preview failed: '+(error instanceof Error?error.message:String(error)),true);
+  if(request===dialoguePreviewRequest){
+   audio.pause();audio.removeAttribute('src');audio.load();audio.hidden=true;
+   if(dialoguePreviewObjectUrl){URL.revokeObjectURL(dialoguePreviewObjectUrl);dialoguePreviewObjectUrl=null}
+   dialogueSay('Audio preview failed: '+(error instanceof Error?error.message:String(error)),true);
+  }
  }
 }
 async function loadDialogueHistory(notify=true){if(!s.p)return;try{const data=await call(dialogueProjectUrl('/revisions'));const host=$('dialogueHistory');if(!data.revisions.length){host.textContent='No saved dialogue revisions yet.';return}host.replaceChildren(...data.revisions.map(revision=>{const row=document.createElement('div');row.className='revision';const label=document.createElement('span');label.textContent='v'+revision.version+' · '+revision.actor+' · '+revision.created_at;row.append(label);if(s.p.status!=='approved'&&revision.version!==dialogueVersion){const button=document.createElement('button');button.textContent='Restore';button.setAttribute('aria-label','Restore dialogue revision '+revision.version);button.onclick=()=>restoreDialogueRevision(revision.version);row.append(button)}return row}));if(notify)dialogueSay('Dialogue revision history refreshed.')}catch(e){dialogueSay(e.message,true)}}
