@@ -9,6 +9,7 @@ from storyrig.animation.choreography import (
 from storyrig.animation.clips import AnimationTrack, MotionKeyframe
 from storyrig.animation.performances import (
     ActionPerformance,
+    PerformanceContact,
     PerformanceMarker,
     PerformancePhase,
     PerformancePhaseKind,
@@ -50,7 +51,20 @@ def _performance(performance_id, duration, marker_id, marker_time):
 
 def _handoff():
     giver = _performance("giver_offer", 1.2, "offer", 0.6)
-    receiver = _performance("receiver_accept", 1.8, "accept", 0.4)
+    receiver = _performance("receiver_accept", 1.8, "accept", 0.4).model_copy(
+        update={
+            "contacts": [
+                PerformanceContact(
+                    id="receiver_ready",
+                    start_seconds=0,
+                    end_seconds=0.8,
+                    actor_socket="left_hand",
+                    target_socket="prop",
+                    contact_type="prop_contact",
+                )
+            ]
+        }
+    )
     return InteractionChoreography(
         id="handoff",
         name="Two-character handoff",
@@ -117,9 +131,12 @@ def test_markers_do_not_fire_before_delayed_participant_starts():
     choreography = _handoff()
     before = sample_choreography(choreography, 0.25)
     assert before.marker_events == []
+    assert before.actor_samples["receiver"].phase_id is None
+    assert before.actor_samples["receiver"].active_contact_ids == []
 
     started = sample_choreography(choreography, 1.0, previous_time_seconds=0.25)
     assert "receiver:accept" in started.marker_events
+    assert started.actor_samples["receiver"].active_contact_ids == ["receiver_ready"]
 
 
 def test_choreography_rejects_unknown_contact_actor_and_duplicate_actor():
