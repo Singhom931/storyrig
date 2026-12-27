@@ -1,8 +1,8 @@
 import { StoryRigApi, StoryRigApiError } from "./api.js";
 import type {
+  DirectorProject,
   SceneCharacterComposition,
   SceneCompositionDocument,
-  DirectorProject,
   SceneTemplateDefinition,
   StoredSceneTemplate,
 } from "./types.js";
