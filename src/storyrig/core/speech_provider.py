@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import array
 import io
 import json
 import math
@@ -10,7 +11,6 @@ import subprocess
 import sys
 import tempfile
 import wave
-from array import array
 from pathlib import Path
 
 from storyrig.core.dialogue import SpeechAudioFormat, SpeechSynthesisRequest
@@ -166,7 +166,7 @@ class KokoroONNXProvider:
             sample_rate = int(sample_rate)
             if sample_rate < 8000 or sample_rate > 192000:
                 raise ValueError("Kokoro returned an unsupported sample rate.")
-            pcm = array("h")
+            pcm = array.array("h")
             for sample in samples:
                 value = float(sample)
                 if not math.isfinite(value):
