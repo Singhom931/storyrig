@@ -16,15 +16,6 @@ from pathlib import Path
 from storyrig.core.dialogue import SpeechAudioFormat, SpeechSynthesisRequest
 
 
-import re
-import shutil
-import subprocess
-import tempfile
-import wave
-from pathlib import Path
-
-from storyrig.core.dialogue import SpeechAudioFormat, SpeechSynthesisRequest
-
 
 def normalize_streaming_wav(audio: bytes) -> bytes:
     """Repair the unknown-length data sentinel emitted by streaming WAV writers."""
@@ -441,7 +432,9 @@ def _piper_voice_registry_from_env() -> dict[str, dict[str, str]]:
     return voices
 
 
-def create_speech_provider_from_env() -> EspeakNGProvider | PiperProvider | MultiVoicePiperProvider | KokoroONNXProvider:
+def create_speech_provider_from_env() -> (
+    EspeakNGProvider | PiperProvider | MultiVoicePiperProvider | KokoroONNXProvider
+):
     """Build the explicitly selected local provider without adding a Python TTS dependency."""
     provider = os.environ.get("STORYRIG_TTS_PROVIDER", "espeak-ng").strip().lower()
     if provider in {"kokoro", "kokoro-onnx"}:
