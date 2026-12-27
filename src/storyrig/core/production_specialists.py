@@ -6,7 +6,7 @@ import tempfile
 import uuid
 import wave
 from pathlib import Path
-from typing import Any, Literal, Protocol
+from typing import Any, Callable, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -145,6 +145,21 @@ class DialogueSynthesizeOutput(BaseModel):
     total_cues: int = Field(ge=0)
 
 
+class VideoRenderInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    story_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    render_profile: Literal["source", "draft", "standard", "high"] = "draft"
+
+
+class VideoRenderOutput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    story_id: str
+    render_job_id: str
+    status: str
+
+
 class VoiceCatalogProvider(SpeechSynthesisProvider, Protocol):
     def list_voices(self) -> list[dict[str, str | int]]:
         """Return the configured provider's available voice inventory."""
@@ -204,6 +219,7 @@ def create_core_specialist_registry(
     *,
     database_path: str | Path,
     speech_provider: VoiceCatalogProvider | None = None,
+    render_submitter: Callable[[str, str], dict[str, Any]] | None = None,
 ) -> SpecialistRegistry:
     """Register real StoryRig story and scene services behind typed task contracts.
 
@@ -737,6 +753,38 @@ def create_core_specialist_registry(
             handler=synthesize_dialogue,
         )
     )
+
+    def render_video(request: BaseModel) -> dict[str, Any]:
+        value = VideoRenderInput.model_validate(request.model_dump())
+        if render_submitter is not None:
+            result = render_submitter(value.story_id, value.render_profile)
+        else:
+            from storyrig.api.render_jobs import (
+                ProductionRenderJobSubmission,
+                submit_production_render_job,
+            )
+
+            result = submit_production_render_job(
+                ProductionRenderJobSubmission(
+                    story_id=value.story_id,
+                    render_profile=value.render_profile,
+                )
+            )
+        return {
+            "story_id": value.story_id,
+            "render_job_id": str(result["id"]),
+            "status": str(result["status"]),
+        }
+
+    registry.register(
+        SpecialistCapability(
+            kind="video.render",
+            input_model=VideoRenderInput,
+            output_model=VideoRenderOutput,
+            handler=render_video,
+        )
+    )
+
 
     registry.register(
         SpecialistCapability(
