@@ -14,8 +14,8 @@ from storyrig.core.speech_provider import (
     EspeakNGProvider,
     KokoroProvider,
     _load_kokoro_runtime,
-    measure_wav_duration,
     create_speech_provider_from_env,
+    measure_wav_duration,
 )
 
 
