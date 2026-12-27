@@ -70,10 +70,18 @@ export interface SceneCompositionUpdate {
   updated_by: string;
 }
 
+export interface CameraViewport {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  zoom: number;
+}
+
 export interface ScenePreviewResult {
   scene_id: string;
   svg: string;
-  camera_viewport: Record<string, unknown>;
+  camera_viewport: CameraViewport;
 }
 
 export interface ProjectListOptions {
