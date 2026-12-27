@@ -46,7 +46,7 @@ def _sprite_image(
             'preserveAspectRatio="none">'
             f'<image x="0" y="0" width="{region.source_width}" '
             f'height="{region.source_height}" href="{href}"/>'
-            '</svg>'
+            "</svg>"
         )
     return (
         f'<image x="{image_x:.3f}" y="{image_y:.3f}" '
@@ -122,18 +122,14 @@ def render_rig_svg(
         point(torso.end.x + perpendicular.x, torso.end.y + perpendicular.y),
     ]
     polygon = " ".join(f"{x:.3f},{y:.3f}" for x, y in corners)
-    torso_fill = torso_material.color if torso_material else "#477DB8"
-    torso_outline = (
-        torso_material.outline_color if torso_material else definition.outline_color
-    )
+    torso_fill = torso_material.color if torso_material else definition.clothing_color
+    torso_outline = torso_material.outline_color if torso_material else definition.outline_color
     torso_stroke_width = 4 * torso_material.thickness_scale if torso_material else 4
-    torso_asset_id = (
-        torso_material.asset_id if torso_material else None
-    ) or (outfit.asset_id if outfit else None)
+    torso_asset_id = (torso_material.asset_id if torso_material else None) or (
+        outfit.asset_id if outfit else None
+    )
     texture_ids = {
-        material.asset_id
-        for material in segment_materials.values()
-        if material.asset_id
+        material.asset_id for material in segment_materials.values() if material.asset_id
     }
     if torso_asset_id:
         texture_ids.add(torso_asset_id)
@@ -147,7 +143,7 @@ def render_rig_svg(
         'patternUnits="userSpaceOnUse" width="64" height="64">'
         f'<image href="/api/v1/assets/{escape(asset_id, quote=True)}/file" '
         'width="64" height="64" preserveAspectRatio="xMidYMid slice"/>'
-        '</pattern>'
+        "</pattern>"
         for asset_id in sorted(texture_ids)
     )
     if torso_asset_id:
@@ -171,7 +167,7 @@ def render_rig_svg(
                 width=torso_length,
                 height=torso.thickness,
             )
-            + '</g>'
+            + "</g>"
         ]
     else:
         elements = [
@@ -180,6 +176,29 @@ def render_rig_svg(
             f'stroke="{torso_outline}" stroke-width="{torso_stroke_width:.3f}" '
             'stroke-linejoin="round"/>'
         ]
+        if outfit is None and torso_asset_id is None:
+            torso_mid_x = sum(item[0] for item in corners) / 4
+            torso_mid_y = sum(item[1] for item in corners) / 4
+            if definition.clothing_style == "jacket":
+                elements.append(
+                    f'<path data-clothing="jacket" d="M{torso_mid_x:.3f} {torso_mid_y - definition.torso_height * 0.34:.3f} '  # noqa: E501
+                    f'L{torso_mid_x:.3f} {torso_mid_y + definition.torso_height * 0.45:.3f}" '
+                    f'stroke="{definition.clothing_accent_color}" stroke-width="2.5"/>'
+                )
+            elif definition.clothing_style == "coat":
+                elements.append(
+                    f'<path data-clothing="coat" d="M{torso_mid_x - definition.torso_width * 0.18:.3f} {torso_mid_y - definition.torso_height * 0.34:.3f} '  # noqa: E501
+                    f"L{torso_mid_x:.3f} {torso_mid_y - definition.torso_height * 0.14:.3f} "
+                    f'L{torso_mid_x + definition.torso_width * 0.18:.3f} {torso_mid_y - definition.torso_height * 0.34:.3f}" '  # noqa: E501
+                    f'fill="{definition.clothing_accent_color}" stroke="{torso_outline}" stroke-width="1.5"/>'  # noqa: E501
+                )
+            elif definition.clothing_style == "robe":
+                elements.append(
+                    f'<path data-clothing="robe" d="M{torso_mid_x - definition.torso_width * 0.3:.3f} {torso_mid_y + definition.torso_height * 0.25:.3f} '  # noqa: E501
+                    f"L{torso_mid_x:.3f} {torso_mid_y + definition.torso_height * 0.45:.3f} "
+                    f'L{torso_mid_x + definition.torso_width * 0.3:.3f} {torso_mid_y + definition.torso_height * 0.25:.3f}" '  # noqa: E501
+                    f'fill="{definition.clothing_accent_color}"/>'
+                )
 
     for segment in segments:
         if segment.id == "torso":
@@ -210,7 +229,7 @@ def render_rig_svg(
                     width=sprite_length,
                     height=segment.thickness,
                 )
-                + '</g>'
+                + "</g>"
             )
         else:
             elements.append(
@@ -269,7 +288,7 @@ def render_rig_svg(
             f'data-asset-id="{escape(prop.asset_id or "", quote=True)}" '
             f'transform="translate({x:.3f} {y:.3f}) '
             f'rotate({transform.angle_degrees:.3f})">'
-            f'<title>{escape(prop.name)}</title>'
+            f"<title>{escape(prop.name)}</title>"
             + (
                 _sprite_image(
                     prop.asset_id,
@@ -289,23 +308,84 @@ def render_rig_svg(
                     f'stroke="{definition.outline_color}" stroke-width="2"/>'
                 )
             )
-            + '</g>'
+            + "</g>"
         )
 
     head = sockets["head"].position
     head_x, head_y = point(head.x, head.y)
-    elements.append(
-        f'<circle cx="{head_x:.3f}" cy="{head_y:.3f}" '
-        f'r="{definition.head_radius}" fill="{definition.skin_color}" '
-        f'stroke="{definition.outline_color}" stroke-width="4"/>'
-    )
+    face_rx = definition.head_radius * (0.88 if definition.face_shape == "oval" else 1.0)
+    face_ry = definition.head_radius * (1.08 if definition.face_shape == "oval" else 1.0)
+    if definition.face_shape == "square":
+        face_shape = (
+            f"M{head_x - face_rx:.3f} {head_y - face_ry * 0.55:.3f} "
+            f"Q{head_x - face_rx:.3f} {head_y - face_ry:.3f} {head_x:.3f} {head_y - face_ry:.3f} "
+            f"Q{head_x + face_rx:.3f} {head_y - face_ry:.3f} {head_x + face_rx:.3f} {head_y - face_ry * 0.55:.3f} "  # noqa: E501
+            f"L{head_x + face_rx * 0.82:.3f} {head_y + face_ry * 0.72:.3f} "
+            f"Q{head_x:.3f} {head_y + face_ry * 1.15:.3f} {head_x - face_rx * 0.82:.3f} {head_y + face_ry * 0.72:.3f} Z"  # noqa: E501
+        )
+        elements.append(
+            f'<path data-face-shape="square" d="{face_shape}" fill="{definition.skin_color}" '
+            f'stroke="{definition.outline_color}" stroke-width="4" stroke-linejoin="round"/>'
+        )
+    else:
+        elements.append(
+            f'<ellipse data-face-shape="{definition.face_shape}" cx="{head_x:.3f}" cy="{head_y:.3f}" '  # noqa: E501
+            f'rx="{face_rx:.3f}" ry="{face_ry:.3f}" fill="{definition.skin_color}" '
+            f'stroke="{definition.outline_color}" stroke-width="4"/>'
+        )
+    hair_y = head_y - face_ry * 0.82
+    hair = definition.hair_style
+    if hair == "curly":
+        curls = " ".join(
+            f'<circle cx="{head_x + offset * definition.head_radius * 0.22:.3f}" cy="{hair_y + (offset % 2) * 2:.3f}" r="{definition.head_radius * 0.3:.3f}"/>'  # noqa: E501
+            for offset in (-3, -2, -1, 0, 1, 2, 3)
+        )
+        elements.append(
+            f'<g data-hair="curly" fill="{definition.hair_color}" stroke="{definition.outline_color}" stroke-width="1">{curls}</g>'  # noqa: E501
+        )
+    elif hair != "bald":
+        if hair == "long":
+            hair_path = (
+                f"M{head_x - face_rx * 0.86:.3f} {hair_y:.3f} "
+                f"Q{head_x:.3f} {hair_y - face_ry * 0.5:.3f} {head_x + face_rx * 0.86:.3f} {hair_y:.3f} "  # noqa: E501
+                f"L{head_x + face_rx * 0.94:.3f} {head_y + face_ry * 0.65:.3f} "
+                f"L{head_x + face_rx * 0.67:.3f} {head_y + face_ry * 0.65:.3f} "
+                f"L{head_x + face_rx * 0.6:.3f} {hair_y + face_ry * 0.2:.3f} "
+                f"Q{head_x:.3f} {hair_y - face_ry * 0.15:.3f} {head_x - face_rx * 0.6:.3f} {hair_y + face_ry * 0.2:.3f} "  # noqa: E501
+                f"L{head_x - face_rx * 0.67:.3f} {head_y + face_ry * 0.65:.3f} "
+                f"L{head_x - face_rx * 0.94:.3f} {head_y + face_ry * 0.65:.3f} Z"
+            )
+        else:
+            sweep = (
+                f" C{head_x + face_rx * 0.35:.3f} {hair_y - face_ry * 0.55:.3f} "
+                f"{head_x + face_rx * 0.7:.3f} {hair_y - face_ry * 0.05:.3f} "
+                f"{head_x + face_rx * 0.9:.3f} {hair_y + face_ry * 0.2:.3f}"
+                if hair == "swept"
+                else ""
+            )
+            hair_path = (
+                f"M{head_x - face_rx:.3f} {hair_y + face_ry * 0.15:.3f} "
+                f"Q{head_x - face_rx * 0.8:.3f} {hair_y - face_ry * 0.55:.3f} {head_x:.3f} {hair_y - face_ry * 0.1:.3f}"  # noqa: E501
+                f"{sweep} L{head_x + face_rx * 0.75:.3f} {hair_y + face_ry * 0.38:.3f} "
+                f"L{head_x - face_rx * 0.72:.3f} {hair_y + face_ry * 0.3:.3f} Z"
+            )
+        elements.append(
+            f'<path data-hair="{hair}" d="{hair_path}" fill="{definition.hair_color}" '
+            f'stroke="{definition.outline_color}" stroke-width="2" stroke-linejoin="round"/>'
+        )
+        if hair == "bun":
+            elements.append(
+                f'<circle data-hair="bun" cx="{head_x:.3f}" cy="{hair_y - face_ry * 0.35:.3f}" '
+                f'r="{face_rx * 0.24:.3f}" fill="{definition.hair_color}" '
+                f'stroke="{definition.outline_color}" stroke-width="2"/>'
+            )
     eye_y = head_y - definition.head_radius * 0.12
     eye_offset = definition.head_radius * 0.34
     eye_radius = max(1.5, definition.head_radius * 0.075)
     for eye_x in (head_x - eye_offset, head_x + eye_offset):
         elements.append(
             f'<circle data-face="eye" cx="{eye_x:.3f}" cy="{eye_y:.3f}" '
-            f'r="{eye_radius:.3f}" fill="{definition.outline_color}"/>'
+            f'r="{eye_radius:.3f}" fill="{definition.eye_color}"/>'
         )
     mouth_y = head_y + definition.head_radius * 0.38
     mouth_rx = definition.head_radius * (0.16 + mouth_width * 0.22)
@@ -324,8 +404,8 @@ def render_rig_svg(
         f'width="{canvas_width}" height="{canvas_height}" '
         f'data-asset-id="{escape(definition.asset_id or "", quote=True)}" '
         f'viewBox="0 0 {canvas_width} {canvas_height}">\n'
-        f'  <title>{title}</title>\n'
-        f'  <defs>{definitions_svg}</defs>\n'
-        f'  {"".join(elements)}\n'
-        '</svg>'
+        f"  <title>{title}</title>\n"
+        f"  <defs>{definitions_svg}</defs>\n"
+        f"  {''.join(elements)}\n"
+        "</svg>"
     )
