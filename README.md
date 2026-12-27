@@ -16,7 +16,13 @@ Requires Python 3.10 or newer.
 
     python -m venv .venv
     python -m pip install -e ".[dev]"
-    uvicorn storyrig.api.app:app --reload --port 4310
+    cd frontend
+    npm ci
+    npm run build
+    cd ..
+    storyrig run
+
+The TypeScript browser workspaces (Scene Studio, Scene Template Designer, and Project Browser) require the frontend build. Run `npm run build` from `frontend` after checking out a branch or changing frontend source; it copies the compiled browser assets into `src/storyrig/static`. Without this step, those pages return a clear 503 asset-build error instead of loading their controls.
 
 API docs: http://localhost:4310/docs
 Automation API and live job events: [docs/AUTOMATION_API.md](docs/AUTOMATION_API.md)
@@ -96,6 +102,8 @@ The adapter requires Python 3.10+, Node.js 24+, `curl`, and an authenticated Cha
 Dialogue tracks are versioned in the director database, with immutable revision history and an approval lock. Autonomous production preparation creates a track from scene dialogue when no manual track exists, preserves an existing hand-authored track, synthesizes cues without audio, and validates every audio reference before approval. Approved production MP4 jobs mix saved cues at their story-relative start offsets.
 
 StoryRig includes two local WAV speech adapters behind `SpeechSynthesisProvider`. The default `espeak-ng` adapter requires the eSpeak NG executable; set `STORYRIG_ESPEAK_NG_PATH` when it is not on PATH. The optional neural `piper` adapter requires the Piper CLI and a separately downloaded `.onnx` voice model plus its matching configuration file; set `STORYRIG_TTS_PROVIDER=piper`, `STORYRIG_PIPER_MODEL`, and optionally `STORYRIG_PIPER_PATH`, `STORYRIG_PIPER_VOICE_ID`, and `STORYRIG_PIPER_LANGUAGE`. No voice model is downloaded automatically and audio remains local. `STORYRIG_TTS_VOICE` selects the fallback voice for automatically authored dialogue and missing voice assignments (default `en`); when using Piper, select the configured model's voice ID from `GET /api/v1/dialogue/voices`. Synthesis validates the WAV output and cue timing before saving a new dialogue revision. `GET /api/v1/dialogue/voices` returns the configured provider and voice catalog; `GET /api/v1/director/projects/{story_id}/dialogue/cues/{cue_id}/audio` streams saved cue audio with project/cue checks and audio-root path confinement. The browser Studio exposes timed dialogue editing, speaker presets, voice selection, per-cue and batch synthesis, preview playback, and revision restore. The production audio editor supports saved-track placement, role, volume, waveform trimming, volume automation, and configurable music ducking. Piper is WAV-only. It supports either the backwards-compatible single-model configuration or an explicit `STORYRIG_PIPER_VOICES` JSON registry that routes stable character voice IDs to separate locally installed models; check each voice-model license before distribution.
+
+For more natural offline English voices, StoryRig also supports the optional **Kokoro-82M** neural provider. Install it with `python -m pip install -e ".[kokoro]"`, then download the Kokoro ONNX model and matching voice pack from the upstream `kokoro-onnx` model release. Configure `STORYRIG_TTS_PROVIDER=kokoro`, `STORYRIG_KOKORO_MODEL` with the local `kokoro-v1.0.onnx` path, and `STORYRIG_KOKORO_VOICES` with the local `voices-v1.0.bin` path. Kokoro exposes 28 English presets (American and British) such as `af_heart`, `am_michael`, `bf_emma`, and `bm_george`. It produces WAV and reuses the loaded model within the server process. Model files are not downloaded automatically. The provider requires the optional `kokoro-onnx` and `soundfile` dependencies; check the upstream code and model licenses before distribution.
 
 ### Automatic scene composition
 
