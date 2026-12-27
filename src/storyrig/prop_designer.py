@@ -67,8 +67,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 <label>Prop ID<input id="prop-id" required maxlength="64" pattern="[a-zA-Z0-9_-]+" placeholder="brass_key"></label>
 <label>Prop name<input id="name" required maxlength="100" placeholder="Brass key"></label>
 <h3>Shape and material</h3>
-<label>Width<input id="width" type="number" min="0.01" max="1000" step="0.1" value="24"></label>
-<label>Height<input id="height" type="number" min="0.01" max="1000" step="0.1" value="24"></label>
+<label>Width<input id="width" type="number" min="0.01" max="1000" step="any" value="24"></label>
+<label>Height<input id="height" type="number" min="0.01" max="1000" step="any" value="24"></label>
 <label>Base color<input id="color" type="color" value="#A87942"></label>
 <label>Material<select id="material"><option value="generic">Generic</option><option value="metal">Metal</option><option value="wood">Wood</option><option value="glass">Glass</option><option value="stone">Stone</option><option value="cloth">Cloth</option></select></label>
 <h3>Artwork</h3>
