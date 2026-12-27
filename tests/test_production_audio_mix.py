@@ -72,6 +72,24 @@ def test_production_audio_mix_persists_with_optimistic_versions(tmp_path):
         store.save("audio-mix-story", tracks, expected_version=0, actor="stale-tab")
 
 
+
+def test_production_audio_mix_accepts_more_than_sixteen_tracks(tmp_path):
+    database = tmp_path / "director.sqlite3"
+    make_project(database)
+    store = ProductionAudioMixStore(database)
+    tracks = [
+        AudioTrack(file=f"audio/track-{index:02d}.wav", role="effects")
+        for index in range(24)
+    ]
+
+    saved = store.save(
+        "audio-mix-story", tracks, expected_version=0, actor="studio"
+    )
+
+    assert len(saved["tracks"]) == 24
+    assert len(store.get("audio-mix-story")["tracks"]) == 24
+
+
 def test_production_audio_mix_is_locked_after_approval(tmp_path):
     database = tmp_path / "director.sqlite3"
     make_project(database)
