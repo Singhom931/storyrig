@@ -333,6 +333,7 @@ def test_audio_quality_status_does_not_pass_incomplete_inspection():
     unavailable = {"status": "unavailable", "warnings": ["decode unavailable"]}
 
     assert _audio_quality_status([complete], []) == "passed"
+    assert _audio_quality_status([], []) == "not_applicable"
     assert _audio_quality_status([incomplete], []) == "partial"
     assert _audio_quality_status([unavailable], []) == "partial"
     assert _audio_quality_status([incomplete], ["signal warning"]) == "warnings"
