@@ -93,8 +93,6 @@ def export_production_video(
     ).resolve()
     audio_paths: list[Path] = []
     tracks = audio_tracks or []
-    if len(tracks) > 16:
-        raise ValueError("Production exports support at most 16 audio tracks.")
     for track in tracks:
         audio_path = (audio_directory / track.file).resolve()
         if audio_directory not in audio_path.parents or not audio_path.is_file():

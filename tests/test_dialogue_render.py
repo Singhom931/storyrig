@@ -44,7 +44,7 @@ def test_compile_dialogue_audio_tracks_accepts_no_saved_track():
     assert compile_dialogue_audio_tracks(None) == []
 
 
-def test_compile_dialogue_audio_tracks_enforces_production_mixer_limit():
+def test_compile_dialogue_audio_tracks_accepts_more_than_sixteen_cues():
     track = DialogueTrack(
         id="dialogue",
         duration_seconds=30,
@@ -54,8 +54,9 @@ def test_compile_dialogue_audio_tracks_enforces_production_mixer_limit():
         ],
     )
 
-    with pytest.raises(ValueError, match="at most 16 dialogue audio cues"):
-        compile_dialogue_audio_tracks(track)
+    compiled = compile_dialogue_audio_tracks(track)
+    assert len(compiled) == 17
+    assert compiled[-1].file == "dialogue/16.wav"
 
 
 

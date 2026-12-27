@@ -141,7 +141,7 @@ Last updated: 2026-12-27
 ## Dialogue audio production integration
 - Approved production render submissions now load the project's saved dialogue track and compile cues with generated `audio_file` references into story-relative audio tracks.
 - Text-only cues are preserved and skipped until audio generation is available; cue audio files are validated under `STORYRIG_AUDIO_ROOT` before a render job is queued.
-- Combined dialogue, music, and effects remain subject to the existing 16-track FFmpeg mixer limit. Added deterministic ordering and mixer-limit tests.
+- At the time this milestone was introduced, combined dialogue, music, and effects were subject to a 16-track cap. That arbitrary cap has since been removed; see the production audio track-cap removal entry below.
 - This integrates pre-generated dialogue audio only; local TTS generation, voice catalog, preview, and Studio editing remain outstanding.
 
 
@@ -533,3 +533,9 @@ Last updated: 2026-12-27
 - PR #145 merged as `27d4d9503054c0c874450722ecc5ab53a67d3f32`: scene preview responses now expose validated camera viewport bounds, and the TypeScript Scene Studio overlays draggable character handles. Pointer positions are mapped into scene-world coordinates, numeric controls stay synchronized, and the user can save with existing optimistic version checks. Exact-head CI #1678 passed both jobs, including 20 browser tests.
 - PR #146 merged as `71fac0c867a1a2be9238af20b33480228fdaafb7`: focused character handles support 10-unit arrow-key movement and 50-unit Shift+Arrow movement, keep numeric controls synchronized, and retain focus after preview refresh. Exact-head CI #1682 passed both jobs, including 20 browser tests.
 - Next scene-editing increment: expose renderer-supported character facing and mouth-expression controls in the TypeScript Scene Studio.
+
+
+## Unbounded production audio track count (2026-12-27)
+- Removed the arbitrary 16-track cap from authored music/effects, generated dialogue cues, persisted audio mixes, production render submissions, and the Studio editor.
+- FFmpeg's generated mix graph now receives every validated track. Existing file-root confinement, per-track schema validation, output-size and render-time limits, worker concurrency, and approval-gated production submission remain in force.
+- Added regression coverage proving dialogue compilation and persistent audio mixes accept more than 16 tracks. The number of tracks is no longer a product-level rejection criterion.

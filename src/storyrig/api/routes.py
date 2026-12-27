@@ -1014,7 +1014,7 @@ def get_director_project_scene_composition_revisions(story_id: str) -> dict[str,
 
 
 class ProductionAudioMixUpdateRequest(BaseModel):
-    tracks: list[AudioTrack] = Field(default_factory=list, max_length=16)
+    tracks: list[AudioTrack] = Field(default_factory=list)
     expected_version: int = Field(ge=0)
     updated_by: str = Field(min_length=1, max_length=120)
 

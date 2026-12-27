@@ -71,7 +71,7 @@ class RenderJobSubmission(BaseModel):
 class ProductionRenderJobSubmission(BaseModel):
     story_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
     scene_requests: dict[str, ScenePreviewRequest] | None = None
-    audio_tracks: list[AudioTrack] | None = Field(default=None, max_length=16)
+    audio_tracks: list[AudioTrack] | None = None
     render_profile: RenderProfileName = "draft"
 
 
@@ -430,10 +430,6 @@ def submit_production_render_job(
         )
         dialogue_tracks = compile_dialogue_audio_tracks(saved_dialogue)
         audio_tracks = [*authored_tracks, *dialogue_tracks]
-        if len(audio_tracks) > 16:
-            raise ValueError(
-                "Production exports support at most 16 combined music, effect, and dialogue tracks."
-            )
         _validate_audio_track_files(audio_tracks)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

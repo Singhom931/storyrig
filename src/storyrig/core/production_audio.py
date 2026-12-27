@@ -89,8 +89,6 @@ class ProductionAudioMixStore:
             raise ValueError("actor must not be empty.")
         if expected_version < 0:
             raise ValueError("expected_version must not be negative.")
-        if len(tracks) > 16:
-            raise ValueError("Production exports support at most 16 custom audio tracks.")
         serialized = json.dumps(
             [track.model_dump(mode="json") for track in tracks],
             sort_keys=True, separators=(",", ":"),
