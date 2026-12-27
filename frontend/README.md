@@ -1,21 +1,14 @@
-# TypeScript Studio client
+# StoryRig TypeScript client
 
-This directory is the typed browser-client foundation for the next StoryRig
-visual Studio. It deliberately has no framework or styling dependency.
+This directory contains the dependency-light TypeScript API client and browser
+workspace modules.
 
-The first slice wraps existing versioned endpoints for project browsing and
-scene-composition read/write. Scene documents remain opaque at the API boundary
-until the character and timeline editors introduce focused domain types.
+- `npm install` installs the pinned TypeScript compiler.
+- `npm test` type-checks, compiles the client, refreshes the packaged browser
+  assets in `src/storyrig/static`, and runs the Node test suite.
+- The FastAPI `/projects` page loads the compiled project browser from
+  `/static/project-browser.js`; its API client is served alongside it.
 
-## Development
-
-Requires Node.js 20 or newer.
-
-```sh
-npm install
-npm run typecheck
-npm test
-```
-
-The client uses same-origin `/api/v1` requests by default. It does not approve
-stories, bypass optimistic version checks, or add new server-side behavior.
+The project browser is intentionally read-only. Project approval and production
+actions remain in the existing Studio and retain their explicit human approval
+gate.

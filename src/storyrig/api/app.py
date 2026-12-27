@@ -1,9 +1,10 @@
 import asyncio
 from contextlib import asynccontextmanager
 from html import escape
+from pathlib import Path
 
-from fastapi import FastAPI
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse, HTMLResponse
 
 from storyrig import __version__
 from storyrig.api.ai import router as ai_router
@@ -182,6 +183,20 @@ def creator_workspace():
 def project_browser():
     """Serve the read-only project browser."""
     return project_browser_page()
+
+
+@app.get("/static/{asset_name}", include_in_schema=False)
+def frontend_asset(asset_name: str) -> FileResponse:
+    """Serve only the compiled TypeScript browser modules packaged with StoryRig."""
+    if asset_name not in {"api.js", "project-browser.js"}:
+        raise HTTPException(status_code=404, detail="Frontend asset not found.")
+    asset_path = Path(__file__).resolve().parent.parent / "static" / asset_name
+    if not asset_path.is_file():
+        raise HTTPException(
+            status_code=503,
+            detail="Frontend assets are not built. Run npm test in the frontend directory.",
+        )
+    return FileResponse(asset_path, media_type="text/javascript")
 
 
 @app.get("/assets", include_in_schema=False)

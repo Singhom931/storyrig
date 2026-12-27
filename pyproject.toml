@@ -21,6 +21,7 @@ chatgpt-web = ["chatgpt-web-adapter[browser]>=0.4.2,<0.5"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/storyrig"]
+force-include = { "src/storyrig/static" = "storyrig/static" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
