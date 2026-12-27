@@ -52,13 +52,18 @@ export interface SceneCompositionUpdate {
   updated_by: string;
 }
 
+export interface ScenePreviewResult {
+  scene_id: string;
+  svg: string;
+  camera_viewport: Record<string, unknown>;
+}
+
 export interface ProjectListOptions {
   limit?: number;
   offset?: number;
   status?: string;
   query?: string;
 }
-
 
 export interface AutoComposeSceneCompositionsRequest {
   expected_version: number;
