@@ -86,6 +86,42 @@ def test_scene_template_designer_previews_creates_updates_and_deletes_templates(
                             count: matches.length, templates: matches
                         }), {status: 200, headers: {"Content-Type": "application/json"}});
                     }
+                    if (url.pathname === "/api/v1/director/projects" && method === "GET") {
+                        return new Response(JSON.stringify({
+                            count: 1, limit: 100, offset: 0,
+                            projects: [{
+                                story_id: "story-demo", brief: {title: "Story demo"},
+                                draft: {scenes: [{scene_id: "opening", title: "Opening scene"}]},
+                                status: "pending_approval", version: 2
+                            }]
+                        }), {status: 200, headers: {"Content-Type": "application/json"}});
+                    }
+                    if (url.pathname === "/api/v1/director/projects/story-demo" && method === "GET") {
+                        return new Response(JSON.stringify({project: {
+                            story_id: "story-demo", brief: {title: "Story demo"},
+                            draft: {scenes: [{scene_id: "opening", title: "Opening scene"}]},
+                            status: "pending_approval", version: 2
+                        }}), {status: 200, headers: {"Content-Type": "application/json"}});
+                    }
+                    if (url.pathname === "/api/v1/director/projects/story-demo/scenes" && method === "GET") {
+                        return new Response(JSON.stringify({
+                            version: 3,
+                            scene_requests: {
+                                opening: {
+                                    id: "opening", title: "Opening scene", width: 1280, height: 720,
+                                    camera_x: 88, camera_y: 510, camera_zoom: 0.9,
+                                    background_color: "#E8F0D8", ground_color: "#53616D",
+                                    environment_layers: [{id: "story-backdrop", shapes: []}],
+                                    loose_props: [],
+                                    characters: [{
+                                        definition: {id: "hero", name: "Hero"},
+                                        rig: {character_id: "hero", marker: "source-rig"},
+                                        position: {x: 250, y: 500}, z_index: 10
+                                    }]
+                                }
+                            }
+                        }), {status: 200, headers: {"Content-Type": "application/json"}});
+                    }
                     if (url.pathname === "/api/v1/scenes/preview" && method === "POST") {
                         return new Response(JSON.stringify({
                             scene_id: body.id,
@@ -133,6 +169,20 @@ def test_scene_template_designer_previews_creates_updates_and_deletes_templates(
             page.wait_for_function(
                 "() => document.querySelector('#template-list button') !== null"
             )
+            page.wait_for_function(
+                "() => document.querySelector('#source-project option[value=' + CSS.escape('story-demo') + ']') !== null"
+            )
+            page.locator("#source-project").select_option("story-demo")
+            page.wait_for_function(
+                "() => document.querySelector('#source-scene option[value=' + CSS.escape('opening') + ']') !== null"
+            )
+            page.locator("#source-scene").select_option("opening")
+            page.get_by_role("button", name="Load scene into editor").click()
+            assert page.locator("#template-id").input_value() == "story-demo_opening"
+            assert page.locator("#scene-title").input_value() == "Opening scene"
+            assert page.evaluate("JSON.parse(document.querySelector('#characters').value)[0].rig.marker") == "source-rig"
+            assert page.evaluate("window.templateRequests.some((item) => item.path === '/api/v1/director/projects/story-demo/scenes')")
+            page.get_by_role("button", name="New template").click()
             page.locator("#template-list button").first.click()
             assert page.locator("#template-id").is_editable() is False
             page.locator("#background-color").fill("#E8F0D8")
