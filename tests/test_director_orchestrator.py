@@ -168,3 +168,53 @@ def test_director_reuses_idempotent_workflow_id_for_same_prompt_plan(tmp_path):
 
     assert first.tasks[0].id == second.tasks[0].id
     assert len(store.list("robot-garden")) == 1
+
+
+def test_director_runs_dependency_chain_until_quiescent(tmp_path):
+    prompt = "Create a fox story in a moonlit forest"
+    plan = {
+        "title": "The Lantern Fox",
+        "source_prompt": prompt,
+        "tasks": [
+            {
+                "id": "story",
+                "kind": "story.plan",
+                "input": {"prompt": prompt},
+            },
+            {
+                "id": "forest",
+                "kind": "scene.compose",
+                "input": {"scene_prompt": "Moonlit forest"},
+                "dependencies": ["story"],
+            },
+        ],
+    }
+    director, _store = make_orchestrator(tmp_path, lambda _value: plan)
+    director.submit_prompt(prompt, workflow_id="quiescent-story")
+
+    results = director.run_until_quiescent("quiescent-story")
+
+    assert [result.task_id for result in results] == ["story", "forest"]
+    assert all(result.status == "succeeded" for result in results)
+    assert director.progress("quiescent-story").completed_ratio == 1.0
+
+
+def test_director_bounds_quiescent_dispatch_loop(tmp_path):
+    director, _store = make_orchestrator(
+        tmp_path,
+        lambda prompt: {
+            "title": "Story",
+            "source_prompt": prompt,
+            "tasks": [
+                {
+                    "id": "story",
+                    "kind": "story.plan",
+                    "input": {"prompt": prompt},
+                }
+            ],
+        },
+    )
+    director.submit_prompt("A fox story", workflow_id="bounded-story")
+
+    with pytest.raises(ValueError, match="between 1 and 1000"):
+        director.run_until_quiescent("bounded-story", max_dispatches=0)
