@@ -99,7 +99,7 @@ class AssetCatalog:
                     kind="prop",
                     source_id=definition.id,
                     name=definition.name,
-                    description=f"{definition.material} object, {definition.width:g} by {definition.height:g}",
+                    description=(\n                        f"{definition.material} object, " \n                        f"{definition.width:g} by {definition.height:g}"\n                    ),
                     tags=("prop", definition.material),
                     version=stored.version,
                     updated_at=stored.updated_at,
