@@ -96,7 +96,7 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
                         return new Response(JSON.stringify({
                             scene_id: "opening",
                             svg: '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><rect width="1280" height="720" fill="#202b3a"/></svg>',
-                            camera_viewport: {x: 0, y: 0, width: 1280, height: 720}
+                            camera_viewport: {x: 0, y: 0, width: 1280, height: 720, zoom: 1}
                         }), {status: 200, headers: {"Content-Type": "application/json"}});
                     }
                     if (url.pathname.endsWith("/director/projects/scene-demo/scenes") &&
@@ -125,15 +125,32 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             assert page.locator("#scene-version").inner_text() == "Saved composition v2"
             assert page.locator("#character-placements legend").inner_text() == "Hero"
 
-            page.locator("#character-placements input").nth(0).fill("420")
-            page.locator("#character-placements input").nth(0).dispatch_event("change")
+            handle = page.locator("#scene-handles button").first
+            handle_box = handle.bounding_box()
+            stage_box = page.locator("#scene-stage").bounding_box()
+            assert handle_box is not None and stage_box is not None
+            page.mouse.move(
+                handle_box["x"] + handle_box["width"] / 2,
+                handle_box["y"] + handle_box["height"] / 2,
+            )
+            page.mouse.down()
+            page.mouse.move(
+                stage_box["x"] + stage_box["width"] / 2,
+                stage_box["y"] + stage_box["height"] / 2,
+                steps=4,
+            )
+            page.mouse.up()
+            page.wait_for_function(
+                "() => document.querySelector('#character-placements input[data-axis=x]').value === '640'"
+            )
+            assert page.locator('#character-placements input[data-axis="y"]').input_value() == "360"
             page.locator("#scene-choice").select_option("ending")
             page.wait_for_function(
                 "() => document.querySelector('#scene-preview').naturalWidth === 1280"
             )
             page.locator("#scene-choice").select_option("opening")
             page.wait_for_function(
-                "() => document.querySelector('#character-placements input').value === '420'"
+                "() => document.querySelector('#character-placements input[data-axis=x]').value === '640'"
             )
             page.get_by_role("button", name="Render preview").click()
             page.wait_for_function(
@@ -144,7 +161,7 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             assert page.evaluate("window.savedScenePayload.expected_version") == 2
             assert page.evaluate(
                 "window.savedScenePayload.scene_requests.opening.characters[0].position.x"
-            ) == 420
+            ) == 640
             page.wait_for_function(
                 "() => document.querySelector('#scene-version').textContent.includes('v3')"
             )
