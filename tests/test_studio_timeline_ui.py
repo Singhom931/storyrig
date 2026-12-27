@@ -1045,8 +1045,7 @@ def test_scene_element_pointer_drags_refresh_live_preview_without_stale_overwrit
     html = studio_page().body.decode()
     assert "function queueSceneDragPreview()" in html
     assert (
-        "setTimeout(()=>{sceneDragPreviewTimer=null;const sequence=++sceneSelectionSequence;"
-        "renderScenePreview(sequence)},120)"
+        "setTimeout(()=>{sceneDragPreviewTimer=null;void renderSceneDragPreview()},120)"
     ) in html
     assert "function refreshScenePreviewAfterDrag()" in html
     assert "return renderScenePreview(sequence)" in html
@@ -1060,3 +1059,28 @@ def test_scene_element_pointer_drags_refresh_live_preview_without_stale_overwrit
     assert handles.count("refreshScenePreviewAfterDrag()") >= 3
     assert "queueSceneDragPreview()" in ik_handles
     assert "refreshScenePreviewAfterDrag()" in ik_handles
+
+
+def test_studio_loose_props_are_directly_draggable_and_keyboard_editable():
+    html = studio_page().body.decode()
+    handles = html[
+        html.index("function drawSceneHandles") : html.index("function populateSceneControls")
+    ]
+    assert "for(const prop of sceneState.loose_props||[])" in handles
+    assert "className='prop-handle'" in handles
+    assert "prop.position.x+direction[0]*step" in handles
+    assert "prop.position.y+direction[1]*step" in handles
+    assert "queueSceneDragPreview()" in handles
+    assert "refreshScenePreviewAfterDrag()" in handles
+    assert "Move prop '+(prop.definition.name||prop.definition.id)" in handles
+
+
+def test_live_drag_preview_updates_image_without_replacing_active_handles():
+    html = studio_page().body.decode()
+    assert "async function renderSceneDragPreview()" in html
+    assert "const request=++sceneDragPreviewRequest,scene=readScene()" in html
+    assert "let image=stage.querySelector('img')" in html
+    assert "stage.prepend(image)" in html
+    assert "image.src=scenePreviewUrl;drawCameraOverview(scene,data.camera_viewport)" in html
+    assert "void renderSceneDragPreview()" in html
+    assert "sceneDragPreviewRequest++" in html
