@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, Field
 from typing import Literal
+from pydantic import BaseModel, ConfigDict, Field
 
 from storyrig.core.asset_registry import list_image_assets
 from storyrig.core.character_library import CharacterLibraryStore
