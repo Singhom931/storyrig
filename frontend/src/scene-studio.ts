@@ -274,10 +274,14 @@ export class SceneStudio {
     const pointerId = event.pointerId;
     const bounds = this.stage.getBoundingClientRect();
     const viewport = { ...this.viewport };
-    handle.setPointerCapture(pointerId);
-
     const onMove = (moveEvent: PointerEvent): void => {
-      if (!this.scene || this.scene.id !== sceneId || bounds.width <= 0 || bounds.height <= 0) return;
+      if (
+        moveEvent.pointerId !== pointerId ||
+        !this.scene ||
+        this.scene.id !== sceneId ||
+        bounds.width <= 0 ||
+        bounds.height <= 0
+      ) return;
       const horizontal = Math.min(1, Math.max(0, (moveEvent.clientX - bounds.left) / bounds.width));
       const vertical = Math.min(1, Math.max(0, (moveEvent.clientY - bounds.top) / bounds.height));
       character.position.x = Math.round(viewport.x + horizontal * viewport.width);
@@ -300,13 +304,15 @@ export class SceneStudio {
       handle.removeEventListener("pointermove", onMove);
       handle.removeEventListener("pointerup", onEnd);
       handle.removeEventListener("pointercancel", onEnd);
-      if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onEnd);
+      window.removeEventListener("pointercancel", onEnd);
       if (this.scene?.id === sceneId) void this.render();
     };
 
-    handle.addEventListener("pointermove", onMove);
-    handle.addEventListener("pointerup", onEnd);
-    handle.addEventListener("pointercancel", onEnd);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onEnd);
+    window.addEventListener("pointercancel", onEnd);
   }
 
   private async render(request = this.sceneRequest): Promise<void> {
