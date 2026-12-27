@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+from storyrig.core.character_library import CharacterLibraryStore
 from storyrig.core.director import DirectorSceneDraft, StoryBrief, StoryDraft
+from storyrig.core.models import CharacterDefinition
 from storyrig.core.production_runtime import create_production_runtime_from_env
 from storyrig.core.production_specialists import create_core_specialist_registry
 from storyrig.core.production_tasks import ProductionTaskGraphStore, ProductionTaskSpec
@@ -147,11 +149,43 @@ def test_runtime_factory_exposes_registered_contracts_to_model_planner(
         database_path=tmp_path / "runtime.sqlite3"
     )
 
-    assert runtime.specialists.kinds() == ("scene.compose", "story.generate")
+    assert runtime.specialists.kinds() == (
+        "asset.resolve",
+        "scene.compose",
+        "story.generate",
+    )
     assert set(runtime.planner.specialist_contracts) == {
+        "asset.resolve",
         "scene.compose",
         "story.generate",
     }
     assert "story_id" in runtime.planner.specialist_contracts["scene.compose"]["input"][
         "properties"
     ]
+
+
+
+def test_asset_resolver_specialist_reuses_saved_character_without_generation(tmp_path):
+    database = tmp_path / "director.sqlite3"
+    provider = FakeDirectorProvider()
+    registry = create_core_specialist_registry(provider, database_path=database)
+    CharacterLibraryStore(database).save(
+        CharacterDefinition(id="fox", name="Fox", hair_style="curly")
+    )
+    capability = registry.get("asset.resolve")
+    assert capability is not None
+    request = capability.input_model.model_validate(
+        {
+            "kind": "character",
+            "policy": "saved_only",
+            "name": "Fox",
+            "stable_id": "fox",
+        }
+    )
+
+    result = capability.handler(request)
+
+    assert result["asset_id"] == "character:fox"
+    assert result["reused"] is True
+    assert result["version"] == 1
+    assert provider.brief_calls == 0
