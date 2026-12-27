@@ -51,7 +51,10 @@ def build_audio_filter_graph(
             labels.append(f"[{label}]")
         filters.append(
             f"{''.join(labels)}amix=inputs={len(tracks)}:"
-            "duration=longest:dropout_transition=0[aout]"
+            "duration=longest:dropout_transition=0:normalize=0[mixed]"
+        )
+        filters.append(
+            "[mixed]alimiter=limit=0.95:level=disabled:latency=1[aout]"
         )
         return ";".join(filters)
 
@@ -80,7 +83,7 @@ def build_audio_filter_graph(
 
     filters.append(
         f"{''.join(dialogue_keys)}amix=inputs={len(dialogue_keys)}:"
-        "duration=longest:dropout_transition=0[sidechain]"
+        "duration=longest:dropout_transition=0:normalize=0[sidechain]"
     )
     ducked_offsets = list(music_outputs)
     if len(ducked_offsets) > 1:
@@ -106,6 +109,7 @@ def build_audio_filter_graph(
 
     filters.append(
         f"{''.join(final_labels)}amix=inputs={len(final_labels)}:"
-        "duration=longest:dropout_transition=0[aout]"
+        "duration=longest:dropout_transition=0:normalize=0[mixed]"
     )
+    filters.append("[mixed]alimiter=limit=0.95:level=disabled:latency=1[aout]")
     return ";".join(filters)
