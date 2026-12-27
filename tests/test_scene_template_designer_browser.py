@@ -237,7 +237,7 @@ def test_scene_template_designer_previews_creates_updates_and_deletes_templates(
             assert added_characters[0]["rig"]["segments"][0]["id"] == "torso"
             assert added_characters[0]["ik_constraints"][0]["id"] == "left_hand"
             page.locator("#prop-library-select").select_option("library_crate")
-            page.get_by_role("button", name="Add to scene").click()
+            page.locator("#prop-library-add").click()
             added_props = page.locator("#loose-props").input_value()
             assert len(__import__("json").loads(added_props)) == 1
             assert __import__("json").loads(added_props)[0]["definition"]["name"] == "Wooden crate"
