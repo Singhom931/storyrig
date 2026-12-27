@@ -148,6 +148,26 @@ class DirectorOrchestrator:
     ) -> list[DispatchResult]:
         return self.dispatcher.dispatch_ready(workflow_id, limit=limit)
 
+
+    def run_until_quiescent(
+        self, workflow_id: str, *, max_dispatches: int = 100
+    ) -> list[DispatchResult]:
+        """Dispatch dependency-ready work until no task is runnable or the bound is hit.
+
+        Each dispatch claims one task so newly completed dependencies can unlock the
+        next task immediately. The hard bound prevents a malformed specialist graph
+        or repeatedly failing handler from creating an unbounded worker loop.
+        """
+        if not 1 <= max_dispatches <= 1000:
+            raise ValueError("max_dispatches must be between 1 and 1000.")
+        results: list[DispatchResult] = []
+        for _ in range(max_dispatches):
+            batch = self.dispatch_ready(workflow_id, limit=1)
+            if not batch:
+                break
+            results.extend(batch)
+        return results
+
     def progress(self, workflow_id: str) -> ProductionProgress:
         tasks = self.task_store.list(workflow_id)
         counts = {
