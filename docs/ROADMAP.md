@@ -18,7 +18,8 @@
 - [x] SQLite-backed reusable character library with search, version-checked edits, and deletion API
 - [x] Scene Studio character-library workflow to search saved designs, save new designs from scene characters, and apply designs to pending scenes while preserving actor IDs
 - [x] Standalone character design authoring/editing with version-checked updates and a live visual guide
-- [ ] Reusable scene and prop design libraries
+- [x] Versioned SQLite-backed reusable prop library API with search, version-checked edits, and deletion
+- [ ] Standalone prop authoring UI and reusable scene design library
 - [x] Deterministic two-bone IK solver and rig-pose integration
 - [x] Weighted IK constraints, shortest-angle blending, and pole-vector controls
 - [x] Global timeline placement, playback speed, crossfades, and structured events
