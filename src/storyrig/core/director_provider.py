@@ -198,7 +198,7 @@ class OpenAICompatibleDirectorProvider:
         )
         return self.generate_structured(
             system_prompt=system_prompt,
-            user_prompt=brief.model_dump_json(),
+            user_prompt="Story brief:\n" + brief.model_dump_json(),
             output_schema=output_schema,
             schema_name="story_draft",
         )
