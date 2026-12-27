@@ -107,9 +107,10 @@ def test_character_designer_creates_and_version_updates_library_designs() -> Non
             )
             page.locator("#design-list button").first.click()
             assert page.locator("#design-id").input_value() == "mara"
-            assert page.locator("#design-id").is_disabled() is False
+            assert page.locator("#design-id").is_editable() is False
             page.locator("#name").fill("Mara Updated")
             page.locator("#hair-color").fill("#123456")
+            assert page.locator("#preview-hair").get_attribute("fill") == "#123456"
             page.get_by_role("button", name="Save changes").click()
             page.wait_for_function(
                 "() => document.querySelector('#status').textContent.includes('version 2')"
