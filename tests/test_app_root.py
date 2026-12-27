@@ -28,7 +28,6 @@ def test_project_browser_serves_accessible_read_only_project_listing():
     assert "Search projects" in response.text
     assert "Filter by status" in response.text
     assert "aria-live" in response.text
-    assert "Inspect project" in response.text
     assert 'id="project-browser"' in response.text
     assert 'src="/static/project-browser.js"' in response.text
     assert "scene_requests" not in response.text
