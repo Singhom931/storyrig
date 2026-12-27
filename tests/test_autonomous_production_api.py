@@ -311,3 +311,121 @@ def test_autonomous_production_resolves_scene_scoped_prop_before_composition(
     scene = composition["scene_requests"]["opening"]
     assert [item["definition"]["id"] for item in scene["loose_props"]] == ["lantern"]
     assert scene["loose_props"][0]["definition"]["color"] == "#E9B44C"
+
+
+
+def test_autonomous_production_generates_and_persists_scene_scoped_prop(
+    tmp_path, monkeypatch
+):
+    from storyrig.core import production_runtime
+    from storyrig.core.prop_library import PropLibraryStore
+
+    class GeneratedAssetProvider(FakeDirectorProvider):
+        def generate_structured(
+            self, *, system_prompt, user_prompt, output_schema, schema_name
+        ):
+            if schema_name == "director_production_plan":
+                prompt = json.loads(user_prompt)["creative_prompt"]
+                return {
+                    "title": "The Lantern Fox",
+                    "source_prompt": prompt,
+                    "asset_policies": {
+                        "scenes": "mixed",
+                        "characters": "mixed",
+                        "props": "generate_new",
+                        "objects": "mixed",
+                    },
+                    "tasks": [
+                        {
+                            "id": "story",
+                            "kind": "story.generate",
+                            "input": {
+                                "prompt": prompt,
+                                "story_id": "generated-lantern-fox",
+                                "scene_ids": ["opening"],
+                            },
+                        },
+                        {
+                            "id": "lantern",
+                            "kind": "asset.resolve",
+                            "input": {
+                                "kind": "prop",
+                                "name": "Moonlit Lantern",
+                                "description": "A brass lantern with warm amber glass.",
+                                "scene_id": "opening",
+                            },
+                            "dependencies": ["story"],
+                        },
+                        {
+                            "id": "compose",
+                            "kind": "scene.compose",
+                            "input": {
+                                "story_id": {
+                                    "$task_output": {
+                                        "task_id": "story",
+                                        "path": "story_id",
+                                    }
+                                }
+                            },
+                            "dependencies": ["story", "lantern"],
+                        },
+                    ],
+                }
+            if schema_name == "storyrig_prop_asset":
+                return {
+                    "id": next(
+                        line.split(":", 1)[1].strip()
+                        for line in user_prompt.splitlines()
+                        if line.startswith("stable id:")
+                    ),
+                    "name": "Moonlit Lantern",
+                    "width": 34,
+                    "height": 52,
+                    "color": "#D9A441",
+                    "material": "brass",
+                }
+            return super().generate_structured(
+                system_prompt=system_prompt,
+                user_prompt=user_prompt,
+                output_schema=output_schema,
+                schema_name=schema_name,
+            )
+
+    database = tmp_path / "director.sqlite3"
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    monkeypatch.setattr(
+        production_runtime,
+        "create_director_provider_from_env",
+        lambda: GeneratedAssetProvider(),
+    )
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/production/director",
+            json={
+                "prompt": "A fox discovers a moonlit lantern in a snowy forest.",
+                "workflow_id": "generated-scene-lantern",
+            },
+        )
+
+    assert response.status_code == 201
+    payload = response.json()
+    assert payload["status"] == "completed"
+    asset_task = next(task for task in payload["tasks"] if task["id"] == "lantern")
+    assert asset_task["status"] == "succeeded"
+    assert asset_task["output"]["reused"] is False
+    assert asset_task["output"]["version"] == 1
+    assert asset_task["output"]["payload"]["material"] == "brass"
+
+    generated_id = asset_task["output"]["asset_id"].removeprefix("prop:")
+    stored = PropLibraryStore(database).get(generated_id)
+    assert stored is not None
+    assert stored.definition.name == "Moonlit Lantern"
+    assert stored.definition.color == "#D9A441"
+
+    composition = SceneCompositionStore(database).get("generated-lantern-fox")
+    scene = composition["scene_requests"]["opening"]
+    assert any(
+        item["definition"]["id"] == generated_id
+        for item in scene["loose_props"]
+    )
