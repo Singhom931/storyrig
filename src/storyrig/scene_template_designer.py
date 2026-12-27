@@ -102,6 +102,16 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 <p id="prop-library-status" class="muted" role="status" aria-live="polite">Loading reusable props…</p>
 </div>
 <label class="full">Characters JSON<textarea id="characters" spellcheck="false" placeholder="[]">[]</textarea></label>
+<div class="full" id="reusable-character-library">
+<h3>Reusable character library</h3>
+<div class="toolbar">
+<label style="flex:1;min-width:180px">Search saved characters<input id="character-library-search" type="search" placeholder="Name or character ID"></label>
+<button id="character-library-search-button" type="button">Search characters</button>
+<label style="flex:1;min-width:180px">Saved character<select id="character-library-select"><option value="">Loading saved characters…</option></select></label>
+<button id="character-library-add" type="button" disabled>Add to scene</button>
+</div>
+<p id="character-library-status" class="muted" role="status" aria-live="polite">Loading reusable characters…</p>
+</div>
 <p class="muted full">Advanced content uses the same validated schema as Scene Studio. Character entries include their character definition, rig, position, and optional attachments.</p>
 </div>
 <div class="toolbar">
