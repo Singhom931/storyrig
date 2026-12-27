@@ -153,7 +153,11 @@ class DirectorOrchestrator:
             task_input = dict(task.input)
             if task.kind == "asset.resolve":
                 asset_kind = task_input.get("kind")
-                policy_field = policy_fields.get(asset_kind)
+                policy_field = (
+                    policy_fields.get(asset_kind)
+                    if isinstance(asset_kind, str)
+                    else None
+                )
                 if policy_field is None:
                     raise DirectorPlanningError(
                         "asset.resolve tasks must declare kind as scene, character, prop, or object."
