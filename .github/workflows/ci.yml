@@ -88,3 +88,4 @@ jobs:
           tests/test_scene_studio_browser.py
           tests/test_character_designer_browser.py
           tests/test_prop_designer_browser.py
+          tests/test_scene_template_designer_browser.py
