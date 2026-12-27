@@ -717,7 +717,7 @@ test("dialogue preview fetches saved audio, validates metadata, and releases its
     [
       extractFunction(script, "previewDialogueCue"),
       extractFunction(script, "clearDialoguePreview"),
-    ].join("\\n"),
+    ].join("\n"),
     context,
   );
 
