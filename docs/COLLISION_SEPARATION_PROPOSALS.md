@@ -20,3 +20,12 @@ re-run frame/timeline collision QA, and retain or reject the adjustment based
 on the resulting report. For scenes with choreography, use the frame's
 choreography-aware report as the proposal input so named contact exemptions
 are respected.
+
+## Applying a proposal safely
+
+`apply_collision_separation_proposal` applies the suggested root offsets to a
+new `ScenePreviewRequest` copy. The original scene remains unchanged, and
+unknown or duplicate actor offsets are rejected. The resulting candidate is
+not assumed to be valid: run `analyze_scene_collisions` again and compare the
+new report before accepting it. This root-only operation does not recompute
+the authored animation or solve limb-level constraints.

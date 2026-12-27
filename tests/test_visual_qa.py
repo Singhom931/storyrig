@@ -18,8 +18,11 @@ from storyrig.core.models import CharacterDefinition, Vec2
 from storyrig.core.rig import CharacterRig, RigSegment, build_default_rig
 from storyrig.render.scene_svg import ScenePreviewCharacter, ScenePreviewRequest
 from storyrig.render.visual_qa import (
+    CollisionRootOffset,
+    CollisionSeparationProposal,
     analyze_scene_collisions,
     analyze_timeline_collisions,
+    apply_collision_separation_proposal,
     choreography_contact_exclusions,
     suggest_collision_separation,
 )
@@ -350,3 +353,67 @@ def test_collision_separation_proposal_rejects_invalid_options(kwargs, message):
             _scene(_character("alice"), _character("bob")),
             **kwargs,
         )
+
+
+def test_apply_collision_proposal_returns_copy_and_preserves_original_scene():
+    scene = _scene(_character("alice", x=-20), _character("bob", x=20))
+    proposal = suggest_collision_separation(scene, movable_actor_ids={"bob"})
+    original_positions = {
+        item.definition.id: item.position.model_dump()
+        for item in scene.characters
+    }
+
+    candidate = apply_collision_separation_proposal(scene, proposal)
+
+    assert candidate is not scene
+    assert candidate.characters[1].position.x > scene.characters[1].position.x
+    assert {
+        item.definition.id: item.position.model_dump()
+        for item in scene.characters
+    } == original_positions
+    assert candidate.characters[0].position == scene.characters[0].position
+
+
+def test_applied_collision_proposal_can_be_rechecked_with_scene_collision_qa():
+    scene = _scene(_character("alice", x=-20), _character("bob", x=20))
+    proposal = suggest_collision_separation(scene, clearance=5)
+    candidate = apply_collision_separation_proposal(scene, proposal)
+
+    before = analyze_scene_collisions(scene)
+    after = analyze_scene_collisions(candidate)
+
+    assert after.total_collision_count <= before.total_collision_count
+    assert after.max_penetration_depth <= before.max_penetration_depth
+
+
+def test_apply_collision_proposal_rejects_unknown_actor_and_duplicate_offsets():
+    scene = _scene(_character("alice"))
+    unknown = CollisionSeparationProposal(
+        offsets=[CollisionRootOffset(actor_id="missing", x=1, y=0)],
+        collisions_considered=1,
+        source_report_truncated=False,
+        max_displacement=10,
+        clearance=1,
+    )
+    duplicate = CollisionSeparationProposal(
+        offsets=[
+            CollisionRootOffset(actor_id="alice", x=1, y=0),
+            CollisionRootOffset(actor_id="alice", x=2, y=0),
+        ],
+        collisions_considered=1,
+        source_report_truncated=False,
+        max_displacement=10,
+        clearance=1,
+    )
+
+    with pytest.raises(ValueError, match="unknown actor"):
+        apply_collision_separation_proposal(scene, unknown)
+    with pytest.raises(ValueError, match="duplicate actor offset"):
+        apply_collision_separation_proposal(scene, duplicate)
+
+
+def test_collision_root_offset_rejects_non_finite_values():
+    with pytest.raises(ValueError):
+        CollisionRootOffset(actor_id="alice", x=float("nan"), y=0)
+    with pytest.raises(ValueError):
+        CollisionRootOffset(actor_id="alice", x=0, y=float("inf"))
