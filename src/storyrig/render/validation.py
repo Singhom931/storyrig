@@ -21,6 +21,14 @@ def validate_mp4_output(
     timeout_seconds: float = 120,
 ) -> dict[str, Any]:
     """Probe an encoded MP4 and reject incomplete or mismatched render output."""
+    if width < 1 or height < 1:
+        raise ValueError("width and height must be positive")
+    if fps < 1:
+        raise ValueError("fps must be positive")
+    if frame_count < 1:
+        raise ValueError("frame_count must be positive")
+    if not isfinite(duration_seconds) or duration_seconds <= 0:
+        raise ValueError("duration_seconds must be finite and positive")
     executable = ffprobe_path or shutil.which("ffprobe")
     if not executable:
         raise RuntimeError("FFprobe is required to validate rendered MP4 output.")

@@ -83,6 +83,38 @@ def test_passes_configured_timeout_to_ffprobe(tmp_path, monkeypatch):
     assert captured["kwargs"]["timeout"] == 0.25
 
 
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("width", 0, "width and height"),
+        ("height", -1, "width and height"),
+        ("fps", 0, "fps"),
+        ("frame_count", 0, "frame_count"),
+        ("duration_seconds", 0, "duration_seconds"),
+        ("duration_seconds", float("nan"), "duration_seconds"),
+        ("duration_seconds", float("inf"), "duration_seconds"),
+    ],
+)
+def test_rejects_invalid_expected_render_metadata(tmp_path, monkeypatch, field, value, message):
+    def unexpected_probe(*_args, **_kwargs):
+        pytest.fail("FFprobe must not run for invalid expected metadata")
+
+    monkeypatch.setattr("storyrig.render.validation.subprocess.run", unexpected_probe)
+    arguments = {
+        "width": 320,
+        "height": 180,
+        "fps": 24,
+        "frame_count": 48,
+        "duration_seconds": 2,
+        "expect_audio": True,
+        "ffprobe_path": "ffprobe-test",
+    }
+    arguments[field] = value
+
+    with pytest.raises(ValueError, match=message):
+        validate_mp4_output(tmp_path / "story.mp4", **arguments)
+
+
 def test_rejects_non_positive_ffprobe_timeout(tmp_path):
     with pytest.raises(ValueError, match="timeout_seconds"):
         validate_mp4_output(
