@@ -491,3 +491,56 @@ def test_scene_compose_receives_resolved_asset_dependency_outputs(tmp_path):
     assert result.status == "succeeded"
     assert result.output["received"][0]["asset_id"] == "prop:lantern"
     assert result.output["received"][0]["scene_id"] == "opening"
+
+
+def test_scene_compose_must_depend_on_every_resolved_asset(tmp_path):
+    class AssetInput(BaseModel):
+        kind: str
+        policy: str
+        name: str
+
+    class AssetOutput(BaseModel):
+        asset_id: str
+
+    store = ProductionTaskGraphStore(tmp_path / "tasks.sqlite3")
+    registry = SpecialistRegistry()
+    registry.register(
+        SpecialistCapability(
+            kind="asset.resolve",
+            input_model=AssetInput,
+            output_model=AssetOutput,
+            handler=lambda value: {"asset_id": value.name},
+        )
+    )
+    registry.register(
+        SpecialistCapability(
+            kind="scene.compose",
+            input_model=SceneInput,
+            output_model=SceneOutput,
+            handler=lambda value: {"scene_id": value.scene_prompt},
+        )
+    )
+    director = DirectorOrchestrator(
+        planner=lambda prompt: {
+            "title": "Lantern story",
+            "source_prompt": prompt,
+            "tasks": [
+                {
+                    "id": "lantern",
+                    "kind": "asset.resolve",
+                    "input": {"kind": "prop", "name": "Lantern"},
+                },
+                {
+                    "id": "compose",
+                    "kind": "scene.compose",
+                    "input": {"scene_prompt": "Forest"},
+                },
+            ],
+        },
+        task_store=store,
+        dispatcher=ProductionTaskDispatcher(store, registry),
+    )
+
+    with pytest.raises(DirectorPlanningError, match="depend on every asset.resolve"):
+        director.submit_prompt("A fox finds a lantern", workflow_id="missing-asset-edge")
+    assert store.list("missing-asset-edge") == []
