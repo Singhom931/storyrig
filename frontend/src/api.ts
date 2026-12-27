@@ -262,6 +262,7 @@ export class StoryRigApi {
     storyId: string,
     request: {
       template_id: string;
+      expected_template_version: number;
       scene_id: string;
       expected_version: number;
       updated_by: string;
