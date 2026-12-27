@@ -41,7 +41,7 @@ export class SceneStudio {
   private projectRequest = 0;
   private sceneRequest = 0;
   private previewRequest = 0;
-  private dirty = false;
+  private readonly dirtySceneIds = new Set<string>();
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -56,7 +56,7 @@ export class SceneStudio {
 
   mount(): void {
     this.projects.addEventListener("change", () => {
-      if (this.dirty && !window.confirm("Discard unsaved scene changes?")) {
+      if (this.dirtySceneIds.size && !window.confirm("Discard unsaved scene changes?")) {
         this.projects.value = this.project?.story_id ?? "";
         return;
       }
@@ -67,7 +67,7 @@ export class SceneStudio {
     one<HTMLButtonElement>(this.root, "#scene-reload").addEventListener("click", () => {
       if (
         this.project &&
-        (!this.dirty || window.confirm("Discard unsaved scene changes and reload?"))
+        (!this.dirtySceneIds.size || window.confirm("Discard unsaved scene changes and reload?"))
       ) {
         void this.loadProject(this.project.story_id);
       }
@@ -115,7 +115,7 @@ export class SceneStudio {
     this.scene = null;
     this.compositions = {};
     this.sceneList = [];
-    this.dirty = false;
+    this.dirtySceneIds.clear();
     this.scenes.disabled = false;
     this.clearPreview();
     this.placements.replaceChildren();
@@ -153,7 +153,9 @@ export class SceneStudio {
   private async selectScene(sceneId: string): Promise<void> {
     if (!this.project || !sceneId) return;
     const request = ++this.sceneRequest;
-    if (this.scene && this.dirty) this.compositions[this.scene.id] = copy(this.scene);
+    if (this.scene && this.dirtySceneIds.has(this.scene.id)) {
+      this.compositions[this.scene.id] = copy(this.scene);
+    }
     const summary = this.sceneList.find((item) => item.scene_id === sceneId);
     if (!summary) return;
     this.scene = null;
@@ -203,7 +205,7 @@ export class SceneStudio {
           if (!Number.isFinite(value)) return;
           if (axis === "z_index") character.z_index = value;
           else character.position[axis] = value;
-          this.dirty = true;
+          this.dirtySceneIds.add(this.scene?.id ?? "");
           this.previewRequest += 1;
           this.saveButton.disabled = false;
           this.say("Placement changes are local. Render a preview, then save when ready.");
@@ -249,7 +251,7 @@ export class SceneStudio {
       const starter = await this.api.getSceneStarter();
       if (request !== this.sceneRequest || !this.scene) return;
       this.scene = { ...starter, id: current.id, title: current.title };
-      this.dirty = true;
+      this.dirtySceneIds.add(current.id);
       this.saveButton.disabled = false;
       this.renderPlacements();
       await this.render(request);
@@ -282,7 +284,7 @@ export class SceneStudio {
       if (request !== this.projectRequest) return;
       this.version = result.version;
       this.compositions = copy(result.scene_requests);
-      this.dirty = false;
+      this.dirtySceneIds.clear();
       this.scenes.disabled = false;
       this.placements.querySelectorAll("input").forEach((input) => {
         input.disabled = false;
