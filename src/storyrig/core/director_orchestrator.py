@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Literal
-from uuid import uuid4
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -178,7 +178,13 @@ class DirectorOrchestrator:
                     )
                 # The plan-level policy is authoritative; a model-generated task
                 # cannot silently override the user's per-category sourcing choice.
-                task_input["policy"] = getattr(plan.asset_policies, policy_field)
+                effective_policy = getattr(plan.asset_policies, policy_field)
+                task_input["policy"] = effective_policy
+                if effective_policy != "saved_only" and not task_input.get("stable_id"):
+                    stable_suffix = uuid5(
+                        NAMESPACE_URL, f"storyrig:{identifier}:{task.id}"
+                    ).hex[:24]
+                    task_input["stable_id"] = f"asset_{stable_suffix}"
             specs.append(
                 ProductionTaskSpec(
                     id=task.id,
