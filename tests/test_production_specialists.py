@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import io
+import wave
+
 from storyrig.core.character_library import CharacterLibraryStore
 from storyrig.core.dialogue import DialogueTrack
 from storyrig.core.director import DirectorSceneDraft, StoryBrief, StoryDraft
@@ -179,6 +182,7 @@ def test_runtime_factory_exposes_registered_contracts_to_model_planner(
     assert runtime.specialists.kinds() == (
         "asset.resolve",
         "dialogue.generate",
+        "dialogue.synthesize",
         "scene.compose",
         "story.generate",
         "voice.assign",
@@ -186,6 +190,7 @@ def test_runtime_factory_exposes_registered_contracts_to_model_planner(
     assert set(runtime.planner.specialist_contracts) == {
         "asset.resolve",
         "dialogue.generate",
+        "dialogue.synthesize",
         "scene.compose",
         "voice.assign",
         "story.generate",
@@ -300,6 +305,16 @@ def test_dialogue_specialist_rejects_speakers_outside_story_cast(tmp_path):
 
 
 class FakeSpeechProvider:
+    def synthesize(self, request):
+        assert request.voice_id in {"warm-en", "bright-en"}
+        output = io.BytesIO()
+        with wave.open(output, "wb") as audio_file:
+            audio_file.setnchannels(1)
+            audio_file.setsampwidth(2)
+            audio_file.setframerate(8000)
+            audio_file.writeframes(b"\\x00\\x00" * 4000)
+        return output.getvalue()
+
     def list_voices(self):
         return [
             {
@@ -360,6 +375,60 @@ def test_voice_casting_uses_available_catalog_and_persists_assignments(tmp_path)
     assert track.cues[0].voice_id == "warm-en"
     assert track.cues[0].speaking_rate == 0.98
     assert provider.voice_casting_calls == 1
+
+
+def test_dialogue_synthesis_specialist_generates_and_persists_audio_idempotently(
+    tmp_path, monkeypatch
+):
+    from storyrig.core.dialogue_store import DialogueTrackStore
+
+    database = tmp_path / "director.sqlite3"
+    audio_root = tmp_path / "audio"
+    monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(audio_root))
+    provider = FakeDirectorProvider()
+    speech = FakeSpeechProvider()
+    registry = create_core_specialist_registry(
+        provider,
+        database_path=database,
+        speech_provider=speech,
+    )
+    story = registry.get("story.generate")
+    dialogue = registry.get("dialogue.generate")
+    voice = registry.get("voice.assign")
+    synthesis = registry.get("dialogue.synthesize")
+    assert story is not None and dialogue is not None
+    assert voice is not None and synthesis is not None
+
+    story.handler(story.input_model.model_validate({
+        "prompt": "A fox follows lanterns through a winter forest.",
+        "story_id": "lantern-fox",
+    }))
+    dialogue.handler(dialogue.input_model.model_validate({"story_id": "lantern-fox"}))
+    voice.handler(voice.input_model.model_validate({"story_id": "lantern-fox"}))
+
+    request = synthesis.input_model.model_validate({"story_id": "lantern-fox"})
+    first = synthesis.handler(request)
+    second = synthesis.handler(request)
+    saved = DialogueTrackStore(database).get("lantern-fox")
+    track = DialogueTrack.model_validate(saved["track"])
+    cue = track.cues[0]
+
+    assert first == {
+        "story_id": "lantern-fox",
+        "dialogue_version": 3,
+        "synthesized_cues": 1,
+        "total_cues": 1,
+    }
+    assert second == {
+        "story_id": "lantern-fox",
+        "dialogue_version": 3,
+        "synthesized_cues": 0,
+        "total_cues": 1,
+    }
+    assert cue.audio_file is not None
+    assert (audio_root / cue.audio_file).is_file()
+    assert cue.audio_duration_seconds == 0.5
+    assert saved["version"] == 3
 
 
 def test_voice_casting_rejects_voice_ids_not_in_provider_inventory(tmp_path):
