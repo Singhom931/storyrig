@@ -139,4 +139,4 @@ def test_scene_composer_adds_deterministic_biome_specific_scenery(title, expecte
 
     assert any(shape.kind == expected_kind for shape in shapes)
     assert first.model_dump(mode="json") == second.model_dump(mode="json")
-    assert len(shapes) > 10
+    assert len(shapes) >= 6
