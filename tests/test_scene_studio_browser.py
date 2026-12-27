@@ -142,9 +142,28 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             )
             page.mouse.up()
             page.wait_for_function(
-                "() => document.querySelector('#character-placements input[data-axis=x]').value === '320'"
+                "() => document.querySelector('#character-placements input[data-axis=x]').value === '330'"
             )
             assert page.locator('#character-placements input[data-axis="y"]').input_value() == "460"
+
+            handle = page.locator("#scene-handles button").first
+            handle.focus()
+            page.keyboard.press("ArrowRight")
+            page.wait_for_function(
+                "() => document.querySelector('#character-placements input[data-axis=x]').value === '330'"
+            )
+            page.wait_for_function(
+                "() => document.querySelector('#scene-status').textContent.includes('preview ready')"
+            )
+            page.locator("#scene-handles button").first.focus()
+            page.keyboard.press("Shift+ArrowUp")
+            page.wait_for_function(
+                "() => document.querySelector('#character-placements input[data-axis=y]').value === '410'"
+            )
+            page.wait_for_function(
+                "() => document.querySelector('#scene-status').textContent.includes('preview ready')"
+            )
+
             page.locator("#scene-choice").select_option("ending")
             page.wait_for_function(
                 "() => document.querySelector('#scene-preview').naturalWidth === 1280"
@@ -162,7 +181,7 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             assert page.evaluate("window.savedScenePayload.expected_version") == 2
             assert page.evaluate(
                 "window.savedScenePayload.scene_requests.opening.characters[0].position.x"
-            ) == 320
+            ) == 330
             page.wait_for_function(
                 "() => document.querySelector('#scene-version').textContent.includes('v3')"
             )
