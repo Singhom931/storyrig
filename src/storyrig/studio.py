@@ -219,13 +219,26 @@ function clampEnvironmentGeometry(shape,isImage,x,y,width,height){
  const radiusX=Math.max(1,Math.min(sceneState.width/2,width)),radiusY=Math.max(1,Math.min(sceneState.height/2,height));
  return {x:Math.max(radiusX,Math.min(sceneState.width-radiusX,x)),y:Math.max(radiusY,Math.min(sceneState.height-radiusY,y)),width:radiusX,height:radiusY};
 }
-let sceneDragPreviewTimer=null;
+let sceneDragPreviewTimer=null,sceneDragPreviewRequest=0;
+async function renderSceneDragPreview(){
+ const request=++sceneDragPreviewRequest,scene=readScene();
+ try{
+  const data=await call('/api/v1/scenes/preview',{method:'POST',body:JSON.stringify(scene)});
+  if(request!==sceneDragPreviewRequest)return;
+  if(scenePreviewUrl)URL.revokeObjectURL(scenePreviewUrl);
+  scenePreviewUrl=URL.createObjectURL(new Blob([data.svg],{type:'image/svg+xml'}));
+  const stage=$('sceneStage');let image=stage.querySelector('img');
+  if(!image){image=document.createElement('img');image.alt='Rendered scene composition';stage.prepend(image)}
+  image.src=scenePreviewUrl;drawCameraOverview(scene,data.camera_viewport);
+ }catch(error){if(request===sceneDragPreviewRequest)$('projectSceneStatus').textContent='Live preview failed: '+error.message}
+}
 function queueSceneDragPreview(){
  if(sceneDragPreviewTimer!==null)clearTimeout(sceneDragPreviewTimer);
- sceneDragPreviewTimer=setTimeout(()=>{sceneDragPreviewTimer=null;const sequence=++sceneSelectionSequence;renderScenePreview(sequence)},120);
+ sceneDragPreviewTimer=setTimeout(()=>{sceneDragPreviewTimer=null;void renderSceneDragPreview()},120);
 }
 function refreshScenePreviewAfterDrag(){
  if(sceneDragPreviewTimer!==null){clearTimeout(sceneDragPreviewTimer);sceneDragPreviewTimer=null}
+ sceneDragPreviewRequest++;
  const sequence=++sceneSelectionSequence;
  return renderScenePreview(sequence);
 }
