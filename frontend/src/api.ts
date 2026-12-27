@@ -7,6 +7,7 @@ import type {
   SceneCompositionDocument,
   SceneCompositionSnapshot,
   SceneCompositionUpdate,
+  ScenePreviewResult,
 } from "./types";
 
 export class StoryRigApiError extends Error {
@@ -78,6 +79,23 @@ export class StoryRigApi {
       throw new TypeError("Unexpected StoryRig scene-composition response.");
     }
     return payload as unknown as SceneCompositionSnapshot;
+  }
+
+  async previewScene(scene: SceneCompositionDocument): Promise<ScenePreviewResult> {
+    const payload = await this.request<unknown>("/scenes/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(scene),
+    });
+    if (
+      !isRecord(payload) ||
+      typeof payload.scene_id !== "string" ||
+      typeof payload.svg !== "string" ||
+      !isRecord(payload.camera_viewport)
+    ) {
+      throw new TypeError("Unexpected StoryRig scene-preview response.");
+    }
+    return payload as unknown as ScenePreviewResult;
   }
 
   async getSceneStarter(): Promise<SceneCompositionDocument> {
@@ -168,4 +186,5 @@ export type {
   SceneCompositionDocument,
   SceneCompositionSnapshot,
   SceneCompositionUpdate,
+  ScenePreviewResult,
 } from "./types";
