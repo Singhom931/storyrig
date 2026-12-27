@@ -1033,3 +1033,16 @@ def test_dialogue_studio_can_audition_a_voice_without_saving_audio():
     assert "Nothing was saved to the project." in html
     assert "$('dialogueVoiceAudition').onclick=auditionDialogueVoice" in html
 
+
+
+def test_studio_has_dedicated_story_frame_preview_and_audio_metadata_validation():
+    html = studio_page().body.decode()
+    assert 'id="storyFramePreview"' in html
+    assert 'aria-label="Real-time story frame preview"' in html
+    assert "storyFramePreviewUrl" in html
+    assert "$('storyFramePreview').replaceChildren(img)" in html
+    assert "storyTimelineData.preview_timeline||{id:'story-preview-'" in html
+    assert "storyPlaybackLastFrameAt>=100" in html
+    assert "function waitForDialogueAudioMetadata(audio)" in html
+    assert "Audio metadata did not load." in html
+    assert "async function playDialogueAudio(audio,label)" in html
