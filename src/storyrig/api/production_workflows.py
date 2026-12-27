@@ -236,31 +236,56 @@ def _inspect_wav_quality(path: Path) -> dict[str, object]:
             peak = 0.0
             clipped = 0
             inspection_frames = min(frame_count, frame_rate * 60, 1_000_000)
-            remaining_frames = inspection_frames
-            while remaining_frames > 0:
-                chunk = audio.readframes(min(4096, remaining_frames))
-                frames_read = len(chunk) // (sample_width * channels)
-                if frames_read <= 0:
-                    break
-                remaining_frames -= frames_read
-                for offset in range(0, len(chunk), sample_width):
-                    raw = chunk[offset : offset + sample_width]
-                    if len(raw) != sample_width:
-                        continue
-                    sample = (
-                        int(raw[0]) - 128
-                        if sample_width == 1
-                        else int.from_bytes(raw, "little", signed=True)
-                    )
-                    normalized_sample = sample / scale
-                    level = abs(normalized_sample)
-                    channel_index = (offset // sample_width) % channels
-                    channel_sums[channel_index] += normalized_sample
-                    channel_sample_counts[channel_index] += 1
-                    peak = max(peak, level)
-                    square_total += normalized_sample**2
-                    clipped += level >= 0.999
-                    sample_count += 1
+            if frame_count > inspection_frames:
+                first_frames = inspection_frames // 2
+                last_frames = inspection_frames - first_frames
+                ranges = [(0, first_frames), (frame_count - last_frames, last_frames)]
+            else:
+                ranges = [(0, inspection_frames)]
+            frames_inspected = 0
+            truncated_data = False
+            silent_window = False
+            for start_frame, range_frames in ranges:
+                audio.setpos(start_frame)
+                remaining_frames = range_frames
+                window_square_total = 0.0
+                window_sample_count = 0
+                while remaining_frames > 0:
+                    chunk = audio.readframes(min(4096, remaining_frames))
+                    frames_read = len(chunk) // (sample_width * channels)
+                    if frames_read <= 0:
+                        truncated_data = True
+                        break
+                    remaining_frames -= frames_read
+                    frames_inspected += frames_read
+                    for offset in range(0, len(chunk), sample_width):
+                        raw = chunk[offset : offset + sample_width]
+                        if len(raw) != sample_width:
+                            continue
+                        sample = (
+                            int(raw[0]) - 128
+                            if sample_width == 1
+                            else int.from_bytes(raw, "little", signed=True)
+                        )
+                        normalized_sample = sample / scale
+                        level = abs(normalized_sample)
+                        channel_index = (offset // sample_width) % channels
+                        channel_sums[channel_index] += normalized_sample
+                        channel_sample_counts[channel_index] += 1
+                        peak = max(peak, level)
+                        square = normalized_sample**2
+                        square_total += square
+                        window_square_total += square
+                        clipped += level >= 0.999
+                        sample_count += 1
+                        window_sample_count += 1
+                window_rms = (
+                    (window_square_total / window_sample_count) ** 0.5
+                    if window_sample_count
+                    else 0.0
+                )
+                if window_sample_count and window_rms < 0.001:
+                    silent_window = True
     except (OSError, EOFError, struct.error, wave.Error) as exc:
         return {
             "file": path.name,
@@ -280,11 +305,10 @@ def _inspect_wav_quality(path: Path) -> dict[str, object]:
         ),
         default=0.0,
     )
-    truncated_data = remaining_frames > 0
     warnings = []
     if truncated_data:
         warnings.append("WAV data ended before its declared frame count.")
-    if not sample_count or rms < 0.001:
+    if not sample_count or rms < 0.001 or silent_window:
         warnings.append("Audio is silent or near-silent.")
     if clipped_ratio >= 0.001:
         warnings.append("Audio contains a potentially clipped signal.")
@@ -294,9 +318,9 @@ def _inspect_wav_quality(path: Path) -> dict[str, object]:
         "file": path.name,
         "status": "inspected",
         "duration_seconds": round(frame_count / frame_rate, 3),
-        "inspected_duration_seconds": round((inspection_frames - remaining_frames) / frame_rate, 3),
+        "inspected_duration_seconds": round(frames_inspected / frame_rate, 3),
         "inspection_complete": (
-            remaining_frames == 0 and frame_count <= min(frame_rate * 60, 1_000_000)
+            not truncated_data and frame_count <= min(frame_rate * 60, 1_000_000)
         ),
         "truncated_data": truncated_data,
         "channels": channels,
