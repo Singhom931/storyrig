@@ -105,6 +105,7 @@ export class SceneStudio {
     this.compositions = {};
     this.sceneList = [];
     this.dirty = false;
+    this.scenes.disabled = false;
     this.clearPreview();
     this.placements.replaceChildren();
     this.scenes.replaceChildren(new Option("Choose a scene…", ""));
