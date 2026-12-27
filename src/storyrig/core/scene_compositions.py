@@ -106,10 +106,6 @@ class SceneCompositionStore:
             ).fetchone()
             if project is None:
                 raise DirectorDraftNotFound(f"Story '{story_id}' was not found.")
-            if project["status"] != "pending_approval":
-                raise DirectorDraftConflict(
-                    "Approved story projects cannot change scene compositions."
-                )
             current = connection.execute(
                 "SELECT version FROM director_scene_compositions WHERE story_id = ?",
                 (story_id,),
