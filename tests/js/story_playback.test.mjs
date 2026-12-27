@@ -770,5 +770,7 @@ test("dialogue preview reports an invalid or empty audio response", async () => 
   vm.runInContext(extractFunction(script, "previewDialogueCue"), context);
   await context.previewDialogueCue();
   assert.equal(context.previewError, true);
+  assert.equal(audio.hidden, true);
+  assert.equal(audio.src, "");
   assert.match(context.previewStatus, /audio content type/);
 });
