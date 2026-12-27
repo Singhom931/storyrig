@@ -46,7 +46,7 @@ class AssetSourceRequest(BaseModel):
     name: str = Field(min_length=1, max_length=160)
     description: str = Field(default="", max_length=1200)
     tags: list[str] = Field(default_factory=list, max_length=32)
-    stable_id: str = Field(min_length=1, max_length=80, pattern=r"^[a-zA-Z0-9_-]+$")
+    stable_id: str | None = Field(default=None, min_length=1, max_length=80, pattern=r"^[a-zA-Z0-9_-]+$")
 
 
 class AssetSourceResult(BaseModel):
@@ -184,6 +184,8 @@ class AssetSourceResolver:
         return ranked[0][2]
 
     def _generate(self, request: AssetSourceRequest) -> AssetDefinition:
+        if not request.stable_id:
+            raise AssetSourceError("A stable_id is required when generating a new asset.")
         if self.generator is None:
             raise AssetGenerationUnavailable(
                 f"No asset generator is configured for {request.kind!r}."
