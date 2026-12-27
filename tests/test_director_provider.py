@@ -352,3 +352,66 @@ def test_both_director_providers_receive_the_registered_motion_vocabulary(monkey
     assert "1280x720 scene coordinate space" in chatgpt_capture["prompt"]
     assert "starting_facings" in chatgpt_capture["prompt"]
     assert "distinct, readable positions" in chatgpt_capture["prompt"]
+
+
+def test_openai_compatible_provider_generates_non_story_structured_output(monkeypatch):
+    captured = {}
+
+    def fake_urlopen(request, timeout):
+        captured["payload"] = json.loads(request.data)
+        captured["timeout"] = timeout
+        return FakeResponse(response_payload('{"title":"Production plan","tasks":[]}'))
+
+    monkeypatch.setattr("storyrig.core.director_provider.urlopen", fake_urlopen)
+    provider = OpenAICompatibleDirectorProvider(
+        base_url="http://localhost:11434/v1",
+        model="local-director",
+        timeout_seconds=17,
+    )
+
+    result = provider.generate_structured(
+        system_prompt="You are a production planner.",
+        user_prompt='{"creative_prompt":"A fox story"}',
+        output_schema={"type": "object", "properties": {"title": {"type": "string"}}},
+        schema_name="director_production_plan",
+    )
+
+    assert result == {"title": "Production plan", "tasks": []}
+    assert captured["timeout"] == 17
+    request = captured["payload"]
+    assert request["response_format"]["json_schema"]["name"] == "director_production_plan"
+    assert request["messages"] == [
+        {"role": "system", "content": "You are a production planner."},
+        {"role": "user", "content": '{"creative_prompt":"A fox story"}'},
+    ]
+
+
+def test_chatgpt_web_provider_generates_non_story_structured_output(monkeypatch):
+    captured = {}
+
+    class FakeClient:
+        def __init__(self, auth_file):
+            captured["auth_file"] = auth_file
+
+        def send(self, prompt, *, model, reasoning_effort):
+            captured["prompt"] = prompt
+            captured["model"] = model
+            captured["reasoning_effort"] = reasoning_effort
+            return SimpleNamespace(text='{"title":"Production plan","tasks":[]}')
+
+    install_fake_chatgpt_adapter(monkeypatch, FakeClient)
+    provider = ChatGPTWebDirectorProvider(auth_file="auth.json", model="gpt-6")
+
+    result = provider.generate_structured(
+        system_prompt="You are a production planner.",
+        user_prompt='{"creative_prompt":"A fox story"}',
+        output_schema={"type": "object", "properties": {"title": {"type": "string"}}},
+        schema_name="director_production_plan",
+    )
+
+    assert result == {"title": "Production plan", "tasks": []}
+    assert captured["model"] == "gpt-6"
+    assert captured["reasoning_effort"] == "high"
+    assert "You are a production planner." in captured["prompt"]
+    assert "JSON Schema:" in captured["prompt"]
+    assert '{"creative_prompt":"A fox story"}' in captured["prompt"]
