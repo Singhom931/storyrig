@@ -767,10 +767,9 @@ def test_story_timeline_preview_carries_camera_state_and_resets_on_cuts_or_rever
     assert "storyCameraState=frame.camera_state||null" in html
     assert "storyCameraTime=target" in html
     assert "storyCameraSceneId=scene.scene_id" in html
-    assert (
-        "storyCameraState=null;storyCameraTime=null;storyCameraSceneId=null;"
-        "for(const player"
-    ) in html
+    assert "storyCameraState=null;storyCameraTime=null;storyCameraSceneId=null" in html
+    assert "storyFramePreviewUrl=null;" in html
+    assert "for(const player of storyPlaybackAudioPlayers.values())" in html
 
 
 
