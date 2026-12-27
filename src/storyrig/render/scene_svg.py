@@ -201,6 +201,7 @@ class SceneFrameRequest(BaseModel):
     previous_camera: CameraState | None = None
     camera_smoothing_seconds: Annotated[float, Field(ge=0, le=5)] = 0.35
     camera_dead_zone: Annotated[float, Field(ge=0, le=0.4)] = 0.06
+    include_collision_report: bool = False
 
 
 class AudioDucking(BaseModel):
@@ -1175,7 +1176,7 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
             }
         )
     camera_x, camera_y, camera_zoom = resolve_camera_framing(frame_scene)
-    return {
+    result: dict[str, object] = {
         "scene_id": request.scene.id,
         "timeline_id": request.timeline.id,
         "time_seconds": request.time_seconds,
@@ -1199,6 +1200,11 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
         "events": sampled["events"],
         "svg": render_scene_svg(frame_scene, environment_channels=channels),
     }
+    if request.include_collision_report:
+        from storyrig.render.visual_qa import analyze_scene_collisions
+
+        result["collision_report"] = analyze_scene_collisions(frame_scene).model_dump()
+    return result
 
 
 def render_scene_sequence(request: SceneRenderRequest) -> dict[str, object]:
