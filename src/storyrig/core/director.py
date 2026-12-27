@@ -405,7 +405,7 @@ def compile_approved_scenes(
                 for character_id in scene.character_ids
             ],
             actions=scene.actions,
-            approval_status=draft.approval_status.value,
+            approval_status=draft.approval_status,
         )
         for scene in draft.scenes
     ]
