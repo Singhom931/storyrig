@@ -46,7 +46,9 @@ class AssetSourceRequest(BaseModel):
     name: str = Field(min_length=1, max_length=160)
     description: str = Field(default="", max_length=1200)
     tags: list[str] = Field(default_factory=list, max_length=32)
-    stable_id: str | None = Field(default=None, min_length=1, max_length=80, pattern=r"^[a-zA-Z0-9_-]+$")
+    stable_id: str | None = Field(
+        default=None, min_length=1, max_length=80, pattern=r"^[a-zA-Z0-9_-]+$"
+    )
 
 
 class AssetSourceResult(BaseModel):
