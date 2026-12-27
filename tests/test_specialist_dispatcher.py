@@ -179,14 +179,12 @@ def test_dispatcher_resolves_direct_dependency_outputs_before_input_validation(t
                     "story_id": {
                         "$task_output": {"task_id": "story", "path": "story_id"}
                     },
-                    "scene_ids": [
-                        {
-                            "$task_output": {
-                                "task_id": "story",
-                                "path": "scene_ids",
-                            }
+                    "scene_ids": {
+                        "$task_output": {
+                            "task_id": "story",
+                            "path": "scene_ids",
                         }
-                    ],
+                    },
                 },
                 dependencies=("story",),
             ),
@@ -228,7 +226,7 @@ def test_dispatcher_resolves_direct_dependency_outputs_before_input_validation(t
     second = dispatcher.dispatch_ready("story-1")[0]
 
     assert first.status == "succeeded"
-    assert second.status == "succeeded"
+    assert second.status == "succeeded", second.error
     assert received == {"story_id": "fox-story", "scene_ids": ["forest"]}
 
 
