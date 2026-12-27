@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -78,12 +78,12 @@ class SceneComposeOutput(BaseModel):
 class AssetResolveInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    kind: str
-    policy: str = "mixed"
+    kind: Literal["scene", "character", "prop", "object"]
+    policy: Literal["saved_only", "generate_new", "mixed"] = "mixed"
     name: str = Field(min_length=1, max_length=160)
     description: str = Field(default="", max_length=1200)
     tags: list[str] = Field(default_factory=list, max_length=32)
-    stable_id: str = Field(min_length=1, max_length=80, pattern=r"^[a-zA-Z0-9_-]+$")
+    stable_id: str | None = Field(default=None, min_length=1, max_length=80, pattern=r"^[a-zA-Z0-9_-]+$")
 
 
 class AssetResolveOutput(BaseModel):
