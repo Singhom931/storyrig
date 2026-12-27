@@ -539,3 +539,7 @@ Last updated: 2026-12-27
 - Removed the arbitrary 16-track cap from authored music/effects, generated dialogue cues, persisted audio mixes, production render submissions, and the Studio editor.
 - FFmpeg's generated mix graph now receives every validated track. Existing file-root confinement, per-track schema validation, output-size and render-time limits, worker concurrency, and approval-gated production submission remain in force.
 - Added regression coverage proving dialogue compilation and persistent audio mixes accept more than 16 tracks. The number of tracks is no longer a product-level rejection criterion.
+
+
+## Character facing and mouth expression controls (2026-12-27)
+- PR #159 adds per-character facing direction and bounded mouth-open, mouth-round, and mouth-width controls to the TypeScript Scene Studio. These values use the existing renderer model, remain local until save, and are covered by browser persistence tests.
