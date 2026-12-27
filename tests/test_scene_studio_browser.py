@@ -413,13 +413,6 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             assert page.evaluate(
                 "window.savedScenePayload.scene_requests.opening.camera_mode"
             ) == "manual"
-            page.locator("#scene-project").select_option("approved-demo")
-            page.wait_for_function(
-                "() => document.querySelector('#scene-preview').naturalWidth === 1280 && " +
-                "document.querySelector('#scene-status').textContent.includes('read-only mode')"
-            )
-            assert page.locator("#scene-save").is_disabled()
-            assert "approved-demo" in page.locator("#scene-project").input_value()
             assert page.evaluate(
                 "window.savedScenePayload.scene_requests.opening.background_color"
             ) == "#E8F0D8"
@@ -430,6 +423,13 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
                 "() => document.querySelector('#scene-version').textContent.includes('v3')"
             )
             assert "Saved 1 scene composition" in page.locator("#scene-status").inner_text()
+            page.locator("#scene-project").select_option("approved-demo")
+            page.wait_for_function(
+                "() => document.querySelector('#scene-preview').naturalWidth === 1280 && " +
+                "document.querySelector('#scene-status').textContent.includes('read-only mode')"
+            )
+            assert page.locator("#scene-save").is_disabled()
+            assert "approved-demo" in page.locator("#scene-project").input_value()
         finally:
             browser.close()
 
