@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 """Deterministic multi-actor choreography assembled from reusable performances."""
 
 from __future__ import annotations
