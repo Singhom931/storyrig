@@ -41,6 +41,42 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
                 window.sceneStudioRequests = [];
                 window.savedScenePayload = null;
                 window.savedLibraryPost = null;
+                window.savedSceneTemplates = [{
+                    definition: {
+                        id: "market-template",
+                        name: "Market template",
+                        description: "Reusable outdoor market layout",
+                        scene: {
+                            id: "template_scene", title: "Market template",
+                            width: 1280, height: 720,
+                            background_color: "#E8F0D8", ground_color: "#4F6551",
+                            ground_y: 570, camera_x: 15, camera_y: 510,
+                            camera_zoom: 0.92, camera_mode: "manual",
+                            camera_padding: 0.2, camera_min_zoom: 0.1, camera_max_zoom: 1.3,
+                            environment_layers: [{id: "market-backdrop", shapes: []}],
+                            loose_props: [{
+                                definition: {id: "market-lantern", name: "Lantern"},
+                                position: {x: 700, y: 500}, z_index: 2
+                            }],
+                            characters: [
+                                {
+                                    definition: {id: "hero", name: "Template Hero"},
+                                    rig: {character_id: "hero", marker: "template-rig"},
+                                    position: {x: 440, y: 500}, facing: "left",
+                                    mouth_open: 0.2, mouth_round: 0.1, mouth_width: 0.5,
+                                    z_index: 30
+                                },
+                                {
+                                    definition: {id: "unmatched-actor", name: "Market vendor"},
+                                    rig: {character_id: "unmatched-actor"},
+                                    position: {x: 800, y: 500}, z_index: 20
+                                }
+                            ]
+                        }
+                    },
+                    version: 1,
+                    updated_at: "2026-12-27T14:00:00+00:00"
+                }];
                 window.savedLibrary = [{
                     definition: {
                         id: "design-mara", name: "Mara", hair_style: "long",
@@ -53,6 +89,13 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
                 window.fetch = async (input, init = {}) => {
                     const url = new URL(String(input), "http://storyrig.test");
                     window.sceneStudioRequests.push({path: url.pathname, method: init.method || "GET"});
+                    if (url.pathname === "/api/v1/library/scene-templates" &&
+                        (init.method || "GET") === "GET") {
+                        return new Response(JSON.stringify({
+                            count: window.savedSceneTemplates.length,
+                            templates: window.savedSceneTemplates
+                        }), {status: 200, headers: {"Content-Type": "application/json"}});
+                    }
                     if (url.pathname === "/api/v1/library/characters" &&
                         (init.method || "GET") === "GET") {
                         return new Response(JSON.stringify({
@@ -106,7 +149,8 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
                                 opening: {
                                     id: "opening", title: "Opening", width: 1280, height: 720,
                                     characters: [{
-                                        definition: {id: "hero", name: "Hero"},
+                                        definition: {id: "hero", name: "Hero", hair_style: "story-hair"},
+                                        rig: {character_id: "hero", marker: "story-rig"},
                                         position: {x: 180, y: 560}, z_index: 10
                                     }]
                                 }
@@ -153,6 +197,21 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
                 "() => document.querySelector('#scene-preview').naturalWidth === 1280"
             )
             assert page.locator("#scene-version").inner_text() == "Saved composition v2"
+            assert page.locator("#character-placements legend").inner_text() == "Hero"
+
+            page.wait_for_function(
+                "() => document.querySelector('#scene-template-choice option[value=market-template]')"
+            )
+            page.locator("#scene-template-choice").select_option("market-template")
+            page.on("dialog", lambda dialog: dialog.accept())
+            page.get_by_role("button", name="Apply layout to scene").click()
+            page.wait_for_function(
+                "() => document.querySelector('#scene-template-status').textContent.includes('Applied') && " +
+                "document.querySelector('#scene-status').textContent.includes('preview ready')"
+            )
+            assert page.locator('#character-placements input[data-axis="x"]').input_value() == "440"
+            assert page.locator('#character-placements input[data-axis="y"]').input_value() == "500"
+            assert page.locator('#character-placements select[data-facing]').input_value() == "left"
             assert page.locator("#character-placements legend").inner_text() == "Hero"
 
             page.wait_for_function(
@@ -289,6 +348,21 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             assert page.evaluate(
                 "window.savedScenePayload.scene_requests.opening.characters[0].definition.name"
             ) == "Hero"
+            assert page.evaluate(
+                "window.savedScenePayload.scene_requests.opening.characters[0].definition.hair_style"
+            ) == "story-hair"
+            assert page.evaluate(
+                "window.savedScenePayload.scene_requests.opening.characters[0].rig.marker"
+            ) == "story-rig"
+            assert page.evaluate(
+                "window.savedScenePayload.scene_requests.opening.environment_layers[0].id"
+            ) == "market-backdrop"
+            assert page.evaluate(
+                "window.savedScenePayload.scene_requests.opening.loose_props[0].definition.id"
+            ) == "market-lantern"
+            assert page.evaluate(
+                "window.savedScenePayload.scene_requests.opening.background_color"
+            ) == "#E8F0D8"
             assert page.evaluate(
                 "window.savedScenePayload.scene_requests.opening.characters[0].definition.hair_style"
             ) == "long"
