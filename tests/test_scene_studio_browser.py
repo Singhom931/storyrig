@@ -186,6 +186,14 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
                 "() => document.querySelector('#character-placements input[data-axis=x]').value === '-320'"
             )
 
+            # Restore the earlier placement before checking scene-switch persistence.
+            x_input = page.locator('#character-placements input[data-axis="x"]')
+            x_input.fill("330")
+            x_input.press("Tab")
+            page.wait_for_function(
+                "() => document.querySelector('#character-placements input[data-axis=x]').value === '330'"
+            )
+
             page.locator("#scene-choice").select_option("ending")
             page.wait_for_function(
                 "() => document.querySelector('#scene-preview').naturalWidth === 1280"
