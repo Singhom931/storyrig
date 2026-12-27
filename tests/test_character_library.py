@@ -31,6 +31,19 @@ def test_character_library_persists_searches_and_rejects_stale_writes(tmp_path):
     assert reopened.get("mara") is None
 
 
+def test_in_memory_character_library_persists_across_operations():
+    store = CharacterLibraryStore(":memory:")
+    character = CharacterDefinition(id="mara", name="Mara")
+
+    created = store.save(character)
+    assert store.get("mara") == created
+    assert [item.definition.id for item in store.list()] == ["mara"]
+
+    updated = character.model_copy(update={"eye_color": "#167C80"})
+    assert store.save(updated, expected_version=1).version == 2
+    assert store.get("mara").definition.eye_color == "#167C80"
+
+
 def test_character_library_api_supports_reuse_and_safe_versioned_delete(tmp_path, monkeypatch):
     monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
     payload = {
