@@ -1,5 +1,9 @@
 import { StoryRigApi } from "./api.js";
-import type { DirectorProject, ProjectListOptions } from "./types.js";
+import type {
+  DirectorProject,
+  ProjectListOptions,
+  SceneCompositionDocument,
+} from "./types.js";
 
 function required<T extends Element>(root: ParentNode, selector: string): T {
   const element = root.querySelector<T>(selector);
@@ -22,10 +26,16 @@ export class ProjectBrowser {
   private readonly queryInput: HTMLInputElement;
   private readonly statusSelect: HTMLSelectElement;
   private readonly detail: HTMLElement;
+  private readonly sceneInspector: HTMLElement;
+  private readonly sceneStatus: HTMLElement;
+  private readonly sceneList: HTMLElement;
   private offset = 0;
   private total = 0;
   private listSequence = 0;
   private detailSequence = 0;
+  private sceneSequence = 0;
+  private readonly scenePreviewUrls = new Set<string>();
+  private readonly previewSequences = new Map<string, number>();
   private readonly pageSize = 12;
 
   constructor(root: HTMLElement, api = new StoryRigApi()) {
@@ -38,6 +48,9 @@ export class ProjectBrowser {
     this.queryInput = required(root, "#query");
     this.statusSelect = required(root, "#project-status");
     this.detail = required(root, "#detail");
+    this.sceneInspector = required(root, "#scene-inspector");
+    this.sceneStatus = required(root, "#scene-status");
+    this.sceneList = required(root, "#scene-list");
   }
 
   mount(): void {
@@ -45,6 +58,7 @@ export class ProjectBrowser {
       event.preventDefault();
       this.offset = 0;
       this.detailSequence += 1;
+      this.closeSceneInspector();
       this.detail.hidden = true;
       void this.loadProjects();
     });
@@ -60,9 +74,24 @@ export class ProjectBrowser {
     });
     required<HTMLButtonElement>(this.root, "#close-detail").addEventListener("click", () => {
       this.detailSequence += 1;
+      this.closeSceneInspector();
       this.detail.hidden = true;
     });
     void this.loadProjects();
+  }
+
+  private clearScenePreviewUrls(): void {
+    for (const url of this.scenePreviewUrls) URL.revokeObjectURL(url);
+    this.scenePreviewUrls.clear();
+    this.previewSequences.clear();
+  }
+
+  private closeSceneInspector(): void {
+    this.sceneSequence += 1;
+    this.clearScenePreviewUrls();
+    this.sceneInspector.hidden = true;
+    this.sceneList.replaceChildren();
+    this.sceneStatus.textContent = "";
   }
 
   private renderProject(project: DirectorProject): HTMLElement {
@@ -89,7 +118,11 @@ export class ProjectBrowser {
     open.type = "button";
     open.textContent = "Inspect project";
     open.addEventListener("click", () => void this.inspectProject(project.story_id));
-    actions.append(open);
+    const scenes = document.createElement("button");
+    scenes.type = "button";
+    scenes.textContent = "Inspect scenes";
+    scenes.addEventListener("click", () => void this.inspectScenes(project.story_id));
+    actions.append(open, scenes);
     card.append(title, metadata, actions);
     return card;
   }
@@ -133,6 +166,7 @@ export class ProjectBrowser {
 
   private async inspectProject(storyId: string): Promise<void> {
     const sequence = ++this.detailSequence;
+    this.closeSceneInspector();
     this.detail.hidden = false;
     required<HTMLElement>(this.root, "#detail-title").textContent = storyId;
     required<HTMLElement>(this.root, "#detail-meta").textContent = "Loading project…";
@@ -152,6 +186,104 @@ export class ProjectBrowser {
       if (sequence !== this.detailSequence || this.detail.hidden) return;
       required<HTMLElement>(this.root, "#detail-meta").textContent =
         `Could not load project: ${message(error)}`;
+    }
+  }
+
+  private async inspectScenes(storyId: string): Promise<void> {
+    const sequence = ++this.sceneSequence;
+    this.detail.hidden = false;
+    this.sceneInspector.hidden = false;
+    this.clearScenePreviewUrls();
+    this.sceneList.replaceChildren();
+    required<HTMLElement>(this.root, "#detail-title").textContent = storyId;
+    required<HTMLElement>(this.root, "#detail-meta").textContent = "Scene composition browser · read-only";
+    required<HTMLElement>(this.root, "#detail-json").textContent = "";
+    this.sceneStatus.textContent = "Loading scene compositions…";
+    this.detail.scrollIntoView({ behavior: "auto", block: "start" });
+    try {
+      const snapshot = await this.api.getSceneCompositions(storyId);
+      if (sequence !== this.sceneSequence || this.detail.hidden) return;
+      const scenes = Object.entries(snapshot.scene_requests);
+      this.sceneStatus.textContent = scenes.length
+        ? `Composition version ${snapshot.version} · ${scenes.length} scene${scenes.length === 1 ? "" : "s"}`
+        : "No saved scene compositions yet.";
+      for (const [sceneId, scene] of scenes) {
+        this.sceneList.append(this.renderScene(sceneId, scene, sequence));
+      }
+    } catch (error) {
+      if (sequence !== this.sceneSequence || this.detail.hidden) return;
+      this.sceneStatus.textContent = `Could not load scene compositions: ${message(error)}`;
+    }
+  }
+
+  private renderScene(
+    sceneId: string,
+    scene: SceneCompositionDocument,
+    inspectorSequence: number,
+  ): HTMLElement {
+    const card = document.createElement("article");
+    card.className = "scene-card";
+    const title = document.createElement("h4");
+    title.textContent = scene.title || sceneId;
+    const metadata = document.createElement("p");
+    metadata.className = "subtle";
+    metadata.textContent =
+      `${scene.width} × ${scene.height} · ${scene.characters?.length ?? 0} characters · ${scene.environment_layers?.length ?? 0} environment layers`;
+    const preview = document.createElement("img");
+    preview.className = "scene-preview";
+    preview.alt = `Preview of ${scene.title || sceneId}`;
+    preview.hidden = true;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "Preview scene";
+    button.addEventListener("click", () =>
+      void this.loadScenePreview(sceneId, scene, inspectorSequence, button, preview),
+    );
+    card.append(title, metadata, button, preview);
+    return card;
+  }
+
+  private async loadScenePreview(
+    sceneId: string,
+    scene: SceneCompositionDocument,
+    inspectorSequence: number,
+    button: HTMLButtonElement,
+    image: HTMLImageElement,
+  ): Promise<void> {
+    const requestSequence = (this.previewSequences.get(sceneId) ?? 0) + 1;
+    this.previewSequences.set(sceneId, requestSequence);
+    button.disabled = true;
+    button.textContent = "Rendering…";
+    try {
+      const result = await this.api.previewScene(scene);
+      if (
+        inspectorSequence !== this.sceneSequence ||
+        this.previewSequences.get(sceneId) !== requestSequence ||
+        this.sceneInspector.hidden
+      ) return;
+      const previousUrl = image.dataset.previewUrl;
+      if (previousUrl) {
+        URL.revokeObjectURL(previousUrl);
+        this.scenePreviewUrls.delete(previousUrl);
+      }
+      const url = URL.createObjectURL(new Blob([result.svg], { type: "image/svg+xml" }));
+      this.scenePreviewUrls.add(url);
+      image.dataset.previewUrl = url;
+      image.src = url;
+      image.hidden = false;
+      button.textContent = "Refresh preview";
+    } catch (error) {
+      if (inspectorSequence === this.sceneSequence) {
+        this.sceneStatus.textContent = `Could not preview ${sceneId}: ${message(error)}`;
+      }
+    } finally {
+      if (
+        inspectorSequence === this.sceneSequence &&
+        this.previewSequences.get(sceneId) === requestSequence
+      ) {
+        button.disabled = false;
+        if (button.textContent === "Rendering…") button.textContent = "Preview scene";
+      }
     }
   }
 }
