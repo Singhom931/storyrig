@@ -1116,3 +1116,21 @@ def test_studio_loose_prop_inspector_tracks_drag_and_keyboard_positions():
     assert "$('loosePropY').value=prop.position.y" in handles
     assert "populateLoosePropControls();const sequence=++sceneSelectionSequence" in handles
     assert "populateLoosePropControls();drawSceneHandles()" in html
+
+
+def test_studio_loose_props_can_be_saved_and_reused_from_versioned_library():
+    html = studio_page().body.decode()
+    assert 'id="loosePropLibrarySearch"' in html
+    assert 'id="loosePropLibraryChoice"' in html
+    assert 'id="loosePropLibraryApply"' in html
+    assert 'id="loosePropLibrarySave"' in html
+    assert "async function loadLoosePropLibrary()" in html
+    assert "async function saveSelectedLoosePropDesign()" in html
+    assert "function applySavedLoosePropDesign()" in html
+    assert "'/api/v1/library/props'" in html
+    assert "method:'POST',body:JSON.stringify(definition)" in html
+    assert "id:'prop_'+randomId" in html
+    assert "const instanceId=prop.definition.id,instanceName=prop.definition.name" in html
+    assert "id:instanceId,name:instanceName" in html
+    assert "save project scenes to persist the design" in html
+    assert "loadLoosePropLibrary();loadSceneStarter()" in html
