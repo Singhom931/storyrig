@@ -14,26 +14,11 @@ export interface SpriteMapping {
   pivot_y?: number;
 }
 
-export interface ScenePreviewRequest {
-  id: string;
-  title: string;
-  width: number;
-  height: number;
-  background_color: string;
-  ground_color: string;
-  camera_zoom: number;
-  camera_mode: "auto" | "manual";
-  environment_layers: unknown[];
-  loose_props: unknown[];
-  characters: unknown[];
-  [key: string]: unknown;
-}
-
 export interface SceneTemplateDefinition {
   id: string;
   name: string;
   description: string;
-  scene: ScenePreviewRequest;
+  scene: SceneCompositionDocument;
 }
 
 export interface StoredSceneTemplate {
