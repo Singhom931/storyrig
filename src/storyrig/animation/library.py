@@ -1,8 +1,6 @@
-
+"""Curated, deterministic action performances built from StoryRig primitives."""
 
 from __future__ import annotations
-
-"""Curated, deterministic action performances built from StoryRig primitives."""
 
 from storyrig.animation.clips import AnimationTrack, MotionKeyframe
 from storyrig.animation.performances import (
@@ -184,4 +182,5 @@ def get_action_performance(performance_id: str) -> ActionPerformance:
         raise KeyError(
             f"Unknown action performance '{performance_id}'. Available: {available}"
         ) from exc
+
 
