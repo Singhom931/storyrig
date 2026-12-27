@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Literal
+import typing
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -10,7 +10,7 @@ from storyrig.core.prop_library import PropLibraryStore
 from storyrig.core.scene_library import SceneTemplateLibraryStore
 
 
-AssetKind = Literal["scene", "character", "prop", "object", "image"]
+AssetKind = typing.Literal["scene", "character", "prop", "object", "image"]
 
 
 class AssetCatalogEntry(BaseModel):
