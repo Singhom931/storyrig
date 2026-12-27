@@ -217,3 +217,81 @@ def test_director_bounds_quiescent_dispatch_loop(tmp_path):
 
     with pytest.raises(ValueError, match="between 1 and 1000"):
         director.run_until_quiescent("bounded-story", max_dispatches=0)
+
+
+
+def test_plan_level_asset_policy_overrides_untrusted_task_policy(tmp_path):
+    class AssetInput(BaseModel):
+        kind: str
+        policy: str
+
+    class AssetOutput(BaseModel):
+        asset_id: str
+
+    store = ProductionTaskGraphStore(tmp_path / "tasks.sqlite3")
+    registry = SpecialistRegistry()
+    registry.register(
+        SpecialistCapability(
+            kind="asset.resolve",
+            input_model=AssetInput,
+            output_model=AssetOutput,
+            handler=lambda value: {"asset_id": value.kind},
+        )
+    )
+    director = DirectorOrchestrator(
+        planner=lambda prompt: {
+            "title": "Story",
+            "source_prompt": prompt,
+            "asset_policies": {"characters": "saved_only"},
+            "tasks": [
+                {
+                    "id": "hero",
+                    "kind": "asset.resolve",
+                    "input": {
+                        "kind": "character",
+                        "policy": "generate_new",
+                    },
+                }
+            ],
+        },
+        task_store=store,
+        dispatcher=ProductionTaskDispatcher(store, registry),
+    )
+
+    submitted = director.submit_prompt("A fox story", workflow_id="asset-policy")
+
+    assert submitted.tasks[0].input == {
+        "kind": "character",
+        "policy": "saved_only",
+    }
+
+
+def test_asset_resolver_plan_rejects_unknown_asset_kind(tmp_path):
+    store = ProductionTaskGraphStore(tmp_path / "tasks.sqlite3")
+    registry = SpecialistRegistry()
+    registry.register(
+        SpecialistCapability(
+            kind="asset.resolve",
+            input_model=PromptInput,
+            output_model=PlanOutput,
+            handler=lambda value: {"plan_id": value.prompt},
+        )
+    )
+    director = DirectorOrchestrator(
+        planner=lambda prompt: {
+            "title": "Story",
+            "source_prompt": prompt,
+            "tasks": [
+                {
+                    "id": "asset",
+                    "kind": "asset.resolve",
+                    "input": {"prompt": "unknown"},
+                }
+            ],
+        },
+        task_store=store,
+        dispatcher=ProductionTaskDispatcher(store, registry),
+    )
+
+    with pytest.raises(DirectorPlanningError, match="must declare kind"):
+        director.submit_prompt("A story", workflow_id="bad-asset-kind")
