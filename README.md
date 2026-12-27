@@ -17,7 +17,7 @@ Requires Python 3.10 or newer.
     python -m venv .venv
     python -m pip install -e ".[dev]"
     cd frontend
-    npm ci
+    npm install
     npm run build
     cd ..
     storyrig run
