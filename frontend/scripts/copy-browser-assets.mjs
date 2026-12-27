@@ -11,6 +11,7 @@ for (const asset of [
   "project-browser.js",
   "scene-studio.js",
   "character-designer.js",
+  "prop-designer.js",
 ]) {
   await copyFile(resolve(source, asset), resolve(destination, asset));
 }
