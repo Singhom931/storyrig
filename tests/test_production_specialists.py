@@ -7,6 +7,9 @@ from storyrig.core.character_library import CharacterLibraryStore
 from storyrig.core.dialogue import DialogueTrack
 from storyrig.core.director import DirectorSceneDraft, StoryBrief, StoryDraft
 from storyrig.core.models import CharacterDefinition
+from storyrig.core.production_specialists import SceneComposeInput, StoryGenerateInput
+from storyrig.core.props import PropDefinition
+from storyrig.core.scene_compositions import SceneCompositionStore
 from storyrig.core.production_runtime import create_production_runtime_from_env
 from storyrig.core.production_specialists import create_core_specialist_registry
 from storyrig.core.production_tasks import ProductionTaskGraphStore, ProductionTaskSpec
@@ -502,3 +505,50 @@ def test_voice_casting_rejects_voice_ids_not_in_provider_inventory(tmp_path):
         voice.handler(voice.input_model.model_validate({"story_id": "lantern-fox"}))
     assert DialogueTrackStore(database).get("lantern-fox")["version"] == 1
 
+
+
+
+def test_scene_specialist_places_resolved_prop_asset_in_scene(tmp_path):
+    database = tmp_path / "director.sqlite3"
+    registry = create_core_specialist_registry(
+        FakeDirectorProvider(), database_path=database
+    )
+    story = registry.get("story.generate")
+    compose = registry.get("scene.compose")
+    assert story is not None and compose is not None
+
+    story_request = StoryGenerateInput(
+        prompt="A fox follows lanterns through a winter forest.",
+        story_id="lantern-fox",
+    )
+    story.handler(story_request)
+
+    prop = PropDefinition(
+        id="lantern",
+        name="Lantern",
+        width=30,
+        height=48,
+        color="#E9B44C",
+        material="metal",
+    )
+    compose_request = SceneComposeInput(
+        story_id="lantern-fox",
+        resolved_assets=[
+            {
+                "kind": "prop",
+                "asset_id": "prop:lantern",
+                "name": "Lantern",
+                "version": 1,
+                "reused": True,
+                "payload": prop.model_dump(mode="json"),
+                "scene_id": "opening",
+            }
+        ],
+    )
+
+    output = compose.handler(compose_request)
+    saved = SceneCompositionStore(database).get("lantern-fox")
+    scene = saved["scene_requests"]["opening"]
+    assert output["asset_resolution"][0]["asset_id"] == "prop:lantern"
+    assert scene["loose_props"][0]["definition"]["id"] == "lantern"
+    assert scene["loose_props"][0]["definition"]["color"] == "#E9B44C"
