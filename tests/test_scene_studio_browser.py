@@ -4,7 +4,6 @@ from __future__ import annotations
 import pathlib
 
 import pytest
-
 from fastapi.testclient import TestClient
 
 from storyrig.api.app import app
