@@ -526,4 +526,4 @@ Last updated: 2026-12-27
 
 ## TypeScript Scene Studio editor (2026-12-27)
 - PR #144 merged as `a0360b08762a93894164e43a369bf3c654457401`: the new `/scene-studio` workspace edits pending-approval character placement, previews scenes through the renderer, and saves scene maps with optimistic versions. It retains local edits across scene switching and prompts before discarding them. Exact-head CI #1672 and post-merge main CI #1673 passed both jobs.
-- Next incremental improvement: camera-aware drag handles over the rendered preview, using the renderer's returned world-space camera viewport to translate pointer positions into scene coordinates. Numeric controls remain available as an accessible alternative.
+- PR #145 is open: camera-aware drag handles overlay the rendered preview and use the renderer's world-space camera viewport to translate pointer positions into scene coordinates. Numeric controls remain available as an accessible alternative.
