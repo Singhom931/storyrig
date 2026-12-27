@@ -270,7 +270,7 @@ def analyze_timeline_collisions(
     if any(not isfinite(value) or value < 0 or value > timeline.duration_seconds
            for value in sample_times):
         raise ValueError("sample_times must be finite and within timeline duration")
-    if any(right <= left for left, right in zip(sample_times, sample_times[1:])):
+    if any(right <= left for left, right in zip(sample_times, sample_times[1:], strict=False)):
         raise ValueError("sample_times must be strictly increasing")
     if max_results < 1:
         raise ValueError("max_results must be positive")
