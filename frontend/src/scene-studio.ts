@@ -1,5 +1,11 @@
 import { StoryRigApi, StoryRigApiError } from "./api.js";
-import type { DirectorProject, DirectorSceneSummary, SceneCharacterComposition, SceneCompositionDocument } from "./types.js";
+import type {
+  CameraViewport,
+  DirectorProject,
+  DirectorSceneSummary,
+  SceneCharacterComposition,
+  SceneCompositionDocument,
+} from "./types.js";
 
 const one = <T extends Element>(root: ParentNode, selector: string): T => {
   const element = root.querySelector<T>(selector);
@@ -29,6 +35,8 @@ export class SceneStudio {
   private readonly scenes: HTMLSelectElement;
   private readonly placements: HTMLElement;
   private readonly preview: HTMLImageElement;
+  private readonly stage: HTMLElement;
+  private readonly handles: HTMLElement;
   private readonly status: HTMLElement;
   private readonly versionLabel: HTMLElement;
   private readonly saveButton: HTMLButtonElement;
@@ -38,6 +46,7 @@ export class SceneStudio {
   private compositions: Record<string, SceneCompositionDocument> = {};
   private scene: SceneCompositionDocument | null = null;
   private previewUrl: string | null = null;
+  private viewport: CameraViewport | null = null;
   private projectRequest = 0;
   private sceneRequest = 0;
   private previewRequest = 0;
@@ -49,6 +58,8 @@ export class SceneStudio {
     this.scenes = one(root, "#scene-choice");
     this.placements = one(root, "#character-placements");
     this.preview = one(root, "#scene-preview");
+    this.stage = one(root, "#scene-stage");
+    this.handles = one(root, "#scene-handles");
     this.status = one(root, "#scene-status");
     this.versionLabel = one(root, "#scene-version");
     this.saveButton = one(root, "#scene-save");
@@ -86,6 +97,8 @@ export class SceneStudio {
     this.previewRequest += 1;
     if (this.previewUrl) URL.revokeObjectURL(this.previewUrl);
     this.previewUrl = null;
+    this.viewport = null;
+    this.handles.replaceChildren();
     this.preview.removeAttribute("src");
     this.preview.hidden = true;
   }
@@ -188,6 +201,7 @@ export class SceneStudio {
     list.forEach((character, index) => {
       const fieldset = document.createElement("fieldset");
       fieldset.className = "character-card";
+      fieldset.dataset.characterIndex = String(index);
       const legend = document.createElement("legend");
       legend.textContent = character.definition.name || character.definition.id;
       const grid = document.createElement("div");
@@ -198,6 +212,7 @@ export class SceneStudio {
         const input = document.createElement("input");
         input.type = "number";
         input.step = "1";
+        input.dataset.axis = axis;
         input.value = String(axis === "z_index" ? character.z_index : character.position[axis]);
         input.addEventListener("change", () => {
           const value = Number(input.value);
@@ -206,6 +221,7 @@ export class SceneStudio {
           else character.position[axis] = value;
           this.dirtySceneIds.add(sceneId);
           this.previewRequest += 1;
+          this.renderHandles();
           this.saveButton.disabled = false;
           this.say("Placement changes are local. Render a preview, then save when ready.");
         });
@@ -215,6 +231,80 @@ export class SceneStudio {
       fieldset.append(legend, grid);
       this.placements.append(fieldset);
     });
+  }
+
+  private renderHandles(): void {
+    this.handles.replaceChildren();
+    if (!this.scene || !this.viewport) return;
+    const sceneId = this.scene.id;
+    characters(this.scene).forEach((character, index) => {
+      const name = character.definition.name || character.definition.id;
+      const handle = document.createElement("button");
+      handle.type = "button";
+      handle.className = "character-handle";
+      handle.textContent = name;
+      handle.setAttribute("aria-label", `Move ${name}`);
+      this.positionHandle(handle, character.position.x, character.position.y);
+      handle.addEventListener("pointerdown", (event) => {
+        this.beginCharacterDrag(event, handle, character, index, sceneId);
+      });
+      this.handles.append(handle);
+    });
+  }
+
+  private positionHandle(handle: HTMLButtonElement, x: number, y: number): void {
+    if (!this.viewport) return;
+    const left = ((x - this.viewport.x) / this.viewport.width) * 100;
+    const top = ((y - this.viewport.y) / this.viewport.height) * 100;
+    handle.style.left = `${Math.min(100, Math.max(0, left))}%`;
+    handle.style.top = `${Math.min(100, Math.max(0, top))}%`;
+  }
+
+  private beginCharacterDrag(
+    event: PointerEvent,
+    handle: HTMLButtonElement,
+    character: SceneCharacterComposition,
+    index: number,
+    sceneId: string,
+  ): void {
+    if (event.button !== 0 || !this.viewport || !this.scene || this.scene.id !== sceneId) return;
+    event.preventDefault();
+    const pointerId = event.pointerId;
+    const bounds = this.stage.getBoundingClientRect();
+    const viewport = { ...this.viewport };
+    handle.setPointerCapture(pointerId);
+
+    const onMove = (moveEvent: PointerEvent): void => {
+      if (!this.scene || this.scene.id !== sceneId || bounds.width <= 0 || bounds.height <= 0) return;
+      const horizontal = Math.min(1, Math.max(0, (moveEvent.clientX - bounds.left) / bounds.width));
+      const vertical = Math.min(1, Math.max(0, (moveEvent.clientY - bounds.top) / bounds.height));
+      character.position.x = Math.round(viewport.x + horizontal * viewport.width);
+      character.position.y = Math.round(viewport.y + vertical * viewport.height);
+      this.positionHandle(handle, character.position.x, character.position.y);
+      const card = this.placements.querySelector<HTMLElement>(
+        `[data-character-index="${index}"]`,
+      );
+      const xInput = card?.querySelector<HTMLInputElement>('input[data-axis="x"]');
+      const yInput = card?.querySelector<HTMLInputElement>('input[data-axis="y"]');
+      if (xInput) xInput.value = String(character.position.x);
+      if (yInput) yInput.value = String(character.position.y);
+      this.dirtySceneIds.add(sceneId);
+      this.previewRequest += 1;
+      this.saveButton.disabled = false;
+      this.say(`Moving ${character.definition.name || character.definition.id} · ${character.position.x}, ${character.position.y}. Release to render the updated preview.`);
+    };
+
+    const onEnd = (): void => {
+      handle.removeEventListener("pointermove", onMove);
+      handle.removeEventListener("pointerup", onEnd);
+      handle.removeEventListener("pointercancel", onEnd);
+      if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId);
+      if (this.scene?.id === sceneId) void this.render();
+    };
+
+    handle.addEventListener("pointermove", onMove);
+    handle.addEventListener("pointerup", onEnd);
+    handle.addEventListener("pointercancel", onEnd);
   }
 
   private async render(request = this.sceneRequest): Promise<void> {
@@ -231,9 +321,12 @@ export class SceneStudio {
       ) return;
       this.clearPreview();
       this.previewUrl = URL.createObjectURL(new Blob([result.svg], { type: "image/svg+xml" }));
+      this.viewport = result.camera_viewport;
+      this.stage.style.aspectRatio = `${scene.width} / ${scene.height}`;
       this.preview.src = this.previewUrl;
       this.preview.hidden = false;
-      this.say(`${scene.title} preview ready · ${characters(scene).length} characters.`, "success");
+      this.renderHandles();
+      this.say(`${scene.title} preview ready · ${characters(scene).length} characters. Drag a marker to reposition a character.`, "success");
     } catch (error) {
       if (request === this.sceneRequest && previewRequest === this.previewRequest) {
         this.say(`Preview failed: ${describeError(error)}`, "error");
