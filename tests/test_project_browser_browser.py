@@ -283,9 +283,14 @@ def test_project_browser_renders_saved_scene_previews_safely() -> None:
                 "() => document.querySelectorAll('#scene-list article').length === 2"
             )
             assert page.locator("#scene-inspector").is_visible()
-            assert page.locator("#scene-list h4").first.inner_text() == "Intro <script>unsafe()</script>"
+            assert (
+                page.locator("#scene-list h4").first.inner_text()
+                == "Intro <script>unsafe()</script>"
+            )
             assert page.locator("#scene-list h4").nth(1).inner_text() == "Outro"
-            assert "starter previews for layouts not saved yet" in page.locator("#scene-status").inner_text()
+            assert "starter previews for layouts not saved yet" in (
+                page.locator("#scene-status").inner_text()
+            )
             assert page.locator("#scene-list script").count() == 0
             assert "1280 × 720" in page.locator("#scene-list").inner_text()
 
