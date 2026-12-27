@@ -1043,14 +1043,6 @@ def auto_compose_director_project_scenes(
         project = _director_store().get(story_id)
     except DirectorDraftNotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    if project.status != "pending_approval":
-        raise HTTPException(
-            status_code=409,
-            detail=(
-                "Automatic scene composition is only available while the story "
-                "is pending approval."
-            ),
-        )
     try:
         brief = StoryBrief.model_validate(project.brief)
         draft = StoryDraft.model_validate(project.draft)
@@ -1131,11 +1123,6 @@ def attach_asset_to_director_scene_background(
     scene = next((item for item in draft.scenes if item.scene_id == scene_id), None)
     if scene is None:
         raise HTTPException(status_code=404, detail="Scene not found in this project.")
-    if project.status != "pending_approval":
-        raise HTTPException(
-            status_code=409,
-            detail="Approved projects cannot change scene compositions.",
-        )
     asset = get_image_asset(_asset_root(), request.asset_id)
     if asset is None:
         raise HTTPException(status_code=404, detail="Image asset not found.")
@@ -1595,11 +1582,6 @@ def _synthesize_director_dialogue_batch_impl(
     """Synthesize up to 25 unsynthesized cues, saving each as its own revision."""
     store = _dialogue_store()
     try:
-        project = _director_store().get(story_id)
-        if project.status != "pending_approval":
-            raise HTTPException(
-                status_code=409, detail="Approved projects cannot synthesize dialogue."
-            )
         current = store.get(story_id)
         if current["version"] != request.expected_version:
             raise HTTPException(
