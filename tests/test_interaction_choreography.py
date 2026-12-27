@@ -1,38 +1,59 @@
 import pytest
 
-from storyrig.animation.library import get_action_performance
 from storyrig.animation.choreography import (
     ChoreographyContact,
     ChoreographyParticipant,
     InteractionChoreography,
     sample_choreography,
 )
-from storyrig.animation.performances import PerformanceMarker
+from storyrig.animation.performances import (
+    ActionPerformance,
+    PerformanceMarker,
+    PerformancePhase,
+    PerformancePhaseKind,
+)
+
+
+def _performance(performance_id, duration, marker_id, marker_time):
+    return ActionPerformance(
+        id=performance_id,
+        name=performance_id.replace("_", " ").title(),
+        duration_seconds=duration,
+        tracks=[
+            __import__("storyrig.animation.clips", fromlist=["AnimationTrack"]).AnimationTrack(
+                channel="root.x",
+                keyframes=[
+                    __import__("storyrig.animation.clips", fromlist=["MotionKeyframe"]).MotionKeyframe(
+                        time_seconds=0, value=0
+                    ),
+                    __import__("storyrig.animation.clips", fromlist=["MotionKeyframe"]).MotionKeyframe(
+                        time_seconds=duration, value=1
+                    ),
+                ],
+            )
+        ],
+        phases=[
+            PerformancePhase(
+                id="execution",
+                kind=PerformancePhaseKind.EXECUTION,
+                start_seconds=0,
+                end_seconds=duration,
+                label="Act",
+            )
+        ],
+        markers=[
+            PerformanceMarker(
+                id=marker_id,
+                time_seconds=marker_time,
+                name=marker_id,
+            )
+        ],
+    )
 
 
 def _handoff():
-    giver = get_action_performance("point_right").model_copy(
-        update={
-            "markers": [
-                PerformanceMarker(
-                    id="offer",
-                    time_seconds=0.6,
-                    name="offer_object",
-                )
-            ]
-        }
-    )
-    receiver = get_action_performance("wave_right").model_copy(
-        update={
-            "markers": [
-                PerformanceMarker(
-                    id="accept",
-                    time_seconds=0.4,
-                    name="accept_object",
-                )
-            ]
-        }
-    )
+    giver = _performance("giver_offer", 1.2, "offer", 0.6)
+    receiver = _performance("receiver_accept", 1.8, "accept", 0.4)
     return InteractionChoreography(
         id="handoff",
         name="Two-character handoff",
