@@ -399,7 +399,9 @@ def resolve_camera_framing(
         request.height / world_height,
         request.camera_max_zoom,
     )
-    zoom = max(request.camera_min_zoom, zoom)
+    # The fit calculation is a safety bound. Treat camera_min_zoom as a
+    # preferred floor, not a hard clamp that can crop a widely spread cast.
+    zoom = min(request.camera_max_zoom, zoom)
     center_x = (left + right) / 2
     center_y = (top + bottom) / 2
     camera_x = center_x - request.width / 2
