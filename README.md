@@ -22,6 +22,7 @@ API docs: http://localhost:4310/docs
 Automation API and live job events: [docs/AUTOMATION_API.md](docs/AUTOMATION_API.md)
 Project browser: http://localhost:4310/projects
 Director workspace: http://localhost:4310/studio
+Scene Template Designer: http://localhost:4310/scene-template-designer
 
 The first project-browser slice is read-only: search and filter saved projects, paginate results, and inspect a project's stored brief and draft. Continue editing in the existing Studio. The browser does not create, approve, mutate, or render stories; production approval remains a separate human action.
 
