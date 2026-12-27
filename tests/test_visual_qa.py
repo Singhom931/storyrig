@@ -599,3 +599,19 @@ def test_timeline_separation_rejects_offsets_overridden_by_absolute_position_cha
     assert result.scene is scene
     assert result.after.total_collision_count == result.before.total_collision_count
     assert result.after.max_penetration_depth == result.before.max_penetration_depth
+
+
+def test_timeline_separation_proposal_respects_movable_actor_and_displacement_limit():
+    scene = _scene(_character("alice", x=-20), _character("bob", x=20))
+    timeline = AnimationTimeline(id="timeline_bounded", duration_seconds=1)
+
+    proposal = suggest_timeline_collision_separation(
+        scene,
+        timeline,
+        [0, 0.5, 1],
+        movable_actor_ids={"bob"},
+        max_displacement=3,
+    )
+
+    assert [item.actor_id for item in proposal.offsets] == ["bob"]
+    assert hypot(proposal.offsets[0].x, proposal.offsets[0].y) <= 3 + 1e-9
