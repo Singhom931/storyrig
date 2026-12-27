@@ -194,19 +194,19 @@ def test_scene_template_designer_previews_creates_updates_and_deletes_templates(
                 "window.templateRecords[0].definition.scene.environment_layers[0].id"
             ) == "backdrop"
 
-            page.locator("#apply-project").select_option("story_one");
+            page.locator("#apply-project").select_option("story_one")
             page.wait_for_function(
                 "() => document.querySelector('#apply-scene option[value=scene_one]') !== null"
-            );
-            page.locator("#apply-scene").select_option("scene_one");
-            page.on("dialog", lambda dialog: dialog.accept());
-            page.get_by_role("button", name="Apply selected template").click();
+            )
+            page.locator("#apply-scene").select_option("scene_one")
+            page.on("dialog", lambda dialog: dialog.accept())
+            page.get_by_role("button", name="Apply selected template").click()
             page.wait_for_function(
                 "() => document.querySelector('#apply-status').textContent.includes('Preserved 1 story character')"
-            );
+            )
             application_request = page.evaluate(
                 "window.templateRequests.find((item) => item.path.endsWith('/scenes/apply-template'))"
-            );
+            )
             assert application_request["body"]["template_id"] == "market"
             assert application_request["body"]["expected_template_version"] == 2
             assert application_request["body"]["scene_id"] == "scene_one"
