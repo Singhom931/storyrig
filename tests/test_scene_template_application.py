@@ -1,0 +1,151 @@
+from types import SimpleNamespace
+
+from fastapi.testclient import TestClient
+
+from storyrig.api.app import app
+from storyrig.api import scene_template_application as application
+from storyrig.core.scene_library import SceneTemplateDefinition
+
+
+def template_definition() -> SceneTemplateDefinition:
+    return SceneTemplateDefinition.model_validate(
+        {
+            "id": "market_template",
+            "name": "Market template",
+            "description": "Reusable market environment.",
+            "scene": {
+                "id": "template_scene",
+                "title": "Template title",
+                "width": 1600,
+                "height": 900,
+                "background_color": "#DCE8F2",
+                "characters": [
+                    {
+                        "definition": {"id": "template_actor", "name": "Template actor"},
+                        "position": {"x": 500, "y": 600},
+                        "z_index": 1,
+                    }
+                ],
+                "environment_layers": [],
+                "loose_props": [],
+            },
+        }
+    )
+
+
+def test_apply_scene_template_preserves_scene_and_character_identity(monkeypatch):
+    template = SimpleNamespace(definition=template_definition(), version=1)
+    original_character = {
+        "definition": {
+            "id": "story_actor_1",
+            "name": "Maya",
+            "description": "The story's protagonist.",
+        },
+        "position": {"x": 180, "y": 620},
+        "z_index": 3,
+    }
+    original_scenes = {
+        "scene_1": {
+            "id": "scene_1",
+            "title": "The actual story scene",
+            "width": 1280,
+            "height": 720,
+            "characters": [original_character],
+            "environment_layers": [],
+            "loose_props": [],
+        },
+        "scene_2": {
+            "id": "scene_2",
+            "title": "Untouched scene",
+            "width": 1280,
+            "height": 720,
+            "characters": [],
+        },
+    }
+
+    class TemplateStore:
+        def __init__(self, _path):
+            pass
+
+        def get(self, template_id):
+            return template if template_id == "market_template" else None
+
+    class CompositionStore:
+        def __init__(self, _path):
+            self.saved = None
+
+        def get(self, _story_id):
+            return {
+                "scene_requests": original_scenes,
+                "version": 4,
+                "updated_at": None,
+            }
+
+        def save(self, _story_id, scenes, *, expected_version, actor):
+            assert expected_version == 4
+            assert actor == "test"
+            self.saved = scenes
+            return {"scene_requests": scenes, "version": 5, "updated_at": "now"}
+
+    composition_store = CompositionStore("unused")
+    monkeypatch.setattr(application, "SceneTemplateLibraryStore", TemplateStore)
+    monkeypatch.setattr(
+        application, "SceneCompositionStore", lambda _path: composition_store
+    )
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/director/projects/story_1/scenes/apply-template",
+            json={
+                "template_id": "market_template",
+                "scene_id": "scene_1",
+                "expected_version": 4,
+                "updated_by": "test",
+            },
+        )
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["version"] == 5
+    assert result["preserved_character_count"] == 1
+    applied = composition_store.saved["scene_1"]
+    assert applied["id"] == "scene_1"
+    assert applied["title"] == "The actual story scene"
+    assert applied["width"] == 1600
+    assert applied["characters"] == [original_character]
+    assert composition_store.saved["scene_2"] == original_scenes["scene_2"]
+
+
+def test_apply_scene_template_requires_existing_composition(monkeypatch):
+    template = SimpleNamespace(definition=template_definition(), version=1)
+
+    class TemplateStore:
+        def __init__(self, _path):
+            pass
+
+        def get(self, _template_id):
+            return template
+
+    class CompositionStore:
+        def __init__(self, _path):
+            pass
+
+        def get(self, _story_id):
+            return {"scene_requests": {}, "version": 0, "updated_at": None}
+
+    monkeypatch.setattr(application, "SceneTemplateLibraryStore", TemplateStore)
+    monkeypatch.setattr(application, "SceneCompositionStore", CompositionStore)
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/director/projects/story_1/scenes/apply-template",
+            json={
+                "template_id": "market_template",
+                "scene_id": "scene_1",
+                "expected_version": 0,
+                "updated_by": "test",
+            },
+        )
+
+    assert response.status_code == 409
+    assert "preserve its story character identities" in response.json()["detail"]
