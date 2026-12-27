@@ -106,12 +106,23 @@ def _resolve_task_output_references(
             for key, item in value.items()
         }
     if isinstance(value, list):
-        return [
-            _resolve_task_output_references(
+        resolved_items = []
+        for item in value:
+            resolved_item = _resolve_task_output_references(
                 item, workflow_id=workflow_id, task=task, store=store
             )
-            for item in value
-        ]
+            # A task-output reference used as an array element is an expansion:
+            # splice the referenced array into the containing input array instead
+            # of producing an unintended nested list.
+            if (
+                isinstance(item, dict)
+                and "$task_output" in item
+                and isinstance(resolved_item, list)
+            ):
+                resolved_items.extend(resolved_item)
+            else:
+                resolved_items.append(resolved_item)
+        return resolved_items
     return value
 
 
