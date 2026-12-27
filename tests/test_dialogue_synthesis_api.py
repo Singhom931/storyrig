@@ -135,6 +135,7 @@ def test_dialogue_audio_preview_streams_only_saved_cue_audio(tmp_path, monkeypat
         assert preview.status_code == 200
         assert preview.headers["content-type"] == "audio/wav"
         assert preview.headers["cache-control"] == "private, no-store"
+        assert preview.headers["x-audio-duration"] == "1.250000"
         assert preview.content.startswith(b"RIFF")
 
 
@@ -457,6 +458,7 @@ def test_dialogue_voice_preview_synthesizes_without_saving_project_audio(monkeyp
     assert response.status_code == 200
     assert response.headers["content-type"] == "audio/wav"
     assert response.headers["cache-control"] == "private, no-store"
+    assert response.headers["x-audio-duration"] == "0.750000"
     assert response.content.startswith(b"RIFF")
     assert len(provider.requests) == 1
     assert provider.requests[0].voice_id == "en-us"
