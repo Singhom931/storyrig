@@ -894,6 +894,36 @@ def test_camera_viewport_bounds_reports_world_space_rectangle():
     }
 
 
+def test_scene_frame_can_optionally_include_collision_diagnostics():
+    scene = ScenePreviewRequest(
+        id="collision_frame",
+        title="Collision frame",
+        characters=[make_character("hero"), make_character("vendor")],
+    )
+    timeline = AnimationTimeline(
+        id="collision_frame_timeline",
+        duration_seconds=1,
+    )
+
+    ordinary = render_scene_frame(
+        SceneFrameRequest(scene=scene, timeline=timeline, time_seconds=0)
+    )
+    checked = render_scene_frame(
+        SceneFrameRequest(
+            scene=scene,
+            timeline=timeline,
+            time_seconds=0,
+            include_collision_report=True,
+        )
+    )
+
+    assert "collision_report" not in ordinary
+    report = checked["collision_report"]
+    assert report["collision_free"] is False
+    assert report["total_collision_count"] > 0
+    assert report["collisions"]
+
+
 def test_scene_frame_includes_camera_viewport_after_timeline_camera_changes():
     timeline = AnimationTimeline(
         id="camera_overview_timeline",
