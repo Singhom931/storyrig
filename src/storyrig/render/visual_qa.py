@@ -138,8 +138,8 @@ def choreography_contact_exclusions(
             ))
         else:
             exclusions.add((
-                contact.actor_b, socket_b.segment_id,
-                contact.actor_a, socket_a.segment_id,
+                contact.actor_b, segment_b,
+                contact.actor_a, segment_a,
             ))
     return exclusions
 
