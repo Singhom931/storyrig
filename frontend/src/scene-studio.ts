@@ -300,10 +300,8 @@ export class SceneStudio {
       this.say(`Moving ${character.definition.name || character.definition.id} · ${character.position.x}, ${character.position.y}. Release to render the updated preview.`);
     };
 
-    const onEnd = (): void => {
-      handle.removeEventListener("pointermove", onMove);
-      handle.removeEventListener("pointerup", onEnd);
-      handle.removeEventListener("pointercancel", onEnd);
+    const onEnd = (endEvent: PointerEvent): void => {
+      if (endEvent.pointerId !== pointerId) return;
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onEnd);
       window.removeEventListener("pointercancel", onEnd);
