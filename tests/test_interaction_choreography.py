@@ -53,6 +53,7 @@ def _handoff():
     giver = _performance("giver_offer", 1.2, "offer", 0.6)
     receiver = _performance("receiver_accept", 1.8, "accept", 0.4).model_copy(
         update={
+            "loop": True,
             "contacts": [
                 PerformanceContact(
                     id="receiver_ready",
@@ -133,6 +134,7 @@ def test_markers_do_not_fire_before_delayed_participant_starts():
     assert before.marker_events == []
     assert before.actor_samples["receiver"].phase_id is None
     assert before.actor_samples["receiver"].active_contact_ids == []
+    assert before.actor_samples["receiver"].channels["root.x"] == pytest.approx(0)
 
     started = sample_choreography(choreography, 1.0, previous_time_seconds=0.25)
     assert "receiver:accept" in started.marker_events
