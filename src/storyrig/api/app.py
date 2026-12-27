@@ -78,6 +78,11 @@ def route_directory() -> HTMLResponse:
             "Prop Designer",
             "Create and version reusable prop definitions independently of a scene.",
         ),
+        (
+            "/prop-designer",
+            "Prop Designer",
+            "Create and version reusable prop definitions independently of a scene.",
+        ),
         ("/assets", "Asset library", "Browse and manage imported/generated image assets."),
         ("/docs", "Interactive API docs", "Explore and try API requests with Swagger UI."),
         ("/redoc", "API reference", "Browse the API reference in ReDoc."),
