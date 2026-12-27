@@ -1,5 +1,6 @@
 import pytest
 
+from storyrig.animation.clips import AnimationTrack, MotionKeyframe
 from storyrig.animation.choreography import (
     ChoreographyContact,
     ChoreographyParticipant,
@@ -20,15 +21,11 @@ def _performance(performance_id, duration, marker_id, marker_time):
         name=performance_id.replace("_", " ").title(),
         duration_seconds=duration,
         tracks=[
-            __import__("storyrig.animation.clips", fromlist=["AnimationTrack"]).AnimationTrack(
+            AnimationTrack(
                 channel="root.x",
                 keyframes=[
-                    __import__("storyrig.animation.clips", fromlist=["MotionKeyframe"]).MotionKeyframe(
-                        time_seconds=0, value=0
-                    ),
-                    __import__("storyrig.animation.clips", fromlist=["MotionKeyframe"]).MotionKeyframe(
-                        time_seconds=duration, value=1
-                    ),
+                    MotionKeyframe(time_seconds=0, value=0),
+                    MotionKeyframe(time_seconds=duration, value=1),
                 ],
             )
         ],
