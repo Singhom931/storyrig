@@ -227,8 +227,8 @@ def create_core_specialist_registry(
                 "and consistent with StoryRig's supported model fields. Do not add fields."
             ),
             user_prompt=(
-                f"asset kind: {kind}\\nstable id: {stable_id}\\nname: {name}\\n"
-                f"description: {description}\\ntags: {', '.join(tags)}"
+                f"asset kind: {kind}\nstable id: {stable_id}\nname: {name}\n"
+                f"description: {description}\ntags: {', '.join(tags)}"
             ),
             output_schema=output_model.model_json_schema(),
             schema_name=f"storyrig_{kind}_asset",
