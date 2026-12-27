@@ -1,6 +1,6 @@
 import { StoryRigApi, StoryRigApiError } from "./api.js";
 import type {
-  ScenePreviewRequest,
+  SceneCompositionDocument,
   SceneTemplateDefinition,
   StoredSceneTemplate,
 } from "./types.js";
@@ -200,7 +200,7 @@ class SceneTemplateDesigner {
     return value;
   }
 
-  private scene(): ScenePreviewRequest {
+  private scene(): SceneCompositionDocument {
     const base = this.selectedDefinition?.scene ?? {};
     return {
       ...base,
