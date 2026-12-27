@@ -278,6 +278,7 @@ def test_auto_composition_uses_deterministic_fallback_for_unblocked_characters()
 def test_auto_composition_reuses_saved_scene_template_and_character_design(tmp_path):
     from storyrig.core.character_library import CharacterLibraryStore
     from storyrig.core.models import CharacterDefinition
+    from storyrig.core.prop_library import PropLibraryStore
     from storyrig.core.scene_library import SceneTemplateDefinition, SceneTemplateLibraryStore
 
     database = tmp_path / "library.sqlite3"
