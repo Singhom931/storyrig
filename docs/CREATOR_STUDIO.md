@@ -94,6 +94,10 @@ The **Environment animation** panel adds direct controls for image and vector la
 For a multi-clip timeline, the key is written in source time to the currently selected clip. For a single-clip timeline, it is recorded at the global playhead. The existing timeline save, revision history, undo/redo, and scene-frame preview paths are reused.
 
 
+## Reviewing scene motion with a contact sheet
+
+In Studio's animation timeline, choose **Render contact sheet** to sample the current scene and timeline at eight evenly spaced moments. The labeled PNG makes it easier to review blocking, camera framing, and motion progression without stepping through each frame. The preview uses the current editor state and is not saved into the project; regenerate it after making scene or timeline edits. The API bounds each request to at most 16 samples and returns it as a private, non-cacheable image.
+
 ## Opt-in production background generation
 
 Production preparation remains provider-free by default. To allow it to generate missing scene backgrounds, submit the production workflow with an explicit JSON body:

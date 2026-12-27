@@ -1013,3 +1013,14 @@ def test_studio_surfaces_final_mp4_quality_diagnostics_safely():
     assert "renderQuality.peak_level_dbfs" in html
     assert "renderQuality.clipping_detected===true" in html
     assert "item.textContent=String(warning)" in html
+
+def test_studio_timeline_can_render_a_bounded_contact_sheet():
+    html = studio_page().body.decode()
+    assert 'id="timelineContactSheet"' in html
+    assert 'id="timelineContactSheetResult"' in html
+    assert 'id="timelineContactSheetStatus"' in html
+    assert "async function renderTimelineContactSheet()" in html
+    assert "fetch('/api/v1/scenes/contact-sheet.png'" in html
+    assert "scene:readScene(),timeline:timelinePayload()" in html
+    assert "sample_count:8,columns:4,thumbnail_width:480" in html
+    assert "Regenerate after scene or timeline edits." in html
