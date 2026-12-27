@@ -133,6 +133,14 @@ def sample_choreography(
                 else max(0.0, local_previous)
             ),
         )
+        if not has_started:
+            sample = sample.model_copy(
+                update={
+                    "phase_id": None,
+                    "active_contact_ids": [],
+                    "marker_ids": [],
+                }
+            )
         actor_samples[participant.actor_id] = sample
         if has_started:
             marker_events.extend(
