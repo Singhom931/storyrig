@@ -1,5 +1,4 @@
 import pytest
-
 from storyrig.animation.library import get_action_performance
 from storyrig.animation.retarget import retarget_performance
 from storyrig.core.rig import build_default_rig
