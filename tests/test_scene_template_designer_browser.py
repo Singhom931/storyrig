@@ -75,6 +75,41 @@ def test_scene_template_designer_previews_creates_updates_and_deletes_templates(
                     const method = init.method || "GET";
                     const body = init.body ? JSON.parse(init.body) : null;
                     window.templateRequests.push({path: url.pathname, method, body});
+                    if (url.pathname === "/api/v1/director/projects" && method === "GET") {
+                        return new Response(JSON.stringify({
+                            count: 1, limit: 100, offset: 0,
+                            projects: [{
+                                story_id: "imported-story",
+                                brief: {title: "Imported story"},
+                                draft: {scenes: [{scene_id: "opening", title: "Opening scene"}]},
+                                status: "approved", version: 3
+                            }]
+                        }), {status: 200, headers: {"Content-Type": "application/json"}});
+                    }
+                    if (url.pathname === "/api/v1/director/projects/imported-story" && method === "GET") {
+                        return new Response(JSON.stringify({project: {
+                            story_id: "imported-story",
+                            brief: {title: "Imported story"},
+                            draft: {scenes: [{scene_id: "opening", title: "Opening scene"}]},
+                            status: "approved", version: 3
+                        }}), {status: 200, headers: {"Content-Type": "application/json"}});
+                    }
+                    if (url.pathname === "/api/v1/director/projects/imported-story/scenes" && method === "GET") {
+                        return new Response(JSON.stringify({
+                            version: 2,
+                            scene_requests: {
+                                opening: {
+                                    id: "opening", title: "Opening scene",
+                                    width: 1280, height: 720,
+                                    background_color: "#E8F0D8", ground_color: "#4F6551",
+                                    camera_x: 22, camera_y: 510, camera_zoom: 0.92,
+                                    camera_mode: "manual", camera_padding: 0.2,
+                                    environment_layers: [{id: "saved-backdrop", shapes: []}],
+                                    loose_props: [], characters: []
+                                }
+                            }
+                        }), {status: 200, headers: {"Content-Type": "application/json"}});
+                    }
                     if (url.pathname === "/api/v1/library/scene-templates" && method === "GET") {
                         const q = (url.searchParams.get("q") || "").toLowerCase();
                         const matches = window.templateRecords.filter((item) =>
@@ -189,6 +224,27 @@ def test_scene_template_designer_previews_creates_updates_and_deletes_templates(
             assert delete["body"]["expected_version"] == 1
             assert page.evaluate(
                 "window.templateRecords.every((item) => item.definition.id !== 'new_market')"
+            )
+
+            page.locator("#import-project").select_option("imported-story")
+            page.wait_for_function(
+                "() => document.querySelector('#import-scene option[value=opening]') !== null"
+            )
+            page.locator("#import-scene").select_option("opening")
+            page.get_by_role("button", name="Load project scene into editor").click()
+            page.wait_for_function(
+                "() => document.querySelector('#template-id').value === 'project_imported-story_opening'"
+            )
+            assert page.locator("#scene-title").input_value() == "Opening scene"
+            assert page.locator("#background-color").input_value().upper() == "#E8F0D8"
+            assert page.locator("#environment-layers").input_value().includes("saved-backdrop")
+            assert "source project is unchanged" in page.locator("#status").inner_text()
+            page.get_by_role("button", name="Save as reusable template").click()
+            page.wait_for_function(
+                "() => document.querySelector('#status').textContent.includes('version 1')"
+            )
+            assert page.evaluate(
+                "window.templateRecords.some((item) => item.definition.id === 'project_imported-story_opening' && item.definition.scene.environment_layers[0].id === 'saved-backdrop')"
             )
         finally:
             browser.close()
