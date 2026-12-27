@@ -88,7 +88,22 @@ class ModelBackedDirectorPlanner:
             "The runtime resolves these references before specialist input validation. "
             "Use only direct dependencies and output fields documented by the supplied "
             "specialist contracts. Task IDs must be unique and stable within this workflow. "
-            "Do not include code, shell commands, URLs, credentials, or arbitrary tool arguments."
+            "For every story.generate task, provide a scene_ids array of unique stable IDs "
+            "for the planned scenes; story.generate will persist those exact IDs. For each "
+            "scene, derive its visible asset requirements from the prompt and scene intent. "
+            "Create asset.resolve tasks for each distinct scene template, prop, and object "
+            "that materially appears in the production. Set scene_id on prop/object tasks "
+            "to the exact matching planned scene ID so the asset is placed only in that "
+            "scene. Reuse one asset task for the same recurring asset rather than creating "
+            "duplicates. Use one global character asset task only when its stable ID is "
+            "known from the story plan; otherwise let scene composition resolve cast "
+            "members from the story draft and saved character library. Make each "
+            "asset.resolve task depend on story.generate, and make scene.compose depend "
+            "on story.generate plus every asset.resolve task. Use the documented "
+            "story.generate scene_ids input and the asset.resolve scene_id input. "
+            "Do not omit required props or objects merely because scene.compose can "
+            "create a procedural background. Do not include code, shell commands, URLs, "
+            "credentials, or arbitrary tool arguments."
         )
         user_prompt = json.dumps(
             {
