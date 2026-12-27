@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import tempfile
 import wave
+from functools import lru_cache
 from pathlib import Path
 
 from storyrig.core.dialogue import SpeechAudioFormat, SpeechSynthesisRequest
@@ -225,6 +226,121 @@ class PiperProvider:
 
 
 
+@lru_cache(maxsize=2)
+def _load_kokoro_runtime(model_path: str, voices_path: str):
+    """Load each configured Kokoro model once per process."""
+    try:
+        from kokoro_onnx import Kokoro
+    except ImportError as exc:
+        raise RuntimeError(
+            "Kokoro is not installed. Install StoryRig with the [kokoro] extra."
+        ) from exc
+    return Kokoro(model_path, voices_path)
+
+
+class KokoroProvider:
+    """Higher-quality local neural speech synthesis backed by Kokoro-82M."""
+
+    provider_name = "kokoro"
+
+    _VOICES = (
+        ("af_heart", "Heart", "en-us", "F"),
+        ("af_bella", "Bella", "en-us", "F"),
+        ("af_nicole", "Nicole", "en-us", "F"),
+        ("af_aoede", "Aoede", "en-us", "F"),
+        ("af_kore", "Kore", "en-us", "F"),
+        ("af_sarah", "Sarah", "en-us", "F"),
+        ("af_alloy", "Alloy", "en-us", "F"),
+        ("af_nova", "Nova", "en-us", "F"),
+        ("af_sky", "Sky", "en-us", "F"),
+        ("af_jessica", "Jessica", "en-us", "F"),
+        ("af_river", "River", "en-us", "F"),
+        ("am_fenrir", "Fenrir", "en-us", "M"),
+        ("am_michael", "Michael", "en-us", "M"),
+        ("am_puck", "Puck", "en-us", "M"),
+        ("am_echo", "Echo", "en-us", "M"),
+        ("am_eric", "Eric", "en-us", "M"),
+        ("am_liam", "Liam", "en-us", "M"),
+        ("am_onyx", "Onyx", "en-us", "M"),
+        ("am_santa", "Santa", "en-us", "M"),
+        ("am_adam", "Adam", "en-us", "M"),
+        ("bf_emma", "Emma", "en-gb", "F"),
+        ("bf_isabella", "Isabella", "en-gb", "F"),
+        ("bf_alice", "Alice", "en-gb", "F"),
+        ("bf_lily", "Lily", "en-gb", "F"),
+        ("bm_fable", "Fable", "en-gb", "M"),
+        ("bm_george", "George", "en-gb", "M"),
+        ("bm_lewis", "Lewis", "en-gb", "M"),
+        ("bm_daniel", "Daniel", "en-gb", "M"),
+    )
+
+    def __init__(
+        self,
+        model_path: str,
+        voices_path: str,
+        *,
+        timeout_seconds: float = 90,
+        max_output_bytes: int = 20 * 1024 * 1024,
+    ) -> None:
+        model = Path(model_path).expanduser()
+        voices = Path(voices_path).expanduser()
+        if not model.is_file():
+            raise RuntimeError(f"Kokoro model file '{model_path}' was not found.")
+        if not voices.is_file():
+            raise RuntimeError(f"Kokoro voices file '{voices_path}' was not found.")
+        if timeout_seconds <= 0 or max_output_bytes < 44:
+            raise ValueError("TTS timeout and output limit must be positive.")
+        self.model_path = str(model.resolve())
+        self.voices_path = str(voices.resolve())
+        self.timeout_seconds = timeout_seconds
+        self.max_output_bytes = max_output_bytes
+
+    def list_voices(self) -> list[dict[str, str | int]]:
+        """Return the bundled English voice catalog without loading the model."""
+        return [
+            {
+                "id": voice_id,
+                "language": language,
+                "name": name,
+                "age_gender": gender,
+                "priority": priority,
+            }
+            for priority, (voice_id, name, language, gender) in enumerate(self._VOICES)
+        ]
+
+    def synthesize(self, request: SpeechSynthesisRequest) -> bytes:
+        if request.output_format != SpeechAudioFormat.WAV:
+            raise ValueError("The Kokoro adapter currently supports WAV output only.")
+        voice = next((item for item in self._VOICES if item[0] == request.voice_id), None)
+        if voice is None:
+            raise ValueError(f"Kokoro voice '{request.voice_id}' is not available.")
+        try:
+            import soundfile as sf
+        except ImportError as exc:
+            raise RuntimeError(
+                "Kokoro audio encoding dependency is missing. Install StoryRig with [kokoro]."
+            ) from exc
+        try:
+            runtime = _load_kokoro_runtime(self.model_path, self.voices_path)
+            samples, sample_rate = runtime.create(
+                request.text,
+                voice=request.voice_id,
+                speed=request.speaking_rate,
+                lang=voice[2],
+            )
+            output = io.BytesIO()
+            sf.write(output, samples, sample_rate, format="WAV", subtype="PCM_16")
+            audio = normalize_streaming_wav(output.getvalue())
+            measure_wav_duration(audio)
+        except (ValueError, RuntimeError):
+            raise
+        except Exception as exc:
+            raise RuntimeError(f"Kokoro speech synthesis failed: {exc}") from exc
+        if len(audio) > self.max_output_bytes:
+            raise RuntimeError("Generated speech exceeds the configured output limit.")
+        return audio
+
+
 class MultiVoicePiperProvider:
     """Local Piper adapter that routes stable voice IDs to separately installed models."""
 
@@ -296,9 +412,20 @@ def _piper_voice_registry_from_env() -> dict[str, dict[str, str]]:
     return voices
 
 
-def create_speech_provider_from_env() -> EspeakNGProvider | PiperProvider | MultiVoicePiperProvider:
-    """Build the explicitly selected local provider without adding a Python TTS dependency."""
+def create_speech_provider_from_env() -> (
+    EspeakNGProvider | PiperProvider | MultiVoicePiperProvider | KokoroProvider
+):
+    """Build the explicitly selected local speech provider."""
     provider = os.environ.get("STORYRIG_TTS_PROVIDER", "espeak-ng").strip().lower()
+    if provider == "kokoro":
+        model_path = os.environ.get("STORYRIG_KOKORO_MODEL", "").strip()
+        voices_path = os.environ.get("STORYRIG_KOKORO_VOICES", "").strip()
+        if not model_path or not voices_path:
+            raise RuntimeError(
+                "Set STORYRIG_KOKORO_MODEL and STORYRIG_KOKORO_VOICES to local "
+                "Kokoro model and voice files."
+            )
+        return KokoroProvider(model_path, voices_path)
     if provider == "espeak-ng":
         return EspeakNGProvider(os.environ.get("STORYRIG_ESPEAK_NG_PATH", "espeak-ng"))
     if provider == "piper":
@@ -323,5 +450,5 @@ def create_speech_provider_from_env() -> EspeakNGProvider | PiperProvider | Mult
         )
     raise RuntimeError(
         f"Unsupported STORYRIG_TTS_PROVIDER '{provider}'; supported providers: "
-        "espeak-ng, piper."
+        "espeak-ng, piper, kokoro."
     )
