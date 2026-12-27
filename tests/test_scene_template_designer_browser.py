@@ -211,6 +211,7 @@ def test_scene_template_designer_previews_creates_updates_and_deletes_templates(
             assert application_request["body"]["expected_template_version"] == 2
             assert application_request["body"]["scene_id"] == "scene_one"
             assert application_request["body"]["expected_version"] == 2
+            assert application_request["body"]["expected_project_version"] == 1
 
             page.get_by_role("button", name="New template").click()
             page.locator("#template-id").fill("new_market")
