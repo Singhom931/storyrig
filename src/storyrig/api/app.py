@@ -17,7 +17,9 @@ from storyrig.api.render_jobs import (
     run_retention_sweeper,
 )
 from storyrig.api.render_jobs import router as render_jobs_router
-from storyrig.api.scene_template_application import router as scene_template_application_router
+from storyrig.api.scene_template_application import (
+    router as scene_template_application_router,
+)
 from storyrig.api.routes import router
 from storyrig.asset_library import asset_library_page
 from storyrig.character_designer import character_designer_page
