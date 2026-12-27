@@ -98,6 +98,20 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 <p id="preview-meta">No preview rendered yet.</p>
 </aside>
 </div>
+<section class="panel" id="template-application">
+<h2>Apply a saved template to a story scene</h2>
+<p class="muted">Applying copies the template's environment, props, dimensions, and camera settings into one existing pending-approval scene. The target scene ID, title, and current story characters are preserved. Other scenes and approval status are not changed.</p>
+<div class="fields">
+<label>Pending-approval project<select id="apply-project"><option value="">Loading projects…</option></select></label>
+<label>Saved scene composition<select id="apply-scene" disabled><option value="">Choose a project first</option></select></label>
+</div>
+<div class="toolbar">
+<button id="apply-refresh" type="button">Refresh projects</button>
+<button id="apply-template-button" type="button" disabled>Apply selected template</button>
+<span id="apply-version" class="muted">No project selected</span>
+</div>
+<p id="apply-status" class="muted" role="status" aria-live="polite">Select a saved template, project, and scene to apply it.</p>
+</section>
 </main>
 <script type="module" src="/static/scene-template-designer.js"></script>
 </body></html>"""
