@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """Standalone character design workspace."""
 
 from fastapi.responses import HTMLResponse
