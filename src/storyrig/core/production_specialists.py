@@ -7,21 +7,21 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from storyrig.core.asset_sourcing import AssetSourceResolver
 from storyrig.core.character_library import CharacterLibraryStore
-from storyrig.core.models import CharacterDefinition
 from storyrig.core.director import StoryBrief, StoryDraft, generate_story_draft
 from storyrig.core.director_store import (
     DirectorDraftConflict,
     DirectorDraftNotFound,
     DirectorDraftStore,
 )
+from storyrig.core.models import CharacterDefinition
 from storyrig.core.prop_library import PropLibraryStore
 from storyrig.core.props import PropDefinition
+from storyrig.core.scene_composer import compose_story_scenes
+from storyrig.core.scene_compositions import SceneCompositionStore
 from storyrig.core.scene_library import (
     SceneTemplateDefinition,
     SceneTemplateLibraryStore,
 )
-from storyrig.core.scene_composer import compose_story_scenes
-from storyrig.core.scene_compositions import SceneCompositionStore
 from storyrig.core.specialist_dispatcher import (
     SpecialistCapability,
     SpecialistRegistry,
@@ -83,7 +83,9 @@ class AssetResolveInput(BaseModel):
     name: str = Field(min_length=1, max_length=160)
     description: str = Field(default="", max_length=1200)
     tags: list[str] = Field(default_factory=list, max_length=32)
-    stable_id: str | None = Field(default=None, min_length=1, max_length=80, pattern=r"^[a-zA-Z0-9_-]+$")
+    stable_id: str | None = Field(
+        default=None, min_length=1, max_length=80, pattern=r"^[a-zA-Z0-9_-]+$"
+    )
 
 
 class AssetResolveOutput(BaseModel):
