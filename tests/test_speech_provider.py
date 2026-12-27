@@ -339,7 +339,7 @@ def test_kokoro_provider_uses_selected_character_voice_and_returns_valid_wav(
             output.setnchannels(1)
             output.setsampwidth(2)
             output.setframerate(sample_rate)
-            output.writeframes(b"\\x00\\x00" * len(samples))
+            output.writeframes(b"\x00\x00" * len(samples))
 
     kokoro_module = types.ModuleType("kokoro_onnx")
     kokoro_module.Kokoro = FakeKokoro
