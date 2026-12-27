@@ -172,6 +172,7 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             page.wait_for_function(
                 "() => document.querySelector('#character-placements input[data-axis=x]').value === '330'"
             )
+            assert page.locator('#character-placements input[data-axis="y"]').input_value() == "410"
             page.get_by_role("button", name="Render preview").click()
             page.wait_for_function(
                 "() => document.querySelector('#scene-status').textContent.includes('preview ready')"
