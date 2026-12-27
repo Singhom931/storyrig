@@ -431,7 +431,13 @@ class SceneTemplateDesigner {
   }
 
   private updateApplyButton(): void {
+    const selectedTemplate = this.templates.some(
+      (item) =>
+        item.definition.id === this.selectedId &&
+        item.version === this.selectedVersion,
+    );
     this.applyButton.disabled = !(
+      selectedTemplate &&
       this.selectedId &&
       this.selectedVersion !== null &&
       this.applyProject.value &&
