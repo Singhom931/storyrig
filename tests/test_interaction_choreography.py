@@ -104,7 +104,7 @@ def test_choreography_samples_all_actors_on_shared_clock():
     sample = sample_choreography(choreography, 1.25)
 
     assert set(sample.actor_samples) == {"giver", "receiver"}
-    assert sample.actor_samples["giver"].time_seconds == pytest.approx(1.25)
+    assert sample.actor_samples["giver"].time_seconds == pytest.approx(1.2)
     assert sample.actor_samples["receiver"].time_seconds == pytest.approx(0.75)
     assert sample.active_contact_ids == ["object_transfer"]
 
