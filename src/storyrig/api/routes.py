@@ -41,6 +41,7 @@ from storyrig.core.asset_registry import get_image_asset, list_image_assets
 from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_asset
 from storyrig.core.catalog import motion_catalog
 from storyrig.core.character_library import CharacterLibraryConflict, CharacterLibraryStore
+from storyrig.core.prop_library import PropLibraryConflict, PropLibraryStore
 from storyrig.core.dialogue import DialogueTrack, SpeechSynthesisRequest
 from storyrig.core.dialogue_store import DialogueTrackStore
 from storyrig.core.director import (
@@ -72,6 +73,7 @@ from storyrig.core.director_store import (
 from storyrig.core.ik import IKConstraint
 from storyrig.core.models import CharacterDefinition, ScenePlan, Vec2
 from storyrig.core.production_audio import ProductionAudioMixStore
+from storyrig.core.props import PropDefinition
 from storyrig.core.rig import build_default_rig
 from storyrig.core.scene_composer import compose_story_scenes
 from storyrig.core.scene_compositions import SceneCompositionStore
@@ -126,6 +128,13 @@ def _character_library_store() -> CharacterLibraryStore:
     return CharacterLibraryStore(database_path)
 
 
+def _prop_library_store() -> PropLibraryStore:
+    database_path = os.environ.get(
+        "STORYRIG_DIRECTOR_DB", ".storyrig/director.sqlite3"
+    )
+    return PropLibraryStore(database_path)
+
+
 class SceneAssetAttachRequest(BaseModel):
     asset_id: str = Field(min_length=1, max_length=80, pattern=r"^[a-zA-Z0-9_-]+$")
     expected_version: int = Field(ge=0)
@@ -145,6 +154,15 @@ class CharacterLibraryUpdateRequest(BaseModel):
 
 
 class CharacterLibraryDeleteRequest(BaseModel):
+    expected_version: int = Field(ge=1)
+
+
+class PropLibraryUpdateRequest(BaseModel):
+    prop: PropDefinition
+    expected_version: int = Field(ge=1)
+
+
+class PropLibraryDeleteRequest(BaseModel):
     expected_version: int = Field(ge=1)
 
 
@@ -1914,6 +1932,81 @@ def delete_library_character(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     if not deleted:
         raise HTTPException(status_code=404, detail="Character not found.")
+    return Response(status_code=204)
+
+
+@router.get("/library/props", tags=["props"])
+def list_library_props(q: str | None = None) -> dict[str, object]:
+    props = _prop_library_store().list(q)
+    return {
+        "count": len(props),
+        "props": [
+            {
+                "definition": item.definition.model_dump(mode="json"),
+                "version": item.version,
+                "updated_at": item.updated_at,
+            }
+            for item in props
+        ],
+    }
+
+
+@router.post("/library/props", tags=["props"], status_code=201)
+def create_library_prop(definition: PropDefinition) -> dict[str, object]:
+    try:
+        stored = _prop_library_store().save(definition)
+    except PropLibraryConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {
+        "definition": stored.definition.model_dump(mode="json"),
+        "version": stored.version,
+        "updated_at": stored.updated_at,
+    }
+
+
+@router.get("/library/props/{prop_id}", tags=["props"])
+def get_library_prop(prop_id: str) -> dict[str, object]:
+    stored = _prop_library_store().get(prop_id)
+    if stored is None:
+        raise HTTPException(status_code=404, detail="Prop not found.")
+    return {
+        "definition": stored.definition.model_dump(mode="json"),
+        "version": stored.version,
+        "updated_at": stored.updated_at,
+    }
+
+
+@router.put("/library/props/{prop_id}", tags=["props"])
+def update_library_prop(
+    prop_id: str, request: PropLibraryUpdateRequest
+) -> dict[str, object]:
+    if request.prop.id != prop_id:
+        raise HTTPException(status_code=422, detail="Path and prop IDs must match.")
+    try:
+        stored = _prop_library_store().save(
+            request.prop, expected_version=request.expected_version
+        )
+    except PropLibraryConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {
+        "definition": stored.definition.model_dump(mode="json"),
+        "version": stored.version,
+        "updated_at": stored.updated_at,
+    }
+
+
+@router.delete("/library/props/{prop_id}", tags=["props"], status_code=204)
+def delete_library_prop(
+    prop_id: str, request: PropLibraryDeleteRequest
+) -> Response:
+    try:
+        deleted = _prop_library_store().delete(
+            prop_id, expected_version=request.expected_version
+        )
+    except PropLibraryConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Prop not found.")
     return Response(status_code=204)
 
 
