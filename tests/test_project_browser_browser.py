@@ -196,3 +196,94 @@ def test_project_browser_ignores_stale_detail_responses_and_reports_errors() -> 
             assert page.locator("#detail").is_hidden()
         finally:
             browser.close()
+
+
+def test_project_browser_renders_saved_scene_previews_safely() -> None:
+    playwright_api = pytest.importorskip("playwright.sync_api")
+    html = project_browser_page().body.decode()
+
+    with playwright_api.sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        try:
+            page = browser.new_page()
+            page.add_init_script(
+                """
+                window.scenePreviewPayload = null;
+                window.revokedPreviewUrls = [];
+                const revokeObjectURL = URL.revokeObjectURL.bind(URL);
+                URL.revokeObjectURL = (url) => {
+                    window.revokedPreviewUrls.push(url);
+                    revokeObjectURL(url);
+                };
+                window.fetch = async (input, init = {}) => {
+                    const url = new URL(String(input), "http://storyrig.test");
+                    if (url.pathname.endsWith("/director/projects")) {
+                        return new Response(JSON.stringify({
+                            count: 1, limit: 12, offset: 0,
+                            projects: [{story_id: "demo", status: "pending_approval", version: 1}]
+                        }), {status: 200, headers: {"Content-Type": "application/json"}});
+                    }
+                    if (url.pathname.endsWith("/director/projects/demo/scenes")) {
+                        return new Response(JSON.stringify({
+                            version: 3,
+                            scene_requests: {
+                                intro: {
+                                    id: "intro",
+                                    title: "Intro <script>unsafe()</script>",
+                                    width: 1280,
+                                    height: 720,
+                                    characters: [{id: "hero"}],
+                                    environment_layers: []
+                                }
+                            }
+                        }), {status: 200, headers: {"Content-Type": "application/json"}});
+                    }
+                    if (url.pathname.endsWith("/scenes/preview")) {
+                        window.scenePreviewPayload = JSON.parse(init.body);
+                        return new Response(JSON.stringify({
+                            scene_id: "intro",
+                            svg: '<svg xmlns="http://www.w3.org/2000/svg" ' +
+                                'width="1280" height="720">' +
+                                '<rect width="1280" height="720" ' +
+                                'fill="#202b3a"/></svg>',
+                            camera_viewport: {x: 0, y: 0, width: 1280, height: 720}
+                        }), {status: 200, headers: {"Content-Type": "application/json"}});
+                    }
+                    return new Response(JSON.stringify({detail: "Unexpected request"}), {
+                        status: 404, headers: {"Content-Type": "application/json"}
+                    });
+                };
+                """
+            )
+            _serve_project_browser(page, html)
+            page.goto("http://storyrig.test/projects")
+            page.wait_for_function(
+                "() => document.querySelectorAll('#projects article').length === 1"
+            )
+            page.get_by_role("button", name="Inspect scenes").click()
+            page.wait_for_function(
+                "() => document.querySelector('#scene-status').textContent.includes('3 scenes') "
+                "|| document.querySelector('#scene-status').textContent.includes('1 scene')"
+            )
+            assert page.locator("#scene-inspector").is_visible()
+            assert page.locator("#scene-list h4").inner_text() == "Intro <script>unsafe()</script>"
+            assert page.locator("#scene-list script").count() == 0
+            assert "1280 × 720" in page.locator("#scene-list").inner_text()
+
+            page.get_by_role("button", name="Preview scene").click()
+            page.wait_for_function(
+                "() => document.querySelector('#scene-list img').complete && "
+                "document.querySelector('#scene-list img').naturalWidth === 1280"
+            )
+            image = page.locator("#scene-list img")
+            assert image.is_visible()
+            assert image.get_attribute("alt") == "Preview of Intro <script>unsafe()</script>"
+            assert image.evaluate("(node) => node.src.startsWith('blob:')")
+            assert page.evaluate("window.scenePreviewPayload.id") == "intro"
+            assert page.get_by_role("button", name="Refresh preview").is_visible()
+
+            page.get_by_role("button", name="Close details").click()
+            assert page.locator("#scene-inspector").is_hidden()
+            assert page.evaluate("window.revokedPreviewUrls.length") == 1
+        finally:
+            browser.close()

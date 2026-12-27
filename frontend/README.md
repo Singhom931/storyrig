@@ -9,6 +9,4 @@ workspace modules.
 - The FastAPI `/projects` page loads the compiled project browser from
   `/static/project-browser.js`; its API client is served alongside it.
 
-The project browser is intentionally read-only. Project approval and production
-actions remain in the existing Studio and retain their explicit human approval
-gate.
+The project browser is intentionally read-only. It can inspect saved scene compositions and request on-demand SVG previews through the existing renderer. Project approval and production actions remain in the existing Studio and retain their explicit human approval gate.

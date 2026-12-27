@@ -511,3 +511,8 @@ Last updated: 2026-12-27
 - The final production-preparation audio check now inspects referenced WAV files without modifying them, reporting duration, channels, sample rate, peak, RMS, and clipped-sample ratio.
 - Near-silent and potentially clipped files produce advisory warnings in the workflow stage diagnostics; they do not block the approval review or silently alter source audio.
 - Compressed audio formats retain existing safe-path and file-existence validation and are explicitly excluded from PCM signal metrics.
+
+
+## TypeScript Studio API milestone (2026-12-27)
+- PR #142 merged as `ca01d575bf433428c0dc778adba23c06782e6376`: the TypeScript client now has typed scene-composition documents, scene-starter loading, and version-aware missing-scene auto-composition. Auto-compose preserves existing layouts by default and remains restricted by the backend to pending-approval stories. Exact-head CI #1654 and post-merge main CI #1655 passed both Python 3.10 and cross-browser jobs.
+- The API foundation remains non-mutating from the new browser project list; approval and production controls stay in the existing Studio.
