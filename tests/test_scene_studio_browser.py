@@ -4,6 +4,9 @@ import pathlib
 
 import pytest
 
+from fastapi.testclient import TestClient
+
+from storyrig.api.app import app
 from storyrig.scene_studio import scene_studio_page
 
 
@@ -127,8 +130,10 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             browser.close()
 
 
-def test_scene_studio_page_keeps_the_existing_full_studio_separate() -> None:
-    html = scene_studio_page().body.decode()
+def test_scene_studio_route_is_available_and_keeps_full_studio_separate() -> None:
+    response = TestClient(app).get("/scene-studio")
+    assert response.status_code == 200
+    html = response.text
     assert 'href="/studio"' in html
     assert 'id="scene-save"' in html
     assert 'id="scene-reset"' in html
