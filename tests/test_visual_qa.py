@@ -5,17 +5,19 @@ from storyrig.animation.choreography import (
     ChoreographyParticipant,
     InteractionChoreography,
 )
-from storyrig.animation.clips import AnimationTrack, MotionKeyframe
+from storyrig.animation.clips import AnimationTrack, MotionClip, MotionKeyframe
 from storyrig.animation.performances import (
     ActionPerformance,
     PerformancePhase,
     PerformancePhaseKind,
 )
+from storyrig.animation.timeline import AnimationTimeline, TimelineClip
 from storyrig.core.models import CharacterDefinition, Vec2
 from storyrig.core.rig import CharacterRig, RigSegment, build_default_rig
 from storyrig.render.scene_svg import ScenePreviewCharacter, ScenePreviewRequest
 from storyrig.render.visual_qa import (
     analyze_scene_collisions,
+    analyze_timeline_collisions,
     choreography_contact_exclusions,
 )
 
@@ -208,3 +210,73 @@ def test_choreography_contact_exclusions_reject_missing_scene_actor():
 
     with pytest.raises(ValueError, match="no scene rig"):
         choreography_contact_exclusions(choreography, rigs, 0.5)
+
+
+def test_timeline_collision_analysis_tracks_findings_at_each_sample_time():
+    scene = _scene(_character("alice"), _character("bob"))
+    timeline = AnimationTimeline(
+        id="collision_timeline",
+        duration_seconds=1,
+        clips=[
+            TimelineClip(
+                id="move_bob",
+                clip=MotionClip(
+                    id="move_bob_motion",
+                    duration_seconds=1,
+                    tracks=[
+                        AnimationTrack(
+                            channel="actor.bob.position.x",
+                            keyframes=[
+                                MotionKeyframe(time_seconds=0, value=0),
+                                MotionKeyframe(time_seconds=1, value=500),
+                            ],
+                        )
+                    ],
+                ),
+                start_seconds=0,
+            )
+        ],
+    )
+
+    report = analyze_timeline_collisions(scene, timeline, [0, 1])
+
+    assert report.frames_checked == 2
+    assert report.frames_with_collisions == 1
+    assert report.total_collision_count > 0
+    assert report.max_penetration_depth > 0
+    assert all(item.time_seconds == 0 for item in report.collisions)
+    assert not report.collision_free
+
+
+@pytest.mark.parametrize(
+    "sample_times",
+    [
+        [],
+        [-0.1],
+        [1.1],
+        [0.5, 0.5],
+        [0.75, 0.25],
+        [float("nan")],
+    ],
+)
+def test_timeline_collision_analysis_rejects_invalid_sample_times(sample_times):
+    timeline = AnimationTimeline(id="valid_timeline", duration_seconds=1)
+
+    with pytest.raises(ValueError, match="sample_times"):
+        analyze_timeline_collisions(
+            _scene(_character("alice")),
+            timeline,
+            sample_times,
+        )
+
+
+def test_timeline_collision_analysis_rejects_invalid_result_limit():
+    timeline = AnimationTimeline(id="valid_timeline", duration_seconds=1)
+
+    with pytest.raises(ValueError, match="max_results"):
+        analyze_timeline_collisions(
+            _scene(_character("alice")),
+            timeline,
+            [0],
+            max_results=0,
+        )
