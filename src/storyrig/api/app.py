@@ -73,12 +73,14 @@ def route_directory() -> HTMLResponse:
     )
 
     route_entries: set[tuple[str, str, str]] = set()
+    # OpenAPI includes routes held by FastAPI's deferred router wrappers.
     for path, path_item in app.openapi().get("paths", {}).items():
         for method, operation in path_item.items():
             if method.upper() in {"GET", "POST", "PUT", "PATCH", "DELETE"}:
                 name = operation.get("operationId") or operation.get("summary") or ""
                 route_entries.add((method.upper(), path, name))
 
+    # Also include browser routes and other endpoints excluded from OpenAPI.
     for route in app.routes:
         path = getattr(route, "path", None)
         methods = getattr(route, "methods", None)
@@ -173,11 +175,13 @@ def health() -> dict[str, str]:
 
 @app.get("/create", include_in_schema=False)
 def creator_workspace():
+    """Serve the prompt-first creative generation workspace."""
     return creator_page()
 
 
 @app.get("/projects", response_class=HTMLResponse, include_in_schema=False)
 def project_browser():
+    """Serve the read-only project browser."""
     return project_browser_page()
 
 
@@ -197,9 +201,11 @@ def frontend_asset(asset_name: str) -> FileResponse:
 
 @app.get("/assets", include_in_schema=False)
 def asset_library():
+    """Serve the browser-based image asset library."""
     return asset_library_page()
 
 
 @app.get("/studio", include_in_schema=False)
 def director_studio():
+    """Serve the project editing and production workspace."""
     return studio_page()
