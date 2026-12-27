@@ -642,7 +642,7 @@ def test_timeline_collision_correction_rejects_contact_regression():
     choreography = _contact_choreography()
     sample_times = [0.2, 0.5, 0.8]
     proposal = CollisionSeparationProposal(
-        offsets=[CollisionRootOffset(actor_id="bob", x=25, y=0)],
+        offsets=[CollisionRootOffset(actor_id="bob", x=-25, y=0)],
         collisions_considered=1,
         source_report_truncated=False,
         max_displacement=80,
