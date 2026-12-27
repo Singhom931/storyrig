@@ -287,3 +287,74 @@ Defaults should be sensible, but no arbitrary small hard caps. Apply limits only
 ## Reference implementation vs direct reuse
 
 No repository should be integrated wholesale merely because it has attractive features. First establish a feature-to-code map, inspect dependencies and tests, verify exact licenses for code/models/assets, run a small isolated proof of concept, and compare it to StoryRig's quality benchmark. Prefer a clean adapter around a compatible standalone component. GPL/AGPL and CC BY-NC components remain architectural references unless their obligations are deliberately accepted. Asset/model/data licenses must be checked independently of repository code licenses.
+
+
+## Specialized generative animation and dubbing backends
+
+These are not replacements for the deterministic character engine. They are optional model-backed capabilities behind adapters, especially for portrait/avatar output, reference-video motion transfer, or a hybrid workflow.
+
+### 11. Wan-Animate-2 — https://github.com/Wan-Video/Wan-Animate-2
+
+**Priority: medium-high as an optional reference-video-driven character animation backend.**
+
+An end-to-end video character animation model that takes a reference character image and a driving video, aims to preserve character identity, and supports text-driven viewpoint control. It removes an explicit intermediate motion-extractor stage and provides base and distilled model variants plus Diffusers and ComfyUI integration.
+
+**StoryRig use:** optional generation backend for a scene or shot where a user supplies a character reference and desired performance video. StoryRig would still own character identity references, scene timing, shot plan, selection/QA and compositing. Generated shots must be checked for identity drift, temporal consistency, occlusion and continuity before acceptance.
+
+**Caution:** very heavy hardware defaults (README is tuned for 8x A800 at 720p; 480p tested on 2x A800). This is not a realistic local default for our current hardware. Apache-2.0 repository code; check model-weight terms separately.
+
+Reference: https://github.com/Wan-Video/Wan-Animate-2
+
+### 12. MuseTalk — https://github.com/TMElyralab/MuseTalk
+
+**Priority: high as an optional portrait lip-sync adapter.**
+
+A real-time audio-driven lip-sync model that modifies a face region in an input video using audio features, supporting multiple languages. The project reports 30fps+ on a Tesla V100 and provides inference and training code. Version 1.5 adds perceptual, GAN and synchronization losses for improved visual clarity and speech synchronization.
+
+**StoryRig use:** an optional high-fidelity face/portrait dubbing path when the chosen visual style uses realistic or semi-realistic face footage. For our vector/puppet style, prefer the native deterministic viseme track; MuseTalk should not be forced into scenes where a face-region video model is a mismatch.
+
+**Caution:** model dependencies, datasets and weights require their own license/terms review even though the source repository is MIT.
+
+Reference: https://github.com/TMElyralab/MuseTalk
+
+### 13. LivePortrait — https://github.com/KlingAIResearch/LivePortrait
+
+**Priority: medium as an optional portrait expression/pose retargeting backend.**
+
+A portrait animation system worth evaluating for expression and motion transfer when a production explicitly chooses a portrait/avatar visual style. It is not a general full-body cartoon animation engine.
+
+**Caution:** source code is MIT, but the repository license explicitly calls out InsightFace detection models as non-commercial research-only; commercial use requires replacing those models. Never treat the overall project as unconditionally commercially reusable.
+
+Reference: https://github.com/KlingAIResearch/LivePortrait
+
+### 14. LiveTalking — https://github.com/lipku/LiveTalking
+
+**Priority: low-to-medium for a future interactive/streaming avatar mode.**
+
+A real-time digital-human server with pluggable avatar/lip-sync/TTS modules, interruption support, WebRTC/RTMP output, session APIs and concurrency monitoring. It is more oriented toward live interactive avatars than offline story animation.
+
+**StoryRig use:** ideas for a separate live preview/interactive character endpoint and modular avatar/TTS provider registry, not the offline film renderer.
+
+**Caution:** Apache-2.0 source; check model licenses and the repository's branding/watermark requirements before reuse.
+
+Reference: https://github.com/lipku/LiveTalking
+
+### 15. ComfyUI animation nodes/workflows — https://github.com/Isi-dev/ComfyUI_Animation_Nodes_and_Workflows
+
+**Priority: low; workflow recipe source, not an engine.**
+
+Provides compositing-oriented nodes for joining clips, background replacement, simple portrait-walk effects, background movement and preparing face-driving video for LivePortrait.
+
+**StoryRig use:** potentially useful as external workflow recipes for optional image/video preprocessing. Do not make ComfyUI workflow JSON the canonical project format or core animation runtime.
+
+Reference: https://github.com/Isi-dev/ComfyUI_Animation_Nodes_and_Workflows
+
+### 16. Simple AI short-form video engine — https://github.com/ananthram-g/AI-shortform-video-generation-engine
+
+**Priority: low; simple baseline for configurable social-video output.**
+
+A small Python pipeline that generates a dialogue script, synthesizes speech, places two static/idle-talking avatars, adds sentence-timed captions and composes a vertical video. Fonts, colors, positions, speed and background are configurable in a central config.
+
+**StoryRig use:** a minimal example of exposing visual settings in a simple configuration surface and generating a complete vertical-video artifact. Its idle/talking image swaps are far below our desired animation quality, so use only as a configurability/vertical-export reference.
+
+Reference: https://github.com/ananthram-g/AI-shortform-video-generation-engine
