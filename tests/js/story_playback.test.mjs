@@ -11,6 +11,7 @@ const html = execFileSync(
     encoding: "utf8",
     env: {
       ...process.env,
+      PYTHONIOENCODING: "utf-8",
       PYTHONPATH: ["src", process.env.PYTHONPATH].filter(Boolean).join(path.delimiter),
     },
   },
