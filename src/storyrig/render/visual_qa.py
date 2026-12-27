@@ -7,6 +7,7 @@ from math import hypot, isfinite
 from pydantic import BaseModel, Field
 
 from storyrig.animation.choreography import InteractionChoreography, sample_choreography
+from storyrig.animation.timeline import AnimationTimeline
 from storyrig.core.ik import apply_ik_constraints
 from storyrig.core.rig import CharacterRig, evaluate_rig
 from storyrig.render.scene_svg import ScenePreviewRequest
@@ -223,4 +224,102 @@ def analyze_scene_collisions(
         collisions=findings, total_collision_count=total,
         max_penetration_depth=maximum, truncated=total > len(findings),
         collision_free=total == 0,
+    )
+
+
+class TimelineCollisionFinding(BaseModel):
+    """One segment collision observed at a specific sampled timeline time."""
+
+    time_seconds: float = Field(ge=0)
+    collision: SegmentCollision
+
+
+class TimelineCollisionReport(BaseModel):
+    """Bounded collision summary across explicitly sampled timeline frames."""
+
+    sample_times: list[float]
+    frames_checked: int = Field(ge=0)
+    frames_with_collisions: int = Field(ge=0)
+    total_collision_count: int = Field(ge=0)
+    max_penetration_depth: float = Field(ge=0)
+    collisions: list[TimelineCollisionFinding]
+    truncated: bool
+    collision_free: bool
+
+
+def analyze_timeline_collisions(
+    scene: ScenePreviewRequest,
+    timeline: AnimationTimeline,
+    sample_times: list[float],
+    *,
+    choreography: InteractionChoreography | None = None,
+    tolerance: float = 0.5,
+    max_results: int = 500,
+) -> TimelineCollisionReport:
+    """Analyze collision diagnostics at explicit, ordered timeline timestamps.
+
+    Every frame is evaluated through the same scene-frame path used for
+    rendering, so actor channels, facing, IK, and active choreography contacts
+    are applied before collision analysis. Sampling is intentionally explicit:
+    callers choose frame times or derive them from their render frame rate.
+    """
+    if not sample_times:
+        raise ValueError("sample_times must contain at least one timestamp")
+    if len(sample_times) > 10_000:
+        raise ValueError("sample_times cannot exceed 10000 timestamps")
+    if any(not isfinite(value) or value < 0 or value > timeline.duration_seconds
+           for value in sample_times):
+        raise ValueError("sample_times must be finite and within timeline duration")
+    if any(right <= left for left, right in zip(sample_times, sample_times[1:])):
+        raise ValueError("sample_times must be strictly increasing")
+    if max_results < 1:
+        raise ValueError("max_results must be positive")
+
+    from storyrig.render.scene_svg import SceneFrameRequest, render_scene_frame
+
+    findings: list[TimelineCollisionFinding] = []
+    total_collisions = 0
+    frames_with_collisions = 0
+    maximum_penetration = 0.0
+    truncated = False
+    previous_time = -1.0
+    for time_seconds in sample_times:
+        remaining = max_results - len(findings)
+        frame = render_scene_frame(
+            SceneFrameRequest(
+                scene=scene,
+                timeline=timeline,
+                time_seconds=time_seconds,
+                previous_time_seconds=previous_time,
+                include_collision_report=True,
+                choreography=choreography,
+            )
+        )
+        report = SceneCollisionReport.model_validate(frame["collision_report"])
+        previous_time = time_seconds
+        if report.total_collision_count:
+            frames_with_collisions += 1
+        total_collisions += report.total_collision_count
+        maximum_penetration = max(
+            maximum_penetration, report.max_penetration_depth
+        )
+        if remaining:
+            findings.extend(
+                TimelineCollisionFinding(
+                    time_seconds=time_seconds, collision=collision
+                )
+                for collision in report.collisions[:remaining]
+            )
+        if report.truncated or report.total_collision_count > remaining:
+            truncated = True
+
+    return TimelineCollisionReport(
+        sample_times=sample_times,
+        frames_checked=len(sample_times),
+        frames_with_collisions=frames_with_collisions,
+        total_collision_count=total_collisions,
+        max_penetration_depth=maximum_penetration,
+        collisions=findings,
+        truncated=truncated,
+        collision_free=total_collisions == 0,
     )
