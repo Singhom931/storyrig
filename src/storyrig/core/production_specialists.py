@@ -234,6 +234,9 @@ def create_core_specialist_registry(
     database = str(database_path)
     director_store = DirectorDraftStore(database)
     composition_store = SceneCompositionStore(database)
+    character_store = CharacterLibraryStore(database)
+    prop_store = PropLibraryStore(database)
+    scene_template_store = SceneTemplateLibraryStore(database)
     registry = SpecialistRegistry()
 
     def generate_story(request: BaseModel) -> dict[str, Any]:
