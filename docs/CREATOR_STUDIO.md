@@ -31,6 +31,18 @@ Open `/assets` from the Creator to import and browse image assets. The library a
 
 Open **Character Designer** at `/character-designer` to create reusable character definitions without opening a story project. Search and select an existing design to edit its identity, proportions, face, hair, palette, clothing, and optional image asset reference. New designs are created as separate library records; edits use the library's expected-version check. A stale edit returns a conflict instead of overwriting another writer's changes. The live preview is a lightweight shape-and-palette guide, not a final render. Saved designs can then be reused in Scene Studio.
 
+## Reusable scene template API
+
+Scene templates store a self-contained `ScenePreviewRequest` together with a template ID, display name, and description. The versioned API supports:
+
+- `GET /api/v1/library/scene-templates?q=market` to search by ID, name, or description.
+- `POST /api/v1/library/scene-templates` to create a template.
+- `GET /api/v1/library/scene-templates/{template_id}` to retrieve a template.
+- `PUT /api/v1/library/scene-templates/{template_id}` to update with `expected_version`.
+- `DELETE /api/v1/library/scene-templates/{template_id}` to delete with `expected_version`.
+
+Templates retain their environment layers, free-standing props, camera settings, and self-contained character rigs. The library is separate from story projects and does not change any scene until a user explicitly applies a template. A visual scene-template editor and safe scene-application workflow are follow-up work.
+
 ## Standalone prop designer
 
 Open **Prop Designer** at `/prop-designer` to create and edit reusable props independently of a story scene. The editor covers dimensions, material, base color, image asset ID, and optional sprite-atlas mapping JSON. It previews the prop's dimensions and palette, while preserving atlas metadata for the production renderer. Create, update, and delete operations use the versioned prop library API; stale edits are rejected rather than silently overwriting newer versions. Deleting a library entry does not remove references from existing scenes.
