@@ -242,3 +242,10 @@ After an approved production render completes, Studio carries the final MP4 qual
 ## Automatic biome-specific scenery
 
 The deterministic scene composer adds editable vector silhouettes based on the inferred scene biome. Forests receive layered tree canopies and trunks; deserts receive dune contours and cactus silhouettes; coastal scenes receive water bands, wave highlights, and shoreline rock; urban scenes receive building facades and windows; snowy scenes receive mountain ridges and snowcaps; caverns receive a ceiling profile, stalactites, and crystal accents; and grasslands receive rolling ground and grass strokes. These shapes are stored in the existing environment layer and use the normal Studio shape editor, timeline animation channels, and SVG renderer. They are deterministic starter scenery, not generated image assets, and can be edited or replaced before approval.
+
+## Disposable dialogue voice audition
+
+Dialogue Studio includes **Audition selected voice** beside the saved-cue synthesis and playback controls. Enter or select a line, choose a cue-level voice override or the speaker's default voice preset, and set its speaking rate to hear a sample before committing generated dialogue audio. The audition uses the same local speech provider and voice routing as normal synthesis.
+
+The preview endpoint is `POST /api/v1/dialogue/voices/preview` and accepts the provider-neutral `SpeechSynthesisRequest` fields (`text`, `voice_id`, optional `speaking_rate`, and optional `output_format`). It streams the generated audio directly with private no-store headers. It does not create an audio file, update a dialogue cue, advance a dialogue revision, or change project approval status. Preview output is limited to 25 MiB per request.
+
