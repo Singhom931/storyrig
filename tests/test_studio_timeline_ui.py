@@ -1044,11 +1044,18 @@ def test_studio_timeline_preview_ignores_stale_frame_responses():
 def test_scene_element_pointer_drags_refresh_live_preview_without_stale_overwrites():
     html = studio_page().body.decode()
     assert "function queueSceneDragPreview()" in html
-    assert "setTimeout(()=>{sceneDragPreviewTimer=null;const sequence=++sceneSelectionSequence;renderScenePreview(sequence)},120)" in html
+    assert (
+        "setTimeout(()=>{sceneDragPreviewTimer=null;const sequence=++sceneSelectionSequence;"
+        "renderScenePreview(sequence)},120)"
+    ) in html
     assert "function refreshScenePreviewAfterDrag()" in html
     assert "return renderScenePreview(sequence)" in html
-    handles = html[html.index("function drawSceneHandles"):html.index("function populateSceneControls")]
-    ik_handles = html[html.index("function drawIKHandles"):html.index("function populateSceneControls")]
+    handles = html[
+        html.index("function drawSceneHandles") : html.index("function populateSceneControls")
+    ]
+    ik_handles = html[
+        html.index("function drawIKHandles") : html.index("function populateSceneControls")
+    ]
     assert handles.count("queueSceneDragPreview()") >= 3
     assert handles.count("refreshScenePreviewAfterDrag()") >= 3
     assert "queueSceneDragPreview()" in ik_handles
