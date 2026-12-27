@@ -1,0 +1,306 @@
+import { StoryRigApi, StoryRigApiError } from "./api.js";
+import type { DirectorProject, DirectorSceneSummary, SceneCharacterComposition, SceneCompositionDocument } from "./types.js";
+
+const one = <T extends Element>(root: ParentNode, selector: string): T => {
+  const element = root.querySelector<T>(selector);
+  if (!element) throw new Error(`Scene Studio is missing ${selector}.`);
+  return element;
+};
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+const copy = <T>(value: T): T => structuredClone(value);
+const characters = (scene: SceneCompositionDocument): SceneCharacterComposition[] =>
+  Array.isArray(scene.characters) ? scene.characters : [];
+const scenesOf = (project: DirectorProject): DirectorSceneSummary[] =>
+  (project.draft.scenes || []).filter(
+    (scene): scene is DirectorSceneSummary =>
+      isRecord(scene) && typeof scene.scene_id === "string" && typeof scene.title === "string",
+  );
+const describeError = (error: unknown): string =>
+  error instanceof StoryRigApiError && error.status === 409
+    ? "Scene data changed in another session. Reload before saving."
+    : error instanceof Error ? error.message : String(error);
+
+/** A focused TypeScript editor for scene-space character placement. */
+export class SceneStudio {
+  private readonly api = new StoryRigApi();
+  private readonly root: HTMLElement;
+  private readonly projects: HTMLSelectElement;
+  private readonly scenes: HTMLSelectElement;
+  private readonly placements: HTMLElement;
+  private readonly preview: HTMLImageElement;
+  private readonly status: HTMLElement;
+  private readonly versionLabel: HTMLElement;
+  private readonly saveButton: HTMLButtonElement;
+  private project: DirectorProject | null = null;
+  private sceneList: DirectorSceneSummary[] = [];
+  private version = 0;
+  private compositions: Record<string, SceneCompositionDocument> = {};
+  private scene: SceneCompositionDocument | null = null;
+  private previewUrl: string | null = null;
+  private projectRequest = 0;
+  private sceneRequest = 0;
+  private previewRequest = 0;
+  private readonly dirtySceneIds = new Set<string>();
+
+  constructor(root: HTMLElement) {
+    this.root = root;
+    this.projects = one(root, "#scene-project");
+    this.scenes = one(root, "#scene-choice");
+    this.placements = one(root, "#character-placements");
+    this.preview = one(root, "#scene-preview");
+    this.status = one(root, "#scene-status");
+    this.versionLabel = one(root, "#scene-version");
+    this.saveButton = one(root, "#scene-save");
+  }
+
+  mount(): void {
+    this.projects.addEventListener("change", () => {
+      if (this.dirtySceneIds.size && !window.confirm("Discard unsaved scene changes?")) {
+        this.projects.value = this.project?.story_id ?? "";
+        return;
+      }
+      void this.loadProject(this.projects.value);
+    });
+    this.scenes.addEventListener("change", () => void this.selectScene(this.scenes.value));
+    one<HTMLButtonElement>(this.root, "#scene-render").addEventListener("click", () => void this.render());
+    one<HTMLButtonElement>(this.root, "#scene-reload").addEventListener("click", () => {
+      if (
+        this.project &&
+        (!this.dirtySceneIds.size || window.confirm("Discard unsaved scene changes and reload?"))
+      ) {
+        void this.loadProject(this.project.story_id);
+      }
+    });
+    one<HTMLButtonElement>(this.root, "#scene-reset").addEventListener("click", () => void this.reset());
+    this.saveButton.addEventListener("click", () => void this.save());
+    void this.loadProjects();
+  }
+
+  private say(message: string, kind = "info"): void {
+    this.status.textContent = message;
+    this.status.dataset.kind = kind;
+  }
+
+  private clearPreview(): void {
+    this.previewRequest += 1;
+    if (this.previewUrl) URL.revokeObjectURL(this.previewUrl);
+    this.previewUrl = null;
+    this.preview.removeAttribute("src");
+    this.preview.hidden = true;
+  }
+
+  private async loadProjects(): Promise<void> {
+    this.say("Loading pending-approval projects…");
+    try {
+      const result = await this.api.listProjects({ limit: 100, status: "pending_approval" });
+      this.projects.replaceChildren(
+        new Option("Choose a project…", ""),
+        ...result.projects.map((project) =>
+          new Option(`${String(project.brief.title || project.story_id)} · ${project.story_id}`, project.story_id),
+        ),
+      );
+      this.say(result.projects.length
+        ? `Loaded ${result.projects.length} pending-approval projects.`
+        : "No pending-approval projects found.");
+    } catch (error) {
+      this.say(`Could not load projects: ${describeError(error)}`, "error");
+    }
+  }
+
+  private async loadProject(storyId: string): Promise<void> {
+    const request = ++this.projectRequest;
+    ++this.sceneRequest;
+    this.project = null;
+    this.scene = null;
+    this.compositions = {};
+    this.sceneList = [];
+    this.dirtySceneIds.clear();
+    this.scenes.disabled = false;
+    this.clearPreview();
+    this.placements.replaceChildren();
+    this.scenes.replaceChildren(new Option("Choose a scene…", ""));
+    this.saveButton.disabled = true;
+    if (!storyId) return this.say("Choose a pending-approval project.");
+    this.say("Loading project and scene compositions…");
+    try {
+      const [project, snapshot] = await Promise.all([
+        this.api.getProject(storyId),
+        this.api.getSceneCompositions(storyId),
+      ]);
+      if (request !== this.projectRequest) return;
+      if (project.status !== "pending_approval") throw new Error("Approved projects are locked.");
+      this.project = project;
+      this.version = snapshot.version;
+      this.compositions = copy(snapshot.scene_requests);
+      this.sceneList = scenesOf(project);
+      this.scenes.replaceChildren(
+        new Option("Choose a scene…", ""),
+        ...this.sceneList.map((scene) => new Option(scene.title, scene.scene_id)),
+      );
+      this.versionLabel.textContent = `Saved composition v${this.version}`;
+      this.saveButton.disabled = !this.sceneList.length;
+      this.say(this.sceneList.length
+        ? `Loaded ${this.sceneList.length} scenes. Choose one to edit.`
+        : "This project has no scenes.");
+      const firstScene = this.sceneList[0];
+      if (firstScene) await this.selectScene(firstScene.scene_id);
+    } catch (error) {
+      if (request === this.projectRequest) this.say(`Could not load project: ${describeError(error)}`, "error");
+    }
+  }
+
+  private async selectScene(sceneId: string): Promise<void> {
+    if (!this.project || !sceneId) return;
+    const request = ++this.sceneRequest;
+    if (this.scene && this.dirtySceneIds.has(this.scene.id)) {
+      this.compositions[this.scene.id] = copy(this.scene);
+    }
+    const summary = this.sceneList.find((item) => item.scene_id === sceneId);
+    if (!summary) return;
+    this.scene = null;
+    this.clearPreview();
+    this.placements.replaceChildren();
+    this.say(`Loading ${summary.title}…`);
+    try {
+      const saved = this.compositions[sceneId];
+      const loaded = saved ? copy(saved) : await this.api.getSceneStarter();
+      if (request !== this.sceneRequest) return;
+      this.scene = { ...loaded, id: sceneId, title: summary.title };
+      this.renderPlacements();
+      await this.render(request);
+    } catch (error) {
+      if (request === this.sceneRequest) this.say(`Could not load scene: ${describeError(error)}`, "error");
+    }
+  }
+
+  private renderPlacements(): void {
+    if (!this.scene) return;
+    this.placements.replaceChildren();
+    const sceneId = this.scene.id;
+    const list = characters(this.scene);
+    if (!list.length) {
+      const empty = document.createElement("p");
+      empty.textContent = "No characters in this composition.";
+      this.placements.append(empty);
+      return;
+    }
+    list.forEach((character, index) => {
+      const fieldset = document.createElement("fieldset");
+      fieldset.className = "character-card";
+      const legend = document.createElement("legend");
+      legend.textContent = character.definition.name || character.definition.id;
+      const grid = document.createElement("div");
+      grid.className = "placement-grid";
+      for (const [axis, label] of [["x", "X position"], ["y", "Y position"], ["z_index", "Layer order"]] as const) {
+        const wrapper = document.createElement("label");
+        wrapper.textContent = label;
+        const input = document.createElement("input");
+        input.type = "number";
+        input.step = "1";
+        input.value = String(axis === "z_index" ? character.z_index : character.position[axis]);
+        input.addEventListener("change", () => {
+          const value = Number(input.value);
+          if (!Number.isFinite(value)) return;
+          if (axis === "z_index") character.z_index = value;
+          else character.position[axis] = value;
+          this.dirtySceneIds.add(sceneId);
+          this.previewRequest += 1;
+          this.saveButton.disabled = false;
+          this.say("Placement changes are local. Render a preview, then save when ready.");
+        });
+        wrapper.append(input);
+        grid.append(wrapper);
+      }
+      fieldset.append(legend, grid);
+      this.placements.append(fieldset);
+    });
+  }
+
+  private async render(request = this.sceneRequest): Promise<void> {
+    if (!this.scene) return;
+    const previewRequest = ++this.previewRequest;
+    const scene = copy(this.scene);
+    this.say(`Rendering ${scene.title}…`);
+    try {
+      const result = await this.api.previewScene(scene);
+      if (
+        request !== this.sceneRequest ||
+        previewRequest !== this.previewRequest ||
+        this.scene?.id !== scene.id
+      ) return;
+      this.clearPreview();
+      this.previewUrl = URL.createObjectURL(new Blob([result.svg], { type: "image/svg+xml" }));
+      this.preview.src = this.previewUrl;
+      this.preview.hidden = false;
+      this.say(`${scene.title} preview ready · ${characters(scene).length} characters.`, "success");
+    } catch (error) {
+      if (request === this.sceneRequest && previewRequest === this.previewRequest) {
+        this.say(`Preview failed: ${describeError(error)}`, "error");
+      }
+    }
+  }
+
+  private async reset(): Promise<void> {
+    const current = this.scene;
+    if (!current) return;
+    const request = ++this.sceneRequest;
+    this.say("Restoring starter composition locally…");
+    try {
+      const starter = await this.api.getSceneStarter();
+      if (request !== this.sceneRequest || !this.scene) return;
+      this.scene = { ...starter, id: current.id, title: current.title };
+      this.dirtySceneIds.add(current.id);
+      this.saveButton.disabled = false;
+      this.renderPlacements();
+      await this.render(request);
+      this.say("Starter composition restored locally. Save to persist the reset.");
+    } catch (error) {
+      if (request === this.sceneRequest) this.say(`Reset failed: ${describeError(error)}`, "error");
+    }
+  }
+
+  private async save(): Promise<void> {
+    if (!this.project || !this.scene) return;
+    if (this.project.status !== "pending_approval") {
+      this.say("Approved projects are locked.", "error");
+      return;
+    }
+    this.compositions[this.scene.id] = copy(this.scene);
+    const request = ++this.projectRequest;
+    this.scenes.disabled = true;
+    this.placements.querySelectorAll("input").forEach((input) => {
+      input.disabled = true;
+    });
+    this.saveButton.disabled = true;
+    this.say("Saving with optimistic version check…");
+    try {
+      const result = await this.api.saveSceneCompositions(this.project.story_id, {
+        scene_requests: this.compositions,
+        expected_version: this.version,
+        updated_by: "typescript-scene-studio",
+      });
+      if (request !== this.projectRequest) return;
+      this.version = result.version;
+      this.compositions = copy(result.scene_requests);
+      this.dirtySceneIds.clear();
+      this.scenes.disabled = false;
+      this.placements.querySelectorAll("input").forEach((input) => {
+        input.disabled = false;
+      });
+      this.versionLabel.textContent = `Saved composition v${this.version}`;
+      this.say(`Saved ${Object.keys(this.compositions).length} scene composition(s) · version ${this.version}.`, "success");
+    } catch (error) {
+      if (request !== this.projectRequest) return;
+      this.scenes.disabled = false;
+      this.placements.querySelectorAll("input").forEach((input) => {
+        input.disabled = false;
+      });
+      this.say(`Save failed: ${describeError(error)}`, "error");
+      this.saveButton.disabled = false;
+    }
+  }
+}
+
+const root = document.querySelector<HTMLElement>("#scene-studio");
+if (root) new SceneStudio(root).mount();

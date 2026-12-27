@@ -80,6 +80,6 @@ jobs:
       - name: Install browser engines
         timeout-minutes: 18
         run: python -m playwright install --with-deps chromium firefox webkit
-      - name: Test real browser audio synchronization and project browsing
+      - name: Test real browser audio synchronization and Studio workspaces
         timeout-minutes: 8
-        run: pytest -q tests/test_studio_playback_browser.py tests/test_project_browser_browser.py
+        run: pytest -q tests/test_studio_playback_browser.py tests/test_project_browser_browser.py tests/test_scene_studio_browser.py

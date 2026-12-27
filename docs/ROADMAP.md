@@ -67,6 +67,7 @@
 - [x] Opt-in AI dialogue enrichment for silent scenes during production preparation, with validated story-director output, preserved authored lines/manual tracks, editable dialogue revisions, and fallback diagnostics
 - [x] Dialogue coverage preflight reports timed cues that overlap no scene interval, with cue IDs surfaced in Studio as advisory diagnostics
 - [ ] TypeScript visual studio for character, scene, and timeline editing
+- [x] Initial TypeScript Scene Studio workspace for pending-project character placement, renderer-backed SVG preview, and optimistic scene-composition saves
 - [x] TypeScript API foundation for typed scene documents, scene-starter loading, and version-aware missing-scene composition
 - [x] Visual timeline keyframe selection and drag-to-reposition editing
 - [x] Timeline track visibility toggles and draggable/editable event markers
