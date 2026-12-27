@@ -1,8 +1,6 @@
-
+"""Retarget reusable action performances onto a character's rig vocabulary."""
 
 from __future__ import annotations
-
-"""Retarget reusable action performances onto a character's rig vocabulary."""
 
 from typing import Literal
 
@@ -104,4 +102,5 @@ def retarget_performance(
         unmapped_channels=unmapped,
         mirrored_channels=mirrored,
     )
+
 
