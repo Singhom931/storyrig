@@ -46,6 +46,18 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 </head>
 <body><main id="scene-template-designer">
 <header><div><h1>Scene Template Designer</h1><p>Author reusable, self-contained scene layouts with environments, props, characters, and camera settings.</p></div><nav><a href="/prop-designer">Prop Designer</a> · <a href="/character-designer">Character Designer</a> · <a href="/scene-studio">Scene Studio</a></nav></header>
+<section class="panel" id="project-scene-import">
+<h2>Import a saved project scene</h2>
+<p class="muted">Load a scene created in StoryRig's Create or Studio workflow into this editor, then save it as a reusable template. This does not modify the original project.</p>
+<div class="fields">
+<label>Story project<select id="import-project"><option value="">Loading projects…</option></select></label>
+<label>Project scene<select id="import-scene" disabled><option value="">Choose a project first…</option></select></label>
+</div>
+<div class="toolbar">
+<button id="import-scene-button" type="button" disabled>Load project scene into editor</button>
+<span id="import-status" class="muted" role="status" aria-live="polite">Loading saved projects…</span>
+</div>
+</section>
 <section class="panel">
 <h2>Scene template library</h2>
 <div class="toolbar">
