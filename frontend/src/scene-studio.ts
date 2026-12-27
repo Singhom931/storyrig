@@ -750,7 +750,10 @@ export class SceneStudio {
           )
           ?.focus();
       }
-      this.say(`${scene.title} preview ready · ${characters(scene).length} characters. Drag a marker to reposition a character.`, "success");
+      this.say(
+        `${scene.title} preview ready · ${characters(scene).length} characters.${this.project?.status === "approved" ? " Approved project · read-only mode." : " Drag a marker to reposition a character."}`,
+        "success",
+      );
     } catch (error) {
       if (request === this.sceneRequest && previewRequest === this.previewRequest) {
         this.say(`Preview failed: ${describeError(error)}`, "error");
