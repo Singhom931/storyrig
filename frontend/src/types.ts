@@ -25,9 +25,24 @@ export interface ProjectList {
  * documents opaque at this boundary; the editor will add narrower scene types
  * as its controls are introduced.
  */
+export interface SceneCompositionDocument {
+  id: string;
+  title: string;
+  width: number;
+  height: number;
+  camera_mode?: "auto" | "manual";
+  camera_x?: number;
+  camera_y?: number;
+  camera_zoom?: number;
+  characters?: Record<string, unknown>[];
+  environment_layers?: Record<string, unknown>[];
+  loose_props?: Record<string, unknown>[];
+  [key: string]: unknown;
+}
+
 export interface SceneCompositionSnapshot {
   version: number;
-  scene_requests: Record<string, unknown>;
+  scene_requests: Record<string, SceneCompositionDocument>;
   [key: string]: unknown;
 }
 
@@ -42,4 +57,21 @@ export interface ProjectListOptions {
   offset?: number;
   status?: string;
   query?: string;
+}
+
+
+export interface AutoComposeSceneCompositionsRequest {
+  expected_version: number;
+  updated_by: string;
+  overwrite_existing?: boolean;
+}
+
+export interface AutoComposeSceneCompositionsResult extends SceneCompositionSnapshot {
+  generated_scene_ids: string[];
+  preserved_scene_ids: string[];
+  complete: boolean;
+}
+
+export interface SceneStarter {
+  scene: SceneCompositionDocument;
 }
