@@ -1,4 +1,21 @@
 /** Stable API shapes used by the TypeScript Studio client. */
+export interface CharacterDefinition {
+  id: string;
+  name: string;
+  [key: string]: unknown;
+}
+
+export interface StoredCharacter {
+  definition: CharacterDefinition;
+  version: number;
+  updated_at: string;
+}
+
+export interface CharacterLibraryList {
+  count: number;
+  characters: StoredCharacter[];
+}
+
 export type ApprovalStatus = "pending_approval" | "approved" | string;
 
 export interface DirectorProject {
@@ -37,7 +54,7 @@ export interface DirectorStoryDraft {
 }
 
 export interface SceneCharacterComposition {
-  definition: { id: string; name: string; [key: string]: unknown };
+  definition: CharacterDefinition;
   position: { x: number; y: number; [key: string]: unknown };
   facing?: "left" | "right";
   mouth_open?: number;

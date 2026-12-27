@@ -1,6 +1,8 @@
 import { StoryRigApi, StoryRigApiError } from "./api.js";
 import type {
   CameraViewport,
+  CharacterDefinition,
+  StoredCharacter,
   DirectorProject,
   DirectorSceneSummary,
   SceneCharacterComposition,
@@ -40,6 +42,13 @@ export class SceneStudio {
   private readonly status: HTMLElement;
   private readonly versionLabel: HTMLElement;
   private readonly saveButton: HTMLButtonElement;
+  private readonly librarySearch: HTMLInputElement;
+  private readonly libraryChoice: HTMLSelectElement;
+  private readonly libraryTarget: HTMLSelectElement;
+  private readonly libraryApply: HTMLButtonElement;
+  private readonly librarySave: HTMLButtonElement;
+  private readonly libraryStatus: HTMLElement;
+  private readonly libraryCount: HTMLElement;
   private project: DirectorProject | null = null;
   private sceneList: DirectorSceneSummary[] = [];
   private version = 0;
@@ -51,6 +60,8 @@ export class SceneStudio {
   private sceneRequest = 0;
   private previewRequest = 0;
   private readonly dirtySceneIds = new Set<string>();
+  private savedCharacters: StoredCharacter[] = [];
+  private libraryRequest = 0;
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -63,6 +74,13 @@ export class SceneStudio {
     this.status = one(root, "#scene-status");
     this.versionLabel = one(root, "#scene-version");
     this.saveButton = one(root, "#scene-save");
+    this.librarySearch = one(root, "#character-library-search");
+    this.libraryChoice = one(root, "#character-library-choice");
+    this.libraryTarget = one(root, "#character-library-target");
+    this.libraryApply = one(root, "#character-library-apply");
+    this.librarySave = one(root, "#character-library-save");
+    this.libraryStatus = one(root, "#character-library-status");
+    this.libraryCount = one(root, "#character-library-count");
   }
 
   mount(): void {
@@ -85,6 +103,21 @@ export class SceneStudio {
     });
     one<HTMLButtonElement>(this.root, "#scene-reset").addEventListener("click", () => void this.reset());
     this.saveButton.addEventListener("click", () => void this.save());
+    one<HTMLButtonElement>(this.root, "#character-library-search-button").addEventListener(
+      "click",
+      () => void this.loadLibraryCharacters(),
+    );
+    this.librarySearch.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        void this.loadLibraryCharacters();
+      }
+    });
+    this.libraryTarget.addEventListener("change", () => this.updateLibraryButtons());
+    this.libraryChoice.addEventListener("change", () => this.updateLibraryButtons());
+    this.libraryApply.addEventListener("click", () => this.applyLibraryCharacter());
+    this.librarySave.addEventListener("click", () => void this.saveLibraryCharacter());
+    void this.loadLibraryCharacters();
     void this.loadProjects();
   }
 
@@ -101,6 +134,121 @@ export class SceneStudio {
     this.handles.replaceChildren();
     this.preview.removeAttribute("src");
     this.preview.hidden = true;
+  }
+
+  private async loadLibraryCharacters(): Promise<void> {
+    const request = ++this.libraryRequest;
+    this.libraryStatus.textContent = "Loading saved designs…";
+    try {
+      const result = await this.api.listLibraryCharacters(this.librarySearch.value);
+      if (request !== this.libraryRequest) return;
+      this.savedCharacters = result.characters;
+      this.libraryChoice.replaceChildren(
+        new Option("Choose a saved design…", ""),
+        ...this.savedCharacters.map(
+          (item) =>
+            new Option(
+              `${item.definition.name} · ${item.definition.id}`,
+              item.definition.id,
+            ),
+        ),
+      );
+      this.libraryCount.textContent = `${result.count} saved design(s)`;
+      this.libraryStatus.textContent = result.count
+        ? "Choose a design and a scene character to apply it."
+        : "No saved designs match this search. Save a character from the current scene to start the library.";
+      this.updateLibraryButtons();
+    } catch (error) {
+      if (request !== this.libraryRequest) return;
+      this.libraryCount.textContent = "Library unavailable";
+      this.libraryStatus.textContent = `Could not load saved designs: ${describeError(error)}`;
+      this.updateLibraryButtons();
+    }
+  }
+
+  private renderLibraryTargets(): void {
+    const selected = this.libraryTarget.value;
+    const list = this.scene ? characters(this.scene) : [];
+    this.libraryTarget.replaceChildren(
+      new Option("Choose a character…", ""),
+      ...list.map((character, index) =>
+        new Option(
+          `${character.definition.name || character.definition.id} · ${character.definition.id}`,
+          String(index),
+        ),
+      ),
+    );
+    if (list.some((_character, index) => String(index) === selected)) {
+      this.libraryTarget.value = selected;
+    }
+    this.updateLibraryButtons();
+  }
+
+  private updateLibraryButtons(): void {
+    const index = Number(this.libraryTarget.value);
+    const hasTarget =
+      this.libraryTarget.value !== "" &&
+      Number.isInteger(index) &&
+      Boolean(this.scene && characters(this.scene)[index]);
+    const hasDesign = this.savedCharacters.some(
+      (item) => item.definition.id === this.libraryChoice.value,
+    );
+    this.libraryApply.disabled = !hasTarget || !hasDesign;
+    this.librarySave.disabled =
+      !hasTarget || this.project?.status !== "pending_approval";
+  }
+
+  private applyLibraryCharacter(): void {
+    if (!this.scene) return;
+    const index = Number(this.libraryTarget.value);
+    const character = characters(this.scene)[index];
+    const saved = this.savedCharacters.find(
+      (item) => item.definition.id === this.libraryChoice.value,
+    );
+    if (!character || !saved) return;
+    const actorId = character.definition.id;
+    const actorName = character.definition.name;
+    character.definition = {
+      ...copy(saved.definition),
+      id: actorId,
+      name: actorName,
+    } as CharacterDefinition;
+    this.markCharacterDirty(
+      this.scene.id,
+      `Applied “${saved.definition.name}” to ${actorName}. The story character ID and name are unchanged; save the scene layout to persist the design.`,
+    );
+    this.libraryStatus.textContent =
+      `Applied “${saved.definition.name}” to ${actorName}. Save the scene layout to persist the design.`;
+    this.renderPlacements();
+    void this.render();
+  }
+
+  private async saveLibraryCharacter(): Promise<void> {
+    if (!this.scene) return;
+    const index = Number(this.libraryTarget.value);
+    const character = characters(this.scene)[index];
+    if (!character || this.project?.status !== "pending_approval") return;
+    this.librarySave.disabled = true;
+    this.libraryStatus.textContent = "Saving a new reusable design…";
+    try {
+      const definition = copy(character.definition) as CharacterDefinition;
+      const randomId = Array.from(
+        crypto.getRandomValues(new Uint8Array(16)),
+        (byte) => byte.toString(16).padStart(2, "0"),
+      ).join("");
+      definition.id = `design_${randomId}`;
+      const stored = await this.api.createLibraryCharacter(definition);
+      this.librarySearch.value = "";
+      await this.loadLibraryCharacters();
+      this.libraryChoice.value = stored.definition.id;
+      this.updateLibraryButtons();
+      this.libraryStatus.textContent =
+        `Saved “${stored.definition.name}” as a reusable design. The scene itself was not changed.`;
+    } catch (error) {
+      this.libraryStatus.textContent = `Could not save design: ${describeError(error)}`;
+    } finally {
+      this.updateLibraryButtons();
+    }
   }
 
   private async loadProjects(): Promise<void> {
@@ -199,6 +347,7 @@ export class SceneStudio {
     this.placements.replaceChildren();
     const sceneId = this.scene.id;
     const list = characters(this.scene);
+    this.renderLibraryTargets();
     if (!list.length) {
       const empty = document.createElement("p");
       empty.textContent = "No characters in this composition.";

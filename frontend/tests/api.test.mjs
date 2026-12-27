@@ -31,6 +31,36 @@ test("lists projects using the public director query contract", async () => {
   assert.equal(requested.init.method, undefined);
 });
 
+test("lists reusable character designs with an encoded search query", async () => {
+  let requestedUrl;
+  const saved = {
+    definition: { id: "design-mara", name: "Mara" },
+    version: 2,
+    updated_at: "2026-12-27T12:00:00+00:00",
+  };
+  const api = new StoryRigApi("/api/v1", async (url) => {
+    requestedUrl = url;
+    return response({ count: 1, characters: [saved] });
+  });
+  const result = await api.listLibraryCharacters("Mara Singh");
+  assert.equal(requestedUrl, "/api/v1/library/characters?q=Mara+Singh");
+  assert.deepEqual(result.characters, [saved]);
+});
+
+test("saves a reusable character design through the library API", async () => {
+  let request;
+  const definition = { id: "design-mara", name: "Mara", hair_style: "long" };
+  const saved = { definition, version: 1, updated_at: "2026-12-27T12:00:00+00:00" };
+  const api = new StoryRigApi("/api/v1", async (url, init) => {
+    request = { url, init };
+    return response(saved, 201, "Created");
+  });
+  assert.deepEqual(await api.createLibraryCharacter(definition), saved);
+  assert.equal(request.url, "/api/v1/library/characters");
+  assert.equal(request.init.method, "POST");
+  assert.deepEqual(JSON.parse(request.init.body), definition);
+});
+
 test("encodes project IDs and unwraps project responses", async () => {
   let requestedUrl;
   const project = { story_id: "story/one", status: "pending_approval", version: 2 };

@@ -40,9 +40,39 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
                 """
                 window.sceneStudioRequests = [];
                 window.savedScenePayload = null;
+                window.savedLibraryPost = null;
+                window.savedLibrary = [{
+                    definition: {
+                        id: "design-mara", name: "Mara", hair_style: "long",
+                        hair_color: "#6A2C70", face_shape: "square",
+                        clothing_style: "jacket", clothing_color: "#167C80"
+                    },
+                    version: 1,
+                    updated_at: "2026-12-27T12:00:00+00:00"
+                }];
                 window.fetch = async (input, init = {}) => {
                     const url = new URL(String(input), "http://storyrig.test");
                     window.sceneStudioRequests.push({path: url.pathname, method: init.method || "GET"});
+                    if (url.pathname === "/api/v1/library/characters" &&
+                        (init.method || "GET") === "GET") {
+                        return new Response(JSON.stringify({
+                            count: window.savedLibrary.length,
+                            characters: window.savedLibrary
+                        }), {status: 200, headers: {"Content-Type": "application/json"}});
+                    }
+                    if (url.pathname === "/api/v1/library/characters" && init.method === "POST") {
+                        const definition = JSON.parse(init.body);
+                        window.savedLibraryPost = definition;
+                        const stored = {
+                            definition,
+                            version: 1,
+                            updated_at: "2026-12-27T12:01:00+00:00"
+                        };
+                        window.savedLibrary.push(stored);
+                        return new Response(JSON.stringify(stored), {
+                            status: 201, headers: {"Content-Type": "application/json"}
+                        });
+                    }
                     if (url.pathname === "/api/v1/director/projects") {
                         return new Response(JSON.stringify({
                             count: 1, limit: 100, offset: 0,
@@ -124,6 +154,25 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             )
             assert page.locator("#scene-version").inner_text() == "Saved composition v2"
             assert page.locator("#character-placements legend").inner_text() == "Hero"
+
+            page.wait_for_function(
+                "() => document.querySelector('#character-library-choice option[value=design-mara]')"
+            )
+            page.locator("#character-library-target").select_option("0")
+            page.locator("#character-library-choice").select_option("design-mara")
+            page.get_by_role("button", name="Apply design").click()
+            page.wait_for_function(
+                "() => document.querySelector('#scene-status').textContent.includes('preview ready') && " +
+                "document.querySelector('#character-library-status').textContent.includes('Applied')"
+            )
+            assert page.locator("#character-placements legend").inner_text() == "Hero"
+            page.get_by_role("button", name="Save selected character as new design").click()
+            page.wait_for_function("() => window.savedLibraryPost !== null")
+            assert page.evaluate("window.savedLibraryPost.name") == "Hero"
+            assert page.evaluate("window.savedLibraryPost.id.startsWith('design_')")
+            page.wait_for_function(
+                "() => document.querySelector('#character-library-status').textContent.includes('Saved')"
+            )
 
             page.locator("#scene-stage").scroll_into_view_if_needed()
             handle = page.locator("#scene-handles button").first
@@ -234,6 +283,15 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             assert page.evaluate(
                 "window.savedScenePayload.scene_requests.opening.characters[0].mouth_open"
             ) == 0.8
+            assert page.evaluate(
+                "window.savedScenePayload.scene_requests.opening.characters[0].definition.id"
+            ) == "hero"
+            assert page.evaluate(
+                "window.savedScenePayload.scene_requests.opening.characters[0].definition.name"
+            ) == "Hero"
+            assert page.evaluate(
+                "window.savedScenePayload.scene_requests.opening.characters[0].definition.hair_style"
+            ) == "long"
             page.wait_for_function(
                 "() => document.querySelector('#scene-version').textContent.includes('v3')"
             )
@@ -251,4 +309,7 @@ def test_scene_studio_route_is_available_and_keeps_full_studio_separate() -> Non
     assert 'id="scene-reset"' in html
     assert 'id="scene-stage"' in html
     assert 'id="scene-handles"' in html
+    assert 'id="character-library"' in html
+    assert 'id="character-library-choice"' in html
+    assert 'id="character-library-apply"' in html
     assert 'src="/static/scene-studio.js"' in html
