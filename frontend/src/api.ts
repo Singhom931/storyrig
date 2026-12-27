@@ -95,7 +95,14 @@ export class StoryRigApi {
       !isRecord(payload) ||
       typeof payload.scene_id !== "string" ||
       typeof payload.svg !== "string" ||
-      !isRecord(payload.camera_viewport)
+      !isRecord(payload.camera_viewport) ||
+      typeof payload.camera_viewport.x !== "number" ||
+      typeof payload.camera_viewport.y !== "number" ||
+      typeof payload.camera_viewport.width !== "number" ||
+      typeof payload.camera_viewport.height !== "number" ||
+      typeof payload.camera_viewport.zoom !== "number" ||
+      payload.camera_viewport.width <= 0 ||
+      payload.camera_viewport.height <= 0
     ) {
       throw new TypeError("Unexpected StoryRig scene-preview response.");
     }
