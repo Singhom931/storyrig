@@ -208,6 +208,7 @@ def test_scene_template_designer_previews_creates_updates_and_deletes_templates(
                 "window.templateRequests.find((item) => item.path.endsWith('/scenes/apply-template'))"
             );
             assert application_request["body"]["template_id"] == "market"
+            assert application_request["body"]["expected_template_version"] == 2
             assert application_request["body"]["scene_id"] == "scene_one"
             assert application_request["body"]["expected_version"] == 2
 
