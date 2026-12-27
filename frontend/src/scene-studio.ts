@@ -412,6 +412,7 @@ export class SceneStudio {
     ++this.sceneRequest;
     this.project = null;
     this.scene = null;
+    this.updateSceneTemplateButtons();
     this.compositions = {};
     this.sceneList = [];
     this.dirtySceneIds.clear();
@@ -458,6 +459,7 @@ export class SceneStudio {
     const summary = this.sceneList.find((item) => item.scene_id === sceneId);
     if (!summary) return;
     this.scene = null;
+    this.updateSceneTemplateButtons();
     this.clearPreview();
     this.placements.replaceChildren();
     this.say(`Loading ${summary.title}…`);
