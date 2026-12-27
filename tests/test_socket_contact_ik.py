@@ -3,6 +3,7 @@ import pytest
 from storyrig.animation.contact_ik import solve_socket_contact
 from storyrig.core.models import Vec2
 from storyrig.core.rig import (
+    AttachmentSocket,
     RigPose,
     build_default_rig,
     evaluate_sockets,
@@ -95,5 +96,26 @@ def test_socket_contact_ik_rejects_unknown_socket_and_zero_offset():
             "upper_arm_r",
             "forearm_r",
             "missing",
+            Vec2(x=20, y=20),
+        )
+
+    zero_offset_rig = rig.model_copy(
+        update={
+            "sockets": [
+                AttachmentSocket(
+                    id="zero_offset",
+                    segment_id="forearm_r",
+                    offset=Vec2(),
+                )
+            ]
+        }
+    )
+    with pytest.raises(ValueError, match="must not coincide"):
+        solve_socket_contact(
+            zero_offset_rig,
+            RigPose(),
+            "upper_arm_r",
+            "forearm_r",
+            "zero_offset",
             Vec2(x=20, y=20),
         )
