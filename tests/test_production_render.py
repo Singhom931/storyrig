@@ -264,7 +264,8 @@ def test_production_export_mixes_project_audio_once_after_scene_concatenation(
     assert result["scene_count"] == 2
     assert command[command.index("-filter_complex") + 1] == (
         "[1:a]adelay=1250:all=1,volume=0.8000[a0];"
-        "[a0]amix=inputs=1:duration=longest:dropout_transition=0[aout]"
+        "[a0]amix=inputs=1:duration=longest:dropout_transition=0:normalize=0[mixed];"
+        "[mixed]alimiter=limit=0.95:level=disabled:latency=1[aout]"
     )
     assert command[command.index("-map") + 1] == "0:v:0"
     assert command[command.index("-map", command.index("-map") + 1) + 1] == "[aout]"

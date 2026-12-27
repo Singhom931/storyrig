@@ -335,7 +335,8 @@ def test_video_export_mixes_audio_tracks_with_delay_and_volume(tmp_path, monkeyp
     command = captured["command"]
     assert command[command.index("-filter_complex") + 1] == (
         "[1:a]adelay=500:all=1,volume=0.7500[a0];"
-        "[a0]amix=inputs=1:duration=longest:dropout_transition=0[aout]"
+        "[a0]amix=inputs=1:duration=longest:dropout_transition=0:normalize=0[mixed];"
+        "[mixed]alimiter=limit=0.95:level=disabled:latency=1[aout]"
     )
     assert command[command.index("-map") + 1] == "0:v:0"
     assert command[command.index("-map", command.index("-map") + 1) + 1] == "[aout]"
@@ -427,12 +428,16 @@ def test_video_export_sidechain_ducks_music_under_dialogue(tmp_path, monkeypatch
 
     graph = captured["command"][captured["command"].index("-filter_complex") + 1]
     assert "[2:a]adelay=250:all=1,volume=1.0000[track1]" in graph
-    assert "[key1]amix=inputs=1:duration=longest:dropout_transition=0[sidechain]" in graph
+    assert (
+        "[key1]amix=inputs=1:duration=longest:dropout_transition=0:normalize=0[sidechain]"
+    ) in graph
     assert (
         "[track0][sidechain]sidechaincompress=threshold=0.0400:"
         "ratio=10.00:attack=15.0:release=300.0[ducked0]"
     ) in graph
     assert "[dialogue1][ducked0]amix=inputs=2:" in graph
+    assert "duration=longest:dropout_transition=0:normalize=0[mixed]" in graph
+    assert "[mixed]alimiter=limit=0.95:level=disabled:latency=1[aout]" in graph
 
 
 def test_audio_ducking_is_only_allowed_on_music_tracks():
@@ -530,7 +535,8 @@ def test_audio_filter_graph_keeps_static_volume_compatibility():
     graph = build_audio_filter_graph([AudioTrack(file="music.wav", volume=0.75)])
     assert graph == (
         "[1:a]adelay=0:all=1,volume=0.7500[a0];"
-        "[a0]amix=inputs=1:duration=longest:dropout_transition=0[aout]"
+        "[a0]amix=inputs=1:duration=longest:dropout_transition=0:normalize=0[mixed];"
+        "[mixed]alimiter=limit=0.95:level=disabled:latency=1[aout]"
     )
 
 
