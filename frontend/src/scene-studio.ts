@@ -40,6 +40,8 @@ export class SceneStudio {
   private previewUrl: string | null = null;
   private projectRequest = 0;
   private sceneRequest = 0;
+  private previewRequest = 0;
+  private saving = false;
   private dirty = false;
 
   constructor(root: HTMLElement) {
@@ -71,6 +73,7 @@ export class SceneStudio {
   }
 
   private clearPreview(): void {
+    this.previewRequest += 1;
     if (this.previewUrl) URL.revokeObjectURL(this.previewUrl);
     this.previewUrl = null;
     this.preview.removeAttribute("src");
@@ -143,6 +146,7 @@ export class SceneStudio {
     if (!summary) return;
     this.scene = null;
     this.dirty = false;
+    this.scenes.disabled = false;
     this.clearPreview();
     this.placements.replaceChildren();
     this.say(`Loading ${summary.title}…`);
@@ -188,6 +192,7 @@ export class SceneStudio {
           if (axis === "z_index") character.z_index = value;
           else character.position[axis] = value;
           this.dirty = true;
+          this.previewRequest += 1;
           this.saveButton.disabled = false;
           this.say("Placement changes are local. Render a preview, then save when ready.");
         });
@@ -201,11 +206,16 @@ export class SceneStudio {
 
   private async render(request = this.sceneRequest): Promise<void> {
     if (!this.scene) return;
+    const previewRequest = ++this.previewRequest;
     const scene = copy(this.scene);
     this.say(`Rendering ${scene.title}…`);
     try {
       const result = await this.api.previewScene(scene);
-      if (request !== this.sceneRequest || this.scene?.id !== scene.id) return;
+      if (
+        request !== this.sceneRequest ||
+        previewRequest !== this.previewRequest ||
+        this.scene?.id !== scene.id
+      ) return;
       this.clearPreview();
       this.previewUrl = URL.createObjectURL(new Blob([result.svg], { type: "image/svg+xml" }));
       this.preview.src = this.previewUrl;
@@ -241,6 +251,8 @@ export class SceneStudio {
     }
     this.compositions[this.scene.id] = copy(this.scene);
     const request = ++this.projectRequest;
+    this.saving = true;
+    this.scenes.disabled = true;
     this.saveButton.disabled = true;
     this.say("Saving with optimistic version check…");
     try {
@@ -253,10 +265,14 @@ export class SceneStudio {
       this.version = result.version;
       this.compositions = copy(result.scene_requests);
       this.dirty = false;
+      this.saving = false;
+      this.scenes.disabled = false;
       this.versionLabel.textContent = `Saved composition v${this.version}`;
       this.say(`Saved ${Object.keys(this.compositions).length} scene composition(s) · version ${this.version}.`, "success");
     } catch (error) {
       if (request !== this.projectRequest) return;
+      this.saving = false;
+      this.scenes.disabled = false;
       this.say(`Save failed: ${describeError(error)}`, "error");
       this.saveButton.disabled = false;
     }
