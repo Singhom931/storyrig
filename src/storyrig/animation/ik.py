@@ -11,7 +11,6 @@ from pydantic import BaseModel, Field
 from storyrig.core.models import Vec2
 from storyrig.core.rig import CharacterRig, RigPose, evaluate_rig
 
-
 BendDirection = Literal[-1, 1]
 
 
