@@ -437,8 +437,8 @@ class SceneTemplateDesigner {
   }
 
   private async applyTemplate(): Promise<void> {
-    if (!this.selectedId || !this.applyProject.value || !this.applyScene.value ||
-        this.applyVersion === null) return;
+    if (!this.selectedId || this.selectedVersion === null || !this.applyProject.value ||
+        !this.applyScene.value || this.applyVersion === null) return;
     const templateName = fields.name.value.trim() || this.selectedId;
     const projectId = this.applyProject.value;
     const sceneId = this.applyScene.value;
