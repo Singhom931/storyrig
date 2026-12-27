@@ -112,6 +112,7 @@ class SceneTemplateDesigner {
     const storyId = this.sourceProject.value;
     this.sourceCompositions = {};
     this.sourceScene.replaceChildren(new Option("Choose a scene…", ""));
+    this.sourceScene.disabled = !storyId;
     this.updateImportButton();
     if (!storyId) {
       this.sourceStatus.textContent = "Choose a project to browse its scenes.";
@@ -126,6 +127,7 @@ class SceneTemplateDesigner {
       if (request !== this.sourceRequest) return;
       this.sourceCompositions = snapshot.scene_requests;
       const scenes = project.draft.scenes || [];
+      this.sourceScene.disabled = false;
       this.sourceScene.replaceChildren(
         new Option("Choose a scene…", ""),
         ...scenes.map((scene) => new Option(scene.title, scene.scene_id)),
