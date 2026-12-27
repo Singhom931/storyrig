@@ -267,6 +267,17 @@ export class SceneStudio {
         event.preventDefault();
         character.position.x += deltaX;
         character.position.y += deltaY;
+        // Keep keyboard nudges inside the same camera-world bounds used by drag placement.
+        if (this.viewport) {
+          character.position.x = Math.min(
+            this.viewport.x + this.viewport.width,
+            Math.max(this.viewport.x, character.position.x),
+          );
+          character.position.y = Math.min(
+            this.viewport.y + this.viewport.height,
+            Math.max(this.viewport.y, character.position.y),
+          );
+        }
         this.positionHandle(handle, character.position.x, character.position.y);
         const card = this.placements.querySelector<HTMLElement>(
           `[data-character-index="${index}"]`,
