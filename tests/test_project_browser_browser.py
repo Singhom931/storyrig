@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+# Ruff's import sorter misclassifies pathlib in this browser-test environment.
+# ruff: noqa: I001
+
 import pathlib
 
 import pytest
