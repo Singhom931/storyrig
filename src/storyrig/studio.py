@@ -900,13 +900,14 @@ async function previewDialogueCue(){
   if(request!==dialoguePreviewRequest)return;
   if(!blob.size)throw Error('The saved audio file is empty.');
   const objectUrl=URL.createObjectURL(blob);
-  dialoguePreviewObjectUrl=objectUrl;audio.src=objectUrl;audio.load();
+  dialoguePreviewObjectUrl=objectUrl;audio.src=objectUrl;
   await new Promise((resolve,reject)=>{
    const cleanup=()=>{audio.removeEventListener('loadedmetadata',loaded);audio.removeEventListener('error',failed)};
    const loaded=()=>{cleanup();if(Number.isFinite(audio.duration)&&audio.duration>0)resolve();else reject(Error('Audio metadata reports a zero or invalid duration.'))};
    const failed=()=>{cleanup();reject(Error('The browser could not decode the saved audio file.'))};
    audio.addEventListener('loadedmetadata',loaded,{once:true});
    audio.addEventListener('error',failed,{once:true});
+   audio.load();
   });
   if(request!==dialoguePreviewRequest)return;
   try{await audio.play();dialogueSay('Playing saved audio · '+audio.duration.toFixed(2)+'s')}
