@@ -109,6 +109,34 @@ def test_retime_dialogue_keeps_legacy_cue_windows_without_audio_metadata():
 
 
 
+def test_retime_dialogue_preserves_track_tail_without_counting_it_twice():
+    track = DialogueTrack(
+        id="dialogue-final-tail",
+        duration_seconds=40,
+        speakers=[DialogueSpeaker(id="hero", name="Hero", voice_id="en")],
+        cues=[
+            DialogueCue(
+                id="final-tail-line",
+                speaker_id="hero",
+                text="A line in the existing track tail",
+                start_seconds=35,
+                end_seconds=38,
+                audio_duration_seconds=3,
+            )
+        ],
+    )
+
+    retimed, scenes = _retime_dialogue_track_to_audio(
+        track,
+        [_scene("opening", 10), _scene("middle", 8), _scene("final", 12)],
+    )
+
+    assert [scene.duration_seconds for scene in scenes] == [10, 8, 22]
+    assert retimed.cues[0].start_seconds == 35
+    assert retimed.cues[0].end_seconds == 38
+    assert retimed.duration_seconds == 40
+
+
 def test_retime_dialogue_extends_owning_scene_and_shifts_later_scene():
     track = DialogueTrack(
         id="dialogue-scenes",
