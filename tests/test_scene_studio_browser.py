@@ -177,4 +177,6 @@ def test_scene_studio_route_is_available_and_keeps_full_studio_separate() -> Non
     assert 'href="/studio"' in html
     assert 'id="scene-save"' in html
     assert 'id="scene-reset"' in html
+    assert 'id="scene-stage"' in html
+    assert 'id="scene-handles"' in html
     assert 'src="/static/scene-studio.js"' in html
