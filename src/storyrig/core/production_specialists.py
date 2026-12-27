@@ -104,7 +104,7 @@ def create_core_specialist_registry(
     registry = SpecialistRegistry()
 
     def generate_story(request: BaseModel) -> dict[str, Any]:
-        value = StoryGenerateInput.model_validate(request)
+        value = StoryGenerateInput.model_validate(request.model_dump())
         try:
             existing = director_store.get(value.story_id)
         except DirectorDraftNotFound:
@@ -133,7 +133,7 @@ def create_core_specialist_registry(
         }
 
     def compose_scenes(request: BaseModel) -> dict[str, Any]:
-        value = SceneComposeInput.model_validate(request)
+        value = SceneComposeInput.model_validate(request.model_dump())
         project = director_store.get(value.story_id)
         if project.status != "pending_approval":
             raise ValueError("Scene composition requires a mutable story project.")
@@ -154,11 +154,7 @@ def create_core_specialist_registry(
             scene_id: scene.model_dump(mode="json")
             for scene_id, scene in merged.items()
         }
-        if current["version"] == 0 or serialized != {
-            scene_id: existing[scene_id]
-            for scene_id in scene_ids
-            if scene_id in existing
-        }:
+        if set(existing) != set(scene_ids):
             saved = composition_store.save(
                 value.story_id,
                 serialized,
