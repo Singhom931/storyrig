@@ -162,6 +162,7 @@ class DirectorOrchestrator:
             "prop": "props",
             "object": "objects",
         }
+        tasks_by_id = {task.id: task for task in plan.tasks}
         for task in plan.tasks:
             task_input = dict(task.input)
             if task.kind == "scene.compose":
@@ -169,6 +170,24 @@ class DirectorOrchestrator:
                 # standalone asset-resolution tasks; otherwise prompt-level choices
                 # would be persisted but silently ignored by the production pipeline.
                 task_input["asset_policies"] = plan.asset_policies.model_dump(mode="json")
+                asset_dependencies = [
+                    dependency_id
+                    for dependency_id in task.dependencies
+                    if dependency_id in tasks_by_id
+                    and tasks_by_id[dependency_id].kind == "asset.resolve"
+                ]
+                task_input["resolved_assets"] = [
+                    {
+                        field: {
+                            "$task_output": {
+                                "task_id": dependency_id,
+                                "path": field,
+                            }
+                        }
+                        for field in ("kind", "asset_id", "name", "version", "reused", "payload", "scene_id")
+                    }
+                    for dependency_id in asset_dependencies
+                ]
             if task.kind == "asset.resolve":
                 asset_kind = task_input.get("kind")
                 policy_field = (
