@@ -19,8 +19,8 @@ from storyrig.api.render_jobs import (
 from storyrig.api.render_jobs import router as render_jobs_router
 from storyrig.api.routes import router
 from storyrig.asset_library import asset_library_page
-from storyrig.creator import creator_page
 from storyrig.character_designer import character_designer_page
+from storyrig.creator import creator_page
 from storyrig.project_browser import project_browser_page
 from storyrig.scene_studio import scene_studio_page
 from storyrig.studio import studio_page
