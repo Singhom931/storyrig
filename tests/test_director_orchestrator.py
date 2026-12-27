@@ -408,3 +408,86 @@ def test_generated_asset_task_gets_deterministic_stable_id(tmp_path):
     second_id = second.tasks[0].input["stable_id"]
     assert first_id == second_id
     assert first_id.startswith("asset_")
+
+
+
+def test_scene_compose_receives_resolved_asset_dependency_outputs(tmp_path):
+    class AssetInput(BaseModel):
+        kind: str
+        policy: str
+
+    class AssetOutput(BaseModel):
+        kind: str
+        asset_id: str
+        name: str
+        version: int
+        reused: bool
+        payload: dict
+        scene_id: str | None = None
+
+    class SceneInput(BaseModel):
+        story_id: str
+        asset_policies: dict = {}
+        resolved_assets: list[dict] = []
+
+    class SceneOutput(BaseModel):
+        received: list[dict]
+
+    store = ProductionTaskGraphStore(tmp_path / "tasks.sqlite3")
+    registry = SpecialistRegistry()
+    registry.register(
+        SpecialistCapability(
+            kind="asset.resolve",
+            input_model=AssetInput,
+            output_model=AssetOutput,
+            handler=lambda value: {
+                "kind": value.kind,
+                "asset_id": "prop:lantern",
+                "name": "Lantern",
+                "version": 2,
+                "reused": True,
+                "payload": {"id": "lantern", "name": "Lantern"},
+                "scene_id": "opening",
+            },
+        )
+    )
+    registry.register(
+        SpecialistCapability(
+            kind="scene.compose",
+            input_model=SceneInput,
+            output_model=SceneOutput,
+            handler=lambda value: {"received": value.resolved_assets},
+        )
+    )
+    director = DirectorOrchestrator(
+        planner=lambda prompt: {
+            "title": "Lantern story",
+            "source_prompt": prompt,
+            "tasks": [
+                {
+                    "id": "lantern",
+                    "kind": "asset.resolve",
+                    "input": {"kind": "prop", "policy": "mixed"},
+                },
+                {
+                    "id": "compose",
+                    "kind": "scene.compose",
+                    "input": {"story_id": "lantern-story"},
+                    "dependencies": ["lantern"],
+                },
+            ],
+        },
+        task_store=store,
+        dispatcher=ProductionTaskDispatcher(store, registry),
+    )
+
+    submitted = director.submit_prompt("A lantern story", workflow_id="asset-placement")
+    assert submitted.tasks[1].input["resolved_assets"][0]["payload"] == {
+        "$task_output": {"task_id": "lantern", "path": "payload"}
+    }
+    dispatcher = director.dispatcher
+    assert dispatcher.dispatch_ready("asset-placement")[0].status == "succeeded"
+    result = dispatcher.dispatch_ready("asset-placement")[0]
+    assert result.status == "succeeded"
+    assert result.output["received"][0]["asset_id"] == "prop:lantern"
+    assert result.output["received"][0]["scene_id"] == "opening"
