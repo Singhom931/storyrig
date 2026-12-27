@@ -471,7 +471,7 @@ function makeStorySeekHarness() {
     drawCameraOverview: () => {},
     updateStoryTimelinePlayhead: () => {},
     $: (id) => {
-      if (id === "sceneStage") return stage;
+      if (id === "sceneStage" || id === "storyFramePreview") return stage;
       if (!elements.has(id)) elements.set(id, { value: "", textContent: "" });
       return elements.get(id);
     },
