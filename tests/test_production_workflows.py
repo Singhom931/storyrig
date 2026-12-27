@@ -315,3 +315,44 @@ def test_dialogue_scene_coverage_reports_cues_outside_all_scene_intervals():
     assert result["scenes"][0]["cue_count"] == 1
     assert result["unassigned_cue_count"] == 2
     assert result["unassigned_cue_ids"] == ["orphan-before", "orphan-after"]
+
+
+def test_audio_quality_status_does_not_pass_incomplete_inspection():
+    from storyrig.api.production_workflows import _audio_quality_status
+
+    complete = {
+        "status": "inspected",
+        "inspection_complete": True,
+        "warnings": [],
+    }
+    incomplete = {
+        "status": "inspected",
+        "inspection_complete": False,
+        "warnings": [],
+    }
+    unavailable = {"status": "unavailable", "warnings": ["decode unavailable"]}
+
+    assert _audio_quality_status([complete], []) == "passed"
+    assert _audio_quality_status([incomplete], []) == "partial"
+    assert _audio_quality_status([unavailable], []) == "partial"
+    assert _audio_quality_status([incomplete], ["signal warning"]) == "warnings"
+
+
+def test_wav_quality_inspection_marks_budget_limited_files_incomplete(tmp_path):
+    import wave
+
+    from storyrig.api.production_workflows import _inspect_wav_quality
+
+    long_wav = tmp_path / "long.wav"
+    with wave.open(str(long_wav), "wb") as audio:
+        audio.setnchannels(1)
+        audio.setsampwidth(2)
+        audio.setframerate(8000)
+        audio.writeframes(b"\\x00\\x00" * (8000 * 61))
+
+    result = _inspect_wav_quality(long_wav)
+
+    assert result["status"] == "inspected"
+    assert result["duration_seconds"] == 61.0
+    assert result["inspected_duration_seconds"] == 60.0
+    assert result["inspection_complete"] is False
