@@ -128,7 +128,7 @@ def test_scene_composer_adds_deterministic_biome_specific_scenery(title, expecte
                 "summary": "A quiet establishing view.",
                 "dramatic_purpose": "Establish the setting.",
                 "duration_seconds": 5,
-                "character_ids": [],
+                "character_ids": ["hero"],
             }
         ],
     )
