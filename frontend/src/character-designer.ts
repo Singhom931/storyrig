@@ -250,7 +250,7 @@ class CharacterDesigner {
     };
     hair.setAttribute("d", hairPaths[fields.hair_style.value] ?? hairPaths.short ?? "");
     hair.setAttribute("fill", fields.hair_color.value);
-    hair.hidden = fields.hair_style.value === "bald";
+    hair.setAttribute("display", fields.hair_style.value === "bald" ? "none" : "inline");
     one<HTMLElement>("#preview-caption").textContent =
       `${fields.name.value.trim() || "Unnamed character"} · ${fields.hair_style.value} hair · ${fields.clothing_style.value}`;
   }
