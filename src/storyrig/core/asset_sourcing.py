@@ -218,8 +218,27 @@ class AssetSourceResolver:
 
     def resolve(self, request: AssetSourceRequest | dict[str, object]) -> AssetSourceResult:
         value = AssetSourceRequest.model_validate(request)
+        saved = self._best_saved_match(value)
+        if value.policy == "generate_new" and value.stable_id:
+            # A deterministic ID makes a generation task safe to retry after the
+            # library write succeeds but before its task acknowledgement is stored.
+            exact_id = (
+                f"{'prop' if value.kind == 'object' else value.kind}:{value.stable_id}"
+            )
+            saved = next(
+                (item for item in self._candidates(value.kind) if item.asset_id == exact_id),
+                None,
+            )
+            if saved is not None:
+                return AssetSourceResult(
+                    kind=value.kind,
+                    asset_id=saved.asset_id,
+                    name=saved.name,
+                    version=saved.version,
+                    reused=True,
+                    payload=saved.payload.model_dump(mode="json"),
+                )
         if value.policy != "generate_new":
-            saved = self._best_saved_match(value)
             if saved is not None:
                 return AssetSourceResult(
                     kind=value.kind,
