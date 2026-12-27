@@ -6,8 +6,9 @@ from math import hypot, isfinite
 
 from pydantic import BaseModel, Field
 
+from storyrig.animation.choreography import InteractionChoreography, sample_choreography
 from storyrig.core.ik import apply_ik_constraints
-from storyrig.core.rig import evaluate_rig
+from storyrig.core.rig import CharacterRig, evaluate_rig
 from storyrig.render.scene_svg import ScenePreviewRequest
 
 
@@ -86,6 +87,61 @@ def _world_segments(character):
         )
         for segment in evaluate_rig(character.rig, pose)
     ]
+
+
+def choreography_contact_exclusions(
+    choreography: InteractionChoreography,
+    rigs: dict[str, CharacterRig],
+    time_seconds: float,
+) -> set[tuple[str, str, str, str]]:
+    """Map active authored socket contacts to segment pairs excluded from collision QA.
+
+    Exclusions are limited to the named socket-bearing segments and the authored
+    contact window. This intentionally does not suppress other body-part pairs.
+    """
+    sample = sample_choreography(choreography, time_seconds)
+    active_ids = set(sample.active_contact_ids)
+    if not active_ids:
+        return set()
+
+    socket_maps = {}
+    for participant in choreography.participants:
+        rig = rigs.get(participant.actor_id)
+        if rig is None:
+            raise ValueError(
+                f"Choreography actor '{participant.actor_id}' has no scene rig"
+            )
+        socket_maps[participant.actor_id] = {
+            socket.id: socket.segment_id for socket in rig.sockets
+        }
+
+    exclusions: set[tuple[str, str, str, str]] = set()
+    for contact in choreography.contacts:
+        if contact.id not in active_ids:
+            continue
+        segment_a = socket_maps[contact.actor_a].get(contact.socket_a)
+        segment_b = socket_maps[contact.actor_b].get(contact.socket_b)
+        if segment_a is None:
+            raise ValueError(
+                f"Choreography contact '{contact.id}' references unknown socket "
+                f"'{contact.socket_a}' on actor '{contact.actor_a}'"
+            )
+        if segment_b is None:
+            raise ValueError(
+                f"Choreography contact '{contact.id}' references unknown socket "
+                f"'{contact.socket_b}' on actor '{contact.actor_b}'"
+            )
+        if contact.actor_a < contact.actor_b:
+            exclusions.add((
+                contact.actor_a, segment_a,
+                contact.actor_b, segment_b,
+            ))
+        else:
+            exclusions.add((
+                contact.actor_b, segment_b,
+                contact.actor_a, segment_a,
+            ))
+    return exclusions
 
 
 def analyze_scene_collisions(

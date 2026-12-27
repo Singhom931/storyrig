@@ -5,7 +5,17 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
+from storyrig.animation.choreography import (
+    ChoreographyContact,
+    ChoreographyParticipant,
+    InteractionChoreography,
+)
 from storyrig.animation.clips import AnimationTrack, MotionClip, MotionKeyframe
+from storyrig.animation.performances import (
+    ActionPerformance,
+    PerformancePhase,
+    PerformancePhaseKind,
+)
 from storyrig.animation.timeline import AnimationTimeline, TimelineClip
 from storyrig.api.app import app
 from storyrig.core.ik import IKConstraint
@@ -908,12 +918,61 @@ def test_scene_frame_can_optionally_include_collision_diagnostics():
     ordinary = render_scene_frame(
         SceneFrameRequest(scene=scene, timeline=timeline, time_seconds=0)
     )
+    performance = ActionPerformance(
+        id="contact_hold",
+        name="Contact hold",
+        duration_seconds=1,
+        tracks=[
+            AnimationTrack(
+                channel="root.x",
+                keyframes=[
+                    MotionKeyframe(time_seconds=0, value=0),
+                    MotionKeyframe(time_seconds=1, value=0),
+                ],
+            )
+        ],
+        phases=[
+            PerformancePhase(
+                id="hold",
+                kind=PerformancePhaseKind.HOLD,
+                start_seconds=0,
+                end_seconds=1,
+                label="Hold",
+            )
+        ],
+    )
+    choreography = InteractionChoreography(
+        id="frame_contact",
+        name="Frame contact",
+        duration_seconds=1,
+        participants=[
+            ChoreographyParticipant(
+                actor_id="hero", role="Hero", performance=performance
+            ),
+            ChoreographyParticipant(
+                actor_id="vendor", role="Vendor", performance=performance
+            ),
+        ],
+        contacts=[
+            ChoreographyContact(
+                id="hand_touch",
+                actor_a="hero",
+                socket_a="right_hand",
+                actor_b="vendor",
+                socket_b="left_hand",
+                start_seconds=0.2,
+                end_seconds=0.8,
+                contact_type="hand_touch",
+            )
+        ],
+    )
     checked = render_scene_frame(
         SceneFrameRequest(
             scene=scene,
             timeline=timeline,
-            time_seconds=0,
+            time_seconds=0.5,
             include_collision_report=True,
+            choreography=choreography,
         )
     )
 
@@ -922,6 +981,15 @@ def test_scene_frame_can_optionally_include_collision_diagnostics():
     assert report["collision_free"] is False
     assert report["total_collision_count"] > 0
     assert report["collisions"]
+    assert all(
+        not (
+            item["actor_a"] == "hero"
+            and item["segment_a"] == "hand_r"
+            and item["actor_b"] == "vendor"
+            and item["segment_b"] == "hand_l"
+        )
+        for item in report["collisions"]
+    )
 
 
 def test_scene_frame_includes_camera_viewport_after_timeline_camera_changes():

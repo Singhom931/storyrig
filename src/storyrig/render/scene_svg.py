@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from storyrig.animation.choreography import InteractionChoreography
 from storyrig.animation.clips import rig_pose_from_channels
 from storyrig.animation.timeline import AnimationTimeline, sample_timeline
 from storyrig.core.ik import IKConstraint, apply_ik_constraints
@@ -202,6 +203,7 @@ class SceneFrameRequest(BaseModel):
     camera_smoothing_seconds: Annotated[float, Field(ge=0, le=5)] = 0.35
     camera_dead_zone: Annotated[float, Field(ge=0, le=0.4)] = 0.06
     include_collision_report: bool = False
+    choreography: InteractionChoreography | None = None
 
 
 class AudioDucking(BaseModel):
@@ -1201,9 +1203,26 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
         "svg": render_scene_svg(frame_scene, environment_channels=channels),
     }
     if request.include_collision_report:
-        from storyrig.render.visual_qa import analyze_scene_collisions
+        from storyrig.render.visual_qa import (
+            analyze_scene_collisions,
+            choreography_contact_exclusions,
+        )
 
-        result["collision_report"] = analyze_scene_collisions(frame_scene).model_dump()
+        ignored_pairs = (
+            choreography_contact_exclusions(
+                request.choreography,
+                {
+                    character.definition.id: character.rig
+                    for character in frame_scene.characters
+                },
+                request.time_seconds,
+            )
+            if request.choreography is not None
+            else None
+        )
+        result["collision_report"] = analyze_scene_collisions(
+            frame_scene, ignored_pairs=ignored_pairs
+        ).model_dump()
     return result
 
 
