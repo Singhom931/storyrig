@@ -341,7 +341,7 @@ export class SceneStudio {
       `${unchangedStoryCharacters} unmatched story character(s) keep their current placement.`,
       `${skippedTemplateCharacters} template character(s) without a matching story ID are skipped.`,
       "Story character definitions, rigs, authored dialogue, and project approval status are not changed.",
-    ].join("\\n\\n");
+    ].join("\n\n");
     if (!window.confirm(message)) return;
 
     for (const templateCharacter of matchingCharacters) {
