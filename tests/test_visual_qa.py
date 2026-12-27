@@ -22,6 +22,7 @@ from storyrig.render.visual_qa import (
     CollisionSeparationProposal,
     analyze_scene_collisions,
     analyze_timeline_collisions,
+    analyze_timeline_contacts,
     apply_collision_separation_proposal,
     choreography_contact_exclusions,
     evaluate_collision_separation,
@@ -617,3 +618,47 @@ def test_timeline_separation_proposal_respects_movable_actor_and_displacement_li
 
     assert [item.actor_id for item in proposal.offsets] == ["bob"]
     assert hypot(proposal.offsets[0].x, proposal.offsets[0].y) <= 3 + 1e-9
+
+
+def test_timeline_contact_analysis_measures_active_evaluated_socket_distance():
+    scene = _scene(_character("alice", x=-30), _character("bob", x=30))
+    timeline = AnimationTimeline(id="contact_distance_timeline", duration_seconds=1)
+    choreography = _contact_choreography()
+
+    report = analyze_timeline_contacts(
+        scene, timeline, choreography, [0.1, 0.5, 0.9]
+    )
+
+    assert report.contacts_checked == 1
+    assert len(report.findings) == 1
+    assert report.findings[0].contact_id == "handshake"
+    assert report.findings[0].time_seconds == 0.5
+    assert report.max_distance == pytest.approx(report.findings[0].distance)
+
+
+def test_timeline_collision_correction_rejects_contact_regression():
+    scene = _scene(_character("alice", x=-20), _character("bob", x=20))
+    timeline = AnimationTimeline(id="contact_safe_timeline", duration_seconds=1)
+    choreography = _contact_choreography()
+    sample_times = [0.2, 0.5, 0.8]
+    proposal = CollisionSeparationProposal(
+        offsets=[CollisionRootOffset(actor_id="bob", x=25, y=0)],
+        collisions_considered=1,
+        source_report_truncated=False,
+        max_displacement=80,
+        clearance=2,
+    )
+
+    result = evaluate_timeline_collision_separation(
+        scene,
+        timeline,
+        proposal,
+        sample_times,
+        choreography=choreography,
+    )
+
+    assert result.before_contacts is not None
+    assert result.after_contacts is not None
+    assert result.after_contacts.max_distance > result.before_contacts.max_distance
+    assert not result.accepted
+    assert result.scene is scene
