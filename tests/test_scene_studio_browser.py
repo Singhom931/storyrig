@@ -162,11 +162,15 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             page.locator("#character-library-choice").select_option("design-mara")
             page.get_by_role("button", name="Apply design").click()
             page.wait_for_function(
-                "() => document.querySelector('#character-placements legend').textContent === 'Mara'"
+                "() => document.querySelector('#scene-status').textContent.includes('Applied')"
+            )
+            assert page.locator("#character-placements legend").inner_text() == "Hero"
+            assert page.evaluate(
+                "document.querySelector('#character-placements fieldset').dataset.characterIndex === '0'"
             )
             page.get_by_role("button", name="Save selected character as new design").click()
             page.wait_for_function("() => window.savedLibraryPost !== null")
-            assert page.evaluate("window.savedLibraryPost.name") == "Mara"
+            assert page.evaluate("window.savedLibraryPost.name") == "Hero"
             assert page.evaluate("window.savedLibraryPost.id.startsWith('design_')")
             page.wait_for_function(
                 "() => document.querySelector('#character-library-status').textContent.includes('Saved')"
@@ -286,7 +290,10 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             ) == "hero"
             assert page.evaluate(
                 "window.savedScenePayload.scene_requests.opening.characters[0].definition.name"
-            ) == "Mara"
+            ) == "Hero"
+            assert page.evaluate(
+                "window.savedScenePayload.scene_requests.opening.characters[0].definition.hair_style"
+            ) == "long"
             page.wait_for_function(
                 "() => document.querySelector('#scene-version').textContent.includes('v3')"
             )
