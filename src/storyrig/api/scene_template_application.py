@@ -7,7 +7,11 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from storyrig.api.routes import _validate_scene_assets
-from storyrig.core.director_store import DirectorDraftConflict, DirectorDraftNotFound
+from storyrig.core.director_store import (
+    DirectorDraftConflict,
+    DirectorDraftNotFound,
+    DirectorDraftStore,
+)
 from storyrig.core.scene_compositions import SceneCompositionStore
 from storyrig.core.scene_library import (
     SceneTemplateLibraryConflict,
@@ -22,6 +26,7 @@ class SceneTemplateApplicationRequest(BaseModel):
     template_id: str = Field(min_length=1, max_length=80, pattern=r"^[a-zA-Z0-9_-]+$")
     scene_id: str = Field(min_length=1, max_length=80, pattern=r"^[a-zA-Z0-9_-]+$")
     expected_version: int = Field(ge=0)
+    expected_project_version: int = Field(ge=1)
     expected_template_version: int = Field(ge=1)
     updated_by: str = Field(min_length=1, max_length=120)
 
@@ -49,6 +54,26 @@ def apply_scene_template(
                 "Reload the template before applying it."
             ),
         )
+
+    try:
+        project = DirectorDraftStore(_database_path()).get(story_id)
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    if project.status != "pending_approval":
+        raise HTTPException(
+            status_code=409,
+            detail="Approved story projects cannot receive scene templates.",
+        )
+    if project.version != request.expected_project_version:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"Stale story project version; current version is {project.version}. "
+                "Reload the project before applying the template."
+            ),
+        )
+    if request.scene_id not in {scene.id for scene in project.draft.scenes}:
+        raise HTTPException(status_code=404, detail="Target scene is not part of this story.")
 
     try:
         snapshot = compositions.get(story_id)
@@ -101,5 +126,5 @@ def apply_scene_template(
         "version": saved["version"],
         "scene_requests": saved["scene_requests"],
         "preserved_character_count": len(applied_scene["characters"]),
-        "approval_status": "pending_approval",
+        "approval_status": project.status,
     }
