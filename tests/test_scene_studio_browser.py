@@ -1,0 +1,135 @@
+from __future__ import annotations
+
+import pathlib
+
+import pytest
+
+from storyrig.scene_studio import scene_studio_page
+
+
+STATIC_DIR = pathlib.Path(__file__).resolve().parents[1] / "src" / "storyrig" / "static"
+
+
+def _serve_scene_studio(page, html: str) -> None:
+    page.route(
+        "http://storyrig.test/scene-studio",
+        lambda route: route.fulfill(status=200, content_type="text/html", body=html),
+    )
+    for asset_name in ("api.js", "scene-studio.js"):
+        page.route(
+            f"http://storyrig.test/static/{asset_name}",
+            lambda route, _request, path=STATIC_DIR / asset_name: route.fulfill(
+                path=str(path),
+                content_type="text/javascript",
+            ),
+        )
+
+
+def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
+    playwright_api = pytest.importorskip("playwright.sync_api")
+    html = scene_studio_page().body.decode()
+
+    with playwright_api.sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        try:
+            page = browser.new_page()
+            page.add_init_script(
+                """
+                window.sceneStudioRequests = [];
+                window.savedScenePayload = null;
+                window.fetch = async (input, init = {}) => {
+                    const url = new URL(String(input), "http://storyrig.test");
+                    window.sceneStudioRequests.push({path: url.pathname, method: init.method || "GET"});
+                    if (url.pathname === "/api/v1/director/projects") {
+                        return new Response(JSON.stringify({
+                            count: 1, limit: 100, offset: 0,
+                            projects: [{
+                                story_id: "scene-demo",
+                                brief: {title: "Scene demo"},
+                                draft: {scenes: [{scene_id: "opening", title: "Opening"}]},
+                                status: "pending_approval", version: 2
+                            }]
+                        }), {status: 200, headers: {"Content-Type": "application/json"}});
+                    }
+                    if (url.pathname.endsWith("/director/projects/scene-demo")) {
+                        return new Response(JSON.stringify({project: {
+                            story_id: "scene-demo",
+                            brief: {title: "Scene demo"},
+                            draft: {scenes: [{scene_id: "opening", title: "Opening"}]},
+                            status: "pending_approval", version: 2
+                        }}), {status: 200, headers: {"Content-Type": "application/json"}});
+                    }
+                    if (url.pathname.endsWith("/director/projects/scene-demo/scenes") &&
+                        (init.method || "GET") === "GET") {
+                        return new Response(JSON.stringify({
+                            version: 2,
+                            scene_requests: {
+                                opening: {
+                                    id: "opening", title: "Opening", width: 1280, height: 720,
+                                    characters: [{
+                                        definition: {id: "hero", name: "Hero"},
+                                        position: {x: 180, y: 560}, z_index: 10
+                                    }]
+                                }
+                            }
+                        }), {status: 200, headers: {"Content-Type": "application/json"}});
+                    }
+                    if (url.pathname === "/api/v1/scenes/preview") {
+                        return new Response(JSON.stringify({
+                            scene_id: "opening",
+                            svg: '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><rect width="1280" height="720" fill="#202b3a"/></svg>',
+                            camera_viewport: {x: 0, y: 0, width: 1280, height: 720}
+                        }), {status: 200, headers: {"Content-Type": "application/json"}});
+                    }
+                    if (url.pathname.endsWith("/director/projects/scene-demo/scenes") &&
+                        init.method === "PUT") {
+                        window.savedScenePayload = JSON.parse(init.body);
+                        return new Response(JSON.stringify({
+                            version: 3,
+                            scene_requests: window.savedScenePayload.scene_requests
+                        }), {status: 200, headers: {"Content-Type": "application/json"}});
+                    }
+                    return new Response(JSON.stringify({detail: "Unexpected request"}), {
+                        status: 404, headers: {"Content-Type": "application/json"}
+                    });
+                };
+                """
+            )
+            _serve_scene_studio(page, html)
+            page.goto("http://storyrig.test/scene-studio")
+            page.wait_for_function(
+                "() => document.querySelector('#scene-project option[value=scene-demo]')"
+            )
+            page.locator("#scene-project").select_option("scene-demo")
+            page.wait_for_function(
+                "() => document.querySelector('#scene-preview').naturalWidth === 1280"
+            )
+            assert page.locator("#scene-version").inner_text() == "Saved composition v2"
+            assert page.locator("#character-placements legend").inner_text() == "Hero"
+
+            page.locator("#character-placements input").nth(0).fill("420")
+            page.locator("#character-placements input").nth(0).dispatch_event("change")
+            page.get_by_role("button", name="Render preview").click()
+            page.wait_for_function(
+                "() => document.querySelector('#scene-status').textContent.includes('preview ready')"
+            )
+            page.get_by_role("button", name="Save scene layouts").click()
+            page.wait_for_function("() => window.savedScenePayload !== null")
+            assert page.evaluate("window.savedScenePayload.expected_version") == 2
+            assert page.evaluate(
+                "window.savedScenePayload.scene_requests.opening.characters[0].position.x"
+            ) == 420
+            page.wait_for_function(
+                "() => document.querySelector('#scene-version').textContent.includes('v3')"
+            )
+            assert "Saved 1 scene composition" in page.locator("#scene-status").inner_text()
+        finally:
+            browser.close()
+
+
+def test_scene_studio_page_keeps_the_existing_full_studio_separate() -> None:
+    html = scene_studio_page().body.decode()
+    assert 'href="/studio"' in html
+    assert 'id="scene-save"' in html
+    assert 'id="scene-reset"' in html
+    assert 'src="/static/scene-studio.js"' in html
