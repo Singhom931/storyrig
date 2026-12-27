@@ -1,5 +1,6 @@
 import { StoryRigApi, StoryRigApiError } from "./api.js";
 import type {
+  SceneCharacterComposition,
   SceneCompositionDocument,
   SceneTemplateDefinition,
   StoredSceneTemplate,
@@ -194,10 +195,17 @@ class SceneTemplateDesigner {
     fields.characters.value = JSON.stringify(scene.characters, null, 2);
   }
 
-  private parseArray(text: string, label: string): unknown[] {
+  private parseObjectArray(text: string, label: string): Record<string, unknown>[] {
     const value: unknown = JSON.parse(text);
-    if (!Array.isArray(value)) throw new Error(`${label} must be a JSON array.`);
-    return value;
+    if (
+      !Array.isArray(value) ||
+      !value.every(
+        (item) => typeof item === "object" && item !== null && !Array.isArray(item),
+      )
+    ) {
+      throw new Error(`${label} must be a JSON array of objects.`);
+    }
+    return value as Record<string, unknown>[];
   }
 
   private scene(): SceneCompositionDocument {
@@ -212,9 +220,15 @@ class SceneTemplateDesigner {
       ground_color: fields.groundColor.value,
       camera_zoom: Number(fields.cameraZoom.value),
       camera_mode: fields.cameraMode.value as "auto" | "manual",
-      environment_layers: this.parseArray(fields.environmentLayers.value, "Environment layers"),
-      loose_props: this.parseArray(fields.looseProps.value, "Loose props"),
-      characters: this.parseArray(fields.characters.value, "Characters"),
+      environment_layers: this.parseObjectArray(
+        fields.environmentLayers.value,
+        "Environment layers",
+      ),
+      loose_props: this.parseObjectArray(fields.looseProps.value, "Loose props"),
+      characters: this.parseObjectArray(
+        fields.characters.value,
+        "Characters",
+      ) as SceneCharacterComposition[],
     };
   }
 
