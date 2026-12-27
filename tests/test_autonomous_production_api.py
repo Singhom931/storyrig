@@ -208,3 +208,106 @@ def test_autonomous_production_passes_saved_asset_policies_into_scene_compositio
     assert scene["background_color"] == "#102030"
     assert scene["ground_y"] == 588
     assert scene["characters"][0]["definition"]["hair_style"] == "long"
+
+
+def test_autonomous_production_resolves_scene_scoped_prop_before_composition(
+    tmp_path, monkeypatch
+):
+    from storyrig.core import production_runtime
+    from storyrig.core.prop_library import PropLibraryStore
+    from storyrig.core.props import PropDefinition
+
+    class SceneAssetProvider(FakeDirectorProvider):
+        def generate_structured(
+            self, *, system_prompt, user_prompt, output_schema, schema_name
+        ):
+            if schema_name == "director_production_plan":
+                prompt = json.loads(user_prompt)["creative_prompt"]
+                return {
+                    "title": "The Lantern Fox",
+                    "source_prompt": prompt,
+                    "asset_policies": {
+                        "scenes": "mixed",
+                        "characters": "mixed",
+                        "props": "saved_only",
+                        "objects": "mixed",
+                    },
+                    "tasks": [
+                        {
+                            "id": "story",
+                            "kind": "story.generate",
+                            "input": {
+                                "prompt": prompt,
+                                "story_id": "lantern-fox-assets",
+                                "scene_ids": ["opening"],
+                            },
+                        },
+                        {
+                            "id": "lantern",
+                            "kind": "asset.resolve",
+                            "input": {
+                                "kind": "prop",
+                                "name": "Lantern",
+                                "scene_id": "opening",
+                            },
+                            "dependencies": ["story"],
+                        },
+                        {
+                            "id": "compose",
+                            "kind": "scene.compose",
+                            "input": {
+                                "story_id": {
+                                    "$task_output": {
+                                        "task_id": "story",
+                                        "path": "story_id",
+                                    }
+                                }
+                            },
+                            "dependencies": ["story", "lantern"],
+                        },
+                    ],
+                }
+            return super().generate_structured(
+                system_prompt=system_prompt,
+                user_prompt=user_prompt,
+                output_schema=output_schema,
+                schema_name=schema_name,
+            )
+
+    database = tmp_path / "director.sqlite3"
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    monkeypatch.setattr(
+        production_runtime,
+        "create_director_provider_from_env",
+        lambda: SceneAssetProvider(),
+    )
+    PropLibraryStore(database).save(
+        PropDefinition(
+            id="lantern",
+            name="Lantern",
+            width=30,
+            height=48,
+            color="#E9B44C",
+            material="metal",
+        )
+    )
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/production/director",
+            json={
+                "prompt": "A fox discovers a lantern in a snowy forest.",
+                "workflow_id": "scene-scoped-lantern",
+            },
+        )
+
+    assert response.status_code == 201
+    payload = response.json()
+    assert payload["status"] == "completed"
+    scene_task = next(task for task in payload["tasks"] if task["id"] == "compose")
+    assert scene_task["status"] == "succeeded"
+    assert scene_task["output"]["scene_ids"] == ["opening"]
+    composition = SceneCompositionStore(database).get("lantern-fox-assets")
+    scene = composition["scene_requests"]["opening"]
+    assert [item["definition"]["id"] for item in scene["loose_props"]] == ["lantern"]
+    assert scene["loose_props"][0]["definition"]["color"] == "#E9B44C"
