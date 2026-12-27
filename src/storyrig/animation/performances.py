@@ -189,15 +189,25 @@ def sample_performance(
         for contact in performance.contacts
         if contact.start_seconds <= sample_time <= contact.end_seconds
     ]
-    marker_ids = [
-        marker.id
-        for marker in performance.markers
-        if (
-            marker.time_seconds <= sample_time
-            if previous_time is None
-            else previous_time < marker.time_seconds <= sample_time
-        )
-    ]
+    marker_ids = []
+    for marker in performance.markers:
+        if previous_time is None:
+            crossed = marker.time_seconds <= sample_time
+        elif performance.loop:
+            # Compare absolute timeline time so events still fire when a
+            # sample interval crosses the loop boundary.
+            cycle = int(
+                (previous_time_seconds - marker.time_seconds)
+                // performance.duration_seconds
+            ) + 1
+            occurrence = (
+                marker.time_seconds + cycle * performance.duration_seconds
+            )
+            crossed = occurrence <= time_seconds
+        else:
+            crossed = previous_time < marker.time_seconds <= sample_time
+        if crossed:
+            marker_ids.append(marker.id)
     return PerformanceSample(
         time_seconds=sample_time,
         channels=channels,
