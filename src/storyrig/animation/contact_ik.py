@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from math import acos, atan2, degrees, hypot, pi, radians
+from math import acos, atan2, cos, degrees, hypot, radians, sin
 
 from pydantic import BaseModel, Field
 
@@ -67,7 +67,10 @@ def solve_socket_contact(
     while current_segment_id != mid.id:
         current_segment = by_id[current_segment_id]
         if current_segment.parent_id is None:
-            raise ValueError("Effector socket must be attached to the IK chain's second segment or a descendant")
+            raise ValueError(
+                "Effector socket must be attached to the IK chain's "
+                "second segment or a descendant"
+            )
         current_segment_id = current_segment.parent_id
 
     evaluated = {segment.id: segment for segment in evaluate_rig(rig, pose)}
@@ -83,8 +86,8 @@ def solve_socket_contact(
     world_dx = effector_position.x - mid_segment.start.x
     world_dy = effector_position.y - mid_segment.start.y
     inverse_angle = radians(-mid_segment.angle_degrees)
-    local_x = world_dx * __import__("math").cos(inverse_angle) - world_dy * __import__("math").sin(inverse_angle)
-    local_y = world_dx * __import__("math").sin(inverse_angle) + world_dy * __import__("math").cos(inverse_angle)
+    local_x = world_dx * cos(inverse_angle) - world_dy * sin(inverse_angle)
+    local_y = world_dx * sin(inverse_angle) + world_dy * cos(inverse_angle)
     effector_length = hypot(local_x, local_y)
     if effector_length <= 1e-9:
         raise ValueError("Effector socket must not coincide with the second segment pivot")
