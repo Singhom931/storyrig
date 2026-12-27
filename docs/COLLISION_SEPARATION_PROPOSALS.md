@@ -29,3 +29,17 @@ unknown or duplicate actor offsets are rejected. The resulting candidate is
 not assumed to be valid: run `analyze_scene_collisions` again and compare the
 new report before accepting it. This root-only operation does not recompute
 the authored animation or solve limb-level constraints.
+
+## Validating a correction
+
+`evaluate_collision_separation` applies a proposal to a copied scene and
+runs collision QA again. It accepts the candidate only when both the total
+collision count and maximum penetration are no worse, with at least one of
+those metrics strictly improved. If either metric worsens, or the proposal is
+a no-op, the result returns the original scene and `accepted=False`.
+
+The helper can receive a precomputed `before_report` and the same exact
+`ignored_pairs` used by the caller's contact-aware analysis. It reuses those
+exclusions for the after-report as well. This is a conservative single-step
+gate, not an iterative optimizer: it does not guarantee collision freedom,
+preserve every animation constraint, or search alternate offsets.
