@@ -35,7 +35,7 @@ def analyze_mp4_quality(
     *,
     expect_audio: bool,
     ffmpeg_path: str | None = None,
-    timeout_seconds: int = 300,
+    timeout_seconds: float = 300,
     black_min_duration: float = 0.5,
     silence_min_duration: float = 0.75,
     clipping_threshold_db: float = -0.1,

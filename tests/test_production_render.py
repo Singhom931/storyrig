@@ -329,6 +329,63 @@ def test_production_export_does_not_restart_expired_deadline_for_quality_analysi
         )
 
 
+def test_production_export_passes_fractional_deadline_to_quality_analysis(
+    tmp_path, monkeypatch
+):
+    import subprocess
+    import time
+    from pathlib import Path
+
+    from storyrig.render.production import export_production_video
+
+    def fake_export(request, output_path, **kwargs):
+        Path(output_path).write_bytes(b"segment")
+        return {"path": Path(output_path), "sha256": "segment", "size_bytes": 7}
+
+    class FakeProcess:
+        returncode = 0
+
+        def __init__(self, command, **kwargs):
+            Path(command[-1]).write_bytes(b"joined-video")
+
+        def poll(self):
+            return self.returncode
+
+        def wait(self, timeout=None):
+            return self.returncode
+
+        def kill(self):
+            self.returncode = -9
+
+    clock_values = iter([0.0, 0.0, 0.0, 0.5])
+    ffmpeg = tmp_path / "ffmpeg-test"
+    ffmpeg.write_bytes(b"stub")
+    analysis_kwargs = {}
+    monkeypatch.setattr("storyrig.render.video.export_scene_video", fake_export)
+    monkeypatch.setattr(subprocess, "Popen", FakeProcess)
+    monkeypatch.setattr(time, "monotonic", lambda: next(clock_values))
+    monkeypatch.setattr(
+        "storyrig.render.validation.validate_mp4_output",
+        lambda *args, **kwargs: None,
+    )
+    monkeypatch.setattr(
+        "storyrig.render.quality.analyze_mp4_quality",
+        lambda *args, **kwargs: analysis_kwargs.update(kwargs) or {},
+    )
+
+    export_production_video(
+        make_manifest(),
+        compositions(),
+        str(tmp_path / "story.mp4"),
+        cache_root=str(tmp_path / "cache"),
+        asset_root=str(tmp_path / "assets"),
+        ffmpeg_path=str(ffmpeg),
+        timeout_seconds=1,
+    )
+
+    assert analysis_kwargs["timeout_seconds"] == 0.5
+
+
 def test_production_export_rejects_audio_path_escape_before_rendering(
     tmp_path, monkeypatch
 ):

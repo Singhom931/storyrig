@@ -256,7 +256,7 @@ def export_production_video(
                 temporary_output,
                 expect_audio=bool(audio_paths),
                 ffmpeg_path=str(executable),
-                timeout_seconds=max(1, int(remaining_timeout)),
+                timeout_seconds=remaining_timeout,
             )
         os.replace(temporary_output, destination)
         if progress_callback is not None:
