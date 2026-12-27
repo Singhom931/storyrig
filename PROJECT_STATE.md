@@ -522,3 +522,8 @@ Last updated: 2026-12-27
 - PR #143 merged as `5281cb8ccb1464195cb2be8e82152d851c548e45`: the read-only project browser can inspect saved scene compositions and request renderer-backed SVG previews. Exact-head CI #1659 passed both jobs.
 - The next TypeScript Studio slice is a separate `/scene-studio` workspace for pending-approval projects. It edits character scene-space X/Y placement and layer order, previews through the existing SVG renderer, and saves all locally edited scene compositions with optimistic version checks.
 - The legacy `/studio` remains the full scene, timeline, dialogue, approval, and production workspace. This incremental editor does not change or bypass the human approval gate.
+
+
+## TypeScript Scene Studio editor (2026-12-27)
+- PR #144 merged as `a0360b08762a93894164e43a369bf3c654457401`: the new `/scene-studio` workspace edits pending-approval character placement, previews scenes through the renderer, and saves scene maps with optimistic versions. It retains local edits across scene switching and prompts before discarding them. Exact-head CI #1672 and post-merge main CI #1673 passed both jobs.
+- PR #145 is open: camera-aware drag handles overlay the rendered preview and use the renderer's world-space camera viewport to translate pointer positions into scene coordinates. Numeric controls remain available as an accessible alternative.

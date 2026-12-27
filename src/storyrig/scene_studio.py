@@ -36,8 +36,13 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 #scene-status{min-height:26px;color:#aab3c5}
 #scene-status[data-kind=error]{color:#ffaaaa}
 #scene-status[data-kind=success]{color:#8ce0ac}
-#scene-preview{display:block;width:100%;height:auto;max-height:640px;object-fit:contain;background:#0b1018;border:1px solid #39445a;border-radius:9px}
+#scene-stage{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;background:#0b1018;border:1px solid #39445a;border-radius:9px;touch-action:none}
+#scene-preview{display:block;width:100%;height:100%;object-fit:fill}
 #scene-preview[hidden]{display:none}
+#scene-handles{position:absolute;inset:0;pointer-events:none}
+.character-handle{position:absolute;transform:translate(-50%,-50%);min-width:34px;padding:6px 9px;border:2px solid #d6e8ff;border-radius:999px;background:#315b85;color:#fff;font-size:.8rem;white-space:nowrap;touch-action:none;pointer-events:auto;cursor:grab;box-shadow:0 2px 8px #0009}
+.character-handle:active{cursor:grabbing;background:#4778ad}
+.character-handle:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #character-placements{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:12px}
 .character-card{min-width:0;border:1px solid #39445a;border-radius:10px;padding:14px}
 .character-card legend{padding:0 6px;font-weight:650;color:#edf0f7}
@@ -68,7 +73,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 <section class="panel">
 <h2>Scene preview</h2>
 <p class="muted">The renderer uses the saved scene's camera framing. Position values below are scene-space coordinates, not screen pixels.</p>
+<div id="scene-stage" aria-label="Interactive scene stage">
 <img id="scene-preview" alt="Rendered scene composition preview" hidden>
+<div id="scene-handles" aria-label="Draggable character positions"></div>
+</div>
 </section>
 <section class="panel">
 <h2>Character placement</h2>

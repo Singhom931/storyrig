@@ -246,7 +246,7 @@ def test_project_browser_renders_saved_scene_previews_safely() -> None:
                                 'width="1280" height="720">' +
                                 '<rect width="1280" height="720" ' +
                                 'fill="#202b3a"/></svg>',
-                            camera_viewport: {x: 0, y: 0, width: 1280, height: 720}
+                            camera_viewport: {x: 0, y: 0, width: 1280, height: 720, zoom: 1}
                         }), {status: 200, headers: {"Content-Type": "application/json"}});
                     }
                     return new Response(JSON.stringify({detail: "Unexpected request"}), {

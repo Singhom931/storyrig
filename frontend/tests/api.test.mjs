@@ -127,7 +127,7 @@ test("renders a typed scene preview through the scene preview endpoint", async (
   const preview = {
     scene_id: "intro",
     svg: '<svg xmlns="http://www.w3.org/2000/svg" />',
-    camera_viewport: { x: 0, y: 0, width: 1280, height: 720 },
+    camera_viewport: { x: 0, y: 0, width: 1280, height: 720, zoom: 1 },
   };
   const api = new StoryRigApi("/api/v1", async (url, init) => {
     request = { url, init };
