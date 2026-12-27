@@ -225,9 +225,9 @@ class PropDesigner {
     this.status.textContent = "Deleting prop…";
     try {
       await this.api.deleteLibraryProp(this.selectedId, this.selectedVersion);
+      this.newProp();
       this.status.dataset.kind = "success";
       this.status.textContent = `Deleted ${name} from the reusable library. Existing scene references are unchanged.`;
-      this.newProp();
       await this.load();
     } catch (error) {
       this.status.dataset.kind = "error";
