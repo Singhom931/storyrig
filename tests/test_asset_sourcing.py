@@ -164,3 +164,29 @@ def test_object_assets_are_stored_as_props_without_duplicate_library(tmp_path):
     assert result.kind == "object"
     assert result.asset_id == "prop:stone-pillar"
     assert resolver.prop_store.get("stone-pillar") is not None
+
+
+
+def test_generate_new_is_idempotent_when_retried_after_library_write(tmp_path):
+    calls = []
+
+    def generator(kind, stable_id, name, _description, _tags):
+        calls.append(stable_id)
+        return PropDefinition(id=stable_id, name=name, material="wood")
+
+    resolver = _resolver(tmp_path, generator=generator)
+    request = {
+        "kind": "prop",
+        "policy": "generate_new",
+        "name": "Wooden Crate",
+        "stable_id": "workflow-crate",
+    }
+
+    first = resolver.resolve(request)
+    second = resolver.resolve(request)
+
+    assert first.asset_id == second.asset_id == "prop:workflow-crate"
+    assert first.version == second.version == 1
+    assert first.reused is False
+    assert second.reused is True
+    assert calls == ["workflow-crate"]
