@@ -228,6 +228,29 @@ test("previews a validated scene template payload", async () => {
   assert.deepEqual(JSON.parse(request.init.body), scene);
 });
 
+test("renders validated scene previews through the scene preview endpoint", async () => {
+  let request;
+  const scene = {
+    id: "market_scene", title: "Market", width: 1280, height: 720,
+    background_color: "#DCE8F2", ground_color: "#53616D",
+    camera_zoom: 0.88, camera_mode: "auto",
+    environment_layers: [], loose_props: [], characters: [],
+  };
+  const preview = {
+    scene_id: "market_scene",
+    svg: "<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>",
+    camera_viewport: {x: 0, y: 0, width: 1280, height: 720},
+  };
+  const api = new StoryRigApi("/api/v1", async (url, init) => {
+    request = {url, init};
+    return response(preview);
+  });
+  assert.deepEqual(await api.previewScene(scene), preview);
+  assert.equal(request.url, "/api/v1/scenes/preview");
+  assert.equal(request.init.method, "POST");
+  assert.deepEqual(JSON.parse(request.init.body), scene);
+});
+
 test("encodes project IDs and unwraps project responses", async () => {
   let requestedUrl;
   const project = { story_id: "story/one", status: "pending_approval", version: 2 };
