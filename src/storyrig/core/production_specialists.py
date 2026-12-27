@@ -5,11 +5,9 @@ from typing import Any, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from storyrig.core.asset_sourcing import (
-    AssetSourceResolver,
-    AssetSourceRequest,
-)
+from storyrig.core.asset_sourcing import AssetSourceResolver
 from storyrig.core.character_library import CharacterLibraryStore
+from storyrig.core.models import CharacterDefinition
 from storyrig.core.director import StoryBrief, StoryDraft, generate_story_draft
 from storyrig.core.director_store import (
     DirectorDraftConflict,
@@ -17,7 +15,11 @@ from storyrig.core.director_store import (
     DirectorDraftStore,
 )
 from storyrig.core.prop_library import PropLibraryStore
-from storyrig.core.scene_library import SceneTemplateLibraryStore
+from storyrig.core.props import PropDefinition
+from storyrig.core.scene_library import (
+    SceneTemplateDefinition,
+    SceneTemplateLibraryStore,
+)
 from storyrig.core.scene_composer import compose_story_scenes
 from storyrig.core.scene_compositions import SceneCompositionStore
 from storyrig.core.specialist_dispatcher import (
