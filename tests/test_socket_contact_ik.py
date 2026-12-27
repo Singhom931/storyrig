@@ -21,7 +21,7 @@ def test_socket_contact_ik_reaches_a_descendant_hand_socket():
     driven_rig = build_default_rig("giver")
     target_rig = build_default_rig("receiver")
     driven_pose = RigPose(root_position=Vec2(x=0, y=0))
-    target_pose = RigPose(root_position=Vec2(x=60, y=30))
+    target_pose = RigPose(root_position=Vec2(x=120, y=-30))
     target = _socket_position(target_rig, target_pose, "left_hand")
 
     result = solve_socket_contact(
