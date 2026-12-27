@@ -47,12 +47,6 @@ export interface SceneTemplateLibraryList {
   templates: StoredSceneTemplate[];
 }
 
-export interface ScenePreviewResult {
-  scene_id: string;
-  svg: string;
-  camera_viewport: Record<string, number>;
-}
-
 export interface PropDefinition {
   id: string;
   name: string;
