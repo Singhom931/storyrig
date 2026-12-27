@@ -100,3 +100,85 @@ def test_project_browser_search_pagination_and_detail_are_safe_in_browser() -> N
             assert page.locator("#detail").is_hidden()
         finally:
             browser.close()
+
+
+def test_project_browser_ignores_stale_detail_responses_and_reports_errors() -> None:
+    playwright_api = pytest.importorskip("playwright.sync_api")
+    html = project_browser_page().body.decode()
+
+    with playwright_api.sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        try:
+            page = browser.new_page()
+            page.add_init_script(
+                """
+                window.resolveSlowProject = null;
+                window.fetch = async (input) => {
+                    const url = new URL(String(input), "http://storyrig.test");
+                    if (url.pathname.endsWith("/slow-project")) {
+                        return new Promise(resolve => {
+                            window.resolveSlowProject = () => resolve(new Response(
+                                JSON.stringify({project: {
+                                    story_id: "slow-project",
+                                    status: "pending_approval",
+                                    version: 1,
+                                    brief: {premise: "Late response"},
+                                    draft: {}
+                                }}),
+                                {status: 200, headers: {"Content-Type": "application/json"}}
+                            ));
+                        });
+                    }
+                    if (url.pathname.endsWith("/missing-project")) {
+                        return new Response(
+                            JSON.stringify({detail: "Project not found."}),
+                            {status: 404, headers: {"Content-Type": "application/json"}}
+                        );
+                    }
+                    return new Response(JSON.stringify({
+                        count: 2,
+                        limit: 12,
+                        offset: 0,
+                        projects: [
+                            {story_id: "slow-project", status: "pending_approval", version: 1},
+                            {story_id: "missing-project", status: "pending_approval", version: 1}
+                        ]
+                    }), {status: 200, headers: {"Content-Type": "application/json"}});
+                };
+                """
+            )
+            page.route(
+                "http://storyrig.test/projects",
+                lambda route: route.fulfill(
+                    status=200,
+                    content_type="text/html",
+                    body=html,
+                ),
+            )
+            page.goto("http://storyrig.test/projects")
+            page.wait_for_function(
+                "() => document.querySelectorAll('#projects article').length === 2"
+            )
+
+            buttons = page.get_by_role("button", name="Inspect project")
+            buttons.nth(0).click()
+            page.wait_for_function("() => typeof window.resolveSlowProject === 'function'")
+            buttons.nth(1).click()
+            page.wait_for_function(
+                "() => document.querySelector('#detail-meta').textContent.includes("
+                "'Project not found.')"
+            )
+            page.evaluate("window.resolveSlowProject()")
+            page.wait_for_timeout(50)
+            assert page.locator("#detail-title").inner_text() == "missing-project"
+            assert "Project not found." in page.locator("#detail-meta").inner_text()
+            assert "Late response" not in page.locator("#detail-json").inner_text()
+
+            buttons.nth(0).click()
+            page.wait_for_function("() => typeof window.resolveSlowProject === 'function'")
+            page.get_by_role("button", name="Close details").click()
+            page.evaluate("window.resolveSlowProject()")
+            page.wait_for_timeout(50)
+            assert page.locator("#detail").is_hidden()
+        finally:
+            browser.close()
