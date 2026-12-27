@@ -229,7 +229,11 @@ export class SceneStudio {
     this.libraryStatus.textContent = "Saving a new reusable design…";
     try {
       const definition = copy(character.definition) as CharacterDefinition;
-      definition.id = `design_${crypto.randomUUID().replaceAll("-", "")}`;
+      const randomId = Array.from(
+        crypto.getRandomValues(new Uint8Array(16)),
+        (byte) => byte.toString(16).padStart(2, "0"),
+      ).join("");
+      definition.id = `design_${randomId}`;
       const stored = await this.api.createLibraryCharacter(definition);
       this.librarySearch.value = "";
       await this.loadLibraryCharacters();
