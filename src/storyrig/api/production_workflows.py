@@ -229,6 +229,7 @@ def _inspect_wav_quality(path: Path) -> dict[str, object]:
             if sample_width not in {1, 2, 3, 4} or frame_rate <= 0 or channels <= 0:
                 raise wave.Error("Unsupported PCM sample format.")
             scale = float(1 << (sample_width * 8 - 1))
+            clipping_level = min(0.999, (scale - 1) / scale)
             sample_count = 0
             square_total = 0.0
             channel_sums = [0.0] * channels
@@ -276,7 +277,7 @@ def _inspect_wav_quality(path: Path) -> dict[str, object]:
                         square = normalized_sample**2
                         square_total += square
                         window_square_total += square
-                        clipped += level >= 0.999
+                        clipped += level >= clipping_level
                         sample_count += 1
                         window_sample_count += 1
                 window_rms = (

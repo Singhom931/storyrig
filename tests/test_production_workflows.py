@@ -145,6 +145,24 @@ def test_wav_quality_inspection_reports_silence_and_clipping(tmp_path):
     assert clipped_result["duration_seconds"] == 0.001
 
 
+def test_wav_quality_inspection_detects_positive_full_scale_8_bit_pcm(tmp_path):
+    import wave
+
+    from storyrig.api.production_workflows import _inspect_wav_quality
+
+    saturated = tmp_path / "saturated-positive-8-bit.wav"
+    with wave.open(str(saturated), "wb") as audio:
+        audio.setnchannels(1)
+        audio.setsampwidth(1)
+        audio.setframerate(8000)
+        audio.writeframes(bytes([255] * 1000))
+
+    result = _inspect_wav_quality(saturated)
+
+    assert result["peak"] == pytest.approx(127 / 128)
+    assert "Audio contains a potentially clipped signal." in result["warnings"]
+
+
 def test_wav_quality_inspection_reports_significant_dc_offset(tmp_path):
     import struct
     import wave
