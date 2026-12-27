@@ -144,3 +144,67 @@ def test_autonomous_production_status_returns_404_for_unknown_workflow(
         response = client.get("/api/v1/production/director/missing-workflow")
 
     assert response.status_code == 404
+
+
+
+def test_autonomous_production_passes_saved_asset_policies_into_scene_composition(
+    tmp_path, monkeypatch
+):
+    from storyrig.core import production_runtime
+    from storyrig.core.character_library import CharacterLibraryStore
+    from storyrig.core.models import CharacterDefinition
+    from storyrig.core.scene_library import SceneTemplateDefinition, SceneTemplateLibraryStore
+    from storyrig.render.scene_svg import ScenePreviewRequest
+
+    database = tmp_path / "director.sqlite3"
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    monkeypatch.setattr(
+        production_runtime,
+        "create_director_provider_from_env",
+        lambda: FakeDirectorProvider(),
+    )
+    CharacterLibraryStore(database).save(
+        CharacterDefinition(id="fox", name="Fox", hair_style="long", clothing_style="cloak")
+    )
+    SceneTemplateLibraryStore(database).save(
+        SceneTemplateDefinition(
+            id="opening",
+            name="The lantern path",
+            description="A snowy forest path lit by lanterns.",
+            scene=ScenePreviewRequest(
+                id="opening",
+                title="Saved lantern forest",
+                width=1280,
+                height=720,
+                background_color="#102030",
+                ground_y=588,
+            ),
+        )
+    )
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/production/director",
+            json={
+                "prompt": "A fox follows a trail of lanterns through a snowy forest.",
+                "workflow_id": "saved-lantern-fox",
+                "asset_policies": {
+                    "scenes": "saved_only",
+                    "characters": "saved_only",
+                    "props": "mixed",
+                    "objects": "mixed",
+                },
+            },
+        )
+
+    assert response.status_code == 201
+    payload = response.json()
+    scene_task = next(task for task in payload["tasks"] if task["kind"] == "scene.compose")
+    assert scene_task["status"] == "succeeded"
+    resolved = {item["asset_id"] for item in scene_task["output"]["asset_resolution"]}
+    assert {"scene:opening", "character:fox"} <= resolved
+    composition = SceneCompositionStore(database).get("lantern-fox")
+    scene = composition["scene_requests"]["opening"]
+    assert scene["background_color"] == "#102030"
+    assert scene["ground_y"] == 588
+    assert scene["characters"][0]["definition"]["hair_style"] == "long"
