@@ -403,7 +403,7 @@ def compose_story_scenes(
                     policy=policy,
                     name=name,
                     description=description,
-                    stable_id=stable_id if policy == "generate_new" else None,
+                    stable_id=stable_id,
                 )
             )
         except (AssetGenerationUnavailable, SavedAssetNotFound):
