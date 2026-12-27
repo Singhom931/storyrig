@@ -52,6 +52,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 <div class="toolbar">
 <label style="flex:1;min-width:220px">Story project<select id="source-project"><option value="">Loading projects…</option></select></label>
 <label style="flex:1;min-width:180px">Scene<select id="source-scene" disabled><option value="">Choose a project first</option></select></label>
+<button id="source-project-refresh" type="button">Refresh projects</button>
 <button id="import-scene-button" type="button" disabled>Load scene into editor</button>
 </div>
 <p id="source-status" class="muted" role="status" aria-live="polite">Loading saved story projects…</p>
