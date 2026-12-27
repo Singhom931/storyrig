@@ -244,6 +244,7 @@ export class SceneStudio {
       const handle = document.createElement("button");
       handle.type = "button";
       handle.className = "character-handle";
+      handle.dataset.characterIndex = String(index);
       handle.textContent = name;
       handle.setAttribute("aria-label", `Move ${name} with arrow keys or drag`);
       handle.setAttribute(
@@ -349,6 +350,11 @@ export class SceneStudio {
 
   private async render(request = this.sceneRequest): Promise<void> {
     if (!this.scene) return;
+    const focusedElement = document.activeElement;
+    const focusedHandleIndex =
+      focusedElement instanceof HTMLElement && this.handles.contains(focusedElement)
+        ? focusedElement.dataset.characterIndex
+        : undefined;
     const previewRequest = ++this.previewRequest;
     const scene = copy(this.scene);
     this.say(`Rendering ${scene.title}…`);
@@ -366,6 +372,13 @@ export class SceneStudio {
       this.preview.src = this.previewUrl;
       this.preview.hidden = false;
       this.renderHandles();
+      if (focusedHandleIndex !== undefined) {
+        this.handles
+          .querySelector<HTMLButtonElement>(
+            'button[data-character-index="' + focusedHandleIndex + '"]',
+          )
+          ?.focus();
+      }
       this.say(`${scene.title} preview ready · ${characters(scene).length} characters. Drag a marker to reposition a character.`, "success");
     } catch (error) {
       if (request === this.sceneRequest && previewRequest === this.previewRequest) {
