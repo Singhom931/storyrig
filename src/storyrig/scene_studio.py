@@ -64,8 +64,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 <section class="panel">
 <h2>Choose a project and scene</h2>
 <div class="controls">
-<label>Pending-approval project<select id="scene-project"><option value="">Loading projects…</option></select></label>
+<label>Story project<select id="scene-project"><option value="">Loading projects…</option></select></label>
 <label>Story scene<select id="scene-choice"><option value="">Choose a project first…</option></select></label>
+<button id="scene-project-refresh" type="button">Refresh projects</button>
 <button id="scene-reload" type="button">Reload project</button>
 <button id="scene-reset" type="button">Reset scene</button>
 </div>
