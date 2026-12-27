@@ -13,6 +13,20 @@ Start the local StoryRig server with `storyrig run` and open:
 
 The Creator is a prompt-first interface backed by the AI provider already configured in `.storyrig/config.json`.
 
+### Build the browser workspaces
+
+After checking out the repository or changing TypeScript source, build the browser assets before starting the server:
+
+```powershell
+cd frontend
+npm ci
+npm run build
+cd ..
+storyrig run
+```
+
+This copies the compiled Scene Studio, Scene Template Designer, and Project Browser clients into `src/storyrig/static`. If the build is skipped, those pages cannot load their interactive controls and the server returns HTTP 503 for missing assets.
+
 ## Video story
 
 Choose **Video story**, describe the idea, select a target duration and scene count, then generate.
@@ -46,7 +60,7 @@ Scene templates store a self-contained `ScenePreviewRequest` together with a tem
 - `PUT /api/v1/library/scene-templates/{template_id}` to update with `expected_version`.
 - `DELETE /api/v1/library/scene-templates/{template_id}` to delete with `expected_version`.
 
-Templates retain their environment layers, free-standing props, camera settings, and self-contained character rigs. The library is separate from story projects and does not change any scene until a user explicitly applies a template. The standalone Scene Template Designer authors templates; Scene Studio's **Reusable scene templates** panel can now explicitly apply a template's environment, props, canvas, and camera to the selected pending-approval scene. Character placement is matched by character ID only. Existing story character definitions and rigs are never copied from the template; unmatched story characters keep their positions, and unmatched template characters are skipped. The operation remains local until the existing versioned scene-layout save action is used.
+Templates retain their environment layers, free-standing props, camera settings, and self-contained character rigs. The library is separate from story projects and does not change any scene until a user explicitly applies a template. The standalone Scene Template Designer authors templates. Its **Import a scene from Creator** panel lists saved projects, loads their scene list, and imports an existing saved scene composition into the template form without changing the source project. If a scene has no saved visual composition yet, first open it in Studio and use **Auto-compose missing scenes** or save a layout; then return to the template designer and reload the project. Scene Studio's **Reusable scene templates** panel can explicitly apply a saved template's environment, props, canvas, and camera to a selected pending-approval scene. Approved projects are visible in Scene Studio in read-only mode. Character placement is matched by character ID only. Existing story character definitions and rigs are never copied from the template; unmatched story characters keep their positions, and unmatched template characters are skipped. The operation remains local until the existing versioned scene-layout save action is used.
 
 ## Standalone prop designer
 
@@ -248,4 +262,6 @@ The deterministic scene composer adds editable vector silhouettes based on the i
 Dialogue Studio includes **Audition selected voice** beside the saved-cue synthesis and playback controls. Enter or select a line, choose a cue-level voice override or the speaker's default voice preset, and set its speaking rate to hear a sample before committing generated dialogue audio. The audition uses the same local speech provider and voice routing as normal synthesis.
 
 The preview endpoint is `POST /api/v1/dialogue/voices/preview` and accepts the provider-neutral `SpeechSynthesisRequest` fields (`text`, `voice_id`, optional `speaking_rate`, and optional `output_format`). It streams the generated audio directly with private no-store headers. It does not create an audio file, update a dialogue cue, advance a dialogue revision, or change project approval status. Preview output is limited to 25 MiB per request.
+
+For more natural offline English speech, the optional Kokoro-82M provider can be installed with `python -m pip install -e ".[kokoro]"`. Download the ONNX model and voice pack from the upstream Kokoro ONNX release, then set `STORYRIG_TTS_PROVIDER=kokoro`, `STORYRIG_KOKORO_MODEL`, and `STORYRIG_KOKORO_VOICES` to their local paths. Kokoro offers 28 English American and British voice presets. It is an optional local neural model; eSpeak NG remains the default fallback and is noticeably more robotic. Kokoro emits WAV, and the Studio preview validates its WAV header and reports the measured duration before playback.
 
