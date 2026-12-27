@@ -242,3 +242,12 @@ After an approved production render completes, Studio carries the final MP4 qual
 ## Automatic biome-specific scenery
 
 The deterministic scene composer adds editable vector silhouettes based on the inferred scene biome. Forests receive layered tree canopies and trunks; deserts receive dune contours and cactus silhouettes; coastal scenes receive water bands, wave highlights, and shoreline rock; urban scenes receive building facades and windows; snowy scenes receive mountain ridges and snowcaps; caverns receive a ceiling profile, stalactites, and crystal accents; and grasslands receive rolling ground and grass strokes. These shapes are stored in the existing environment layer and use the normal Studio shape editor, timeline animation channels, and SVG renderer. They are deterministic starter scenery, not generated image assets, and can be edited or replaced before approval.
+
+
+## Applying saved scene templates
+
+Open **Scene Template Designer** at `/scene-template-designer`, select a saved template, then choose a pending-approval project and a story scene with an existing saved composition. The designer shows the scene-composition version and asks for confirmation before applying.
+
+Applying a template copies its environment layers, loose props, dimensions, and camera settings into the selected scene. StoryRig preserves the target scene ID and title and keeps its existing story-character definitions and rig/placement data. Other scenes are left unchanged. The operation uses optimistic version checking and is rejected for approved projects. If a project has no saved scene composition yet, use Scene Studio to auto-compose or save its scenes first.
+
+The API endpoint is `POST /api/v1/director/projects/{story_id}/scenes/apply-template`. Its request includes `template_id`, `scene_id`, `expected_version`, and `updated_by`.
