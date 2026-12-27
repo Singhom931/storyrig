@@ -1,6 +1,7 @@
 import { StoryRigApi, StoryRigApiError } from "./api.js";
 import type {
   SceneCharacterComposition,
+  StoredProp,
   DirectorProject,
   DirectorSceneSummary,
   SceneCompositionDocument,
@@ -58,6 +59,14 @@ class SceneTemplateDesigner {
   private importProjectRecord: DirectorProject | null = null;
   private importScenes: DirectorSceneSummary[] = [];
   private importSequence = 0;
+  private readonly propSearch = one<HTMLInputElement>("#prop-library-search");
+  private readonly propSelect = one<HTMLSelectElement>("#prop-library-select");
+  private readonly propSearchButton = one<HTMLButtonElement>("#prop-library-search-button");
+  private readonly propAddButton = one<HTMLButtonElement>("#prop-library-add");
+  private readonly propStatus = one<HTMLParagraphElement>("#prop-library-status");
+  private savedProps: StoredProp[] = [];
+  private propRequest = 0;
+
 
   mount(): void {
     one<HTMLButtonElement>("#search-button").addEventListener("click", () => void this.load());
@@ -78,6 +87,13 @@ class SceneTemplateDesigner {
     this.importProject.addEventListener("change", () => void this.loadImportProject());
     this.importScene.addEventListener("change", () => this.updateImportButton());
     this.importButton.addEventListener("click", () => void this.importProjectScene());
+    this.propSearchButton.addEventListener("click", () => void this.loadProps());
+    this.propSearch.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") { event.preventDefault(); void this.loadProps(); }
+    });
+    this.propSelect.addEventListener("change", () => this.updatePropAddButton());
+    this.propAddButton.addEventListener("click", () => this.addSelectedLibraryProp());
+
     for (const field of Object.values(fields)) {
       field.addEventListener("input", () => this.markDirty());
       field.addEventListener("change", () => this.markDirty());
@@ -85,6 +101,7 @@ class SceneTemplateDesigner {
     window.addEventListener("pagehide", () => this.releasePreview());
     void this.load();
     void this.loadImportProjects();
+    void this.loadProps();
   }
 
   private async load(): Promise<void> {
@@ -119,6 +136,79 @@ class SceneTemplateDesigner {
     } catch (error) {
       if (request !== this.request) return;
       this.libraryStatus.textContent = `Could not load scene templates: ${this.describe(error)}`;
+    }
+  }
+
+  private async loadProps(): Promise<void> {
+    const request = ++this.propRequest;
+    this.propStatus.textContent = "Loading reusable props…";
+    this.propSearchButton.disabled = true;
+    try {
+      const result = await this.api.listLibraryProps(this.propSearch.value);
+      if (request !== this.propRequest) return;
+      this.savedProps = result.props;
+      this.propSelect.replaceChildren(
+        new Option("Choose a saved prop…", ""),
+        ...this.savedProps.map((stored) => new Option(
+          `${stored.definition.name} · ${stored.definition.id} · v${stored.version}`,
+          stored.definition.id,
+        )),
+      );
+      this.propStatus.textContent = result.count
+        ? `${result.count} reusable prop(s) available.`
+        : "No saved props match this search. Save a prop from Scene Studio or Prop Designer first.";
+    } catch (error) {
+      if (request !== this.propRequest) return;
+      this.savedProps = [];
+      this.propSelect.replaceChildren(new Option("No saved props available", ""));
+      this.propStatus.textContent = `Could not load reusable props: ${this.describe(error)}`;
+    } finally {
+      if (request === this.propRequest) {
+        this.propSearchButton.disabled = false;
+        this.updatePropAddButton();
+      }
+    }
+  }
+
+  private updatePropAddButton(): void {
+    this.propAddButton.disabled = !this.savedProps.some(
+      (stored) => stored.definition.id === this.propSelect.value,
+    );
+  }
+
+  private addSelectedLibraryProp(): void {
+    const stored = this.savedProps.find((item) => item.definition.id === this.propSelect.value);
+    if (!stored) return;
+    try {
+      const scene = this.scene();
+      const existing = scene.loose_props ?? [];
+      const suffix = typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID().replace(/-/g, "").slice(0, 10)
+        : Math.random().toString(36).slice(2, 12);
+      const definition = structuredClone(stored.definition);
+      definition.id = `${stored.definition.id}_${suffix}`.slice(0, 80);
+      const maxZ = existing.reduce((value, item) => {
+        const z = Number(item.z_index);
+        return Number.isFinite(z) ? Math.max(value, z) : value;
+      }, -1);
+      const instance = {
+        definition,
+        position: {
+          x: Math.max(definition.width / 2, Math.min(scene.width - definition.width / 2, scene.width / 2)),
+          y: Math.max(definition.height / 2, Math.min(scene.height - definition.height / 2, scene.height / 2)),
+        },
+        z_index: maxZ + 1,
+      };
+      existing.push(instance);
+      fields.looseProps.value = JSON.stringify(existing, null, 2);
+      this.markDirty();
+      this.clearPreview();
+      this.status.dataset.kind = "success";
+      this.status.textContent = `Added ${definition.name} from the reusable prop library. Render the preview and save the template to persist it.`;
+      this.propStatus.textContent = `Added ${definition.name} as scene instance ${definition.id}.`;
+    } catch (error) {
+      this.status.dataset.kind = "error";
+      this.status.textContent = `Could not add saved prop: ${this.describe(error)}`;
     }
   }
 
