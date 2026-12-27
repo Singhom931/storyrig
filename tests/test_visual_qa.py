@@ -552,3 +552,50 @@ def test_timeline_separation_evaluation_rejects_mismatched_before_report():
         evaluate_timeline_collision_separation(
             scene, timeline, proposal, [0, 1], before_report=before
         )
+
+
+def test_timeline_separation_rejects_offsets_overridden_by_absolute_position_channels():
+    scene = _scene(_character("alice", x=-20), _character("bob", x=20))
+    timeline = AnimationTimeline(
+        id="timeline_absolute_positions",
+        duration_seconds=1,
+        clips=[
+            TimelineClip(
+                id="absolute_positions",
+                clip=MotionClip(
+                    id="absolute_positions_motion",
+                    duration_seconds=1,
+                    tracks=[
+                        AnimationTrack(
+                            channel="actor.alice.position.x",
+                            keyframes=[
+                                MotionKeyframe(time_seconds=0, value=0),
+                                MotionKeyframe(time_seconds=1, value=0),
+                            ],
+                        ),
+                        AnimationTrack(
+                            channel="actor.bob.position.x",
+                            keyframes=[
+                                MotionKeyframe(time_seconds=0, value=0),
+                                MotionKeyframe(time_seconds=1, value=0),
+                            ],
+                        ),
+                    ],
+                ),
+                start_seconds=0,
+            )
+        ],
+    )
+    sample_times = [0, 0.5, 1]
+    proposal = suggest_timeline_collision_separation(
+        scene, timeline, sample_times
+    )
+
+    result = evaluate_timeline_collision_separation(
+        scene, timeline, proposal, sample_times
+    )
+
+    assert not result.accepted
+    assert result.scene is scene
+    assert result.after.total_collision_count == result.before.total_collision_count
+    assert result.after.max_penetration_depth == result.before.max_penetration_depth
