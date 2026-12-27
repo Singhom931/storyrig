@@ -302,7 +302,7 @@ def create_core_specialist_registry(
                 props.append(
                     ScenePreviewProp(
                         definition=definition,
-                        position=Vec2(x=180 + (index % 5) * 220, y=555),
+                        position=Vec2(x=180 + (index % 5) * 220, y=555 - (index // 5) * 70),
                         z_index=5 + index,
                     )
                 )
