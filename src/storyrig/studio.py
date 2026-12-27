@@ -719,7 +719,7 @@ async function renderScenePreview(selectionSequence=null){
  try{
   const scene=readScene();
   const storyTime=Number($('storyTimelineTime')?.value)||0;
-  const activeStoryScene=storyTimelineData?.scenes?.find(item=>item.start_seconds<=storyTime&&storyTime<item.end_seconds);
+  const activeStoryScene=typeof storyTimelineData!=='undefined'?storyTimelineData?.scenes?.find(item=>item.start_seconds<=storyTime&&storyTime<item.end_seconds):null;
   if(activeStoryScene&&activeStoryScene.scene_id===selectedProjectSceneId){
    await seekStoryTimeline(storyTime);
    if(selectionSequence!==null&&selectionSequence!==sceneSelectionSequence)return;
