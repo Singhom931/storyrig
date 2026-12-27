@@ -184,7 +184,9 @@ class DirectorOrchestrator:
                                 "path": field,
                             }
                         }
-                        for field in ("kind", "asset_id", "name", "version", "reused", "payload", "scene_id")
+                        for field in (
+                            "kind", "asset_id", "name", "version", "reused", "payload", "scene_id"
+                        )
                     }
                     for dependency_id in asset_dependencies
                 ]
