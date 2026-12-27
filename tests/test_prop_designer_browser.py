@@ -124,7 +124,15 @@ def test_prop_designer_creates_updates_and_deletes_versioned_props() -> None:
             assert page.locator("#preview-caption").inner_text().endswith("25 × 40")
             page.get_by_role("button", name="Save changes").click()
             page.wait_for_function(
-                "() => document.querySelector('#status').textContent.includes('version 2')"
+                "() => window.propRequests.some((item) => item.method === 'PUT')"
+            )
+            page.wait_for_function(
+                "() => document.querySelector('#status').textContent.includes('Saved') || " +
+                "document.querySelector('#status').textContent.includes('Could not save')"
+            )
+            assert page.locator("#status").inner_text().startswith("Saved"), (
+                page.locator("#status").inner_text(),
+                page.evaluate("window.propRequests"),
             )
             assert page.evaluate("window.propRecords[0].definition.width") == 25
             assert page.evaluate(
