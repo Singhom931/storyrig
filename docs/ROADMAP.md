@@ -21,7 +21,8 @@
 - [x] Versioned SQLite-backed reusable prop library API with search, version-checked edits, and deletion
 - [x] Standalone prop authoring/editing workspace with version-checked updates, sprite metadata editing, and live shape preview
 - [x] Versioned SQLite-backed reusable scene-template API for self-contained scene compositions
-- [ ] Standalone scene-template authoring UI and safe application into story scenes
+- [x] Standalone scene-template authoring workspace with validated renderer preview and version-checked CRUD
+- [ ] Explicit safe application/copy flow from reusable scene templates into story scenes
 - [x] Deterministic two-bone IK solver and rig-pose integration
 - [x] Weighted IK constraints, shortest-angle blending, and pole-vector controls
 - [x] Global timeline placement, playback speed, crossfades, and structured events
