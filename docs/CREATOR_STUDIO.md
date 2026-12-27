@@ -5,6 +5,7 @@ Start the local StoryRig server with `storyrig run` and open:
 - Creator: http://127.0.0.1:4310/create
 - Studio: http://127.0.0.1:4310/studio
 - Scene Studio: http://127.0.0.1:4310/scene-studio
+- Character Designer: http://127.0.0.1:4310/character-designer
 - Asset library: http://127.0.0.1:4310/assets
 - API reference: http://127.0.0.1:4310/docs
 
@@ -24,6 +25,10 @@ The resulting project remains `pending_approval`. Open Studio, refresh the proje
 ## Asset library
 
 Open `/assets` from the Creator to import and browse image assets. The library accepts PNG, JPEG, WebP, and GIF files up to 50 MiB, records source provenance and license metadata, and provides searchable thumbnails and original-file links. Imported asset IDs can be referenced by StoryRig scene composition APIs. This workflow imports existing artwork; it does not generate images.
+
+## Standalone character designer
+
+Open **Character Designer** at `/character-designer` to create reusable character definitions without opening a story project. Search and select an existing design to edit its identity, proportions, face, hair, palette, clothing, and optional image asset reference. New designs are created as separate library records; edits use the library's expected-version check. A stale edit returns a conflict instead of overwriting another writer's changes. The live preview is a lightweight shape-and-palette guide, not a final render. Saved designs can then be reused in Scene Studio.
 
 ## Reusable character designs
 
