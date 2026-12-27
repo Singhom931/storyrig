@@ -2,6 +2,7 @@ import { StoryRigApi, StoryRigApiError } from "./api.js";
 import type {
   SceneCharacterComposition,
   StoredProp,
+  StoredCharacter,
   DirectorProject,
   DirectorSceneSummary,
   SceneCompositionDocument,
@@ -66,6 +67,14 @@ class SceneTemplateDesigner {
   private readonly propStatus = one<HTMLParagraphElement>("#prop-library-status");
   private savedProps: StoredProp[] = [];
   private propRequest = 0;
+  private readonly characterSearch = one<HTMLInputElement>("#character-library-search");
+  private readonly characterSelect = one<HTMLSelectElement>("#character-library-select");
+  private readonly characterSearchButton = one<HTMLButtonElement>("#character-library-search-button");
+  private readonly characterAddButton = one<HTMLButtonElement>("#character-library-add");
+  private readonly characterStatus = one<HTMLParagraphElement>("#character-library-status");
+  private savedCharacters: StoredCharacter[] = [];
+  private characterRequest = 0;
+
 
 
   mount(): void {
@@ -93,6 +102,13 @@ class SceneTemplateDesigner {
     });
     this.propSelect.addEventListener("change", () => this.updatePropAddButton());
     this.propAddButton.addEventListener("click", () => this.addSelectedLibraryProp());
+    this.characterSearchButton.addEventListener("click", () => void this.loadCharacters());
+    this.characterSearch.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") { event.preventDefault(); void this.loadCharacters(); }
+    });
+    this.characterSelect.addEventListener("change", () => this.updateCharacterAddButton());
+    this.characterAddButton.addEventListener("click", () => void this.addSelectedLibraryCharacter());
+
 
     for (const field of Object.values(fields)) {
       field.addEventListener("input", () => this.markDirty());
@@ -102,6 +118,7 @@ class SceneTemplateDesigner {
     void this.load();
     void this.loadImportProjects();
     void this.loadProps();
+    void this.loadCharacters();
   }
 
   private async load(): Promise<void> {
@@ -209,6 +226,92 @@ class SceneTemplateDesigner {
     } catch (error) {
       this.status.dataset.kind = "error";
       this.status.textContent = `Could not add saved prop: ${this.describe(error)}`;
+    }
+  }
+
+  private async loadCharacters(): Promise<void> {
+    const request = ++this.characterRequest;
+    this.characterStatus.textContent = "Loading reusable characters…";
+    this.characterSearchButton.disabled = true;
+    try {
+      const result = await this.api.listLibraryCharacters(this.characterSearch.value);
+      if (request !== this.characterRequest) return;
+      this.savedCharacters = result.characters;
+      this.characterSelect.replaceChildren(
+        new Option("Choose a saved character…", ""),
+        ...this.savedCharacters.map((stored) => new Option(
+          `${stored.definition.name} · ${stored.definition.id} · v${stored.version}`,
+          stored.definition.id,
+        )),
+      );
+      this.characterStatus.textContent = result.count
+        ? `${result.count} reusable character(s) available.`
+        : "No saved characters match this search. Save a design in Character Designer first.";
+    } catch (error) {
+      if (request !== this.characterRequest) return;
+      this.savedCharacters = [];
+      this.characterSelect.replaceChildren(new Option("No saved characters available", ""));
+      this.characterStatus.textContent = `Could not load reusable characters: ${this.describe(error)}`;
+    } finally {
+      if (request === this.characterRequest) {
+        this.characterSearchButton.disabled = false;
+        this.updateCharacterAddButton();
+      }
+    }
+  }
+
+  private updateCharacterAddButton(): void {
+    this.characterAddButton.disabled = !this.savedCharacters.some(
+      (stored) => stored.definition.id === this.characterSelect.value,
+    );
+  }
+
+  private async addSelectedLibraryCharacter(): Promise<void> {
+    const stored = this.savedCharacters.find(
+      (item) => item.definition.id === this.characterSelect.value,
+    );
+    if (!stored) return;
+    this.characterAddButton.disabled = true;
+    try {
+      const scene = this.scene();
+      const starter = await this.api.getSceneStarter();
+      const rigTemplate = starter.characters?.[0];
+      if (!rigTemplate) throw new Error("The scene starter did not include a character rig.");
+      const existing = scene.characters ?? [];
+      const suffix = typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID().replace(/-/g, "").slice(0, 10)
+        : Math.random().toString(36).slice(2, 12);
+      const definition = structuredClone(stored.definition);
+      definition.id = `${stored.definition.id}_${suffix}`.slice(0, 64);
+      const maxZ = existing.reduce((value, item) => {
+        const z = Number(item.z_index);
+        return Number.isFinite(z) ? Math.max(value, z) : value;
+      }, 9);
+      const groundY = typeof scene.ground_y === "number"
+        ? scene.ground_y
+        : scene.height * 0.86;
+      const offset = (existing.length % 3 - 1) * 110;
+      const character = {
+        ...structuredClone(rigTemplate),
+        definition,
+        position: {
+          x: Math.max(40, Math.min(scene.width - 40, scene.width / 2 + offset)),
+          y: Math.max(80, Math.min(scene.height - 20, groundY - 60)),
+        },
+        z_index: maxZ + 1,
+      };
+      existing.push(character);
+      fields.characters.value = JSON.stringify(existing, null, 2);
+      this.markDirty();
+      this.clearPreview();
+      this.status.dataset.kind = "success";
+      this.status.textContent = `Added ${definition.name} with a default rig and IK constraints. Render the preview and save the template to persist it.`;
+      this.characterStatus.textContent = `Added ${definition.name} as scene character ${definition.id}.`;
+    } catch (error) {
+      this.status.dataset.kind = "error";
+      this.status.textContent = `Could not add saved character: ${this.describe(error)}`;
+    } finally {
+      this.updateCharacterAddButton();
     }
   }
 
