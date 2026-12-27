@@ -185,6 +185,7 @@ def test_runtime_factory_exposes_registered_contracts_to_model_planner(
         "dialogue.synthesize",
         "scene.compose",
         "story.generate",
+        "video.render",
         "voice.assign",
     )
     assert set(runtime.planner.specialist_contracts) == {
@@ -194,6 +195,7 @@ def test_runtime_factory_exposes_registered_contracts_to_model_planner(
         "scene.compose",
         "voice.assign",
         "story.generate",
+        "video.render",
     }
     assert "story_id" in runtime.planner.specialist_contracts["scene.compose"]["input"][
         "properties"
@@ -375,6 +377,36 @@ def test_voice_casting_uses_available_catalog_and_persists_assignments(tmp_path)
     assert track.cues[0].voice_id == "warm-en"
     assert track.cues[0].speaking_rate == 0.98
     assert provider.voice_casting_calls == 1
+
+
+def test_video_render_specialist_submits_a_render_job(tmp_path):
+    submissions = []
+
+    def submit(story_id, render_profile):
+        submissions.append((story_id, render_profile))
+        return {"id": "render-job-123", "status": "queued"}
+
+    registry = create_core_specialist_registry(
+        FakeDirectorProvider(),
+        database_path=tmp_path / "director.sqlite3",
+        render_submitter=submit,
+    )
+    capability = registry.get("video.render")
+    assert capability is not None
+
+    result = capability.handler(
+        capability.input_model.model_validate({
+            "story_id": "winter-fox",
+            "render_profile": "standard",
+        })
+    )
+
+    assert submissions == [("winter-fox", "standard")]
+    assert result == {
+        "story_id": "winter-fox",
+        "render_job_id": "render-job-123",
+        "status": "queued",
+    }
 
 
 def test_dialogue_synthesis_specialist_generates_and_persists_audio_idempotently(
