@@ -225,7 +225,10 @@ def frontend_asset(asset_name: str) -> FileResponse:
     if not asset_path.is_file():
         raise HTTPException(
             status_code=503,
-            detail="Frontend assets are not built. Run 'npm install' and 'npm run build' in the frontend directory, then restart StoryRig.",
+            detail=(
+                "Frontend assets are not built. Run 'npm install' and 'npm run build' "
+                "in the frontend directory, then restart StoryRig."
+            ),
         )
     return FileResponse(asset_path, media_type="text/javascript")
 
