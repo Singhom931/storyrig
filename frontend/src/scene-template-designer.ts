@@ -70,6 +70,10 @@ class SceneTemplateDesigner {
     one<HTMLButtonElement>("#reset-button").addEventListener("click", () => this.resetCurrent());
     this.previewButton.addEventListener("click", () => void this.preview());
     this.deleteButton.addEventListener("click", () => void this.delete());
+    one<HTMLButtonElement>("#source-project-refresh").addEventListener(
+      "click",
+      () => void this.loadSourceProjects(),
+    );
     this.sourceProject.addEventListener("change", () => void this.loadSourceScenes());
     this.sourceScene.addEventListener("change", () => this.updateImportButton());
     this.importSceneButton.addEventListener("click", () => this.importProjectScene());
@@ -90,6 +94,7 @@ class SceneTemplateDesigner {
     this.sourceStatus.textContent = "Loading saved story projects…";
     try {
       const result = await this.api.listProjects({ limit: 100 });
+      const selectedStoryId = this.sourceProject.value;
       this.sourceProjects = result.projects;
       this.sourceProject.replaceChildren(
         new Option("Choose a project…", ""),
@@ -101,6 +106,10 @@ class SceneTemplateDesigner {
       this.sourceStatus.textContent = result.count
         ? `${result.count} saved project(s) available. Choose one to browse its scenes.`
         : "No saved projects found. Generate a video story in Creator first.";
+      if (selectedStoryId && this.sourceProjects.some((project) => project.story_id === selectedStoryId)) {
+        this.sourceProject.value = selectedStoryId;
+        await this.loadSourceScenes();
+      }
     } catch (error) {
       this.sourceStatus.textContent = `Could not load projects: ${this.describe(error)}`;
     }
