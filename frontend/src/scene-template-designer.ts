@@ -1,5 +1,6 @@
 import { StoryRigApi, StoryRigApiError } from "./api.js";
 import type {
+  DirectorProject,
   SceneCharacterComposition,
   SceneCompositionDocument,
   SceneTemplateDefinition,
@@ -43,6 +44,13 @@ class SceneTemplateDesigner {
   private readonly previewImage = one<HTMLImageElement>("#preview-image");
   private readonly previewPlaceholder = one<HTMLParagraphElement>("#preview-placeholder");
   private readonly previewMeta = one<HTMLParagraphElement>("#preview-meta");
+  private readonly sourceProject = one<HTMLSelectElement>("#source-project");
+  private readonly sourceScene = one<HTMLSelectElement>("#source-scene");
+  private readonly sourceStatus = one<HTMLParagraphElement>("#source-status");
+  private readonly importSceneButton = one<HTMLButtonElement>("#import-scene-button");
+  private sourceProjects: DirectorProject[] = [];
+  private sourceCompositions: Record<string, SceneCompositionDocument> = {};
+  private sourceRequest = 0;
   private selectedId: string | null = null;
   private selectedVersion: number | null = null;
   private selectedDefinition: SceneTemplateDefinition | null = null;
@@ -62,6 +70,9 @@ class SceneTemplateDesigner {
     one<HTMLButtonElement>("#reset-button").addEventListener("click", () => this.resetCurrent());
     this.previewButton.addEventListener("click", () => void this.preview());
     this.deleteButton.addEventListener("click", () => void this.delete());
+    this.sourceProject.addEventListener("change", () => void this.loadSourceScenes());
+    this.sourceScene.addEventListener("change", () => this.updateImportButton());
+    this.importSceneButton.addEventListener("click", () => this.importProjectScene());
     one<HTMLFormElement>("#template-form").addEventListener("submit", (event) => {
       event.preventDefault();
       void this.save();
@@ -72,6 +83,102 @@ class SceneTemplateDesigner {
     }
     window.addEventListener("pagehide", () => this.releasePreview());
     void this.load();
+    void this.loadSourceProjects();
+  }
+
+  private async loadSourceProjects(): Promise<void> {
+    this.sourceStatus.textContent = "Loading saved story projects…";
+    try {
+      const result = await this.api.listProjects({ limit: 100 });
+      this.sourceProjects = result.projects;
+      this.sourceProject.replaceChildren(
+        new Option("Choose a project…", ""),
+        ...this.sourceProjects.map((project) => new Option(
+          `${String(project.brief.title || project.story_id)} · ${project.status}`,
+          project.story_id,
+        )),
+      );
+      this.sourceStatus.textContent = result.count
+        ? `${result.count} saved project(s) available. Choose one to browse its scenes.`
+        : "No saved projects found. Generate a video story in Creator first.";
+    } catch (error) {
+      this.sourceStatus.textContent = `Could not load projects: ${this.describe(error)}`;
+    }
+    this.updateImportButton();
+  }
+
+  private async loadSourceScenes(): Promise<void> {
+    const request = ++this.sourceRequest;
+    const storyId = this.sourceProject.value;
+    this.sourceCompositions = {};
+    this.sourceScene.replaceChildren(new Option("Choose a scene…", ""));
+    this.updateImportButton();
+    if (!storyId) {
+      this.sourceStatus.textContent = "Choose a project to browse its scenes.";
+      return;
+    }
+    this.sourceStatus.textContent = "Loading project scenes and saved compositions…";
+    try {
+      const [project, snapshot] = await Promise.all([
+        this.api.getProject(storyId),
+        this.api.getSceneCompositions(storyId),
+      ]);
+      if (request !== this.sourceRequest) return;
+      this.sourceCompositions = snapshot.scene_requests;
+      const scenes = project.draft.scenes || [];
+      this.sourceScene.replaceChildren(
+        new Option("Choose a scene…", ""),
+        ...scenes.map((scene) => new Option(scene.title, scene.scene_id)),
+      );
+      this.sourceStatus.textContent = scenes.length
+        ? `Loaded ${scenes.length} scene(s). Only scenes with saved visual compositions can be imported.`
+        : "This project has no scenes.";
+    } catch (error) {
+      if (request !== this.sourceRequest) return;
+      this.sourceStatus.textContent = `Could not load project scenes: ${this.describe(error)}`;
+    }
+    this.updateImportButton();
+  }
+
+  private updateImportButton(): void {
+    this.importSceneButton.disabled = !this.sourceProject.value ||
+      !this.sourceScene.value || !this.sourceCompositions[this.sourceScene.value];
+  }
+
+  private importProjectScene(): void {
+    const project = this.sourceProjects.find((item) => item.story_id === this.sourceProject.value);
+    const sceneId = this.sourceScene.value;
+    const source = this.sourceCompositions[sceneId];
+    if (!project || !source) {
+      this.sourceStatus.textContent =
+        "This scene has no saved composition yet. Open it in Studio and save or auto-compose its layout first.";
+      this.updateImportButton();
+      return;
+    }
+    const scene = structuredClone(source);
+    const storyTitle = String(project.brief.title || project.story_id);
+    const safeId = `${project.story_id}_${sceneId}`
+      .replace(/[^A-Za-z0-9_-]+/g, "_")
+      .slice(0, 80);
+    const definition: SceneTemplateDefinition = {
+      id: safeId,
+      name: `${storyTitle} — ${scene.title}`.slice(0, 160),
+      description: `Imported from story ${project.story_id}, scene ${sceneId}.`,
+      scene,
+    };
+    this.selectedId = null;
+    this.selectedVersion = null;
+    this.selectedDefinition = definition;
+    this.populate(definition);
+    fields.id.readOnly = false;
+    this.editorTitle.textContent = `New template from ${scene.title}`;
+    this.version.textContent = "Imported · Not saved";
+    this.saveButton.textContent = "Create template";
+    this.deleteButton.disabled = true;
+    this.clearPreview();
+    this.status.dataset.kind = "success";
+    this.status.textContent =
+      "Story scene loaded into the template editor. Review it, then create a reusable template.";
   }
 
   private async load(): Promise<void> {
