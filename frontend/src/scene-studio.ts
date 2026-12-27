@@ -245,10 +245,44 @@ export class SceneStudio {
       handle.type = "button";
       handle.className = "character-handle";
       handle.textContent = name;
-      handle.setAttribute("aria-label", `Move ${name}`);
+      handle.setAttribute("aria-label", `Move ${name} with arrow keys or drag`);
+      handle.setAttribute(
+        "aria-keyshortcuts",
+        "ArrowLeft ArrowRight ArrowUp ArrowDown Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown",
+      );
       this.positionHandle(handle, character.position.x, character.position.y);
       handle.addEventListener("pointerdown", (event) => {
         this.beginCharacterDrag(event, handle, character, index, sceneId);
+      });
+      handle.addEventListener("keydown", (event) => {
+        const step = event.shiftKey ? 50 : 10;
+        let deltaX = 0;
+        let deltaY = 0;
+        if (event.key === "ArrowLeft") deltaX = -step;
+        else if (event.key === "ArrowRight") deltaX = step;
+        else if (event.key === "ArrowUp") deltaY = -step;
+        else if (event.key === "ArrowDown") deltaY = step;
+        else return;
+        event.preventDefault();
+        character.position.x += deltaX;
+        character.position.y += deltaY;
+        this.positionHandle(handle, character.position.x, character.position.y);
+        const card = this.placements.querySelector<HTMLElement>(
+          `[data-character-index="${index}"]`,
+        );
+        const xInput = card?.querySelector<HTMLInputElement>('input[data-axis="x"]');
+        const yInput = card?.querySelector<HTMLInputElement>('input[data-axis="y"]');
+        if (xInput) xInput.value = String(character.position.x);
+        if (yInput) yInput.value = String(character.position.y);
+        this.dirtySceneIds.add(sceneId);
+        this.previewRequest += 1;
+        this.saveButton.disabled = false;
+        this.say(
+          `${name} moved to ${character.position.x}, ${character.position.y}. Press Enter to render or keep using the arrow keys.`,
+        );
+      });
+      handle.addEventListener("keyup", (event) => {
+        if (event.key.startsWith("Arrow")) void this.render();
       });
       this.handles.append(handle);
     });
