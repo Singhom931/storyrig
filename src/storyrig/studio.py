@@ -329,9 +329,8 @@ async function seekStoryTimeline(time){
   try{
    if(!sceneState||selectedProjectSceneId!==scene.scene_id)await selectProjectScene(scene.scene_id);
    if(sequence!==storySeekSequence)return;
-   const previewTimeline=storyTimelineData.preview_timeline;
-   if(!previewTimeline){$('storyTimelineStatus').textContent='Animation preview timeline is unavailable.';return}
    const sceneRequest=readScene();
+   const previewTimeline=storyTimelineData.preview_timeline||{id:'story-preview-'+scene.scene_id,duration_seconds:Math.max(0.1,Number(scene.duration_seconds)||1),clips:[],transitions:[],events:[]};
    const sceneChanged=storyCameraSceneId!==scene.scene_id;
    const resetCamera=sceneChanged||storyCameraTime===null||target<storyCameraTime;
    const previousTime=resetCamera?-1:storyCameraTime;
@@ -348,7 +347,7 @@ async function seekStoryTimeline(time){
    img.src=storyFramePreviewUrl;
    $('storyFramePreview').replaceChildren(img);
    drawCameraOverview(sceneRequest,frame.camera_viewport,frame.character_positions,frame.loose_prop_positions);
-   $('storyTimelineStatus').textContent='Rendered '+scene.title+' at '+local.toFixed(2)+'s scene time · '+target.toFixed(2)+'s story time';
+   $('storyTimelineStatus').textContent='Rendered '+scene.title+' at '+local.toFixed(2)+'s scene time · '+target.toFixed(2)+'s story time'+(storyTimelineData.preview_timeline?'':' · static composition (no animation clips saved)');
   }catch(error){
    if(sequence===storySeekSequence)$('storyTimelineStatus').textContent='Story frame preview failed: '+error.message;
   }
