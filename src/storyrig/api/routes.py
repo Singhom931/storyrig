@@ -340,6 +340,8 @@ def _autonomous_production_payload(
         status = "completed"
     elif progress.failed or progress.blocked:
         status = "failed"
+    elif progress.cancelled:
+        status = "cancelled"
     elif progress.queued:
         status = "queued"
     else:
