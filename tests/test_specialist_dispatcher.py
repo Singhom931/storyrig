@@ -148,3 +148,19 @@ def test_specialist_registry_rejects_duplicate_capability_names():
         assert "already registered" in str(exc)
     else:
         raise AssertionError("duplicate specialist registration should fail")
+
+
+def test_specialist_registry_rejects_surrounding_whitespace_in_kind():
+    registry = SpecialistRegistry()
+    capability = SpecialistCapability(
+        kind=" scene.compose ",
+        input_model=SceneInput,
+        output_model=SceneOutput,
+        handler=lambda _value: {"scene_id": "x", "title": "y"},
+    )
+    try:
+        registry.register(capability)
+    except SpecialistError as exc:
+        assert "surrounding whitespace" in str(exc)
+    else:
+        raise AssertionError("whitespace task kind should fail")
