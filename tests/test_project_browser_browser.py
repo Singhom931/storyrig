@@ -242,7 +242,8 @@ def test_project_browser_renders_saved_scene_previews_safely() -> None:
                         window.scenePreviewPayload = JSON.parse(init.body);
                         return new Response(JSON.stringify({
                             scene_id: "intro",
-                            svg: '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><rect width="1280" height="720" fill="#202b3a"/></svg>',
+                            svg: '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720">' +
+                                '<rect width="1280" height="720" fill="#202b3a"/></svg>',
                             camera_viewport: {x: 0, y: 0, width: 1280, height: 720}
                         }), {status: 200, headers: {"Content-Type": "application/json"}});
                     }
