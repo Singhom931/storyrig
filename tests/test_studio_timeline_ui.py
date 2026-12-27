@@ -83,7 +83,7 @@ def test_studio_timeline_exposes_revision_history_and_restore_controls():
     assert "/timeline/revisions" in html
     assert "/timeline/restore" in html
     assert "expected_version:studioTimelineVersion" in html
-    assert "Approved projects cannot restore timelines." in html
+    assert "Select a project before restoring a timeline." in html
 
 
 def test_studio_timeline_supports_bounded_undo_and_redo():
@@ -229,7 +229,7 @@ def test_studio_multi_clip_editor_can_edit_placement_and_blend_without_flattenin
         "if(studioMultiClipTimeline){return {...JSON.parse("
         "JSON.stringify(studioMultiClipTimeline))"
     ) in html
-    assert "$('timelineSave').disabled=s.p.status==='approved'" in html
+    assert "$('timelineSave').disabled=false" in html
 
 
 def test_studio_multi_clip_edits_are_undoable_and_redoable():
