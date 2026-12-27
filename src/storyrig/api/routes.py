@@ -63,7 +63,10 @@ from storyrig.core.director import (
 )
 from storyrig.core.director_orchestrator import DirectorPlanningError
 from storyrig.core.director_provider import create_director_provider_from_env
-from storyrig.core.production_runtime import create_production_runtime_from_env
+from storyrig.core.production_runtime import (
+    ProductionRuntime,
+    create_production_runtime_from_env,
+)
 from storyrig.core.director_store import (
     DirectorDraftConflict,
     DirectorDraftNotFound,
@@ -328,7 +331,9 @@ def _director_record_payload(record: StoredDirectorDraft) -> dict[str, object]:
     }
 
 
-def _autonomous_production_payload(runtime, workflow_id: str) -> dict[str, object]:
+def _autonomous_production_payload(
+    runtime: ProductionRuntime, workflow_id: str
+) -> dict[str, object]:
     progress = runtime.director.progress(workflow_id)
     tasks = runtime.task_store.list(workflow_id)
     if progress.total and progress.succeeded == progress.total:
