@@ -84,8 +84,17 @@ def test_apply_scene_template_preserves_scene_and_character_identity(monkeypatch
                 "updated_at": None,
             }
 
-        def save(self, _story_id, scenes, *, expected_version, actor):
+        def save(
+            self,
+            _story_id,
+            scenes,
+            *,
+            expected_version,
+            expected_project_version,
+            actor,
+        ):
             assert expected_version == 4
+            assert expected_project_version == 1
             assert actor == "test"
             self.saved = scenes
             return {"scene_requests": scenes, "version": 5, "updated_at": "now"}
