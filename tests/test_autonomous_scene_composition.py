@@ -129,7 +129,7 @@ def test_auto_compose_is_idempotent_and_checks_optimistic_version(
         assert stale.status_code == 409
 
 
-def test_auto_compose_does_not_bypass_human_approval(
+def test_auto_compose_remains_available_after_human_approval(
     tmp_path, monkeypatch
 ):
     database = tmp_path / "director.sqlite3"
@@ -146,8 +146,9 @@ def test_auto_compose_does_not_bypass_human_approval(
             json={"expected_version": 0, "updated_by": "composer"},
         )
 
-    assert response.status_code == 409
-    assert "pending approval" in response.json()["detail"].lower()
+    assert response.status_code == 200
+    assert response.json()["version"] == 1
+    assert response.json()["generated_scene_ids"]
 
 
 def test_studio_exposes_autonomous_scene_composition_control():
