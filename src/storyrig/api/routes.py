@@ -21,9 +21,11 @@ from fastapi import (
     Header,
     HTTPException,
     Request,
+    Response,
     UploadFile,
 )
 from fastapi.responses import FileResponse
+from PIL import Image
 from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 
@@ -79,6 +81,10 @@ from storyrig.core.validation import validate_scene, validate_world
 from storyrig.core.world import WorldDefinition
 from storyrig.render.archive import export_scene_zip
 from storyrig.render.audio_waveform import generate_audio_waveform
+from storyrig.render.contact_sheet import (
+    SceneContactSheetRequest,
+    render_scene_contact_sheet,
+)
 from storyrig.render.raster import rasterize_svg
 from storyrig.render.scene_svg import (
     AudioTrack,
@@ -415,6 +421,43 @@ def render_animation_sequence(request: SceneRenderRequest) -> dict[str, object]:
         return render_scene_sequence(request)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/scenes/contact-sheet.png", tags=["scenes", "render"])
+def render_scene_contact_sheet_png(request: SceneContactSheetRequest) -> Response:
+    """Render bounded, labeled timeline samples for fast visual review."""
+    _validate_scene_assets(request.scene)
+
+    def rasterize_contact_frame(svg: str, width: int, height: int) -> Image.Image:
+        rendered = rasterize_svg(
+            _resolve_svg_asset_urls(svg),
+            _render_cache_root(),
+            width=width,
+            height=height,
+        )
+        with Image.open(rendered.path) as image:
+            return image.copy()
+
+    try:
+        result = render_scene_contact_sheet(
+            request,
+            rasterize=rasterize_contact_frame,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return Response(
+        content=result.image_png,
+        media_type="image/png",
+        headers={
+            "Cache-Control": "private, no-store",
+            "X-StoryRig-Sample-Count": str(len(result.sample_times)),
+            "X-StoryRig-Sample-Times": ",".join(
+                f"{time_seconds:.6f}" for time_seconds in result.sample_times
+            ),
+        },
+    )
 
 
 def _remove_export_file(path: str) -> None:
