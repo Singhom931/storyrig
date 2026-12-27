@@ -57,6 +57,7 @@ class SceneTemplateDesigner {
   private previewUrl: string | null = null;
   private applyProjects: DirectorProject[] = [];
   private applyVersion: number | null = null;
+  private applyProjectVersion: number | null = null;
   private templateDirty = false;
 
   mount(): void {
@@ -367,6 +368,7 @@ class SceneTemplateDesigner {
       this.applyScene.append(scenePlaceholder);
       this.applyScene.disabled = true;
       this.applyVersion = null;
+      this.applyProjectVersion = null;
       this.applyVersionLabel.textContent = "No project selected";
       this.applyStatus.textContent = this.applyProjects.length
         ? "Select a project with saved scene compositions."
@@ -381,6 +383,7 @@ class SceneTemplateDesigner {
     const storyId = this.applyProject.value;
     this.applyScene.replaceChildren();
     this.applyVersion = null;
+    this.applyProjectVersion = null;
     if (!storyId) {
       const option = document.createElement("option");
       option.value = "";
@@ -396,8 +399,10 @@ class SceneTemplateDesigner {
     this.applyStatus.textContent = "Loading saved scene compositions…";
     try {
       const project = this.applyProjects.find((item) => item.story_id === storyId);
+      if (!project) throw new Error("Selected project is no longer available.");
       const snapshot = await this.api.getSceneCompositions(storyId);
       this.applyVersion = snapshot.version;
+      this.applyProjectVersion = project.version;
       const scenes = (project?.draft.scenes ?? []).filter(
         (scene) => Boolean(snapshot.scene_requests[scene.scene_id]),
       );
@@ -432,13 +437,15 @@ class SceneTemplateDesigner {
       this.applyProject.value &&
       this.applyScene.value &&
       this.applyVersion !== null &&
+      this.applyProjectVersion !== null &&
       !this.templateDirty
     );
   }
 
   private async applyTemplate(): Promise<void> {
     if (!this.selectedId || this.selectedVersion === null || !this.applyProject.value ||
-        !this.applyScene.value || this.applyVersion === null) return;
+        !this.applyScene.value || this.applyVersion === null ||
+        this.applyProjectVersion === null) return;
     const templateName = fields.name.value.trim() || this.selectedId;
     const projectId = this.applyProject.value;
     const sceneId = this.applyScene.value;
@@ -454,6 +461,7 @@ class SceneTemplateDesigner {
         expected_template_version: this.selectedVersion,
         scene_id: sceneId,
         expected_version: this.applyVersion,
+        expected_project_version: this.applyProjectVersion,
         updated_by: "scene-template-designer",
       });
       this.applyStatus.textContent =
@@ -464,6 +472,12 @@ class SceneTemplateDesigner {
       if (error instanceof StoryRigApiError && error.status === 409) {
         this.applyStatus.textContent =
           "The project changed or the scene is no longer editable. Reload the project's saved scenes before trying again.";
+        await this.loadApplicationProjects();
+        await this.load();
+        const latest = this.templates.find(
+          (item) => item.definition.id === this.selectedId,
+        );
+        if (latest) this.select(latest);
         await this.loadApplicationScenes();
       } else {
         this.applyStatus.textContent = `Could not apply scene template: ${this.describe(error)}`;
