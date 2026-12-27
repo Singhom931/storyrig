@@ -409,7 +409,6 @@ export type {
   PropDefinition,
   PropLibraryList,
   StoredProp,
-  ScenePreviewRequest,
   SceneTemplateDefinition,
   SceneTemplateLibraryList,
   StoredSceneTemplate,
