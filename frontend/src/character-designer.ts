@@ -49,7 +49,7 @@ class CharacterDesigner {
       }
     });
     one<HTMLButtonElement>("#new-button").addEventListener("click", () => this.newDesign());
-    one<HTMLButtonElement>("#reset-button").addEventListener("click", () => this.resetFields());
+    one<HTMLButtonElement>("#reset-button").addEventListener("click", () => this.resetCurrent());
     one<HTMLFormElement>("#design-form").addEventListener("submit", (event) => {
       event.preventDefault();
       void this.save();
@@ -126,6 +126,21 @@ class CharacterDesigner {
     for (const button of this.list.querySelectorAll<HTMLButtonElement>("button")) {
       button.setAttribute("aria-pressed", "false");
     }
+  }
+
+  private resetCurrent(): void {
+    const selected = this.characters.find(
+      (item) => item.definition.id === this.selectedId,
+    );
+    if (selected) {
+      this.populate(selected.definition);
+      this.status.dataset.kind = "";
+      this.status.textContent = "Restored the last saved version in the editor.";
+      return;
+    }
+    this.resetFields();
+    this.status.dataset.kind = "";
+    this.status.textContent = "Cleared the new-design form.";
   }
 
   private resetFields(): void {
