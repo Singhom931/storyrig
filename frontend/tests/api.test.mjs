@@ -85,6 +85,63 @@ test("updates reusable character designs with optimistic version checks", async 
   });
 });
 
+test("lists and creates reusable props through the typed library client", async () => {
+  const definition = {
+    id: "lantern", name: "Lantern", width: 20, height: 40,
+    color: "#A87942", material: "metal", asset_id: "lantern_asset",
+    sprite: { region: { source_width: 128, source_height: 64, x: 0, y: 0, width: 32, height: 48 } }
+  };
+  const saved = {
+    definition, version: 1, updated_at: "2026-12-27T12:00:00+00:00",
+  };
+  const requests = [];
+  const api = new StoryRigApi("/api/v1", async (url, init = {}) => {
+    requests.push({url, init});
+    return url.includes("?")
+      ? response({count: 1, props: [saved]})
+      : response(saved, 201, "Created");
+  });
+  assert.deepEqual((await api.listLibraryProps("Lantern")).props, [saved]);
+  assert.deepEqual(await api.createLibraryProp(definition), saved);
+  assert.equal(requests[0].url, "/api/v1/library/props?q=Lantern");
+  assert.equal(requests[1].init.method, "POST");
+  assert.deepEqual(JSON.parse(requests[1].init.body), definition);
+});
+
+test("updates and deletes reusable props with expected versions", async () => {
+  let updateRequest;
+  let deleteRequest;
+  const definition = {
+    id: "lantern", name: "Lantern", width: 22, height: 40,
+    color: "#A87942", material: "metal",
+  };
+  const saved = {
+    definition, version: 2, updated_at: "2026-12-27T12:01:00+00:00",
+  };
+  const api = new StoryRigApi("/api/v1", async (url, init = {}) => {
+    if (init.method === "PUT") {
+      updateRequest = {url, init};
+      return response(saved);
+    }
+    if (init.method === "DELETE") {
+      deleteRequest = {url, init};
+      return new Response(null, {status: 204});
+    }
+    throw new Error("Unexpected request");
+  });
+  assert.deepEqual(
+    await api.updateLibraryProp("prop/lantern", definition, 1),
+    saved,
+  );
+  await api.deleteLibraryProp("prop/lantern", 2);
+  assert.equal(updateRequest.url, "/api/v1/library/props/prop%2Flantern");
+  assert.deepEqual(JSON.parse(updateRequest.init.body), {
+    prop: definition, expected_version: 1,
+  });
+  assert.equal(deleteRequest.init.method, "DELETE");
+  assert.deepEqual(JSON.parse(deleteRequest.init.body), {expected_version: 2});
+});
+
 test("encodes project IDs and unwraps project responses", async () => {
   let requestedUrl;
   const project = { story_id: "story/one", status: "pending_approval", version: 2 };
