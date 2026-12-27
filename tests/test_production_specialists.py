@@ -350,7 +350,12 @@ def test_voice_casting_uses_available_catalog_and_persists_assignments(tmp_path)
         "assigned_speakers": 1,
         "available_voices": 2,
     }
-    assert second == first
+    assert second == {
+        "story_id": "lantern-fox",
+        "dialogue_version": 2,
+        "assigned_speakers": 1,
+        "available_voices": 2,
+    }
     assert track.speakers[0].voice_id == "warm-en"
     assert track.cues[0].voice_id == "warm-en"
     assert track.cues[0].speaking_rate == 0.98
