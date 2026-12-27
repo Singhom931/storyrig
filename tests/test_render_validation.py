@@ -67,6 +67,53 @@ def test_validates_mp4_streams_dimensions_frames_duration_and_audio(tmp_path, mo
     assert captured["kwargs"]["timeout"] == 120
 
 
+def test_passes_configured_timeout_to_ffprobe(tmp_path, monkeypatch):
+    captured = _run_probe(monkeypatch, _probe_payload())
+    validate_mp4_output(
+        tmp_path / "story.mp4",
+        width=320,
+        height=180,
+        fps=24,
+        frame_count=48,
+        duration_seconds=2,
+        expect_audio=True,
+        ffprobe_path="ffprobe-test",
+        timeout_seconds=0.25,
+    )
+    assert captured["kwargs"]["timeout"] == 0.25
+
+
+def test_rejects_non_positive_ffprobe_timeout(tmp_path):
+    with pytest.raises(ValueError, match="timeout_seconds"):
+        validate_mp4_output(
+            tmp_path / "story.mp4",
+            width=320,
+            height=180,
+            fps=24,
+            frame_count=48,
+            duration_seconds=2,
+            expect_audio=True,
+            ffprobe_path="ffprobe-test",
+            timeout_seconds=0,
+        )
+
+
+@pytest.mark.parametrize("timeout_seconds", [float("nan"), float("inf")])
+def test_rejects_non_finite_ffprobe_timeout(tmp_path, timeout_seconds):
+    with pytest.raises(ValueError, match="timeout_seconds"):
+        validate_mp4_output(
+            tmp_path / "story.mp4",
+            width=320,
+            height=180,
+            fps=24,
+            frame_count=48,
+            duration_seconds=2,
+            expect_audio=True,
+            ffprobe_path="ffprobe-test",
+            timeout_seconds=timeout_seconds,
+        )
+
+
 def test_accepts_even_padding_for_odd_requested_dimensions(tmp_path, monkeypatch):
     _run_probe(
         monkeypatch,

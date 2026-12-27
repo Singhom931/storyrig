@@ -251,6 +251,7 @@ def export_production_video(
                 frame_count=sum(frame_counts),
                 duration_seconds=float(manifest.duration_seconds),
                 expect_audio=bool(audio_paths),
+                timeout_seconds=remaining_timeout,
             )
             quality_report = analyze_mp4_quality(
                 temporary_output,

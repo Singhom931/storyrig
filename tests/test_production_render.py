@@ -357,16 +357,17 @@ def test_production_export_passes_fractional_deadline_to_quality_analysis(
         def kill(self):
             self.returncode = -9
 
-    clock_values = iter([0.0, 0.0, 0.0, 0.5])
+    clock_values = iter([0.0, 0.0, 0.5, 0.5])
     ffmpeg = tmp_path / "ffmpeg-test"
     ffmpeg.write_bytes(b"stub")
     analysis_kwargs = {}
+    validation_kwargs = {}
     monkeypatch.setattr("storyrig.render.video.export_scene_video", fake_export)
     monkeypatch.setattr(subprocess, "Popen", FakeProcess)
     monkeypatch.setattr(time, "monotonic", lambda: next(clock_values))
     monkeypatch.setattr(
         "storyrig.render.validation.validate_mp4_output",
-        lambda *args, **kwargs: None,
+        lambda *args, **kwargs: validation_kwargs.update(kwargs),
     )
     monkeypatch.setattr(
         "storyrig.render.quality.analyze_mp4_quality",
@@ -384,6 +385,7 @@ def test_production_export_passes_fractional_deadline_to_quality_analysis(
     )
 
     assert analysis_kwargs["timeout_seconds"] == 0.5
+    assert validation_kwargs["timeout_seconds"] == 0.5
 
 
 def test_production_export_rejects_audio_path_escape_before_rendering(

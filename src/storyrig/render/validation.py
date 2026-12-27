@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+from math import isfinite
 from pathlib import Path
 from typing import Any
 
@@ -17,11 +18,14 @@ def validate_mp4_output(
     duration_seconds: float,
     expect_audio: bool,
     ffprobe_path: str | None = None,
+    timeout_seconds: float = 120,
 ) -> dict[str, Any]:
     """Probe an encoded MP4 and reject incomplete or mismatched render output."""
     executable = ffprobe_path or shutil.which("ffprobe")
     if not executable:
         raise RuntimeError("FFprobe is required to validate rendered MP4 output.")
+    if not isfinite(timeout_seconds) or timeout_seconds <= 0:
+        raise ValueError("timeout_seconds must be finite and positive")
 
     command = [
         str(executable),
@@ -38,7 +42,7 @@ def validate_mp4_output(
             check=False,
             capture_output=True,
             text=True,
-            timeout=120,
+            timeout=timeout_seconds,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise RuntimeError(f"FFprobe could not validate the rendered MP4: {exc}") from exc
