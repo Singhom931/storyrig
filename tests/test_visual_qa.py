@@ -1,7 +1,7 @@
 import pytest
 
 from storyrig.core.models import CharacterDefinition, Vec2
-from storyrig.core.rig import build_default_rig
+from storyrig.core.rig import CharacterRig, RigSegment, build_default_rig
 from storyrig.render.scene_svg import ScenePreviewCharacter, ScenePreviewRequest
 from storyrig.render.visual_qa import analyze_scene_collisions
 
@@ -42,13 +42,38 @@ def test_reports_separated_characters_as_collision_free():
 
 
 def test_facing_direction_changes_world_space_geometry():
-    right = analyze_scene_collisions(_scene(
-        _character("alice", x=-80), _character("bob", x=80)
-    ))
-    left = analyze_scene_collisions(_scene(
-        _character("alice", x=-80, facing="left"), _character("bob", x=80)
-    ))
-    assert right.total_collision_count != left.total_collision_count
+    horizontal = CharacterRig(
+        id="alice_rig",
+        character_id="alice",
+        segments=[
+            RigSegment(id="arm", length=80, angle_degrees=0, thickness=8),
+        ],
+    )
+    vertical = CharacterRig(
+        id="bob_rig",
+        character_id="bob",
+        segments=[
+            RigSegment(id="body", length=80, angle_degrees=90, thickness=8),
+        ],
+    )
+    alice_right = ScenePreviewCharacter(
+        definition=CharacterDefinition(id="alice", name="Alice"),
+        rig=horizontal,
+        position=Vec2(x=-50, y=0),
+        facing="right",
+    )
+    alice_left = alice_right.model_copy(update={"facing": "left"})
+    bob = ScenePreviewCharacter(
+        definition=CharacterDefinition(id="bob", name="Bob"),
+        rig=vertical,
+        position=Vec2(x=0, y=-40),
+    )
+
+    right = analyze_scene_collisions(_scene(alice_right, bob))
+    left = analyze_scene_collisions(_scene(alice_left, bob))
+
+    assert right.total_collision_count == 1
+    assert left.total_collision_count == 0
 
 
 def test_ignored_contact_pair_suppresses_only_the_named_segments():
