@@ -488,3 +488,326 @@ def apply_collision_separation_proposal(
         )
 
     return request.model_copy(update={"characters": updated_characters})
+
+
+class CollisionSeparationEvaluation(BaseModel):
+    """Before/after QA result for a proposed scene correction."""
+
+    scene: ScenePreviewRequest
+    before: SceneCollisionReport
+    after: SceneCollisionReport
+    accepted: bool
+
+
+def evaluate_collision_separation(
+    request: ScenePreviewRequest,
+    proposal: CollisionSeparationProposal,
+    *,
+    before_report: SceneCollisionReport | None = None,
+    ignored_pairs: set[tuple[str, str, str, str]] | None = None,
+    tolerance: float = 0.5,
+    max_results: int = 500,
+) -> CollisionSeparationEvaluation:
+    """Apply a proposal to a copy and accept it only when both QA metrics improve safely.
+
+    A candidate is accepted only if collision count and maximum penetration
+    both do not increase, and at least one strictly decreases. Otherwise the
+    returned scene is the original request. This conservative gate avoids
+    trading fewer collisions for a more severe overlap (or vice versa).
+    """
+    before = before_report or analyze_scene_collisions(
+        request,
+        ignored_pairs=ignored_pairs,
+        tolerance=tolerance,
+        max_results=max_results,
+    )
+    candidate = apply_collision_separation_proposal(request, proposal)
+    after = analyze_scene_collisions(
+        candidate,
+        ignored_pairs=ignored_pairs,
+        tolerance=tolerance,
+        max_results=max_results,
+    )
+    accepted = (
+        after.total_collision_count <= before.total_collision_count
+        and after.max_penetration_depth <= before.max_penetration_depth
+        and (
+            after.total_collision_count < before.total_collision_count
+            or after.max_penetration_depth < before.max_penetration_depth
+        )
+    )
+    return CollisionSeparationEvaluation(
+        scene=candidate if accepted else request,
+        before=before,
+        after=after,
+        accepted=accepted,
+    )
+
+
+
+class TimelineContactFinding(BaseModel):
+    """One active choreography socket contact measured at a sampled time."""
+
+    time_seconds: float = Field(ge=0)
+    contact_id: str
+    distance: float = Field(ge=0)
+
+
+class TimelineContactReport(BaseModel):
+    """Socket-separation diagnostics for active choreography contacts."""
+
+    sample_times: list[float]
+    contacts_checked: int = Field(ge=0)
+    findings: list[TimelineContactFinding]
+    max_distance: float = Field(ge=0)
+
+
+def analyze_timeline_contacts(
+    scene: ScenePreviewRequest,
+    timeline: AnimationTimeline,
+    choreography: InteractionChoreography,
+    sample_times: list[float],
+) -> TimelineContactReport:
+    """Measure active authored socket distances using evaluated timeline poses.
+
+    Actor position, facing, animation channels, and configured/director IK are
+    resolved through the same character-state helper used by scene rendering.
+    This reports contact quality; it does not run a contact IK solver.
+    """
+    if not sample_times:
+        raise ValueError("sample_times must contain at least one timestamp")
+    if len(sample_times) > 10_000:
+        raise ValueError("sample_times cannot exceed 10000 timestamps")
+    if any(
+        not isfinite(value) or value < 0 or value > timeline.duration_seconds
+        for value in sample_times
+    ):
+        raise ValueError("sample_times must be finite and within timeline duration")
+    if any(
+        right <= left
+        for left, right in zip(sample_times, sample_times[1:], strict=False)
+    ):
+        raise ValueError("sample_times must be strictly increasing")
+    if any(value > choreography.duration_seconds for value in sample_times):
+        raise ValueError("sample_times must be within choreography duration")
+
+    from storyrig.animation.choreography import sample_choreography
+    from storyrig.core.rig import evaluate_sockets
+    from storyrig.render.scene_svg import _sample_character_state
+
+    characters = {
+        character.definition.id: character for character in scene.characters
+    }
+    socket_positions: dict[tuple[float, str, str], Vec2] = {}
+    findings: list[TimelineContactFinding] = []
+    for time_seconds in sample_times:
+        sample = sample_choreography(choreography, time_seconds)
+        active = set(sample.active_contact_ids)
+        if not active:
+            continue
+        for contact in choreography.contacts:
+            if contact.id not in active:
+                continue
+            for actor_id, socket_id in (
+                (contact.actor_a, contact.socket_a),
+                (contact.actor_b, contact.socket_b),
+            ):
+                character = characters.get(actor_id)
+                if character is None:
+                    raise ValueError(
+                        f"Choreography actor '{actor_id}' has no scene character"
+                    )
+                position, facing, pose = _sample_character_state(
+                    character, timeline, time_seconds
+                )
+                sockets = {
+                    item.id: item
+                    for item in evaluate_sockets(character.rig, pose)
+                }
+                socket = sockets.get(socket_id)
+                if socket is None:
+                    raise ValueError(
+                        f"Choreography contact '{contact.id}' references unknown "
+                        f"socket '{socket_id}' on actor '{actor_id}'"
+                    )
+                sign = -1.0 if facing == "left" else 1.0
+                socket_positions[(time_seconds, contact.id, actor_id)] = Vec2(
+                    x=position.x + sign * socket.position.x,
+                    y=position.y + socket.position.y,
+                )
+            point_a = socket_positions[(time_seconds, contact.id, contact.actor_a)]
+            point_b = socket_positions[(time_seconds, contact.id, contact.actor_b)]
+            findings.append(
+                TimelineContactFinding(
+                    time_seconds=time_seconds,
+                    contact_id=contact.id,
+                    distance=hypot(
+                        point_a.x - point_b.x,
+                        point_a.y - point_b.y,
+                    ),
+                )
+            )
+
+    return TimelineContactReport(
+        sample_times=list(sample_times),
+        contacts_checked=len(findings),
+        findings=findings,
+        max_distance=max(
+            (finding.distance for finding in findings),
+            default=0.0,
+        ),
+    )
+
+
+class TimelineCollisionSeparationEvaluation(BaseModel):
+    """Before/after timeline QA result for a proposed scene correction."""
+
+    scene: ScenePreviewRequest
+    before: TimelineCollisionReport
+    after: TimelineCollisionReport
+    before_contacts: TimelineContactReport | None = None
+    after_contacts: TimelineContactReport | None = None
+    accepted: bool
+
+
+def suggest_timeline_collision_separation(
+    scene: ScenePreviewRequest,
+    timeline: AnimationTimeline,
+    sample_times: list[float],
+    *,
+    choreography: InteractionChoreography | None = None,
+    movable_actor_ids: set[str] | None = None,
+    clearance: float = 2.0,
+    max_displacement: float = 80.0,
+    tolerance: float = 0.5,
+    max_results: int = 500,
+) -> CollisionSeparationProposal:
+    """Suggest one bounded root correction using collisions across sampled frames.
+
+    Segment-pair findings are aggregated across time using their maximum
+    observed penetration. The resulting proposal is only a starting point:
+    evaluate it with `evaluate_timeline_collision_separation` before use.
+    """
+    report = analyze_timeline_collisions(
+        scene,
+        timeline,
+        sample_times,
+        choreography=choreography,
+        tolerance=tolerance,
+        max_results=max_results,
+    )
+    deepest_by_pair: dict[tuple[str, str, str, str], SegmentCollision] = {}
+    for finding in report.collisions:
+        collision = finding.collision
+        key = (
+            collision.actor_a,
+            collision.segment_a,
+            collision.actor_b,
+            collision.segment_b,
+        )
+        previous = deepest_by_pair.get(key)
+        if previous is None or collision.penetration_depth > previous.penetration_depth:
+            deepest_by_pair[key] = collision
+
+    scene_report = SceneCollisionReport(
+        collisions=list(deepest_by_pair.values()),
+        total_collision_count=len(deepest_by_pair),
+        max_penetration_depth=report.max_penetration_depth,
+        truncated=report.truncated,
+        collision_free=report.collision_free,
+    )
+    return suggest_collision_separation(
+        scene,
+        scene_report,
+        movable_actor_ids=movable_actor_ids,
+        clearance=clearance,
+        max_displacement=max_displacement,
+    )
+
+
+def evaluate_timeline_collision_separation(
+    scene: ScenePreviewRequest,
+    timeline: AnimationTimeline,
+    proposal: CollisionSeparationProposal,
+    sample_times: list[float],
+    *,
+    choreography: InteractionChoreography | None = None,
+    before_report: TimelineCollisionReport | None = None,
+    tolerance: float = 0.5,
+    max_results: int = 500,
+    contact_tolerance: float = 1e-6,
+) -> TimelineCollisionSeparationEvaluation:
+    """Accept a root correction only when sampled timeline QA does not worsen.
+
+    The candidate is applied to a copied base scene and the complete requested
+    sample schedule is re-evaluated. A correction is accepted only when total
+    collision count and maximum penetration are both non-increasing and at
+    least one strictly improves. Absolute actor-position animation channels
+    may override base positions; in that case a root-only proposal naturally
+    fails this gate unless the evaluated timeline actually improves.
+    """
+    if before_report is not None and before_report.sample_times != sample_times:
+        raise ValueError("before_report sample_times must match sample_times")
+    if not isfinite(contact_tolerance) or contact_tolerance < 0:
+        raise ValueError("contact_tolerance must be finite and non-negative")
+    before_contacts = (
+        analyze_timeline_contacts(scene, timeline, choreography, sample_times)
+        if choreography is not None
+        else None
+    )
+    before = before_report or analyze_timeline_collisions(
+        scene,
+        timeline,
+        sample_times,
+        choreography=choreography,
+        tolerance=tolerance,
+        max_results=max_results,
+    )
+    candidate = apply_collision_separation_proposal(scene, proposal)
+    after = analyze_timeline_collisions(
+        candidate,
+        timeline,
+        sample_times,
+        choreography=choreography,
+        tolerance=tolerance,
+        max_results=max_results,
+    )
+    after_contacts = (
+        analyze_timeline_contacts(candidate, timeline, choreography, sample_times)
+        if choreography is not None
+        else None
+    )
+    contacts_preserved = True
+    if before_contacts is not None and after_contacts is not None:
+        before_distances = {
+            (item.time_seconds, item.contact_id): item.distance
+            for item in before_contacts.findings
+        }
+        after_distances = {
+            (item.time_seconds, item.contact_id): item.distance
+            for item in after_contacts.findings
+        }
+        contacts_preserved = (
+            before_distances.keys() == after_distances.keys()
+            and all(
+                after_distances[key] <= distance + contact_tolerance
+                for key, distance in before_distances.items()
+            )
+        )
+    accepted = (
+        contacts_preserved
+        and after.total_collision_count <= before.total_collision_count
+        and after.max_penetration_depth <= before.max_penetration_depth
+        and (
+            after.total_collision_count < before.total_collision_count
+            or after.max_penetration_depth < before.max_penetration_depth
+        )
+    )
+    return TimelineCollisionSeparationEvaluation(
+        scene=candidate if accepted else scene,
+        before=before,
+        after=after,
+        before_contacts=before_contacts,
+        after_contacts=after_contacts,
+        accepted=accepted,
+    )

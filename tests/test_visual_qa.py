@@ -22,9 +22,13 @@ from storyrig.render.visual_qa import (
     CollisionSeparationProposal,
     analyze_scene_collisions,
     analyze_timeline_collisions,
+    analyze_timeline_contacts,
     apply_collision_separation_proposal,
     choreography_contact_exclusions,
+    evaluate_collision_separation,
+    evaluate_timeline_collision_separation,
     suggest_collision_separation,
+    suggest_timeline_collision_separation,
 )
 
 
@@ -129,7 +133,6 @@ def test_collision_results_are_bounded_and_report_truncation():
 def test_rejects_invalid_options(kwargs, message):
     with pytest.raises(ValueError, match=message):
         analyze_scene_collisions(_scene(_character("alice")), **kwargs)
-
 
 
 def _contact_choreography(*, socket_a="right_hand"):
@@ -417,3 +420,245 @@ def test_collision_root_offset_rejects_non_finite_values():
         CollisionRootOffset(actor_id="alice", x=float("nan"), y=0)
     with pytest.raises(ValueError):
         CollisionRootOffset(actor_id="alice", x=0, y=float("inf"))
+
+
+def test_evaluate_collision_separation_accepts_only_non_worsening_improvement():
+    scene = _scene(_character("alice", x=-20), _character("bob", x=20))
+    proposal = suggest_collision_separation(scene, clearance=5)
+
+    result = evaluate_collision_separation(scene, proposal)
+
+    assert result.accepted
+    assert result.scene is not scene
+    assert result.after.total_collision_count <= result.before.total_collision_count
+    assert result.after.max_penetration_depth <= result.before.max_penetration_depth
+    assert (
+        result.after.total_collision_count < result.before.total_collision_count
+        or result.after.max_penetration_depth < result.before.max_penetration_depth
+    )
+
+
+def test_evaluate_collision_separation_rejects_no_op_and_returns_original_scene():
+    scene = _scene(_character("alice"), _character("bob"))
+    proposal = CollisionSeparationProposal(
+        offsets=[],
+        collisions_considered=0,
+        source_report_truncated=False,
+        max_displacement=20,
+        clearance=2,
+    )
+
+    result = evaluate_collision_separation(scene, proposal)
+
+    assert not result.accepted
+    assert result.scene is scene
+    assert result.after.total_collision_count == result.before.total_collision_count
+    assert result.after.max_penetration_depth == result.before.max_penetration_depth
+
+
+def test_evaluate_collision_separation_respects_ignored_contact_pairs():
+    scene = _scene(_character("alice"), _character("bob"))
+    ignored = {
+        (item.actor_a, item.segment_a, item.actor_b, item.segment_b)
+        for item in analyze_scene_collisions(scene).collisions
+    }
+    proposal = CollisionSeparationProposal(
+        offsets=[],
+        collisions_considered=0,
+        source_report_truncated=False,
+        max_displacement=20,
+        clearance=2,
+    )
+
+    result = evaluate_collision_separation(
+        scene,
+        proposal,
+        ignored_pairs=ignored,
+    )
+
+    assert result.before.collision_free
+    assert result.after.collision_free
+    assert not result.accepted
+    assert result.scene is scene
+
+
+def test_timeline_separation_proposal_aggregates_collisions_across_samples():
+    scene = _scene(_character("alice", x=-20), _character("bob", x=20))
+    timeline = AnimationTimeline(id="timeline_proposal", duration_seconds=1)
+
+    proposal = suggest_timeline_collision_separation(
+        scene, timeline, [0, 0.5, 1], clearance=5
+    )
+
+    assert proposal.offsets
+    assert proposal.collisions_considered > 0
+    assert not proposal.source_report_truncated
+
+
+def test_timeline_separation_evaluation_accepts_only_safe_improvement():
+    scene = _scene(_character("alice", x=-20), _character("bob", x=20))
+    timeline = AnimationTimeline(id="timeline_evaluate", duration_seconds=1)
+    sample_times = [0, 0.5, 1]
+    proposal = suggest_timeline_collision_separation(
+        scene, timeline, sample_times, clearance=5
+    )
+
+    result = evaluate_timeline_collision_separation(
+        scene, timeline, proposal, sample_times
+    )
+
+    assert result.accepted
+    assert result.scene is not scene
+    assert result.after.frames_checked == len(sample_times)
+    assert result.after.total_collision_count <= result.before.total_collision_count
+    assert result.after.max_penetration_depth <= result.before.max_penetration_depth
+    assert (
+        result.after.total_collision_count < result.before.total_collision_count
+        or result.after.max_penetration_depth < result.before.max_penetration_depth
+    )
+
+
+def test_timeline_separation_evaluation_rejects_no_op_and_preserves_scene():
+    scene = _scene(_character("alice"), _character("bob"))
+    timeline = AnimationTimeline(id="timeline_noop", duration_seconds=1)
+    proposal = CollisionSeparationProposal(
+        offsets=[],
+        collisions_considered=0,
+        source_report_truncated=False,
+        max_displacement=20,
+        clearance=2,
+    )
+
+    result = evaluate_timeline_collision_separation(
+        scene, timeline, proposal, [0, 0.5, 1]
+    )
+
+    assert not result.accepted
+    assert result.scene is scene
+    assert result.after.total_collision_count == result.before.total_collision_count
+    assert result.after.max_penetration_depth == result.before.max_penetration_depth
+
+
+def test_timeline_separation_evaluation_rejects_mismatched_before_report():
+    scene = _scene(_character("alice"), _character("bob"))
+    timeline = AnimationTimeline(id="timeline_mismatch", duration_seconds=1)
+    proposal = CollisionSeparationProposal(
+        offsets=[],
+        collisions_considered=0,
+        source_report_truncated=False,
+        max_displacement=20,
+        clearance=2,
+    )
+    before = analyze_timeline_collisions(scene, timeline, [0])
+
+    with pytest.raises(ValueError, match="before_report sample_times"):
+        evaluate_timeline_collision_separation(
+            scene, timeline, proposal, [0, 1], before_report=before
+        )
+
+
+def test_timeline_separation_rejects_offsets_overridden_by_absolute_position_channels():
+    scene = _scene(_character("alice", x=-20), _character("bob", x=20))
+    timeline = AnimationTimeline(
+        id="timeline_absolute_positions",
+        duration_seconds=1,
+        clips=[
+            TimelineClip(
+                id="absolute_positions",
+                clip=MotionClip(
+                    id="absolute_positions_motion",
+                    duration_seconds=1,
+                    tracks=[
+                        AnimationTrack(
+                            channel="actor.alice.position.x",
+                            keyframes=[
+                                MotionKeyframe(time_seconds=0, value=0),
+                                MotionKeyframe(time_seconds=1, value=0),
+                            ],
+                        ),
+                        AnimationTrack(
+                            channel="actor.bob.position.x",
+                            keyframes=[
+                                MotionKeyframe(time_seconds=0, value=0),
+                                MotionKeyframe(time_seconds=1, value=0),
+                            ],
+                        ),
+                    ],
+                ),
+                start_seconds=0,
+            )
+        ],
+    )
+    sample_times = [0, 0.5, 1]
+    proposal = suggest_timeline_collision_separation(
+        scene, timeline, sample_times
+    )
+
+    result = evaluate_timeline_collision_separation(
+        scene, timeline, proposal, sample_times
+    )
+
+    assert not result.accepted
+    assert result.scene is scene
+    assert result.after.total_collision_count == result.before.total_collision_count
+    assert result.after.max_penetration_depth == result.before.max_penetration_depth
+
+
+def test_timeline_separation_proposal_respects_movable_actor_and_displacement_limit():
+    scene = _scene(_character("alice", x=-20), _character("bob", x=20))
+    timeline = AnimationTimeline(id="timeline_bounded", duration_seconds=1)
+
+    proposal = suggest_timeline_collision_separation(
+        scene,
+        timeline,
+        [0, 0.5, 1],
+        movable_actor_ids={"bob"},
+        max_displacement=3,
+    )
+
+    assert [item.actor_id for item in proposal.offsets] == ["bob"]
+    assert hypot(proposal.offsets[0].x, proposal.offsets[0].y) <= 3 + 1e-9
+
+
+def test_timeline_contact_analysis_measures_active_evaluated_socket_distance():
+    scene = _scene(_character("alice", x=-30), _character("bob", x=30))
+    timeline = AnimationTimeline(id="contact_distance_timeline", duration_seconds=1)
+    choreography = _contact_choreography()
+
+    report = analyze_timeline_contacts(
+        scene, timeline, choreography, [0.1, 0.5, 0.9]
+    )
+
+    assert report.contacts_checked == 1
+    assert len(report.findings) == 1
+    assert report.findings[0].contact_id == "handshake"
+    assert report.findings[0].time_seconds == 0.5
+    assert report.max_distance == pytest.approx(report.findings[0].distance)
+
+
+def test_timeline_collision_correction_rejects_contact_regression():
+    scene = _scene(_character("alice", x=-20), _character("bob", x=20))
+    timeline = AnimationTimeline(id="contact_safe_timeline", duration_seconds=1)
+    choreography = _contact_choreography()
+    sample_times = [0.2, 0.5, 0.8]
+    proposal = CollisionSeparationProposal(
+        offsets=[CollisionRootOffset(actor_id="bob", x=-25, y=0)],
+        collisions_considered=1,
+        source_report_truncated=False,
+        max_displacement=80,
+        clearance=2,
+    )
+
+    result = evaluate_timeline_collision_separation(
+        scene,
+        timeline,
+        proposal,
+        sample_times,
+        choreography=choreography,
+    )
+
+    assert result.before_contacts is not None
+    assert result.after_contacts is not None
+    assert result.after_contacts.max_distance > result.before_contacts.max_distance
+    assert not result.accepted
+    assert result.scene is scene
