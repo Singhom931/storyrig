@@ -388,7 +388,7 @@ async function loadProjectSceneCompositions(notify=true){
   else {sceneState=null;$('projectSceneSelect').replaceChildren();await loadSceneStarter()}
   $('sceneCompositionSave').disabled=false;
   $('sceneAutoCompose').disabled=false;
-  $('productionPrepare').disabled=false;
+  $('productionPrepare').disabled=s.p.status==='approved';
   $('productionRender').disabled=s.p.status!=='approved'||!Object.keys(savedSceneRequests).length;
   if(notify)say(Object.keys(savedSceneRequests).length?'Loaded saved scene compositions.':'No saved scene compositions yet; each story scene starts with its own editable layout.','good');
  }catch(e){say(e.message,'error')}
@@ -547,7 +547,7 @@ async function watchProductionPreparation(storyId,workflowId){
 }
 async function prepareAutonomousProduction(){
  if(!s.p){say('Select a project before preparing production.','error');return}
- if(false){say('Production preparation must happen before approval.','error');return}
+ if(s.p.status==='approved'){say('Production preparation must happen before approval.','error');return}
  const button=$('productionPrepare');button.disabled=true;setProductionRetry(null);$('productionStatus').textContent='Starting autonomous production preparation…';
  try{
   const storyId=s.p.story_id;
@@ -558,7 +558,7 @@ async function prepareAutonomousProduction(){
   if(current.status==='failed')throw Error(current.error||'Production preparation failed.');
   say('Production is prepared. Review the scenes and approve the project to start MP4 rendering automatically.','good');
  }catch(e){say(e.message,'error');$('productionStatus').textContent=e.message}
- finally{button.disabled=false}
+ finally{button.disabled=s.p?.status==='approved'}
 }
 async function refreshProductionWorkflowStatus(){
  if(!s.p)return;
