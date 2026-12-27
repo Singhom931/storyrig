@@ -46,6 +46,16 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 </head>
 <body><main id="scene-template-designer">
 <header><div><h1>Scene Template Designer</h1><p>Author reusable, self-contained scene layouts with environments, props, characters, and camera settings.</p></div><nav><a href="/prop-designer">Prop Designer</a> · <a href="/character-designer">Character Designer</a> · <a href="/scene-studio">Scene Studio</a></nav></header>
+<section class="panel" id="project-scene-import">
+<h2>Import a scene from Creator</h2>
+<p class="muted">Browse saved story projects and copy an existing scene composition into the reusable template editor. This does not change the source project.</p>
+<div class="toolbar">
+<label style="flex:1;min-width:220px">Story project<select id="source-project"><option value="">Loading projects…</option></select></label>
+<label style="flex:1;min-width:180px">Scene<select id="source-scene" disabled><option value="">Choose a project first</option></select></label>
+<button id="import-scene-button" type="button" disabled>Load scene into editor</button>
+</div>
+<p id="source-status" class="muted" role="status" aria-live="polite">Loading saved story projects…</p>
+</section>
 <section class="panel">
 <h2>Scene template library</h2>
 <div class="toolbar">
