@@ -248,8 +248,6 @@ def create_core_specialist_registry(
     def compose_scenes(request: BaseModel) -> dict[str, Any]:
         value = SceneComposeInput.model_validate(request.model_dump())
         project = director_store.get(value.story_id)
-        if project.status != "pending_approval":
-            raise ValueError("Scene composition requires a mutable story project.")
         draft = StoryDraft.model_validate(project.draft)
         generated = compose_story_scenes(draft)
         current = composition_store.get(value.story_id)
