@@ -148,6 +148,8 @@ def analyze_mp4_quality(
     )
 
     warnings: list[str] = []
+    if expect_audio and not peak_matches:
+        warnings.append("Audio peak level could not be measured.")
     if black_segments:
         warnings.append(
             f"Detected {len(black_segments)} sustained black video segment(s)."

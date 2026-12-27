@@ -82,7 +82,10 @@ def test_reports_sustained_trailing_silence_from_media_duration(tmp_path, monkey
     assert result["silence_segments"] == [
         {"start_seconds": 3.5, "end_seconds": 5.0, "duration_seconds": 1.5}
     ]
-    assert result["warnings"] == ["Detected 1 sustained silent audio segment(s)."]
+    assert result["warnings"] == [
+        "Audio peak level could not be measured.",
+        "Detected 1 sustained silent audio segment(s).",
+    ]
 
 
 def test_reports_sustained_trailing_black_from_media_duration(tmp_path, monkeypatch):
@@ -134,6 +137,32 @@ def test_skips_audio_filters_when_audio_is_not_expected(tmp_path, monkeypatch):
     assert "-af" not in captured["command"]
     assert result["silence_segments"] == []
     assert result["peak_level_dbfs"] is None
+
+
+def test_warns_when_expected_audio_peak_measurement_is_missing(tmp_path, monkeypatch):
+    _run(monkeypatch, "Input #0, mov, from 'story.mp4':\n  Duration: 00:00:05.00")
+
+    result = analyze_mp4_quality(
+        tmp_path / "story.mp4",
+        expect_audio=True,
+        ffmpeg_path="ffmpeg-test",
+    )
+
+    assert result["peak_level_dbfs"] is None
+    assert result["warnings"] == ["Audio peak level could not be measured."]
+
+
+def test_does_not_warn_for_measured_silent_audio(tmp_path, monkeypatch):
+    _run(monkeypatch, "Peak level dB: -inf\n")
+
+    result = analyze_mp4_quality(
+        tmp_path / "silent.mp4",
+        expect_audio=True,
+        ffmpeg_path="ffmpeg-test",
+    )
+
+    assert result["peak_level_dbfs"] is None
+    assert result["warnings"] == []
 
 
 def test_decode_failure_is_fatal(tmp_path, monkeypatch):
