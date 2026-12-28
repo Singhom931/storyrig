@@ -1216,7 +1216,7 @@ async function restoreDialogueRevision(version){if(!s.p)return;if(!confirm('Rest
 
 def studio_page() -> HTMLResponse:
     return HTMLResponse(HTML, headers={
-        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src blob: data:; base-uri 'none'; frame-ancestors 'none'",
+        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src blob: data:; media-src 'self' blob:; base-uri 'none'; frame-ancestors 'none'",
         "X-Content-Type-Options": "nosniff",
         "Referrer-Policy": "same-origin",
     })
