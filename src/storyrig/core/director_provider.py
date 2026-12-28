@@ -293,7 +293,12 @@ class ChatGPTWebDirectorProvider:
             "action, motion must be exactly one registered motion ID; put natural-language "
             "acting instructions in the optional description field, never in motion. "
             "Registered motions: " + json.dumps(motion_catalog(), ensure_ascii=False)
-            + "\n" + _ACTION_FIELD_RULES + "\n" + _SCENE_BLOCKING_RULES + "\n" + _CAST_CONTINUITY_RULES
+            + "\n"
+            + _ACTION_FIELD_RULES
+            + "\n"
+            + _SCENE_BLOCKING_RULES
+            + "\n"
+            + _CAST_CONTINUITY_RULES
         )
         return self.generate_structured(
             system_prompt=system_prompt,
