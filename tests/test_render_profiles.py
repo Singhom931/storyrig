@@ -4,6 +4,7 @@ import pytest
 
 from storyrig.animation.timeline import AnimationTimeline
 from storyrig.render.profiles import apply_render_profile
+from storyrig.render.charai_renderer import CharAIRenderCharacter
 from storyrig.render.scene_svg import ScenePreviewRequest, SceneRenderRequest
 
 
@@ -58,3 +59,49 @@ def test_profile_preserves_non_wide_aspect_ratio():
 def test_unknown_profile_is_rejected():
     with pytest.raises(ValueError, match="Unknown render profile"):
         apply_render_profile(make_requests(), "ultra")
+
+
+def test_profile_scales_charai_positions_with_scene_width_without_mutating_source():
+    source_scene = ScenePreviewRequest(
+        id="charai-wide",
+        title="CharAI wide scene",
+        width=1280,
+        height=720,
+        charai_characters=[
+            CharAIRenderCharacter(
+                id="hero", form="skin", base_character="kai", x=1040
+            )
+        ],
+    )
+    request = SceneRenderRequest(
+        scene=source_scene,
+        timeline=AnimationTimeline(id="charai-wide-timeline", duration_seconds=2),
+    )
+
+    profiled, _ = apply_render_profile([request], "draft")
+
+    assert profiled[0].scene.width == 640
+    assert profiled[0].scene.charai_characters[0].x == 520
+    assert request.scene.width == 1280
+    assert request.scene.charai_characters[0].x == 1040
+
+
+def test_profile_scaled_charai_positions_pass_scene_bounds_validation():
+    request = SceneRenderRequest(
+        scene=ScenePreviewRequest(
+            id="charai-edge",
+            title="CharAI edge scene",
+            width=1280,
+            height=720,
+            charai_characters=[
+                CharAIRenderCharacter(
+                    id="hero", form="skin", base_character="kai", x=1280
+                )
+            ],
+        ),
+        timeline=AnimationTimeline(id="charai-edge-timeline", duration_seconds=2),
+    )
+
+    profiled, _ = apply_render_profile([request], "draft")
+
+    assert profiled[0].scene.charai_characters[0].x == profiled[0].scene.width
