@@ -483,8 +483,6 @@ def test_voice_casting_uses_available_catalog_and_persists_assignments(tmp_path)
 def test_director_runs_prompt_to_render_dependency_chain_with_generated_audio(
     tmp_path, monkeypatch
 ):
-    from storyrig.core.director_orchestrator import DirectorOrchestrator
-
     import json
     import shutil
     import subprocess
@@ -493,6 +491,7 @@ def test_director_runs_prompt_to_render_dependency_chain_with_generated_audio(
 
     import pytest
 
+    from storyrig.core.director_orchestrator import DirectorOrchestrator
     from storyrig.core.render_jobs import RenderJobStore
 
     ffprobe = shutil.which("ffprobe")
