@@ -81,9 +81,11 @@ class FakeAudio {
     this.dataset = {};
     this.playCalls = 0;
     this.pauseCalls = 0;
+    this.playMutedStates = [];
   }
   play() {
     this.playCalls += 1;
+    this.playMutedStates.push(this.muted);
     this.paused = false;
     return Promise.resolve();
   }
@@ -833,4 +835,52 @@ test("latest timeline frame wins when render requests resolve out of order", asy
   assert.equal(harness.stage.imageSrc, "blob:latest frame");
   assert.equal(harness.context.lastTimelineSampleTime, 1.5);
   assert.equal(harness.context.timelineBusy, false);
+});
+
+
+test("story playback primes every scheduled audio clip during the Play gesture", () => {
+  const { context } = makeHarness([
+    "storyPlaybackMedia",
+    "storyPlaybackPlayer",
+    "primeStoryPlaybackAudio",
+    "startStoryPlayback",
+  ]);
+  context.storyTimelineData = {
+    duration_seconds: 20,
+    tracks: {
+      dialogue: [
+        {
+          id: "later-line",
+          audio_file: "later.wav",
+          start_seconds: 8,
+          end_seconds: 11,
+        },
+      ],
+      production_audio: [
+        {
+          id: "later-music",
+          file: "music.wav",
+          start_seconds: 12,
+          end_seconds: 18,
+          volume: 0.5,
+        },
+      ],
+    },
+  };
+  context.storyPlaybackTimer = null;
+  context.storyPlaybackSetPosition = () => {};
+  context.storyPlaybackTick = () => {};
+  context.performance.now = () => 1000;
+  context.setInterval = () => 17;
+
+  context.startStoryPlayback();
+
+  assert.equal(context.storyPlaybackAudioPlayers.size, 2);
+  for (const player of context.storyPlaybackAudioPlayers.values()) {
+    assert.equal(player.playCalls, 1, "each future clip must be primed from the click handler");
+    assert.deepEqual(player.playMutedStates, [true], "priming must be silent");
+    assert.equal(player.paused, true, "priming must not start future audio early");
+    assert.equal(player.muted, false, "normal playback must restore its audible state");
+    assert.equal(player.dataset.playPrimed, "1");
+  }
 });
