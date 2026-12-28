@@ -338,7 +338,7 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             page.wait_for_function(
                 "() => document.querySelector('#character-placements input[data-axis=x]').value === '960'"
             )
-            x_input = page.locator('#character-placements input[data-charai-axis="x"]')
+            x_input = page.locator('#character-placements input[data-axis="x"]')
             x_input.fill("-300")
             x_input.press("Tab")
             handle = page.locator("#scene-handles button").first
@@ -349,11 +349,11 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             )
 
             # Restore the earlier placement before checking scene-switch persistence.
-            x_input = page.locator('#character-placements input[data-charai-axis="x"]')
+            x_input = page.locator('#character-placements input[data-axis="x"]')
             x_input.fill("330")
             x_input.press("Tab")
             page.wait_for_function(
-                "() => document.querySelector('#character-placements undefined').value === '330'"
+                "() => document.querySelector('#character-placements input[data-axis=x]').value === '330'"
             )
 
             page.locator("#scene-choice").select_option("ending")
@@ -362,7 +362,7 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             )
             page.locator("#scene-choice").select_option("opening")
             page.wait_for_function(
-                "() => document.querySelector('#character-placements undefined').value === '330'"
+                "() => document.querySelector('#character-placements input[data-axis=x]').value === '330'"
             )
             assert page.locator('#character-placements input[data-axis="y"]').input_value() == "410"
             assert page.locator('#character-placements select[data-facing]').input_value() == "left"
