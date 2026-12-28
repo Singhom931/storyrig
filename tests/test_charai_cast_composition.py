@@ -141,7 +141,7 @@ def test_auto_composition_uses_the_same_saved_charai_character_in_every_scene(
     assert forest["mara"].x == 80
     assert castle["mara"].x == 360
     assert forest["mara"].action == "hi()"
-    assert forest["dog"].action == "trot()"
+    assert forest["dog"].action == "trot(to=1040)"
     assert castle["mara"].action == "walk()"
 
     if shutil.which("node") is not None:
