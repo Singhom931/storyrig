@@ -518,20 +518,27 @@ def compose_story_scenes(
             if saved_template is not None
             else None
         )
-        compositions[scene.scene_id] = ScenePreviewRequest(
-            id=scene.scene_id,
-            title=scene.title,
-            width=1280,
-            height=720,
-            background_color=(
-                template_scene.background_color if template_scene else background
-            ),
-            ground_y=template_scene.ground_y if template_scene else 620,
-            ground_color=template_scene.ground_color if template_scene else ground,
-            environment_layers=(
-                template_scene.environment_layers if template_scene else [scenery]
-            ),
-            loose_props=template_scene.loose_props if template_scene else [],
-            characters=characters,
-        )
+        if template_scene is not None:
+            # A saved scene is a reusable composition, not just a background
+            # preset. Preserve its camera, dimensions, props, and renderer settings
+            # while replacing the scene identity and current story cast.
+            compositions[scene.scene_id] = template_scene.model_copy(
+                update={
+                    "id": scene.scene_id,
+                    "title": scene.title,
+                    "characters": characters,
+                }
+            )
+        else:
+            compositions[scene.scene_id] = ScenePreviewRequest(
+                id=scene.scene_id,
+                title=scene.title,
+                width=1280,
+                height=720,
+                background_color=background,
+                ground_y=620,
+                ground_color=ground,
+                environment_layers=[scenery],
+                characters=characters,
+            )
     return compositions
