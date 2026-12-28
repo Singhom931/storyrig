@@ -367,6 +367,7 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             assert page.locator('#character-placements input[data-axis="y"]').input_value() == "410"
             assert page.locator('#character-placements select[data-facing]').input_value() == "left"
             assert page.locator('input[data-expression="mouth_open"]').input_value() == "0.8"
+            page.locator("#scene-stage").scroll_into_view_if_needed()
             charai_handle = page.locator('#scene-handles button[data-charai-index="0"]')
             charai_handle_box = charai_handle.bounding_box()
             charai_stage_box = page.locator("#scene-stage").bounding_box()
