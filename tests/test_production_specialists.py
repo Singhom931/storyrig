@@ -18,8 +18,8 @@ from storyrig.core.production_tasks import ProductionTaskGraphStore, ProductionT
 from storyrig.core.props import PropDefinition
 from storyrig.core.scene_compositions import SceneCompositionStore
 from storyrig.core.scene_library import SceneTemplateDefinition
-from storyrig.render.scene_svg import ScenePreviewRequest
 from storyrig.core.specialist_dispatcher import ProductionTaskDispatcher
+from storyrig.render.scene_svg import ScenePreviewRequest
 
 
 class FakeDirectorProvider:
