@@ -19,6 +19,12 @@ const html = execFileSync(
 const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
 assert.ok(script, "Studio must expose its inline playback script");
 
+// Parse the complete inline script, not just extracted helpers. This catches syntax
+// errors that prevent the browser from running any Studio initialization code.
+test("the complete Studio inline script is valid JavaScript", () => {
+  assert.doesNotThrow(() => new vm.Script(script, { filename: "studio-inline.js" }));
+});
+
 function extractFunction(source, name) {
   const marker = source.includes(`async function ${name}(`)
     ? `async function ${name}(`
