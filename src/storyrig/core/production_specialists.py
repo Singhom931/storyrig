@@ -374,8 +374,25 @@ def create_core_specialist_registry(
                 for item in generated_request.loose_props
                 if item.definition.id not in existing_prop_ids
             ]
+            generated_charai = {
+                item.id: item for item in generated_request.charai_characters
+            }
+            existing_charai = {
+                item.id: item for item in existing_request.charai_characters
+            }
+            existing_charai.update(generated_charai)
+            selected_ids = set(generated_charai)
+            existing_characters = [
+                item
+                for item in existing_request.characters
+                if item.definition.id not in selected_ids
+            ]
             merged[scene_id] = existing_request.model_copy(
-                update={"loose_props": existing_props + additions}
+                update={
+                    "loose_props": existing_props + additions,
+                    "characters": existing_characters,
+                    "charai_characters": list(existing_charai.values()),
+                }
             )
         serialized = {
             scene_id: scene.model_dump(mode="json")
