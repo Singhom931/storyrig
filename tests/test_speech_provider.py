@@ -305,3 +305,96 @@ def test_piper_factory_rejects_malformed_voice_registry(monkeypatch):
     monkeypatch.setenv("STORYRIG_PIPER_VOICES", "{not-json")
     with pytest.raises(RuntimeError, match="valid JSON"):
         create_speech_provider_from_env()
+
+
+def test_kokoro_provider_lists_installed_voices_and_returns_valid_wav(tmp_path, monkeypatch):
+    import sys
+    import types
+
+    from storyrig.core.speech_provider import KokoroONNXProvider, measure_wav_duration
+
+    model = tmp_path / "kokoro-v1.0.onnx"
+    voices = tmp_path / "voices-v1.0.bin"
+    model.write_bytes(b"model")
+    voices.write_bytes(b"voices")
+
+    class FakeKokoro:
+        def __init__(self, model_path, voices_path):
+            assert model_path == str(model.resolve())
+            assert voices_path == str(voices.resolve())
+            self.voices = types.SimpleNamespace(files=["af_sarah", "am_adam", "bf_emma"])
+
+        def create(self, text, *, voice, speed, lang):
+            assert text == "Hello from StoryRig."
+            assert voice == "af_sarah"
+            assert speed == 1.25
+            assert lang == "en-us"
+            return [0.0, 0.25, -0.25, 1.0, -1.0] * 8000, 24000
+
+    monkeypatch.setitem(sys.modules, "kokoro_onnx", types.SimpleNamespace(Kokoro=FakeKokoro))
+    instance = KokoroONNXProvider(str(model), str(voices))
+    catalog = instance.list_voices()
+    assert [item["id"] for item in catalog] == ["af_sarah", "am_adam", "bf_emma"]
+    assert catalog[0]["language"] == "en-us"
+    assert catalog[0]["age_gender"] == "adult/female"
+    audio = instance.synthesize(request(voice_id="af_sarah", speaking_rate=1.25))
+    assert audio.startswith(b"RIFF") and audio[8:12] == b"WAVE"
+    assert measure_wav_duration(audio) == pytest.approx(5 / 24000 * 8000)
+
+
+def test_kokoro_provider_rejects_missing_files_and_unknown_voices(tmp_path, monkeypatch):
+    import sys
+    import types
+
+    from storyrig.core.speech_provider import KokoroONNXProvider
+
+    model = tmp_path / "kokoro.onnx"
+    voices = tmp_path / "voices.bin"
+    model.write_bytes(b"model")
+    voices.write_bytes(b"voices")
+
+    class FakeKokoro:
+        def __init__(self, *_args):
+            self.voices = types.SimpleNamespace(files=["af_sarah"])
+
+    monkeypatch.setitem(sys.modules, "kokoro_onnx", types.SimpleNamespace(Kokoro=FakeKokoro))
+    with pytest.raises(RuntimeError, match="model.*not found"):
+        KokoroONNXProvider(str(tmp_path / "missing.onnx"), str(voices))
+    instance = KokoroONNXProvider(str(model), str(voices))
+    with pytest.raises(ValueError, match="not installed"):
+        instance.synthesize(request(voice_id="not-installed"))
+
+
+def test_kokoro_factory_uses_explicit_local_model_paths(tmp_path, monkeypatch):
+    import sys
+    import types
+
+    from storyrig.core.speech_provider import KokoroONNXProvider, create_speech_provider_from_env
+
+    model = tmp_path / "kokoro-v1.0.onnx"
+    voices = tmp_path / "voices-v1.0.bin"
+    model.write_bytes(b"model")
+    voices.write_bytes(b"voices")
+
+    class FakeKokoro:
+        def __init__(self, *_args):
+            self.voices = types.SimpleNamespace(files=["af_sarah"])
+
+    monkeypatch.setitem(sys.modules, "kokoro_onnx", types.SimpleNamespace(Kokoro=FakeKokoro))
+    monkeypatch.setenv("STORYRIG_TTS_PROVIDER", "kokoro-onnx")
+    monkeypatch.setenv("STORYRIG_KOKORO_MODEL", str(model))
+    monkeypatch.setenv("STORYRIG_KOKORO_VOICES", str(voices))
+    monkeypatch.setenv("STORYRIG_KOKORO_LANGUAGE", "en-us")
+    instance = create_speech_provider_from_env()
+    assert isinstance(instance, KokoroONNXProvider)
+    assert instance.list_voices()[0]["id"] == "af_sarah"
+
+
+def test_kokoro_factory_requires_both_model_paths(monkeypatch):
+    from storyrig.core.speech_provider import create_speech_provider_from_env
+
+    monkeypatch.setenv("STORYRIG_TTS_PROVIDER", "kokoro-onnx")
+    monkeypatch.delenv("STORYRIG_KOKORO_MODEL", raising=False)
+    monkeypatch.delenv("STORYRIG_KOKORO_VOICES", raising=False)
+    with pytest.raises(RuntimeError, match="STORYRIG_KOKORO_MODEL"):
+        create_speech_provider_from_env()

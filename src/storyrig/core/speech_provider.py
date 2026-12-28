@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import json
+import math
 import os
 import re
 import shutil
@@ -53,6 +54,136 @@ def measure_wav_duration(audio: bytes) -> float:
         if frames <= 0 or sample_rate <= 0:
             raise ValueError("WAV audio must contain frames and a valid sample rate.")
         return frames / sample_rate
+
+
+class KokoroONNXProvider:
+    """Natural multi-voice WAV synthesis backed by the Kokoro ONNX runtime."""
+
+    provider_name = "kokoro-onnx"
+
+    _LANGUAGES = {
+        "a": "en-us",
+        "b": "en-gb",
+        "e": "es",
+        "f": "fr-fr",
+        "h": "hi",
+        "i": "it",
+        "j": "ja",
+        "p": "pt-br",
+        "z": "zh",
+    }
+
+    def __init__(
+        self,
+        model_path: str,
+        voices_path: str,
+        *,
+        language: str = "en-us",
+        max_output_bytes: int = 20 * 1024 * 1024,
+    ) -> None:
+        model = Path(model_path).expanduser()
+        voices = Path(voices_path).expanduser()
+        if not model.is_file():
+            raise RuntimeError(f"Kokoro ONNX model '{model_path}' was not found.")
+        if not voices.is_file():
+            raise RuntimeError(f"Kokoro voices file '{voices_path}' was not found.")
+        if not language or len(language) > 32 or max_output_bytes < 44:
+            raise ValueError("Kokoro language and output limit are invalid.")
+        try:
+            from kokoro_onnx import Kokoro
+        except ImportError as exc:
+            raise RuntimeError(
+                "Kokoro support requires the optional dependency; install StoryRig with "
+                "the [kokoro] extra."
+            ) from exc
+        try:
+            self.engine = Kokoro(str(model.resolve()), str(voices.resolve()))
+        except Exception as exc:
+            raise RuntimeError(f"Kokoro could not load its model and voices: {exc}") from exc
+        self.model_path = str(model.resolve())
+        self.voices_path = str(voices.resolve())
+        self.default_language = language
+        self.max_output_bytes = max_output_bytes
+        self._voice_ids = self._read_voice_ids()
+
+    def _read_voice_ids(self) -> list[str]:
+        voice_data = getattr(self.engine, "voices", None)
+        names = getattr(voice_data, "files", None)
+        if names is None and isinstance(voice_data, dict):
+            names = list(voice_data)
+        if not isinstance(names, (list, tuple)):
+            raise RuntimeError("Kokoro voice file did not expose a readable voice catalog.")
+        voice_ids = sorted({
+            name for name in names
+            if isinstance(name, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", name)
+        })
+        if not voice_ids:
+            raise RuntimeError("Kokoro voice file contains no usable voices.")
+        return voice_ids
+
+    def _language_for_voice(self, voice_id: str) -> str:
+        return self._LANGUAGES.get(voice_id[:1].lower(), self.default_language)
+
+    def list_voices(self) -> list[dict[str, str | int]]:
+        """Return the voice IDs actually present in the configured Kokoro voice file."""
+        result: list[dict[str, str | int]] = []
+        for voice_id in self._voice_ids:
+            prefix = voice_id[:2].lower()
+            age_gender = (
+                "adult/female" if prefix.endswith("f")
+                else "adult/male" if prefix.endswith("m")
+                else "unknown"
+            )
+            result.append({
+                "id": voice_id,
+                "language": self._language_for_voice(voice_id),
+                "name": voice_id.replace("_", " "),
+                "age_gender": age_gender,
+                "priority": 0,
+            })
+        return result
+
+    def synthesize(self, request: SpeechSynthesisRequest) -> bytes:
+        if request.output_format != SpeechAudioFormat.WAV:
+            raise ValueError("The Kokoro ONNX adapter currently supports WAV output only.")
+        if request.voice_id not in self._voice_ids:
+            raise ValueError(f"Kokoro voice '{request.voice_id}' is not installed.")
+        try:
+            samples, sample_rate = self.engine.create(
+                request.text,
+                voice=request.voice_id,
+                speed=request.speaking_rate,
+                lang=self._language_for_voice(request.voice_id),
+            )
+        except Exception as exc:
+            raise RuntimeError(f"Kokoro speech synthesis failed: {exc}") from exc
+        if hasattr(samples, "ravel"):
+            samples = samples.ravel()
+        try:
+            sample_rate = int(sample_rate)
+            if sample_rate < 8000 or sample_rate > 192000:
+                raise ValueError("Kokoro returned an unsupported sample rate.")
+            pcm = bytearray()
+            for sample in samples:
+                value = float(sample)
+                if not math.isfinite(value):
+                    raise ValueError("Kokoro returned non-finite audio samples.")
+                clipped = max(-1.0, min(1.0, value))
+                pcm.extend(round(clipped * 32767).to_bytes(2, byteorder="little", signed=True))
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise RuntimeError(f"Kokoro returned invalid audio samples: {exc}") from exc
+        if not pcm:
+            raise RuntimeError("Kokoro returned an empty audio payload.")
+        output = io.BytesIO()
+        with wave.open(output, "wb") as wav:
+            wav.setnchannels(1)
+            wav.setsampwidth(2)
+            wav.setframerate(sample_rate)
+            wav.writeframes(bytes(pcm))
+        audio = output.getvalue()
+        if len(audio) > self.max_output_bytes:
+            raise RuntimeError("Generated speech exceeds the configured output limit.")
+        return audio
 
 
 class EspeakNGProvider:
@@ -296,9 +427,24 @@ def _piper_voice_registry_from_env() -> dict[str, dict[str, str]]:
     return voices
 
 
-def create_speech_provider_from_env() -> EspeakNGProvider | PiperProvider | MultiVoicePiperProvider:
+def create_speech_provider_from_env() -> (
+    EspeakNGProvider | PiperProvider | MultiVoicePiperProvider | KokoroONNXProvider
+):
     """Build the explicitly selected local provider without adding a Python TTS dependency."""
     provider = os.environ.get("STORYRIG_TTS_PROVIDER", "espeak-ng").strip().lower()
+    if provider in {"kokoro", "kokoro-onnx"}:
+        model_path = os.environ.get("STORYRIG_KOKORO_MODEL", "").strip()
+        voices_path = os.environ.get("STORYRIG_KOKORO_VOICES", "").strip()
+        if not model_path or not voices_path:
+            raise RuntimeError(
+                "Set STORYRIG_KOKORO_MODEL and STORYRIG_KOKORO_VOICES to the local "
+                "Kokoro ONNX model and voices-v1.0.bin files."
+            )
+        return KokoroONNXProvider(
+            model_path,
+            voices_path,
+            language=os.environ.get("STORYRIG_KOKORO_LANGUAGE", "en-us"),
+        )
     if provider == "espeak-ng":
         return EspeakNGProvider(os.environ.get("STORYRIG_ESPEAK_NG_PATH", "espeak-ng"))
     if provider == "piper":
@@ -323,5 +469,5 @@ def create_speech_provider_from_env() -> EspeakNGProvider | PiperProvider | Mult
         )
     raise RuntimeError(
         f"Unsupported STORYRIG_TTS_PROVIDER '{provider}'; supported providers: "
-        "espeak-ng, piper."
+        "espeak-ng, piper, kokoro-onnx."
     )
