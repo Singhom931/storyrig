@@ -164,9 +164,9 @@ async function loadSaved(){
  }catch(error){$("library-status").textContent="Could not load saved characters: "+error.message}
 }
 function loadStored(item){
- const d=item.definition;form=d.form;selected=d.id;custom=d.source==="custom";
+ const d=item.definition;form=d.form;selected=d.id;
  document.querySelectorAll("[data-form]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.form===form)));
- fillCatalog();selected=d.id;
+ fillCatalog();selected=d.id;custom=d.source==="custom";
  if(!Array.from($("catalog").options).some(option=>option.value===selected)){const option=document.createElement("option");option.value=selected;option.textContent=selected;$("catalog").append(option)}
  $("catalog").value=selected;$("display-name").value=d.name;$("design-id").value=d.id;$("prompt").value=d.prompt;$("definition").value=JSON.stringify(d.definition,null,2);
  if(d.form==="skin"&&d.definition)skins[selected]=d.definition;
