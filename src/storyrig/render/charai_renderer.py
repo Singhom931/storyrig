@@ -43,9 +43,12 @@ class CharAIRenderCharacter(BaseModel):
             "slither()", "fly()", "dance()", "clap()", "bow()", "hug()",
             "handshake()",
         }
-        if value is not None and value not in allowed:
-            raise ValueError("CharAI action is not in the supported safe action list")
-        return value
+        if value is None or value in allowed:
+            return value
+        match = re.fullmatch(r"trot\\(to=(-?\\d+(?:\\.\\d+)?)\\)", value)
+        if match and -7680 <= float(match.group(1)) <= 7680:
+            return value
+        raise ValueError("CharAI action is not in the supported safe action list")
 
     @model_validator(mode="after")
     def validate_definition_source(self) -> CharAIRenderCharacter:
