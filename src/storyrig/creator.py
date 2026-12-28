@@ -60,8 +60,8 @@ footer{margin-top:22px;color:#7f91aa;font-size:11px;line-height:1.6}
 <div class="actions" style="margin-top:6px"><button id="refreshCast" type="button">Refresh cast</button><a href="/character-designer">Create or edit characters ↗</a></div>
 </div>
 <div class="field"><label for="castPolicy">Cast policy</label>
-<select id="castPolicy"><option value="selected_only">Use selected saved characters only</option><option value="include_generated">Use selected characters and allow additional generated cast</option></select>
-<div class="hint">Select characters and assign their story roles before generation. Their saved visual profiles are passed to the story director.</div>
+<select id="castPolicy"><option value="selected_only">Use selected saved characters only</option><option value="include_generated">Use selected characters and generate the remaining cast</option></select>
+<div class="hint">Select saved characters and assign roles. With the generated-cast policy, StoryRig creates and saves a distinct CharAI skin for every remaining story cast member before the Director writes scenes.</div>
 </div>
 <div class="controls">
 <div class="field"><label for="duration">Target video length</label><select id="duration"><option value="30">30 seconds</option><option value="60" selected>1 minute</option><option value="90">90 seconds</option><option value="120">2 minutes</option><option value="180">3 minutes</option><option value="300">5 minutes</option></select></div>
@@ -88,6 +88,7 @@ footer{margin-top:22px;color:#7f91aa;font-size:11px;line-height:1.6}
 </aside>
 </div>
 </main>
+<script src="/static/charai-library-humans.js"></script>
 <script>
 (function(){
 const $=id=>document.getElementById(id);
@@ -166,6 +167,46 @@ function showResult(title,type,value,actions){
  download.onclick=()=>{const blob=new Blob([JSON.stringify(latestResult.value,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=(latestResult.value&&latestResult.value.story_id?latestResult.value.story_id:"storyrig-result")+".json";a.click();URL.revokeObjectURL(url);};$("resultActions").append(download);
  (actions||[]).forEach(item=>{const a=document.createElement("a");a.href=item.href;a.textContent=item.label;a.style.padding="10px 13px";a.style.border="1px solid #405675";a.style.borderRadius="8px";a.style.display="inline-block";$("resultActions").append(a);});
 }
+function charaiSchemaFrom(value){
+ if(Array.isArray(value))return {type:"array",items:value.length?charaiSchemaFrom(value[0]):{}};
+ if(value&&typeof value==="object"){
+  const properties={};for(const [key,item] of Object.entries(value))properties[key]=charaiSchemaFrom(item);
+  return {type:"object",properties,required:Object.keys(properties),additionalProperties:true};
+ }
+ if(typeof value==="number")return {type:Number.isInteger(value)?"integer":"number"};
+ if(typeof value==="boolean")return {type:"boolean"};
+ return {type:"string"};
+}
+async function generateAndSaveOriginalCast(brief,prompt,generatedIds){
+ const starter=window.CharSkins&&window.CharSkins.alice;
+ if(!starter||typeof starter!=="object")throw new Error("The bundled CharAI human starter library did not load; no cast was generated.");
+ const schema=charaiSchemaFrom(starter);
+ if(JSON.stringify(schema).length>28000)throw new Error("The CharAI starter definition is too large to generate safely.");
+ const profiles={};
+ for(let index=0;index<generatedIds.length;index++){
+  const id=generatedIds[index];
+  $("status").textContent="Generating original CharAI cast "+(index+1)+" of "+generatedIds.length+" · "+id+"…";
+  const role="story character "+(index+1);
+  const generated=await post("/api/v1/ai/generate",{
+   response_format:"json",output_schema:schema,
+   system_prompt:"You are CharAI's character designer. Return one complete JSON definition in the selected starter's exact CharAI format. Preserve required keys and value types; add only documented CharAI fields. Do not output JavaScript, functions, imports, comments, or markdown. Design a fully original, production-ready human character, not a recolor. Change silhouette, proportions, face, hair, clothing, palette and signature accessories. Keep the selected starter's CharAI engine/version fields intact. Use plausible proportions and valid CSS colors.",
+   prompt:"Create an original human character for a StoryRig animated story. Stable character ID: "+id+". Story title: "+brief.title+". Story premise: "+brief.premise+". Genre: "+brief.genre+". Tone: "+brief.tone+". Character role: "+role+". User's full creative direction: "+prompt+". Give this character a distinct face, hairstyle, costume, silhouette and color palette that can remain visually consistent across scenes.\n\nBase CharAI definition:\n"+JSON.stringify(starter)
+  });
+  const definition=generated.output;
+  if(!definition||typeof definition!=="object"||Array.isArray(definition))throw new Error("CharAI generation returned an invalid definition for "+id+".");
+  for(const key of ["look","type","species","engine","version"])if(starter[key]!==undefined)definition[key]=starter[key];
+  definition.name=id;
+  const displayName=id.replace(/[-_]/g," ").replace(/\b\w/g,ch=>ch.toUpperCase());
+  const saved=await post("/api/v1/library/charai-characters",{
+   id,name:displayName,kind:"human",form:"skin",prompt:"Generated for "+brief.title+": "+prompt.slice(0,3000),
+   base_character:null,is_modified:true,definition,source:"custom",source_reference:null,
+   license_name:"User-created",attribution:""
+  });
+  if(!saved||!saved.definition||saved.definition.id!==id)throw new Error("StoryRig did not confirm saving generated character "+id+".");
+  profiles[id]=[displayName+" is an original human CharAI character created for "+brief.title+".","Story role: "+role,"Design brief: "+prompt.slice(0,700),"Visual definition: "+JSON.stringify(definition)].join(" ").slice(0,2500);
+ }
+ return profiles;
+}
 async function createVideo(prompt){
  $("status").textContent="Step 1 of 2 · Turning your prompt into a structured story brief…";
  const schema={type:"object",additionalProperties:false,properties:{
@@ -191,19 +232,27 @@ async function createVideo(prompt){
  }
  const selectedCast=selectedSavedCast();
  if(selectedCast.length>20)throw new Error("Select no more than 20 saved characters for one movie.");
- if(selectedCast.length){
-  const savedIds=selectedCast.map(entry=>entry.item.definition.id);
-  const generatedIds=brief.cast_ids||[];
-  brief.cast_ids=$("castPolicy").value==="include_generated"
-   ? [...new Set([...savedIds,...generatedIds])].slice(0,20)
-   : savedIds;
-  brief.cast_roles=Object.fromEntries(selectedCast.map(entry=>[entry.item.definition.id,entry.role]));
-  brief.cast_profiles=Object.fromEntries(selectedCast.map(entry=>{
-   const d=entry.item.definition;
-   const visual=JSON.stringify(d.definition||{}).slice(0,1000);
-   const profile=[d.name+" is a saved "+d.kind+" character ("+d.form+").",d.prompt?"Design brief: "+d.prompt:"",d.base_character?"Based on CharAI design: "+d.base_character:"",visual!=="{}"?"Visual definition: "+visual:"",d.attribution?"Attribution required: "+d.attribution:""].filter(Boolean).join(" ");
-   return [d.id,profile.slice(0,2500)];
-  }));
+ const castPolicy=$("castPolicy").value;
+ const savedIds=selectedCast.map(entry=>entry.item.definition.id);
+ if(castPolicy==="selected_only"&&!savedIds.length)throw new Error("Select at least one saved CharAI character, or choose the generated-cast policy to create an original cast.");
+ if(castPolicy==="include_generated"){
+  brief.cast_ids=[...new Set([...savedIds,...brief.cast_ids])].slice(0,20);
+  if(brief.cast_ids.length>20)throw new Error("This story needs more than 20 cast members; reduce the cast and try again.");
+ }else{
+  brief.cast_ids=savedIds;
+ }
+ brief.cast_roles=Object.fromEntries(selectedCast.map(entry=>[entry.item.definition.id,entry.role]));
+ brief.cast_profiles=Object.fromEntries(selectedCast.map(entry=>{
+  const d=entry.item.definition;
+  const visual=JSON.stringify(d.definition||{}).slice(0,1000);
+  const profile=[d.name+" is a saved "+d.kind+" character ("+d.form+").",d.prompt?"Design brief: "+d.prompt:"",d.base_character?"Based on CharAI design: "+d.base_character:"",visual!=="{}"?"Visual definition: "+visual:"",d.attribution?"Attribution required: "+d.attribution:""].filter(Boolean).join(" ");
+  return [d.id,profile.slice(0,2500)];
+ }));
+ if(castPolicy==="include_generated"){
+  const missingCastIds=brief.cast_ids.filter(id=>!savedIds.includes(id));
+  const generatedProfiles=await generateAndSaveOriginalCast(brief,prompt,missingCastIds);
+  brief.cast_profiles={...brief.cast_profiles,...generatedProfiles};
+  for(const id of missingCastIds)brief.cast_roles[id]="original story character";
  }
  brief.story_id="story_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
  brief.target_duration_seconds=Number($("duration").value);
