@@ -50,6 +50,21 @@ def make_orchestrator(tmp_path, planner):
             handler=lambda value: {"scene_id": value.scene_prompt.lower().replace(" ", "-")},
         )
     )
+    for kind in (
+        "story.generate",
+        "dialogue.generate",
+        "voice.assign",
+        "dialogue.synthesize",
+        "video.render",
+    ):
+        registry.register(
+            SpecialistCapability(
+                kind=kind,
+                input_model=PromptInput,
+                output_model=PlanOutput,
+                handler=lambda value: {"plan_id": value.prompt},
+            )
+        )
     dispatcher = ProductionTaskDispatcher(store, registry)
     return DirectorOrchestrator(planner=planner, task_store=store, dispatcher=dispatcher), store
 
@@ -545,3 +560,89 @@ def test_scene_compose_must_depend_on_every_resolved_asset(tmp_path):
     with pytest.raises(DirectorPlanningError, match="depend on every asset.resolve"):
         director.submit_prompt("A fox finds a lantern", workflow_id="missing-asset-edge")
     assert store.list("missing-asset-edge") == []
+
+
+
+@pytest.mark.parametrize(
+    ("predecessor_kind", "task_kind", "predecessor_input", "task_input"),
+    [
+        ("story.generate", "dialogue.generate", {"prompt": "A fox story"}, {"prompt": "A fox story"}),
+        ("dialogue.generate", "voice.assign", {"prompt": "A fox story"}, {"prompt": "A fox story"}),
+        ("voice.assign", "dialogue.synthesize", {"prompt": "A fox story"}, {"prompt": "A fox story"}),
+        ("scene.compose", "video.render", {"scene_prompt": "Forest"}, {"prompt": "A fox story"}),
+    ],
+)
+def test_director_rejects_missing_required_production_stage_dependency(
+    tmp_path, predecessor_kind, task_kind, predecessor_input, task_input
+):
+    prompt = "A fox story"
+    director, store = make_orchestrator(
+        tmp_path,
+        lambda value: {
+            "title": "Fox Story",
+            "source_prompt": value,
+            "tasks": [
+                {
+                    "id": "upstream",
+                    "kind": predecessor_kind,
+                    "input": predecessor_input,
+                },
+                {
+                    "id": "downstream",
+                    "kind": task_kind,
+                    "input": task_input,
+                },
+            ],
+        },
+    )
+
+    with pytest.raises(DirectorPlanningError, match="must depend on every"):
+        director.submit_prompt(prompt, workflow_id="missing-stage-edge")
+    assert store.list("missing-stage-edge") == []
+
+
+def test_video_render_must_wait_for_dialogue_synthesis(tmp_path):
+    prompt = "A fox story"
+    director, store = make_orchestrator(
+        tmp_path,
+        lambda value: {
+            "title": "Fox Story",
+            "source_prompt": value,
+            "tasks": [
+                {"id": "story", "kind": "story.generate", "input": {"prompt": value}},
+                {
+                    "id": "dialogue",
+                    "kind": "dialogue.generate",
+                    "input": {"prompt": value},
+                    "dependencies": ["story"],
+                },
+                {
+                    "id": "voice",
+                    "kind": "voice.assign",
+                    "input": {"prompt": value},
+                    "dependencies": ["dialogue"],
+                },
+                {
+                    "id": "audio",
+                    "kind": "dialogue.synthesize",
+                    "input": {"prompt": value},
+                    "dependencies": ["voice"],
+                },
+                {
+                    "id": "scene",
+                    "kind": "scene.compose",
+                    "input": {"scene_prompt": "Forest"},
+                },
+                {
+                    "id": "render",
+                    "kind": "video.render",
+                    "input": {"prompt": value},
+                    "dependencies": ["scene"],
+                },
+            ],
+        },
+    )
+
+    with pytest.raises(DirectorPlanningError, match="dialogue.synthesize"):
+        director.submit_prompt(prompt, workflow_id="render-before-audio")
+    assert store.list("render-before-audio") == []
