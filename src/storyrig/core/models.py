@@ -74,6 +74,7 @@ class SceneAction(BaseModel):
     actor_id: str
     motion: MotionId
     description: str | None = Field(default=None, max_length=1000)
+    start_seconds: Annotated[float, Field(ge=0, le=900)] = 0
     duration_seconds: Annotated[float, Field(gt=0, le=120)] = 1
     target: Vec2 | None = None
     target_actor_id: str | None = Field(

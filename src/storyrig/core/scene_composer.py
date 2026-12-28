@@ -19,7 +19,7 @@ from storyrig.core.scene_library import SceneTemplateDefinition, SceneTemplateLi
 from storyrig.core.environment_directives import infer_scene_environment
 from storyrig.core.models import CharacterDefinition, Vec2
 from storyrig.core.rig import build_default_rig
-from storyrig.render.charai_renderer import CharAIRenderCharacter
+from storyrig.render.charai_renderer import CharAIActionKeyframe, CharAIRenderCharacter
 from storyrig.render.scene_svg import (
     EnvironmentLayer,
     EnvironmentShape,
@@ -61,9 +61,10 @@ def _charai_action_for_scene(
     form: str,
     position_x: float,
     facing: str,
+    scene_action=None,
 ) -> str | None:
-    """Translate the director's primary motion into a safe CharAI action."""
-    action = next(
+    """Translate one director motion into a safe CharAI action."""
+    action = scene_action or next(
         (item for item in scene.actions if item.actor_id == character_id),
         None,
     )
@@ -96,6 +97,20 @@ def _charai_action_for_scene(
             "jump": "jump()",
         }.get(motion)
     return skin_actions.get(motion)
+
+
+def _charai_actions_for_scene(scene, character_id: str, form: str, position_x: float, facing: str) -> list[CharAIActionKeyframe]:
+    """Translate every timed director action for one saved CharAI actor."""
+    result = []
+    for scene_action in scene.actions:
+        if scene_action.actor_id != character_id:
+            continue
+        translated = _charai_action_for_scene(
+            scene, character_id, form, position_x, facing, scene_action=scene_action
+        )
+        if translated is not None:
+            result.append(CharAIActionKeyframe(time_seconds=scene_action.start_seconds, action=translated))
+    return sorted(result, key=lambda item: item.time_seconds)
 
 
 def _scene_palette(scene) -> tuple[str, str, str, str]:
@@ -507,6 +522,7 @@ def compose_story_scenes(
                 saved_charai = charai_by_id.get(character_id)
                 if saved_charai is not None:
                     definition = saved_charai.definition
+                    performance = _charai_actions_for_scene(scene, character_id, definition.form, position.x, facing)
                     charai_characters.append(
                         CharAIRenderCharacter(
                             id=definition.id,
@@ -515,13 +531,8 @@ def compose_story_scenes(
                             base_character=definition.base_character,
                             definition=definition.definition,
                             x=position.x,
-                            action=_charai_action_for_scene(
-                                scene,
-                                character_id,
-                                definition.form,
-                                position.x,
-                                facing,
-                            ),
+                            action=performance[0].action if performance else None,
+                            actions=performance,
                         )
                     )
                     continue

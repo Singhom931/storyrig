@@ -100,6 +100,11 @@ class DirectorSceneDraft(BaseModel):
 
     @model_validator(mode="after")
     def validate_dialogue(self) -> DirectorSceneDraft:
+        for action in self.actions:
+            if action.actor_id not in self.character_ids:
+                raise ValueError("Action actor must be present in the scene cast.")
+            if action.start_seconds + action.duration_seconds > self.duration_seconds:
+                raise ValueError("Action exceeds its scene duration.")
         for line in self.dialogue:
             if line.speaker_id not in self.character_ids:
                 raise ValueError(
