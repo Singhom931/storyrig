@@ -30,6 +30,13 @@ class AssetCatalogEntry(BaseModel):
     updated_at: str | None = None
     payload_ref: str = Field(min_length=1, max_length=240)
     preview_ref: str | None = None
+    provenance: dict[str, object] | None = None
+    license: dict[str, object] | None = None
+    sha256: str | None = None
+    media_type: str | None = None
+    size_bytes: int | None = None
+    width: int | None = None
+    height: int | None = None
 
 
 class AssetCatalog:
@@ -145,6 +152,13 @@ class AssetCatalog:
                     version=1,
                     payload_ref=f"image:{record.id}",
                     preview_ref=f"thumbnail:{record.id}",
+                    provenance=record.provenance.model_dump(mode="json"),
+                    license=record.license.model_dump(mode="json"),
+                    sha256=record.sha256,
+                    media_type=record.media_type,
+                    size_bytes=record.size_bytes,
+                    width=record.width,
+                    height=record.height,
                 ))
 
         # "object" is a reserved distinct category. Existing attachable objects
