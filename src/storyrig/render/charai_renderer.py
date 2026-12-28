@@ -61,12 +61,11 @@ def _build_film_script(
     *,
     duration_seconds: float,
     width: int,
-    height: int,
     ground_y: float,
 ) -> str:
     lines = [
         f'film "StoryRig CharAI render" {duration_seconds:.3f}s',
-        f"stage width={width} height={height} ground={ground_y:.3f}",
+        f"stage width={width} ground={ground_y:.3f} scale=68",
     ]
     for index, character in enumerate(characters):
         actor = f"Actor{index}"
@@ -88,7 +87,6 @@ def render_charai_svg_frames(
     *,
     duration_seconds: float,
     width: int = 1280,
-    height: int = 720,
     ground_y: float = 560,
     node_binary: str | None = None,
     timeout_seconds: float = 90,
@@ -108,8 +106,8 @@ def render_charai_svg_frames(
         raise ValueError("CharAI render character IDs must be unique.")
     if not 0 < duration_seconds <= 120:
         raise ValueError("CharAI render duration must be between 0 and 120 seconds.")
-    if width < 320 or width > 7680 or height < 180 or height > 4320:
-        raise ValueError("CharAI render dimensions are outside supported bounds.")
+    if width < 320 or width > 7680:
+        raise ValueError("CharAI stage width is outside supported bounds.")
     if any(time < 0 or time > duration_seconds for time in times):
         raise ValueError("CharAI frame times must fall within the film duration.")
 
@@ -130,7 +128,6 @@ def render_charai_svg_frames(
         characters,
         duration_seconds=duration_seconds,
         width=width,
-        height=height,
         ground_y=ground_y,
     )
     payload = {
