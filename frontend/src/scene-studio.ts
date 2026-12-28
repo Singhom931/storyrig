@@ -837,6 +837,59 @@ export class SceneStudio {
     window.addEventListener("pointercancel", onEnd);
   }
 
+  private beginCharAiDrag(
+    event: PointerEvent,
+    handle: HTMLButtonElement,
+    character: CharAISceneCharacterComposition,
+    index: number,
+    sceneId: string,
+    groundY: number,
+  ): void {
+    if (event.button !== 0 || !this.viewport || !this.scene || this.scene.id !== sceneId) return;
+    event.preventDefault();
+    const pointerId = event.pointerId;
+    const bounds = this.stage.getBoundingClientRect();
+    const viewport = { ...this.viewport };
+    const onMove = (moveEvent: PointerEvent): void => {
+      if (
+        moveEvent.pointerId !== pointerId ||
+        !this.scene ||
+        this.scene.id !== sceneId ||
+        bounds.width <= 0
+      ) return;
+      const horizontal = Math.min(
+        1,
+        Math.max(0, (moveEvent.clientX - bounds.left) / bounds.width),
+      );
+      character.x = Math.min(
+        this.scene.width,
+        Math.max(0, Math.round(viewport.x + horizontal * viewport.width)),
+      );
+      this.positionHandle(handle, character.x, groundY);
+      const card = this.placements.querySelector<HTMLElement>(
+        `[data-charai-index="${index}"]`,
+      );
+      const xInput = card?.querySelector<HTMLInputElement>('input[data-axis="x"]');
+      if (xInput) xInput.value = String(character.x);
+      this.dirtySceneIds.add(sceneId);
+      this.previewRequest += 1;
+      this.saveButton.disabled = false;
+      this.say(`Moving ${character.name || character.id} · X=${character.x}. Release to render the updated preview.`);
+    };
+
+    const onEnd = (endEvent: PointerEvent): void => {
+      if (endEvent.pointerId !== pointerId) return;
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onEnd);
+      window.removeEventListener("pointercancel", onEnd);
+      if (this.scene?.id === sceneId) void this.render();
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onEnd);
+    window.addEventListener("pointercancel", onEnd);
+  }
+
   private async render(request = this.sceneRequest): Promise<void> {
     if (!this.scene) return;
     const focusedElement = document.activeElement;
