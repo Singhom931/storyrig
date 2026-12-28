@@ -323,6 +323,9 @@ def test_kokoro_provider_lists_installed_voices_and_returns_valid_wav(tmp_path, 
             assert model_path == str(model.resolve())
             assert voices_path == str(voices.resolve())
             self.voices = types.SimpleNamespace(files=["af_sarah", "am_adam", "bf_emma"])
+            self.sess = types.SimpleNamespace(
+                get_providers=lambda: ["CUDAExecutionProvider", "CPUExecutionProvider"]
+            )
 
         def create(self, text, *, voice, speed, lang):
             assert text == "Hello from StoryRig."
@@ -337,6 +340,12 @@ def test_kokoro_provider_lists_installed_voices_and_returns_valid_wav(tmp_path, 
     assert [item["id"] for item in catalog] == ["af_sarah", "am_adam", "bf_emma"]
     assert catalog[0]["language"] == "en-us"
     assert catalog[0]["age_gender"] == "adult/female"
+    assert instance.runtime_info() == {
+        "execution_providers": ["CUDAExecutionProvider", "CPUExecutionProvider"],
+        "gpu_execution_enabled": True,
+        "gpu_providers": ["CUDAExecutionProvider"],
+        "device": "gpu",
+    }
     audio = instance.synthesize(request(voice_id="af_sarah", speaking_rate=1.25))
     assert audio.startswith(b"RIFF") and audio[8:12] == b"WAVE"
     assert measure_wav_duration(audio) == pytest.approx(5 / 24000 * 8000)
