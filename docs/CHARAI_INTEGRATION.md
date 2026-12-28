@@ -47,4 +47,4 @@ Upstream source and library commit must be pinned and recorded before vendoring 
 4. Add cast selection and role assignment to movie creation. StoryBrief cast_ids must resolve to saved library IDs; scene drafts must preserve those IDs and their visual profiles.
 5. Add visual regression/contact-sheet tests for humans, quadrupeds, birds, serpents, and creatures, plus identity continuity across scenes.
 
-The first slice establishes safe persistent data and API contracts. It does not yet claim that CharAI rendering or cast-selection UI is enabled.
+The current branch includes the pinned engine, a starter asset set, a browser-backed character studio, versioned persistence, and a Creator cast picker with role assignment. The Creator sends selected saved character IDs, their role labels, and compact visual profiles to the director. Final scene rendering still needs the next adapter: the current production renderer does not yet composite CharAI actors and puppets into exported frames.
