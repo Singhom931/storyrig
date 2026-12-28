@@ -80,3 +80,11 @@ def test_charai_studio_renders_human_and_animal_with_real_engine() -> None:
             assert page_errors == []
         finally:
             browser.close()
+
+def test_creator_exposes_saved_cast_selection_and_role_assignment() -> None:
+    page = TestClient(app).get("/create")
+    assert page.status_code == 200
+    assert 'id="savedCastList"' in page.text
+    assert 'id="castPolicy"' in page.text
+    assert "selectedSavedCast" in page.text
+    assert "/charai-studio" in page.text
