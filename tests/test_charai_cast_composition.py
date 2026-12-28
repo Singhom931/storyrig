@@ -9,6 +9,7 @@ from storyrig.core.charai_library import (
 )
 from storyrig.core.director import DirectorSceneDraft, StoryBrief, StoryDraft
 from storyrig.core.director_store import DirectorDraftStore
+from storyrig.core.scene_compositions import SceneCompositionStore
 from storyrig.core.models import SceneAction, Vec2
 from storyrig.render.scene_svg import ScenePreviewRequest
 
@@ -94,11 +95,25 @@ def test_auto_composition_uses_the_same_saved_charai_character_in_every_scene(
     database = tmp_path / "director.sqlite3"
     monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
     _create_saved_cast_project(database)
+    SceneCompositionStore(database).save(
+        "saved-cast-film",
+        {
+            "forest": ScenePreviewRequest(
+                id="forest",
+                title="Hand-authored forest",
+                width=1280,
+                height=720,
+                background_color="#123456",
+            ).model_dump(mode="json")
+        },
+        expected_version=0,
+        actor="manual-editor",
+    )
 
     with TestClient(app) as client:
         response = client.post(
             "/api/v1/director/projects/saved-cast-film/scenes/auto-compose",
-            json={"expected_version": 0, "updated_by": "saved-cast-test"},
+            json={"expected_version": 1, "updated_by": "saved-cast-test"},
         )
 
     assert response.status_code == 200, response.text
@@ -107,6 +122,8 @@ def test_auto_composition_uses_the_same_saved_charai_character_in_every_scene(
         for scene_id, payload in response.json()["scene_requests"].items()
     }
     assert set(requests) == {"forest", "castle"}
+    assert requests["forest"].title == "Hand-authored forest"
+    assert requests["forest"].background_color == "#123456"
     for scene in requests.values():
         assert scene.characters == []
         assert {item.id for item in scene.charai_characters} == {"mara", "dog"}
