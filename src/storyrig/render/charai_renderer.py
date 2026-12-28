@@ -72,7 +72,7 @@ def _build_film_script(
         x = round(character.x, 3)
         if character.form == "skin":
             lines.append(f"actor {actor} = skin {character.id} at {x}")
-            action = character.action or "hi()"
+            action = character.action or "stand()"
         else:
             lines.append(f"puppet {actor} = {character.id} at {x}")
             action = character.action or "stand()"
