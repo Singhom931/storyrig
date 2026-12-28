@@ -661,3 +661,32 @@ def test_video_render_must_wait_for_dialogue_synthesis(tmp_path):
     with pytest.raises(DirectorPlanningError, match="dialogue.synthesize"):
         director.submit_prompt(prompt, workflow_id="render-before-audio")
     assert store.list("render-before-audio") == []
+
+
+
+def test_silent_video_plan_can_render_without_dialogue_tasks(tmp_path):
+    prompt = "A silent fox explores a forest"
+    director, store = make_orchestrator(
+        tmp_path,
+        lambda value: {
+            "title": "Silent Fox",
+            "source_prompt": value,
+            "tasks": [
+                {
+                    "id": "scene",
+                    "kind": "scene.compose",
+                    "input": {"scene_prompt": "Forest"},
+                },
+                {
+                    "id": "render",
+                    "kind": "video.render",
+                    "input": {"prompt": value},
+                    "dependencies": ["scene"],
+                },
+            ],
+        },
+    )
+
+    submitted = director.submit_prompt(prompt, workflow_id="silent-fox")
+    assert {task.id for task in submitted.tasks} == {"scene", "render"}
+    assert store.list("silent-fox")
