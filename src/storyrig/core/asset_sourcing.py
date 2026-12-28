@@ -187,13 +187,33 @@ class AssetSourceResolver:
             if exact is not None:
                 return exact
 
-        query = _tokens(" ".join((request.name, request.description, *request.tags)))
-        if not query:
+        # Keep the planner's requested asset name authoritative. Long story
+        # descriptions often contain many incidental words; treating every word
+        # equally diluted otherwise exact prop/character matches and caused
+        # duplicate generation. Context refines a name match rather than
+        # overwhelming it.
+        name_terms = _tokens(request.name)
+        context_terms = _tokens(" ".join((request.description, *request.tags)))
+        if not name_terms and not context_terms:
             return None
         ranked: list[tuple[float, str, _Candidate]] = []
         for candidate in candidates:
             candidate_tokens = _tokens(candidate.searchable_text)
-            score = len(query & candidate_tokens) / len(query)
+            name_coverage = (
+                len(name_terms & candidate_tokens) / len(name_terms)
+                if name_terms else 0.0
+            )
+            context_coverage = (
+                len(context_terms & candidate_tokens) / len(context_terms)
+                if context_terms else 0.0
+            )
+            # A name-only request retains its previous intuitive behavior;
+            # when context exists, 70% of the score comes from the asset name.
+            score = (
+                name_coverage
+                if not context_terms
+                else 0.7 * name_coverage + 0.3 * context_coverage
+            )
             if score >= self.minimum_match:
                 ranked.append((score, candidate.name.casefold(), candidate))
         if not ranked:
