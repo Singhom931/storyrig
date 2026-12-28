@@ -55,7 +55,13 @@ def _character_skin_color(character_id: str) -> str:
     return _SKIN_COLORS[palette_index]
 
 
-def _charai_action_for_scene(scene, character_id: str, form: str) -> str | None:
+def _charai_action_for_scene(
+    scene,
+    character_id: str,
+    form: str,
+    position_x: float,
+    facing: str,
+) -> str | None:
     """Translate the director's primary motion into a safe CharAI action."""
     action = next(
         (item for item in scene.actions if item.actor_id == character_id),
@@ -75,14 +81,21 @@ def _charai_action_for_scene(scene, character_id: str, form: str) -> str | None:
         "celebrate": "dance()",
         "sneak": "walk()",
     }
-    puppet_actions = {
-        "idle": "stand()",
-        "walk": "trot()",
-        "run": "trot()",
-        "jump": "jump()",
-        "sneak": "trot()",
-    }
-    return (puppet_actions if form == "puppet" else skin_actions).get(motion)
+    if form == "puppet":
+        if motion in {"walk", "run", "sneak"}:
+            direction = -1 if facing == "left" else 1
+            target_x = (
+                action.target.x
+                if action.target is not None
+                else position_x + direction * 160
+            )
+            target_x = max(0, min(7680, target_x))
+            return f"trot(to={target_x:g})"
+        return {
+            "idle": "stand()",
+            "jump": "jump()",
+        }.get(motion)
+    return skin_actions.get(motion)
 
 
 def _scene_palette(scene) -> tuple[str, str, str, str]:
@@ -502,7 +515,11 @@ def compose_story_scenes(
                             definition=definition.definition,
                             x=position.x,
                             action=_charai_action_for_scene(
-                                scene, character_id, definition.form
+                                scene,
+                                character_id,
+                                definition.form,
+                                position.x,
+                                facing,
                             ),
                         )
                     )
