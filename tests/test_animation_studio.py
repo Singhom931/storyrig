@@ -12,6 +12,9 @@ def test_animation_studio_exposes_saved_character_prompt_and_preview_controls() 
     assert 'id="duration"' in html
     assert 'id="preview"' in html
     assert 'id="attach"' in html
+    assert 'id="savePerformance"' in html
+    assert 'id="savedPerformance"' in html
+    assert 'id="applySaved"' in html
     assert 'id="story"' in html
     assert 'id="scene"' in html
     assert 'id="start"' in html
@@ -24,4 +27,7 @@ def test_animation_api_registers_compile_and_preview_routes() -> None:
         "/api/v1/animation/compile",
         "/api/v1/animation/preview",
         "/api/v1/animation/projects/{story_id}/scenes/{scene_id}/characters/{character_id}/attach",
+        "/api/v1/animation/library",
+        "/api/v1/animation/library/{performance_id}",
+        "/api/v1/animation/projects/{story_id}/scenes/{scene_id}/characters/{character_id}/attach-saved/{performance_id}",
     }

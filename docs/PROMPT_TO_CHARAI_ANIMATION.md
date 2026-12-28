@@ -57,3 +57,28 @@ zero from the Studio UI.
   integration.
 - The endpoints do not overwrite a saved character definition.
 - An actor must already be present in the selected scene's CharAI cast.
+
+
+## Reusable performance library
+
+Prompt-generated performances can now be saved independently of a character.
+They retain their CharAI form, duration, interpreted beats, and validated
+timestamped actions in the same persistent SQLite database used by StoryRig.
+
+- `POST /api/v1/animation/library` compiles and saves a named performance.
+  Supply the normal prompt fields plus `performance_id` and `name`.
+- `GET /api/v1/animation/library` lists saved performances; optional `q`
+  searches names and source prompts.
+- `GET /api/v1/animation/library/{performance_id}` reads one saved version.
+- `DELETE /api/v1/animation/library/{performance_id}` requires its
+  `expected_version` to prevent stale deletion.
+- `POST /api/v1/animation/projects/{story_id}/scenes/{scene_id}/characters/{character_id}/attach-saved/{performance_id}`
+  applies a saved performance to a compatible actor already placed in the
+  scene. It checks form compatibility, scene duration, action limits, and the
+  current scene-composition version before saving.
+
+A saved skin performance can be reused by other skin characters; a saved
+puppet performance can be reused by animal or creature puppets. Puppet
+definitions reject human-only action modules. Library updates use optimistic
+version checks, and saving a duplicate ID returns a conflict rather than
+silently replacing the existing performance.

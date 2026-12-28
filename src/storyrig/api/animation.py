@@ -2,11 +2,16 @@ from __future__ import annotations
 
 import os
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from storyrig.animation.prompt_compiler import compile_prompt_animation
 from storyrig.core.charai_library import CharAICharacterLibrary
+from storyrig.core.charai_performance_library import (
+    CharAIPerformanceConflict,
+    CharAIPerformanceDefinition,
+    CharAIPerformanceLibrary,
+)
 from storyrig.core.director_store import (
     DirectorDraftConflict,
     DirectorDraftNotFound,
@@ -235,6 +240,225 @@ def attach_prompt_animation_to_scene(
         "scene_id": scene_id,
         "character_id": character_id,
         "character_name": library_character.definition.name,
+        "scene_composition_version": saved["version"],
+        "attached_actions": [item.model_dump(mode="json") for item in appended],
+        "total_actor_actions": len(combined),
+        "status": "attached",
+    }
+
+
+class SavePromptPerformanceRequest(PromptAnimationRequest):
+    performance_id: str = Field(
+        min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$"
+    )
+    name: str = Field(min_length=1, max_length=120)
+
+
+class DeletePerformanceRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    expected_version: int = Field(ge=1)
+
+
+def _performance_store():
+    return CharAIPerformanceLibrary(_director_database_path())
+
+
+def _stored_performance_payload(stored) -> dict[str, object]:
+    return {
+        "definition": stored.definition.model_dump(mode="json"),
+        "version": stored.version,
+        "updated_at": stored.updated_at,
+    }
+
+
+@router.get("/library")
+def list_saved_charai_performances(q: str | None = None) -> dict[str, object]:
+    """List reusable CharAI performances, optionally filtered by name or prompt."""
+    items = _performance_store().list(q)
+    return {
+        "count": len(items),
+        "performances": [_stored_performance_payload(item) for item in items],
+    }
+
+
+@router.post("/library", status_code=201)
+def save_prompt_charai_performance(
+    request: SavePromptPerformanceRequest,
+) -> dict[str, object]:
+    """Compile a prompt and persist it as a reusable CharAI performance."""
+    character = _library().get(request.character_id)
+    if character is None:
+        raise HTTPException(status_code=404, detail="Saved CharAI character not found.")
+    try:
+        compiled = compile_prompt_animation(
+            request.prompt,
+            form=character.definition.form,
+            duration_seconds=request.duration_seconds,
+        )
+        definition = CharAIPerformanceDefinition(
+            id=request.performance_id,
+            name=request.name,
+            form=character.definition.form,
+            prompt=compiled.prompt,
+            duration_seconds=compiled.duration_seconds,
+            interpretation=compiled.interpretation,
+            actions=compiled.actions,
+        )
+        stored = _performance_store().save(definition)
+    except CharAIPerformanceConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return _stored_performance_payload(stored)
+
+
+@router.get("/library/{performance_id}")
+def get_saved_charai_performance(performance_id: str) -> dict[str, object]:
+    stored = _performance_store().get(performance_id)
+    if stored is None:
+        raise HTTPException(status_code=404, detail="CharAI performance not found.")
+    return _stored_performance_payload(stored)
+
+
+@router.delete("/library/{performance_id}", status_code=204)
+def delete_saved_charai_performance(
+    performance_id: str, request: DeletePerformanceRequest
+):
+    try:
+        deleted = _performance_store().delete(
+            performance_id, expected_version=request.expected_version
+        )
+    except CharAIPerformanceConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if not deleted:
+        raise HTTPException(status_code=404, detail="CharAI performance not found.")
+    return Response(status_code=204)
+
+
+
+class AttachSavedPerformanceRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    expected_version: int = Field(ge=0)
+    start_seconds: float = Field(default=0, ge=0)
+    updated_by: str = Field(default="animation-studio", min_length=1, max_length=120)
+
+
+@router.post(
+    "/projects/{story_id}/scenes/{scene_id}/characters/{character_id}/attach-saved/{performance_id}"
+)
+def attach_saved_charai_performance(
+    story_id: str,
+    scene_id: str,
+    character_id: str,
+    performance_id: str,
+    request: AttachSavedPerformanceRequest,
+) -> dict[str, object]:
+    """Apply a saved reusable performance to a compatible actor in a scene."""
+    database_path = _director_database_path()
+    try:
+        project = DirectorDraftStore(database_path).get(story_id)
+        scene_draft = next(
+            (
+                item for item in project.draft.get("scenes", [])
+                if item.get("scene_id") == scene_id
+            ),
+            None,
+        )
+        if scene_draft is None:
+            raise HTTPException(status_code=404, detail="Story scene not found.")
+        character = _library().get(character_id)
+        if character is None:
+            raise HTTPException(status_code=404, detail="Saved CharAI character not found.")
+        performance = CharAIPerformanceLibrary(database_path).get(performance_id)
+        if performance is None:
+            raise HTTPException(status_code=404, detail="CharAI performance not found.")
+        definition = performance.definition
+        if definition.form != character.definition.form:
+            raise HTTPException(
+                status_code=409,
+                detail="Saved performance form is incompatible with this character.",
+            )
+        if request.start_seconds + definition.duration_seconds > float(
+            scene_draft.get("duration_seconds", 0)
+        ):
+            raise HTTPException(
+                status_code=422,
+                detail="Performance interval must fit inside the selected scene duration.",
+            )
+        store = SceneCompositionStore(database_path)
+        current = store.get(story_id)
+        if current["version"] != request.expected_version:
+            raise DirectorDraftConflict(
+                f"Stale scene composition version; current version is {current['version']}."
+            )
+        scene_payload = current["scene_requests"].get(scene_id)
+        if scene_payload is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Scene composition not found. Create the scene composition first.",
+            )
+        scene = ScenePreviewRequest.model_validate(scene_payload)
+        actor_index = next(
+            (
+                index for index, actor in enumerate(scene.charai_characters)
+                if actor.id == character_id
+            ),
+            None,
+        )
+        if actor_index is None:
+            raise HTTPException(
+                status_code=404,
+                detail="The selected saved CharAI character is not placed in this scene.",
+            )
+        actor = scene.charai_characters[actor_index]
+        if actor.form != definition.form:
+            raise HTTPException(
+                status_code=409,
+                detail="The scene actor form is incompatible with this performance.",
+            )
+        appended = [
+            item.model_copy(
+                update={"time_seconds": round(item.time_seconds + request.start_seconds, 3)}
+            )
+            for item in definition.actions
+        ]
+        combined = sorted(
+            [*actor.actions, *appended], key=lambda item: item.time_seconds
+        )
+        if len(combined) > 40:
+            raise HTTPException(
+                status_code=422,
+                detail="CharAI actor already has 40 action keyframes.",
+            )
+        actors = list(scene.charai_characters)
+        actors[actor_index] = actor.model_copy(
+            update={
+                "actions": combined,
+                "action": combined[0].action if combined else actor.action,
+            }
+        )
+        scene_requests = dict(current["scene_requests"])
+        scene_requests[scene_id] = scene.model_copy(
+            update={"charai_characters": actors}
+        ).model_dump(mode="json")
+        saved = store.save(
+            story_id,
+            scene_requests,
+            expected_version=request.expected_version,
+            actor=request.updated_by,
+        )
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DirectorDraftConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {
+        "story_id": story_id,
+        "scene_id": scene_id,
+        "character_id": character_id,
+        "performance_id": performance_id,
+        "performance_name": definition.name,
         "scene_composition_version": saved["version"],
         "attached_actions": [item.model_dump(mode="json") for item in appended],
         "total_actor_actions": len(combined),
