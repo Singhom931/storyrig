@@ -1,0 +1,38 @@
+CharAI: 2D character animation engine and agent skill
+https://github.com/riponcm/CharAI
+Copyright 2026 riponcm and the CharAI contributors
+
+THE ENGINE: Apache License 2.0
+All code in this repository, except the character files below, is licensed
+under the Apache License, Version 2.0. See the LICENSE file.
+An app, website or tool that includes it must keep LICENSE and this notice.
+
+THE CHARACTERS: Creative Commons Attribution 4.0 International (CC BY 4.0)
+The character files in skins/ and extras/puppets/, and the pictures and clips
+of those characters, are licensed under CC BY 4.0. See LICENSE-CHARACTERS or
+https://creativecommons.org/licenses/by/4.0/
+Commercial use is free. Credit is required, also for a changed character.
+
+For a video, this line in the description is enough. It does not have to be
+in the video itself:
+
+  Characters: CharAI by riponcm, https://github.com/riponcm/CharAI (CC BY 4.0)
+
+If you changed a character, write "Characters (changed): CharAI by riponcm, ...".
+If you show pictures, put the same line in the caption or next to them.
+
+NO CREDIT NEEDED
+Videos and pictures with only characters you designed yourself, even when the
+engine animates them and its clothes, hair and other parts dress them.
+skins/mannequin.js and skins/classic-mannequin.js are blank bases for your own
+characters. They are Apache 2.0, like the engine.
+
+NOT COVERED BY THESE LICENSES
+The story film media/the-universe-in-his-mouth.mp4 and its two poster pictures
+(site/img/film-the-universe-in-his-mouth*.jpg). Copyright 2026 riponcm, all
+rights reserved. You can link to its page. The library characters in it keep
+their own license.
+
+EARLIER VERSIONS
+CharAI up to v2.1.0 was released with the characters under Apache 2.0. Copies
+of those versions keep that licence.
