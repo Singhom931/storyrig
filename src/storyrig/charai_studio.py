@@ -35,10 +35,6 @@ button.primary{background:#80b8ff;color:#0b1420;border-color:#80b8ff}button:disa
 @media(max-width:850px){.layout{grid-template-columns:1fr}}
 </style>
 <script src="/static/charai-engine.js"></script>
-<script src="/static/charai-human-renderer-1.js"></script>
-<script src="/static/charai-human-renderer-2.js"></script>
-<script src="/static/charai-human-renderer-3.js"></script>
-<script src="/static/charai-human-renderer-4.js"></script>
 <script src="/static/charai-library-humans.js"></script>
 <script src="/static/charai-library-puppets.js"></script>
 <script src="/static/charai-actions.js"></script>
