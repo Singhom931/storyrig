@@ -383,13 +383,13 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             )
             page.mouse.up()
             page.wait_for_function(
-                "() => document.querySelector('#character-placements [data-charai-index=\"0\"] undefined').value === '640'"
+                "() => document.querySelector('#character-placements [data-charai-index=\"0\"] input[data-charai-axis=x]').value === '640'"
             )
             charai_handle = page.locator('#scene-handles button[data-charai-index="0"]')
             charai_handle.focus()
             page.keyboard.press("ArrowRight")
             page.wait_for_function(
-                "() => document.querySelector('#character-placements [data-charai-index=\"0\"] undefined').value === '650'"
+                "() => document.querySelector('#character-placements [data-charai-index=\"0\"] input[data-charai-axis=x]').value === '650'"
             )
             page.wait_for_function(
                 "() => document.querySelector('#scene-status').textContent.includes('preview ready')"
