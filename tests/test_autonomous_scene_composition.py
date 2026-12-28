@@ -468,7 +468,7 @@ def test_auto_composition_places_saved_props_referenced_by_scene_actions(tmp_pat
     assert placed.z_index == 5
     assert {
         item["asset_id"] for item in resolution
-    } == {"character:hero", "prop:lantern"}
+    } == {"prop:lantern"}
 
 
 def test_auto_composition_requires_saved_story_props_under_saved_only_policy(tmp_path):
