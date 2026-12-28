@@ -194,7 +194,7 @@ $("save").addEventListener("click",async()=>{
   definition:source==="charai_library"&&form==="puppet"&&!custom?{}:definition,source,
   source_reference:source==="charai_library"?"https://github.com/riponcm/CharAI/tree/c9d07f2164db328e68bba929c2d8cb22748a74f3/"+(form==="skin"?"skins/":"extras/puppets/")+baseId+".js":null,
   license_name:source==="charai_library"?"CC BY 4.0":"User-created",
-  attribution:source==="charai_library"?"Characters: CharAI by riponcm, https://github.com/riponcm/CharAI (CC BY 4.0)":""};
+  attribution:source==="charai_library"?(custom?"Characters (changed): CharAI by riponcm, https://github.com/riponcm/CharAI (CC BY 4.0)":"Characters: CharAI by riponcm, https://github.com/riponcm/CharAI (CC BY 4.0)"):""};
  try{
   const response=await fetch("/api/v1/library/charai-characters",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
   const data=await response.json();if(!response.ok)throw Error(data.detail||"Save failed");
