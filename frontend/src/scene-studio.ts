@@ -6,6 +6,7 @@ import type {
   ImageAssetRecord,
   PropDefinition,
   StoredCharacter,
+  StoredProp,
   DirectorProject,
   DirectorSceneSummary,
   SceneCharacterComposition,
@@ -192,6 +193,7 @@ export class SceneStudio {
     this.propAssetChoice.addEventListener("change", () => this.selectImageAsset());
     void this.loadLibraryCharacters();
     void this.loadSceneTemplates();
+    this.mountSavedPropPicker();
     void this.loadImageAssets();
     void this.loadProjects();
   }
@@ -544,6 +546,117 @@ export class SceneStudio {
     } finally {
       this.propAdd.disabled = false;
     }
+  }
+
+  private mountSavedPropPicker(): void {
+    const panel = document.createElement("section");
+    panel.className = "panel";
+    panel.id = "scene-saved-props";
+    const heading = document.createElement("h2");
+    heading.textContent = "Reuse a saved prop";
+    const description = document.createElement("p");
+    description.className = "muted";
+    description.textContent =
+      "Place an existing reusable prop in this scene without creating another library definition.";
+    const controls = document.createElement("div");
+    controls.className = "library-controls";
+    const selectLabel = document.createElement("label");
+    selectLabel.textContent = "Saved prop";
+    const choice = document.createElement("select");
+    choice.setAttribute("aria-label", "Saved prop");
+    choice.append(new Option("Loading saved props…", ""));
+    selectLabel.append(choice);
+    const makeNumberField = (label: string, value: string): HTMLInputElement => {
+      const wrapper = document.createElement("label");
+      wrapper.textContent = label;
+      const input = document.createElement("input");
+      input.type = "number";
+      input.value = value;
+      input.step = "any";
+      wrapper.append(input);
+      controls.append(wrapper);
+      return input;
+    };
+    controls.append(selectLabel);
+    const x = makeNumberField("X position", "640");
+    const y = makeNumberField("Y position", "520");
+    const angle = makeNumberField("Rotation (degrees)", "0");
+    const z = makeNumberField("Layer order", "5");
+    const add = document.createElement("button");
+    add.type = "button";
+    add.textContent = "Place saved prop";
+    add.disabled = true;
+    controls.append(add);
+    const status = document.createElement("p");
+    status.className = "muted";
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+    status.textContent = "Loading reusable prop definitions…";
+    panel.append(heading, description, controls, status);
+    this.root.querySelector("#scene-asset-props")?.before(panel);
+    let saved: StoredProp[] = [];
+    let request = 0;
+    const refresh = async (): Promise<void> => {
+      const current = ++request;
+      status.textContent = "Loading reusable prop definitions…";
+      try {
+        const result = await this.api.listLibraryProps();
+        if (current !== request) return;
+        saved = result.props;
+        choice.replaceChildren(
+          new Option("Choose a saved prop…", ""),
+          ...saved.map((item) => new Option(
+            `${item.definition.name} · ${item.definition.id}`,
+            item.definition.id,
+          )),
+        );
+        status.textContent = result.count
+          ? `${result.count} reusable prop(s) available.`
+          : "No saved props yet. Add an image asset below to create the first one.";
+        add.disabled = !saved.length;
+      } catch (error) {
+        if (current !== request) return;
+        choice.replaceChildren(new Option("Saved props unavailable", ""));
+        status.textContent = `Could not load saved props: ${describeError(error)}`;
+        add.disabled = true;
+      }
+    };
+    choice.addEventListener("change", () => {
+      add.disabled = !saved.some((item) => item.definition.id === choice.value);
+    });
+    add.addEventListener("click", () => {
+      if (!this.scene) {
+        status.textContent = "Choose a project scene first.";
+        return;
+      }
+      const item = saved.find((entry) => entry.definition.id === choice.value);
+      const px = Number(x.value);
+      const py = Number(y.value);
+      const rotation = Number(angle.value);
+      const layer = Number(z.value);
+      if (!item) return;
+      if (![px, py, rotation, layer].every(Number.isFinite) || !Number.isInteger(layer)) {
+        status.textContent = "Enter valid positions, rotation, and an integer layer order.";
+        return;
+      }
+      const scene = this.scene;
+      const looseProps = Array.isArray(scene.loose_props) ? scene.loose_props : [];
+      looseProps.push({
+        definition: copy(item.definition),
+        position: { x: px, y: py },
+        angle_degrees: rotation,
+        z_index: layer,
+      });
+      scene.loose_props = looseProps;
+      this.markCharacterDirty(
+        scene.id,
+        `Placed saved prop “${item.definition.name}”. Save the scene layout to persist its placement.`,
+      );
+      status.textContent =
+        `Placed “${item.definition.name}”. The existing library definition was reused; only this scene placement is new.`;
+      void this.render();
+    });
+    void refresh();
   }
 
   private async loadProjects(): Promise<void> {

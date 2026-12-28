@@ -111,6 +111,17 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
                             license: {license_name: "CC0-1.0", attribution: "Test creator"}
                         }]}), {status: 200, headers: {"Content-Type": "application/json"}});
                     }
+                    if (url.pathname === "/api/v1/library/props" &&
+                        (init.method || "GET") === "GET") {
+                        return new Response(JSON.stringify({count: 1, props: [{
+                            definition: {
+                                id: "saved-market-lantern", name: "Saved market lantern",
+                                width: 80, height: 120, color: "#D49A38",
+                                material: "metal", asset_id: "lantern_asset"
+                            },
+                            version: 1, updated_at: "2026-12-27T12:00:00+00:00"
+                        }]}), {status: 200, headers: {"Content-Type": "application/json"}});
+                    }
                     if (url.pathname === "/api/v1/library/scene-templates" &&
                         (init.method || "GET") === "GET") {
                         return new Response(JSON.stringify({
@@ -272,6 +283,14 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             assert applied_preview["body"]["charai_characters"][0]["id"] == "mara"
             assert applied_preview["body"]["charai_characters"][0]["action"] == "walk()"
 
+            page.wait_for_function(
+                "() => document.querySelector('#scene-saved-props select option[value=saved-market-lantern]')"
+            )
+            page.locator("#scene-saved-props select").select_option("saved-market-lantern")
+            page.locator("#scene-saved-props button").click()
+            page.wait_for_function(
+                "() => document.querySelector('#scene-saved-props [role=status]').textContent.includes('existing library definition was reused')"
+            )
             page.wait_for_function(
                 "() => document.querySelector('#character-library-choice option[value=design-mara]')"
             )
@@ -446,6 +465,12 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             assert page.evaluate(
                 "window.savedScenePayload.scene_requests.opening.loose_props[0].definition.id"
             ) == "market-lantern"
+            assert page.evaluate(
+                "window.savedScenePayload.scene_requests.opening.loose_props[1].definition.id"
+            ) == "saved-market-lantern"
+            assert page.evaluate(
+                "window.sceneStudioRequests.filter((item) => item.path === '/api/v1/library/props' && item.method === 'POST').length"
+            ) == 0
             assert page.evaluate(
                 "window.savedScenePayload.scene_requests.opening.characters.length"
             ) == 1
