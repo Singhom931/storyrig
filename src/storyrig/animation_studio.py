@@ -39,7 +39,7 @@ a{color:#9db4ff}@media(max-width:640px){.row{grid-template-columns:1fr}body{padd
 <label for="prompt">Animation prompt</label>
 <textarea id="prompt" maxlength="2000">The character runs forward, jumps, lands, then waves hello.</textarea>
 <div class="row"><div><label for="duration">Duration (seconds)</label><input id="duration" type="number" min="0.5" max="120" step="0.5" value="6"></div><div><label>&nbsp;</label><button id="preview">Generate preview</button></div></div>
-<div id="status" role="status">Choose a saved CharAI character to begin.</div>
+<div class="row"><div><label for="story">Project/story ID (optional, to attach)</label><input id="story" placeholder="story_id"></div><div><label for="scene">Scene ID</label><input id="scene" placeholder="scene_id"></div></div><button id="attach" disabled>Attach performance to scene</button><div id="status" role="status">Choose a saved CharAI character to begin.</div>
 </section>
 <section class="panel"><h2>Compiled performance</h2><p id="hint">Your interpreted action beats will appear here.</p><div class="beats" id="beats"></div><div class="frames" id="frames"></div></section>
 </main>
