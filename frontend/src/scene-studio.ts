@@ -221,7 +221,7 @@ export class SceneStudio {
     );
     this.libraryApply.disabled = !hasTarget || !hasDesign;
     this.librarySave.disabled =
-      !hasTarget || this.project?.status !== "pending_approval";
+      !hasTarget;
   }
 
   private applyLibraryCharacter(): void {
@@ -253,7 +253,7 @@ export class SceneStudio {
     if (!this.scene) return;
     const index = Number(this.libraryTarget.value);
     const character = characters(this.scene)[index];
-    if (!character || this.project?.status !== "pending_approval") return;
+    if (!character) return;
     this.librarySave.disabled = true;
     this.libraryStatus.textContent = "Saving a new reusable design…";
     try {
@@ -295,7 +295,7 @@ export class SceneStudio {
       );
       this.templateCount.textContent = `${result.count} saved scene template(s)`;
       this.templateStatus.textContent = result.count
-        ? "Choose a template and a pending-approval story scene to apply its layout."
+        ? "Choose a template and a story scene to apply its layout."
         : "No scene templates match this search. Create one in Scene Template Designer.";
       this.updateSceneTemplateButtons();
     } catch (error) {
@@ -312,11 +312,11 @@ export class SceneStudio {
       (item) => item.definition.id === this.templateChoice.value,
     );
     this.templateApply.disabled =
-      !selected || !this.scene || this.project?.status !== "pending_approval";
+      !selected || !this.scene;
   }
 
   private applySceneTemplate(): void {
-    if (!this.scene || this.project?.status !== "pending_approval") return;
+    if (!this.scene) return;
     const stored = this.savedSceneTemplates.find(
       (item) => item.definition.id === this.templateChoice.value,
     );
@@ -400,9 +400,9 @@ export class SceneStudio {
   }
 
   private async loadProjects(): Promise<void> {
-    this.say("Loading pending-approval projects…");
+    this.say("Loading story projects…");
     try {
-      const result = await this.api.listProjects({ limit: 100, status: "pending_approval" });
+      const result = await this.api.listProjects({ limit: 100 });
       this.projects.replaceChildren(
         new Option("Choose a project…", ""),
         ...result.projects.map((project) =>
@@ -410,8 +410,8 @@ export class SceneStudio {
         ),
       );
       this.say(result.projects.length
-        ? `Loaded ${result.projects.length} pending-approval projects.`
-        : "No pending-approval projects found.");
+        ? `Loaded ${result.projects.length} story projects.`
+        : "No saved story projects found.");
     } catch (error) {
       this.say(`Could not load projects: ${describeError(error)}`, "error");
     }
@@ -431,7 +431,7 @@ export class SceneStudio {
     this.placements.replaceChildren();
     this.scenes.replaceChildren(new Option("Choose a scene…", ""));
     this.saveButton.disabled = true;
-    if (!storyId) return this.say("Choose a pending-approval project.");
+    if (!storyId) return this.say("Choose a story project.");
     this.say("Loading project and scene compositions…");
     try {
       const [project, snapshot] = await Promise.all([
@@ -439,7 +439,6 @@ export class SceneStudio {
         this.api.getSceneCompositions(storyId),
       ]);
       if (request !== this.projectRequest) return;
-      if (project.status !== "pending_approval") throw new Error("Approved projects are locked.");
       this.project = project;
       this.version = snapshot.version;
       this.compositions = copy(snapshot.scene_requests);
@@ -770,10 +769,6 @@ export class SceneStudio {
 
   private async save(): Promise<void> {
     if (!this.project || !this.scene) return;
-    if (this.project.status !== "pending_approval") {
-      this.say("Approved projects are locked.", "error");
-      return;
-    }
     this.compositions[this.scene.id] = copy(this.scene);
     const request = ++this.projectRequest;
     this.scenes.disabled = true;

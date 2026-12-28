@@ -202,12 +202,31 @@ export class ProjectBrowser {
     this.sceneStatus.textContent = "Loading scene compositions…";
     this.detail.scrollIntoView({ behavior: "auto", block: "start" });
     try {
-      const snapshot = await this.api.getSceneCompositions(storyId);
+      const [project, snapshot] = await Promise.all([
+        this.api.getProject(storyId),
+        this.api.getSceneCompositions(storyId),
+      ]);
       if (sequence !== this.sceneSequence || this.detail.hidden) return;
-      const scenes = Object.entries(snapshot.scene_requests);
+      const summaries = (project.draft.scenes || []).filter(
+        (scene) => typeof scene.scene_id === "string" && typeof scene.title === "string",
+      );
+      const sceneIds = summaries.length
+        ? summaries.map((scene) => scene.scene_id)
+        : Object.keys(snapshot.scene_requests);
+      const missingScene = sceneIds.some((sceneId) => !snapshot.scene_requests[sceneId]);
+      const starter = missingScene ? await this.api.getSceneStarter() : null;
+      if (sequence !== this.sceneSequence || this.detail.hidden) return;
+      const scenes = sceneIds.map((sceneId) => {
+        const summary = summaries.find((scene) => scene.scene_id === sceneId);
+        const saved = snapshot.scene_requests[sceneId];
+        const scene = saved
+          ? structuredClone(saved)
+          : { ...structuredClone(starter!), id: sceneId, title: summary?.title || sceneId };
+        return [sceneId, scene] as const;
+      });
       this.sceneStatus.textContent = scenes.length
-        ? `Composition version ${snapshot.version} · ${scenes.length} scene${scenes.length === 1 ? "" : "s"}`
-        : "No saved scene compositions yet.";
+        ? `Project scenes · composition version ${snapshot.version} · ${scenes.length} scene${scenes.length === 1 ? "" : "s"}${missingScene ? " · starter previews for layouts not saved yet" : ""}`
+        : "This project has no scenes yet.";
       for (const [sceneId, scene] of scenes) {
         this.sceneList.append(this.renderScene(sceneId, scene, sequence));
       }

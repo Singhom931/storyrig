@@ -204,6 +204,7 @@ class AutoComposeScenesRequest(BaseModel):
     expected_version: int = Field(ge=0)
     updated_by: str = Field(default="autonomous-composer", min_length=1, max_length=120)
     overwrite_existing: bool = False
+    asset_policies: AssetSourcingPolicies = Field(default_factory=AssetSourcingPolicies)
 
 class AutonomousProductionRequest(BaseModel):
     prompt: str = Field(min_length=1, max_length=10_000)
@@ -1056,7 +1057,15 @@ def auto_compose_director_project_scenes(
                 status_code=409,
                 detail=f"Stale scene composition version; current version is {current['version']}.",
             )
-        generated = compose_story_scenes(draft)
+        asset_resolution: list[dict[str, object]] = []
+        generated = compose_story_scenes(
+            draft,
+            character_store=_character_library_store(),
+            prop_store=_prop_library_store(),
+            scene_template_store=_scene_template_library_store(),
+            asset_policies=request.asset_policies.model_dump(),
+            asset_resolution=asset_resolution,
+        )
         scene_ids = [scene.scene_id for scene in draft.scenes]
         existing = current["scene_requests"]
         preserved_scene_ids = (
@@ -1103,6 +1112,7 @@ def auto_compose_director_project_scenes(
         **saved,
         "generated_scene_ids": generated_scene_ids,
         "preserved_scene_ids": preserved_scene_ids,
+        "asset_resolution": asset_resolution,
         "complete": set(saved["scene_requests"]) == set(scene_ids),
     }
 
