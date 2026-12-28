@@ -196,4 +196,4 @@ def test_creator_exposes_saved_cast_selection_and_role_assignment() -> None:
     assert 'id="savedCastList"' in page.text
     assert 'id="castPolicy"' in page.text
     assert "selectedSavedCast" in page.text
-    assert "/charai-studio" in page.text
+    assert "/character-designer" in page.text
