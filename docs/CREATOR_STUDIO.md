@@ -5,7 +5,7 @@ Start the local StoryRig server with `storyrig run` and open:
 - Creator: http://127.0.0.1:4310/create
 - Studio: http://127.0.0.1:4310/studio
 - Scene Studio: http://127.0.0.1:4310/scene-studio
-- Character Designer: http://127.0.0.1:4310/character-designer
+- Character Studio (CharAI): http://127.0.0.1:4310/character-designer
 - Prop Designer: http://127.0.0.1:4310/prop-designer
 - Scene Template Designer: http://127.0.0.1:4310/scene-template-designer
 - Asset library: http://127.0.0.1:4310/assets
@@ -41,9 +41,9 @@ The resulting project remains `pending_approval`. Open Studio, refresh the proje
 
 Open `/assets` from the Creator to import and browse image assets. The library accepts PNG, JPEG, WebP, and GIF files up to 50 MiB, records source provenance and license metadata, and provides searchable thumbnails and original-file links. Imported asset IDs can be referenced by StoryRig scene composition APIs. This workflow imports existing artwork; it does not generate images.
 
-## Standalone character designer
+## Character Studio (CharAI)
 
-Open **Character Designer** at `/character-designer` to create reusable character definitions without opening a story project. Search and select an existing design to edit its identity, proportions, face, hair, palette, clothing, and optional image asset reference. New designs are created as separate library records; edits use the library's expected-version check. A stale edit returns a conflict instead of overwriting another writer's changes. The live preview is a lightweight shape-and-palette guide, not a final render. Saved designs can then be reused in Scene Studio.
+Open **Character Studio** at `/character-designer` to create reusable characters without opening a story project. This is StoryRig's primary character-authoring workspace and uses the bundled CharAI engine for the actual preview and renderable character definition. Choose a modern human or humanoid skin, or switch to the animal/creature puppet catalogue. The local catalogue includes 224 skins (204 modern v2 and 20 classic), 46 animal/creature puppets, and 70 action modules. Prompt-based generation remixes the selected starter using documented CharAI fields; the generated definition can be previewed, edited as JSON when needed, and saved to the versioned CharAI library. Saved characters can be reused in Creator cast selection and scene composition. The previous primitive character editor is no longer the default route; its legacy library API remains available for compatibility, and existing legacy records are not deleted or silently converted.
 
 ## Standalone scene-template designer
 
