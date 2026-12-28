@@ -130,6 +130,41 @@ def test_mixed_generates_and_persists_when_no_match_exists(tmp_path):
     assert resolver.character_store.get("tavi") is not None
 
 
+def test_generation_without_planner_id_uses_deterministic_retry_safe_id(tmp_path):
+    generated_ids = []
+
+    def generator(kind, stable_id, name, description, _tags):
+        generated_ids.append(stable_id)
+        assert kind == "prop"
+        return PropDefinition(
+            id=stable_id,
+            name=name,
+            material="metal",
+            description=description,
+        )
+
+    resolver = _resolver(tmp_path, generator=generator)
+    request = {
+        "kind": "prop",
+        "policy": "generate_new",
+        "name": "Moonlit Compass",
+        "description": "A brass compass with a blue glass face.",
+    }
+
+    first = resolver.resolve(request)
+    retry = resolver.resolve(request)
+    changed_design = resolver.resolve(
+        {**request, "description": "A silver compass with a red glass face."}
+    )
+
+    assert first.asset_id.startswith("prop:generated-")
+    assert first.asset_id == retry.asset_id
+    assert first.reused is False
+    assert retry.reused is True
+    assert changed_design.asset_id != first.asset_id
+    assert generated_ids == [first.asset_id.removeprefix("prop:"), changed_design.asset_id.removeprefix("prop:")]
+
+
 def test_generation_policy_requires_a_configured_generator(tmp_path):
     resolver = _resolver(tmp_path)
 
