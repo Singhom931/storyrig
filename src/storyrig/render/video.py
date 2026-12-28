@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import os
 import shutil
+from concurrent.futures import ThreadPoolExecutor
 import subprocess
 import tempfile
 import time
@@ -48,6 +49,28 @@ def _video_encoder(executable: str) -> tuple[str, bool]:
         if "h264_nvenc" in _ffmpeg_encoders(executable)
         else ("libx264", True)
     )
+
+
+def _frame_render_workers(frame_count: int) -> int:
+    """Choose bounded parallel raster workers to keep the video encoder fed."""
+    raw = os.environ.get("STORYRIG_FRAME_WORKERS", "auto").strip().lower()
+    if raw == "auto":
+        return max(1, min(frame_count, os.cpu_count() or 1, 8))
+    try:
+        workers = int(raw)
+    except ValueError as exc:
+        raise ValueError("STORYRIG_FRAME_WORKERS must be auto or an integer from 1 to 16.") from exc
+    if not 1 <= workers <= 16:
+        raise ValueError("STORYRIG_FRAME_WORKERS must be auto or an integer from 1 to 16.")
+    return max(1, min(frame_count, workers))
+
+
+def _nvenc_preset() -> str:
+    """Return the requested NVENC speed/quality preset."""
+    preset = os.environ.get("STORYRIG_NVENC_PRESET", "p2").strip().lower()
+    if preset not in {f"p{index}" for index in range(1, 8)}:
+        raise ValueError("STORYRIG_NVENC_PRESET must be p1 through p7.")
+    return preset
 
 
 def _run_ffmpeg(
@@ -146,8 +169,7 @@ def export_scene_video(
             total_units = total_frames + 1
             if progress_callback is not None:
                 progress_callback(0, total_units)
-            for frame in video_frames:
-                raise_if_cancelled(cancel_check)
+            def rasterize_frame(frame: dict[str, object]) -> tuple[int, Path]:
                 index = int(frame["index"])
                 svg = _resolve_asset_urls(str(frame["svg"]), Path(asset_root))
                 rendered = rasterize_svg(
@@ -156,12 +178,24 @@ def export_scene_video(
                     width=request.scene.width,
                     height=request.scene.height,
                 )
-                (workdir / f"frame_{index:06d}.png").write_bytes(
-                    rendered.path.read_bytes()
-                )
-                if progress_callback is not None:
-                    progress_callback(index + 1, total_units)
-                raise_if_cancelled(cancel_check)
+                return index, rendered.path
+
+            workers = _frame_render_workers(len(video_frames))
+            with ThreadPoolExecutor(
+                max_workers=workers,
+                thread_name_prefix="storyrig-raster",
+            ) as executor:
+                futures = [executor.submit(rasterize_frame, frame) for frame in video_frames]
+                for future in futures:
+                    raise_if_cancelled(cancel_check)
+                    index, rendered_path = future.result()
+                    shutil.copyfile(
+                        rendered_path,
+                        workdir / f"frame_{index:06d}.png",
+                    )
+                    if progress_callback is not None:
+                        progress_callback(index + 1, total_units)
+                    raise_if_cancelled(cancel_check)
 
             command = [
                 str(executable),
@@ -204,7 +238,7 @@ def export_scene_video(
                 encoder,
             ])
             if encoder == "h264_nvenc":
-                command.extend(["-preset", "p4", "-cq", "23", "-b:v", "0"])
+                command.extend(["-preset", _nvenc_preset(), "-cq", "23", "-b:v", "0"])
             command.extend([
                 "-pix_fmt",
                 "yuv420p",
