@@ -1099,44 +1099,34 @@ function deleteDialogueCue(){if(!selectedDialogueCueId)return;dialogueTrack.cues
 async function synthesizeDialogueCue(){const rate=Number($('dialogueSpeakingRate').value);if(!Number.isFinite(rate)||rate<0.5||rate>2){dialogueSay('Speaking rate must be between 0.5 and 2.',true);return}if(!applyDialogueCue())return;const cue=selectedDialogueCue();if(!cue)return;const voice=$('dialogueVoiceId').value.trim()||((dialogueTrack.speakers||[]).find(item=>item.id===cue.speaker_id)?.voice_id||'');if(!voice){dialogueSay('Choose a voice or save a voice preset for this speaker.',true);return}try{await saveDialogueTrack(false);const data=await call(dialogueProjectUrl('/cues/'+encodeURIComponent(cue.id)+'/synthesize'),{method:'POST',body:JSON.stringify({expected_version:dialogueVersion,voice_id:voice,speaking_rate:rate,synthesized_by:'studio-dialogue-editor'})});dialogueTrack=data.track;dialogueVersion=data.version;$('dialogueVersion').textContent='v'+dialogueVersion;renderDialogueCues();const saved=dialogueTrack.cues.find(item=>item.id===cue.id);if(saved)fillDialogueEditor(saved);await loadDialogueHistory(false);dialogueSay('Speech synthesized and saved · '+Number(data.audio_duration_seconds).toFixed(2)+' seconds.')}catch(e){dialogueSay(e.message,true)}}
 async function loadDialogueJobs(){if(!s.p)return;try{const data=await call(dialogueProjectUrl('/synthesis-jobs'));const host=$('dialogueJobs');if(!data.jobs.length){host.textContent='No background synthesis jobs yet.';return}host.replaceChildren(...data.jobs.map(job=>{const row=document.createElement('div');row.className='revision';const label=document.createElement('span');const pct=job.progress===null?'': ' · '+Math.round(job.progress*100)+'%';label.textContent=job.id+' · '+(job.cancel_requested?'cancellation requested':job.status)+pct;row.append(label);if(job.status==='queued'||job.status==='running'){const button=document.createElement('button');button.type='button';button.textContent='Monitor';button.setAttribute('aria-label','Monitor dialogue synthesis job '+job.id);button.onclick=()=>watchDialogueJob(job.id);row.append(button);const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancel';cancel.setAttribute('aria-label','Cancel dialogue synthesis job '+job.id);cancel.disabled=!!job.cancel_requested;cancel.onclick=async()=>{cancel.disabled=true;try{await call(dialogueProjectUrl('/synthesis-jobs/'+encodeURIComponent(job.id)+'/cancel'),{method:'POST'});dialogueSay('Cancellation requested. The current speech-provider call may finish before the worker stops.');await loadDialogueJobs()}catch(e){dialogueSay(e.message,true);cancel.disabled=false}};row.append(cancel)}return row}))}catch(e){$('dialogueJobs').textContent='Job history unavailable: '+e.message}}
 async function watchDialogueJob(jobId){let latest=null;const url=dialogueProjectUrl('/synthesis-jobs/'+encodeURIComponent(jobId));try{if(typeof EventSource!=='undefined'){latest=await new Promise(resolve=>{const source=new EventSource(url+'/events');let settled=false;const finish=value=>{if(settled)return;settled=true;source.close();resolve(value)};source.addEventListener('dialogue-job',event=>{try{const current=JSON.parse(event.data);const progress=current.progress===null?'':' · '+Math.round(current.progress*100)+'%';dialogueSay('Background synthesis '+current.status+progress+' · '+current.completed_units+'/'+current.total_units);if(['completed','failed','cancelled'].includes(current.status))finish(current)}catch(error){finish(null)}});source.onerror=()=>finish(null)})}if(!latest){for(let attempt=0;attempt<1200;attempt++){latest=await call(url);const progress=latest.progress===null?'':' · '+Math.round(latest.progress*100)+'%';dialogueSay('Background synthesis '+latest.status+progress+' · '+latest.completed_units+'/'+latest.total_units);if(['completed','failed','cancelled'].includes(latest.status))break;await new Promise(resolve=>setTimeout(resolve,750))}}if(!latest||!['completed','failed','cancelled'].includes(latest.status)){dialogueSay('Job '+jobId+' is still running. Reopen the job list and choose Monitor to resume updates.');return}if(latest.status==='completed'){const result=latest.result||{};if(result.track){dialogueTrack=result.track;dialogueVersion=result.version;$('dialogueVersion').textContent='v'+dialogueVersion;renderDialogueCues();if(selectedDialogueCueId){const selected=selectedDialogueCue();if(selected)fillDialogueEditor(selected)}await loadDialogueHistory(false)}const failed=result.failed_count||0,skipped=result.skipped_count||0;dialogueSay('Background batch complete · '+(result.synthesized_count||0)+' synthesized · '+failed+' failed · '+skipped+' skipped · '+(result.remaining_unsynthesized||0)+' still missing.');await loadDialogueJobs();return}if(latest.status==='cancelled'){dialogueSay('Background synthesis cancelled. Successfully saved cue revisions were preserved.');await loadDialogueJobs();return}throw Error(latest.error||'Background synthesis failed.')}catch(e){dialogueSay(e.message,true);await loadDialogueJobs()}}async function synthesizeDialogueBatch(){if(!s.p||!dialogueTrack)return;try{if(selectedDialogueCueId&&!applyDialogueCue())return;await saveDialogueTrack(false);$('dialogueBatchSynthesize').disabled=true;dialogueSay('Submitting durable background synthesis job…');const job=await call(dialogueProjectUrl('/synthesis-jobs'),{method:'POST',body:JSON.stringify({expected_version:dialogueVersion,synthesized_by:'studio-dialogue-batch'})});await loadDialogueJobs();await watchDialogueJob(job.id)}catch(e){dialogueSay(e.message,true)}finally{$('dialogueBatchSynthesize').disabled=!dialogueTrack?.cues.some(cue=>!cue.audio_file)}}
-async function previewDialogueCue(){
+function previewDialogueCue(){
  const cue=selectedDialogueCue();
  if(!cue?.audio_file){dialogueSay('Synthesize and save this cue before previewing.',true);return}
  const request=++dialoguePreviewRequest,audio=$('dialogueAudio');
- audio.pause();audio.removeAttribute('src');audio.load();audio.hidden=false;
+ audio.pause();
  if(dialoguePreviewObjectUrl){URL.revokeObjectURL(dialoguePreviewObjectUrl);dialoguePreviewObjectUrl=null}
- dialogueSay('Loading saved audio…');
+ audio.hidden=false;
+ audio.src=dialogueProjectUrl('/cues/'+encodeURIComponent(cue.id)+'/audio')+'?v='+dialogueVersion;
+ dialogueSay('Starting saved audio preview…');
+ audio.onloadedmetadata=()=>{
+  if(request===dialoguePreviewRequest&&Number.isFinite(audio.duration)&&audio.duration>0)
+   dialogueSay('Saved audio · '+audio.duration.toFixed(2)+'s');
+ };
+ audio.onerror=()=>{
+  if(request===dialoguePreviewRequest)
+   dialogueSay('Audio preview failed: the browser could not load or decode the saved audio.',true);
+ };
  try{
-  const response=await fetch(dialogueProjectUrl('/cues/'+encodeURIComponent(cue.id)+'/audio')+'?v='+dialogueVersion,{cache:'no-store'});
-  if(!response.ok){
-   let detail='HTTP '+response.status;
-   try{const payload=await response.json();if(typeof payload.detail==='string')detail=payload.detail}catch{}
-   throw Error(detail);
-  }
-  const contentType=(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
-  if(!contentType.startsWith('audio/'))throw Error('Preview endpoint did not return an audio content type.');
-  const blob=await response.blob();
-  if(request!==dialoguePreviewRequest)return;
-  if(!blob.size)throw Error('The saved audio file is empty.');
-  const objectUrl=URL.createObjectURL(blob);
-  dialoguePreviewObjectUrl=objectUrl;audio.src=objectUrl;
-  await new Promise((resolve,reject)=>{
-   const cleanup=()=>{audio.removeEventListener('loadedmetadata',loaded);audio.removeEventListener('error',failed)};
-   const loaded=()=>{cleanup();if(Number.isFinite(audio.duration)&&audio.duration>0)resolve();else reject(Error('Audio metadata reports a zero or invalid duration.'))};
-   const failed=()=>{cleanup();reject(Error('The browser could not decode the saved audio file.'))};
-   audio.addEventListener('loadedmetadata',loaded,{once:true});
-   audio.addEventListener('error',failed,{once:true});
-   audio.load();
+  const attempt=audio.play();
+  if(attempt&&typeof attempt.then==='function')attempt.then(()=>{
+   if(request===dialoguePreviewRequest)
+    dialogueSay('Playing saved audio'+(Number.isFinite(audio.duration)&&audio.duration>0?' · '+audio.duration.toFixed(2)+'s':''));
+  }).catch(error=>{
+   if(request===dialoguePreviewRequest)
+    dialogueSay('Audio is loaded. Press Play in the audio control to listen'+(error?.message?': '+error.message:'.'));
   });
-  if(request!==dialoguePreviewRequest)return;
-  try{await audio.play();dialogueSay('Playing saved audio · '+audio.duration.toFixed(2)+'s')}
-  catch{dialogueSay('Audio ready · '+audio.duration.toFixed(2)+'s. Press Play in the audio control to listen.')}
  }catch(error){
-  if(request===dialoguePreviewRequest){
-   audio.pause();audio.removeAttribute('src');audio.load();audio.hidden=true;
-   if(dialoguePreviewObjectUrl){URL.revokeObjectURL(dialoguePreviewObjectUrl);dialoguePreviewObjectUrl=null}
-   dialogueSay('Audio preview failed: '+(error instanceof Error?error.message:String(error)),true);
-  }
+  dialogueSay('Audio is loaded. Press Play in the audio control to listen'+(error?.message?': '+error.message:'.'));
  }
 }
 async function loadDialogueHistory(notify=true){if(!s.p)return;try{const data=await call(dialogueProjectUrl('/revisions'));const host=$('dialogueHistory');if(!data.revisions.length){host.textContent='No saved dialogue revisions yet.';return}host.replaceChildren(...data.revisions.map(revision=>{const row=document.createElement('div');row.className='revision';const label=document.createElement('span');label.textContent='v'+revision.version+' · '+revision.actor+' · '+revision.created_at;row.append(label);if(revision.version!==dialogueVersion){const button=document.createElement('button');button.textContent='Restore';button.setAttribute('aria-label','Restore dialogue revision '+revision.version);button.onclick=()=>restoreDialogueRevision(revision.version);row.append(button)}return row}));if(notify)dialogueSay('Dialogue revision history refreshed.')}catch(e){dialogueSay(e.message,true)}}
