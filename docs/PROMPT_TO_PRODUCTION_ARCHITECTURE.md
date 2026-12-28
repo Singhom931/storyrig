@@ -182,3 +182,8 @@ Tests must cover persistence/restart, schema rejection, duplicate/idempotent dis
 - Claiming cinematic generative video capability where the current renderer is procedural 2D.
 - Automatically downloading or licensing third-party assets without an explicit provider and license policy.
 - Requiring approval for every ordinary edit or generation.
+
+
+## Unified asset catalogue review metadata
+
+The read-only `/api/v1/library/assets` catalogue now carries image-asset provenance, license terms, SHA-256 digest, media type, byte size, and pixel dimensions alongside its existing identity/version/preview references. This lets a production planner or review surface inspect the source and usage terms before selecting an imported image. The catalogue remains a facade over the existing stores: it does not duplicate payloads or silently alter source metadata. Character, prop, and scene-template entries expose these fields only when their underlying domain records provide equivalent metadata.
