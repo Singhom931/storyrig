@@ -123,6 +123,7 @@ def test_charai_studio_renders_human_and_animal_with_real_engine() -> None:
             })""")
             assert catalogue == {"skins": 224, "puppets": 46, "actions": 70}
 
+            page.locator("#catalog").select_option("ghost")
             page.locator("#prompt").fill(
                 "A mysterious ghost explorer with asymmetrical eyes and layered violet robes."
             )
