@@ -1,6 +1,7 @@
 import { StoryRigApi, StoryRigApiError } from "./api.js";
 import type {
   CameraViewport,
+  CharAISceneCharacterComposition,
   CharacterDefinition,
   StoredCharacter,
   DirectorProject,
@@ -20,6 +21,10 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const copy = <T>(value: T): T => structuredClone(value);
 const characters = (scene: SceneCompositionDocument): SceneCharacterComposition[] =>
   Array.isArray(scene.characters) ? scene.characters : [];
+const charaiCharacters = (
+  scene: SceneCompositionDocument,
+): CharAISceneCharacterComposition[] =>
+  Array.isArray(scene.charai_characters) ? scene.charai_characters : [];
 const scenesOf = (project: DirectorProject): DirectorSceneSummary[] =>
   (project.draft.scenes || []).filter(
     (scene): scene is DirectorSceneSummary =>
@@ -496,9 +501,10 @@ export class SceneStudio {
     this.placements.replaceChildren();
     const sceneId = this.scene.id;
     const list = characters(this.scene);
+    const charaiList = charaiCharacters(this.scene);
     this.renderLibraryTargets();
     this.updateSceneTemplateButtons();
-    if (!list.length) {
+    if (!list.length && !charaiList.length) {
       const empty = document.createElement("p");
       empty.textContent = "No characters in this composition.";
       this.placements.append(empty);
@@ -581,6 +587,88 @@ export class SceneStudio {
       }
 
       fieldset.append(legend, grid, expressionGrid);
+      this.placements.append(fieldset);
+    });
+
+    charaiList.forEach((character, index) => {
+      const fieldset = document.createElement("fieldset");
+      fieldset.className = "character-card charai-character-card";
+      fieldset.dataset.charaiIndex = String(index);
+      const legend = document.createElement("legend");
+      legend.textContent = character.name || character.id;
+      const grid = document.createElement("div");
+      grid.className = "placement-grid";
+      const xLabel = document.createElement("label");
+      xLabel.textContent = "X position";
+      const xInput = document.createElement("input");
+      xInput.type = "number";
+      xInput.step = "1";
+      xInput.dataset.axis = "x";
+      xInput.value = String(character.x);
+      xInput.addEventListener("change", () => {
+        const value = Number(xInput.value);
+        if (!Number.isFinite(value)) return;
+        character.x = Math.min(this.scene?.width ?? 7680, Math.max(0, value));
+        xInput.value = String(character.x);
+        this.markCharacterDirty(sceneId, `${legend.textContent} moved to X=${character.x}.`);
+        this.renderHandles();
+        void this.render();
+      });
+      xLabel.append(xInput);
+      grid.append(xLabel);
+
+      const actionLabel = document.createElement("label");
+      actionLabel.textContent = "Performance";
+      const actionSelect = document.createElement("select");
+      if (character.form === "puppet") {
+        actionSelect.append(
+          new Option("Default / stand", ""),
+          new Option("Trot left", "trot-left"),
+          new Option("Trot right", "trot-right"),
+          new Option("Jump", "jump()"),
+        );
+        const match = character.action?.match(/^trot\\(to=(-?\\d+(?:\\.\\d+)?)\\)$/);
+        actionSelect.value = match
+          ? Number(match[1]) < character.x ? "trot-left" : "trot-right"
+          : character.action || "";
+      } else {
+        actionSelect.append(
+          new Option("Default / stand", ""),
+          new Option("Wave", "hi()"),
+          new Option("Walk", "walk()"),
+          new Option("Run", "run()"),
+          new Option("Jump", "jump()"),
+          new Option("Clap", "clap()"),
+          new Option("Bow", "bow()"),
+          new Option("Dance", "dance()"),
+        );
+        actionSelect.value = character.action || "";
+      }
+      actionSelect.addEventListener("change", () => {
+        if (character.form === "puppet" && actionSelect.value.startsWith("trot-")) {
+          const direction = actionSelect.value === "trot-left" ? -1 : 1;
+          const target = Math.min(
+            7680,
+            Math.max(0, character.x + direction * 160),
+          );
+          character.action = `trot(to=${target})`;
+        } else {
+          character.action = actionSelect.value || null;
+        }
+        this.markCharacterDirty(
+          sceneId,
+          `${legend.textContent} performance updated.`,
+        );
+        void this.render();
+      });
+      actionLabel.append(actionSelect);
+      grid.append(actionLabel);
+      const note = document.createElement("p");
+      note.className = "subtle";
+      note.textContent = character.form === "puppet"
+        ? "Quadruped placement uses the scene ground line; choose a gait direction."
+        : "CharAI skin placement uses the scene ground line.";
+      fieldset.append(legend, grid, note);
       this.placements.append(fieldset);
     });
   }
