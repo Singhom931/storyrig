@@ -19,7 +19,11 @@ from storyrig.core.scene_library import SceneTemplateDefinition, SceneTemplateLi
 from storyrig.core.environment_directives import infer_scene_environment
 from storyrig.core.models import CharacterDefinition, Vec2
 from storyrig.core.rig import build_default_rig
-from storyrig.render.charai_renderer import CharAIActionKeyframe, CharAIRenderCharacter
+from storyrig.render.charai_renderer import (
+    CharAIActionKeyframe,
+    CharAIRenderCharacter,
+    is_supported_charai_skin_action,
+)
 from storyrig.render.scene_svg import (
     EnvironmentLayer,
     EnvironmentShape,
@@ -96,7 +100,9 @@ def _charai_action_for_scene(
             "idle": "stand()",
             "jump": "jump()",
         }.get(motion)
-    return skin_actions.get(motion)
+    return skin_actions.get(motion) or (
+        f"{motion}()" if is_supported_charai_skin_action(motion) else None
+    )
 
 
 def _charai_actions_for_scene(
