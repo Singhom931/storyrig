@@ -947,3 +947,250 @@
       ] },
   },
 }; })(typeof self !== 'undefined' ? self : this);
+
+/* actions/shrug.js */
+// actions/shrug.js - "I don't know": elbows in, palms up and out, head tilts, a little lift.
+(function (g) { (g.CharActions = g.CharActions || {}).shrug = {
+  channel: 'arms', depth: { out: 0.9 }, doc: 'shrug, palms up', release: 0.4,
+  keys: [
+    { t: 0.25, armNear: [8, 95, -55], armFar: [4, 90, -55], hands: 'open', head: 10, lean: -3, bob: 0.04 },
+    { t: 0.75, hold: true },
+  ] }; })(typeof self !== 'undefined' ? self : this);
+
+/* actions/sigh.js */
+(function (g) { (g.CharActions = g.CharActions || {}).sigh = {
+  channel: 'body', doc: 'shoulders rise, then drop, head sinks', face: 'sad', settle: 0.6,
+  keys: [
+    { t: 0.6, lean: -4, bend: -6, head: -4, rise: 0.15, chest: 1.04, armNear: [6, 10, 0], armFar: [6, 10, 0] },
+    { t: 0.9, hold: true },
+    { t: 1.5, lean: 12, bend: 16, head: 22, neck: 8, rise: 0, crouch: 0.06, chest: 0.97, armNear: [-4, 5, 0], armFar: [-4, 5, 0], hold: true },
+    { t: 2.0, hold: true },
+  ] }; })(typeof self !== 'undefined' ? self : this);
+
+/* actions/skip.js */
+// actions/skip.js - skip forward: step-hop on one foot, then the other, arms swinging.
+(function (g) { (g.CharActions = g.CharActions || {}).skip = {
+  channel: 'body', doc: 'skip forward happily (about 1.5 leg lengths)', travel: 1.5, face: 'happy', anticipation: 0,
+  keys: [
+    { t: 0.2, x: 0.2, y: 0.13, footNear: [0.5, 0.38, 15], footFar: [-0.05, 0.04, -25], armNear: [-35, 50, 0], armFar: [55, 55, 0] },
+    { t: 0.38, x: 0.4, y: 0, footNear: [0.5, 0, 0], footFar: [0.15, 0.08, -10] },
+    { t: 0.58, x: 0.75, y: 0.13, footFar: [1.0, 0.38, 15], footNear: [0.5, 0.04, -25], armNear: [55, 55, 0], armFar: [-35, 50, 0] },
+    { t: 0.76, x: 0.95, y: 0, footFar: [1.0, 0, 0], footNear: [0.7, 0.08, -10] },
+    { t: 0.96, x: 1.3, y: 0.13, footNear: [1.55, 0.38, 15], footFar: [1.0, 0.04, -25], armNear: [-35, 50, 0], armFar: [55, 55, 0] },
+    { t: 1.08, x: 1.46, y: 0.02, footNear: [1.55, 0.02, 0], footFar: [1.39, 0.05, -8] },
+    { t: 1.14, x: 1.5, y: 0, footNear: [1.55, 0, 0], footFar: [1.4, 0, 0], armNear: [7, 16, 10], armFar: [-9, 24, 4] },
+  ] }; })(typeof self !== 'undefined' ? self : this);
+
+/* actions/slump.js */
+// actions/slump.js - the shoulders give way: lean, round the back, head down, arms hang. Holds.
+(function (g) { (g.CharActions = g.CharActions || {}).slump = {
+  channel: 'body', doc: 'slump sadly and stay slumped', face: 'sad', end: 'hold', settle: 0.5,
+  keys: [
+    { t: 0.8, lean: 18, bend: 26, head: 26, neck: 16, crouch: 0.12, armNear: [-3, 4, 0], armFar: [-5, 4, 0], hold: true },
+  ] }; })(typeof self !== 'undefined' ? self : this);
+
+/* actions/standup.js */
+// actions/standup.js - stand up from sitting on the ground: lean forward, push off, rise.
+(function (g) { (g.CharActions = g.CharActions || {}).standup = {
+  channel: 'body', doc: 'stand up from sitting on the ground (after sit)', planted: 'none', anticipation: 0,
+  keys: [
+    { t: 0.25, pose: 'sit', hold: true },
+    { t: 0.7, pose: 'squat', lean: 34, handNear: 'ground', hands: 'open' },
+    { t: 1.3, stand: true },
+  ] }; })(typeof self !== 'undefined' ? self : this);
+
+/* actions/stepback.js */
+// actions/stepback.js - a quick small step or two backwards (dist = leg lengths, default 0.5; negative =
+// forward), still facing the same way. The stage uses it to close or open a short gap before and after
+// a paired action instead of a whole walk (docs/PAIRS.md).
+(function (g) { (g.CharActions = g.CharActions || {}).stepback = {
+  channel: 'body', doc: 'a quick step or two backwards (negative dist: forwards), facing the same way', args: { dist: 0.5, v2: 0 }, planted: 'none', anticipation: 0, settle: 0, end: 'hold',
+  keys: [
+    { t: 0.14, x: a => -0.35 * a.dist, footFar: a => [-0.08 - 0.6 * a.dist, 0.08, 0] },
+    { t: 0.28, x: a => -0.6 * a.dist, footFar: a => [-0.08 - a.dist, 0, 0] },
+    { t: 0.42, x: a => -0.85 * a.dist, footNear: a => [0.12 - 0.6 * a.dist, 0.08, 0] },
+    { t: 0.56, x: a => -a.dist, footNear: a => [0.12 - a.dist, 0, 0] },
+  ],
+  // v2 people: the planted foot is held while the other one travels, the knees give a little
+  v2: { keys: [
+    { t: 0.05, x: a => -0.02 * a.dist, footNear: [0.12, 0, 0], footFar: [-0.08, 0, 0] },
+    { t: 0.12, x: a => -0.12 * a.dist, crouch: 0.04, footNear: [0.12, 0, 0], footFar: a => [-0.08 - 0.08 * a.dist, 0.05, 6] },
+    { t: 0.24, x: a => -0.4 * a.dist, crouch: 0.05, footNear: [0.12, 0, 0], footFar: a => [-0.08 - 0.97 * a.dist, 0.05, 0] },
+    { t: 0.32, x: a => -0.55 * a.dist, footNear: [0.12, 0, 0], footFar: a => [-0.08 - a.dist, 0, 0] },
+    { t: 0.38, x: a => -0.66 * a.dist, footNear: [0.12, 0, 0], footFar: a => [-0.08 - a.dist, 0, 0] },
+    { t: 0.45, x: a => -0.78 * a.dist, crouch: 0.04, footNear: a => [0.12 - 0.08 * a.dist, 0.05, 6], footFar: a => [-0.08 - a.dist, 0, 0] },
+    { t: 0.57, x: a => -0.94 * a.dist, crouch: 0.03, footNear: a => [0.12 - 0.97 * a.dist, 0.05, 0], footFar: a => [-0.08 - a.dist, 0, 0] },
+    { t: 0.65, x: a => -a.dist, crouch: 0, footNear: a => [0.12 - a.dist, 0, 0], footFar: a => [-0.08 - a.dist, 0, 0] },
+    { t: 0.72, x: a => -a.dist, footNear: a => [0.12 - a.dist, 0, 0], footFar: a => [-0.08 - a.dist, 0, 0] },
+  ] } }; })(typeof self !== 'undefined' ? self : this);
+
+/* actions/stepup.js */
+// actions/stepup.js - step up onto a step in front (height in leg lengths) and stay on it.
+(function (g) { (g.CharActions = g.CharActions || {}).stepup = {
+  channel: 'body', doc: 'step up onto a step ahead (height = step height in leg lengths); stays up', args: { height: 0.25 },
+  step: { ahead: 0.35, height: 0.25 }, end: 'hold',
+  keys: [
+    { t: 0.3, lean: 10, footNear: ['step', 0] },
+    { t: 0.6, x: 0.45, y: 0.25, lean: 14, footFar: [-0.08, 0, -30], armNear: [-25, 30, 0], armFar: [30, 35, 0] },
+    { t: 0.9, x: 0.55, y: 0.25, lean: 4, footFar: ['step', -0.2] },
+    { t: 1.2, x: 0.55, y: 0.25, lean: -2, armNear: [7, 16, 10], armFar: [-9, 24, 4], hold: true },
+  ] }; })(typeof self !== 'undefined' ? self : this);
+
+/* actions/stomp.js */
+// actions/stomp.js - an angry stomp: lift the near foot, stamp it down, fists clenched.
+(function (g) { (g.CharActions = g.CharActions || {}).stomp = {
+  channel: 'body', doc: 'stamp a foot in anger', face: 'angry', planted: 'far',
+  keys: [
+    { t: 0.22, footNear: [0.2, 0.5, 15], crouch: 0.05, lean: -4, armNear: [20, 70, 0], armFar: [12, 75, 0], hands: 'fist' },
+    { t: 0.34, footNear: [0.18, 0, 0], crouch: 0.22, lean: 10, bend: 8, head: 6, squash: [1.05, 0.95], hold: true },
+    { t: 0.7, crouch: 0.05, lean: 4, squash: [1, 1] },
+  ] }; })(typeof self !== 'undefined' ? self : this);
+
+/* actions/stumble.js */
+// actions/stumble.js - catch a toe, pitch forward, two quick recovering steps, a wobble. One foot is always down:
+// every key places the pelvis and both feet, and a foot that two keys leave in the same place is planted between them.
+(function (g) { (g.CharActions = g.CharActions || {}).stumble = {
+  channel: 'body', doc: 'catch a toe and recover in two quick steps (moves about 0.8 leg lengths)', planted: 'none', travel: 0.8, anticipation: 0,
+  keys: [
+    { t: 0.1, x: 0.07, lean: 8, hands: 'open', footNear: [0.12, 0, 0], footFar: [-0.08, 0, 0] },
+    { t: 0.22, x: 0.2, lean: 26, head: -8, crouch: 0.06, armNear: [70, 30, 0], armFar: [-40, 50, 0], mouth: 'o', footNear: [0.12, 0, 0], footFar: [-0.08, 0, 0] },   // the toe catches
+    { t: 0.26, x: 0.24, footNear: [0.12, 0, 0], footFar: [-0.05, 0.09, -20] },
+    { t: 0.33, x: 0.33, lean: 34, crouch: 0.12, footNear: [0.12, 0, 0], footFar: [0.27, 0.16, -14] },
+    { t: 0.4, x: 0.4, footNear: [0.12, 0, 0], footFar: [0.63, 0.15, -4] },
+    { t: 0.45, x: 0.45, lean: 28, crouch: 0.22, squash: [1.03, 0.97], armNear: [30, 60, 0], armFar: [70, 30, 0], footNear: [0.12, 0, 0], footFar: [0.64, 0, 0] },   // first step
+    { t: 0.5, x: 0.5, footNear: [0.13, 0.14, -12], footFar: [0.64, 0, 0] },
+    { t: 0.57, x: 0.59, lean: 24, crouch: 0.14, footNear: [0.55, 0.17, -6], footFar: [0.64, 0, 0] },
+    { t: 0.63, x: 0.66, footNear: [0.94, 0.15, 2], footFar: [0.64, 0, 0] },
+    { t: 0.69, x: 0.74, lean: 12, crouch: 0.2, footNear: [0.98, 0, 0], footFar: [0.64, 0, 0] },   // second step
+    { t: 0.9, x: 0.86, lean: -9, head: 2, crouch: 0.03, armNear: [55, 25, 0], armFar: [-35, 30, 0], squash: [1, 1], mouth: null, footNear: [0.98, 0, 0], footFar: [0.64, 0, 0] },
+    { t: 1.12, x: 0.76, lean: 8, crouch: 0.07, armNear: [-10, 35, 0], armFar: [30, 30, 0], footNear: [0.98, 0, 0], footFar: [0.64, 0, 0] },
+    { t: 1.24, x: 0.8, footNear: [0.98, 0, 0], footFar: [0.69, 0.08, 0] },
+    { t: 1.36, x: 0.84, lean: -2, crouch: 0, armNear: [8, 18, 0], armFar: [-6, 24, 0], footNear: [0.98, 0, 0], footFar: [0.72, 0, 0] },
+  ] }; })(typeof self !== 'undefined' ? self : this);
+
+/* actions/sweep.js */
+// actions/sweep.js - sweep the floor with a broom (or any long stick) in both hands. for = seconds.
+(function (g) { const P = 0.95;
+  (g.CharActions = g.CharActions || {}).sweep = {
+    channel: 'arms', contact: true, doc: 'sweep the floor with the broom, both hands on the stick (for = seconds)', args: { for: 2.85 }, release: 0.5, loop: [0.5, 0.5 + P],
+    depth: t => { const q = ((t / P) % 1 + 1) % 1, push = q < 0.55, u = push ? q / 0.55 : (q - 0.55) / 0.45, e = 0.5 - 0.5 * Math.cos(Math.PI * u), s = push ? e : 1 - e; return { two: 1, rod: { x: 0.32, y: -0.24, a: 112 + 22 * s, floor: 0.42 + 0.30 * s, side: -0.34 + 0.40 * s, lift: push ? 0 : 0.045 * Math.sin(Math.PI * u), gap: 0.38 } }; },
+    keys: [{ t: 0.3, lean: 9, head: 9 }, { t: 0.5, lean: 9, head: 9 }, { t: 0.5 + P / 2, lean: 12, head: 8 }, { t: 0.5 + P, lean: 9, head: 9 }] };
+})(typeof self !== 'undefined' ? self : this);
+
+/* actions/swing.js */
+// actions/swing.js - a big swing with both hands: lift, strike down in front, hold, and back. The blow lands 0.72 s after the start of each swing, times the body's own pace (up to 1.2 s for the heavy and old).
+(function (g) {
+  const sm = u => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); }, mix = (a, b, u) => a.map((v, i) => v + (b[i] - v) * u);
+  const REST = [0.30, -0.18, 22], UP = [0.33, 0.10, -30], DOWN = [0.42, -0.24, 102], A = 0.2, L = 1.5;   // [forward, up, lean of the thing in degrees]
+  const at = t => t < 0.52 ? mix(REST, UP, sm(t / 0.48)) : t < 0.72 ? mix(UP, DOWN, Math.pow((t - 0.52) / 0.2, 1.7)) : t < 1.02 ? mix(DOWN, [DOWN[0], DOWN[1], DOWN[2] - 5], Math.sin(Math.min(1, (t - 0.72) / 0.16) * Math.PI)) : mix(DOWN, REST, sm((t - 1.02) / 0.6));
+  (g.CharActions = g.CharActions || {}).swing = {
+    channel: 'arms', contact: true, doc: 'swing the sword, axe, hammer, scythe or stick with both hands (times = swings; hands = 1 for one hand; the blow lands after 0.7 to 1.2 s)', args: { times: 1, hands: 2 }, release: 0.45, loop: [A, A + L], face: 'determined',
+    depth: (t, a, len) => { const n = Math.max(1, Math.round(+a.times || 1)), k = (len - 0.45) / (A + n * L), u = t / k, c = u < A + L ? u : A + ((u - A) % L), [x, y, r] = at(u > A + n * L ? 9 : c); return { two: 1, rod: { x, y, a: r, hands: +a.hands } }; },
+    keys: [{ t: 0.2, lean: -2, head: -1 }, { t: 0.5, lean: -8, head: -5 }, { t: 0.72, lean: 17, head: 5 }, { t: 1.02, lean: 16, head: 4 }, { t: 1.5, lean: 0, head: 0 }, { t: 1.7, lean: -2, head: -1 }] };
+})(typeof self !== 'undefined' ? self : this);
+
+/* actions/tantrum.js */
+// actions/tantrum.js - stamp hard, feet thrown high, fists hammering down, body slamming, face red.
+(function (g) { (g.CharActions = g.CharActions || {}).tantrum = {
+  channel: 'body', doc: 'stamp both feet in turn, fists shaking', face: 'angry', planted: 'none', loop: [0.25, 0.7], args: { times: 3, for: 0 },
+  keys: [
+    { t: 0.25, lean: -4, tilt: 6, crouch: 0.05, head: -8, footNear: [0.2, 0.9, 25], footFar: [-0.08, 0, 0], armNear: [150, 90, 0], armFar: [140, 90, 0], hands: 'fist', mouth: 'grit' },
+    { t: 0.35, lean: 14, tilt: 0, crouch: 0.3, head: 6, footNear: [0.12, 0, 0], footFar: [-0.08, 0, 0], armNear: [20, 40, 0], armFar: [15, 40, 0], squash: [1.04, 0.95] },
+    { t: 0.6, lean: -4, tilt: -6, crouch: 0.05, head: -8, footNear: [0.12, 0, 0], footFar: [-0.02, 0.9, 25], armNear: [140, 90, 0], armFar: [150, 90, 0], squash: [1, 1] },
+    { t: 0.7, lean: 14, tilt: 0, crouch: 0.3, head: 6, footNear: [0.12, 0, 0], footFar: [-0.08, 0, 0], armNear: [15, 40, 0], armFar: [20, 40, 0], squash: [1.04, 0.95] },
+  ] }; })(typeof self !== 'undefined' ? self : this);
+
+/* actions/think.js */
+(function (g) { (g.CharActions = g.CharActions || {}).think = {
+  channel: 'body', depth: { in: 0.8 }, doc: 'hand to chin, weight on one leg, head tilted', end: 'hold', planted: 'both',
+  keys: [
+    { t: 0.4, lean: -3, head: -4, tilt: 4, handNear: ['front', 0, -0.2] },
+    { t: 0.9, tilt: 6, lean: 3, head: 8, handNear: ['chin', 0.02, -0.08], hands: 'relaxed', handFar: ['belly', 0.05, 0.1], hold: true },
+  ] }; })(typeof self !== 'undefined' ? self : this);
+
+/* actions/throw.js */
+// actions/throw.js - wind up back with the weight on the rear foot, step into it, whip the arm through and open the hand, follow through.
+(function (g) { (g.CharActions = g.CharActions || {}).throw = {
+  channel: 'body', doc: 'wind up and throw overarm', planted: 'none', anticipation: 0.6, settle: 1.2,
+  keys: [
+    { t: 0.5, lean: -16, twist: -30, crouch: 0.1, head: -4, footNear: [0.1, 0, 0], armNear: [170, 90, 0], armFar: [85, 15, 0], hands: 'grip' },
+    { t: 0.68, lean: 8, twist: 5, crouch: 0.15, footNear: [0.4, 0.1, 0], armNear: [140, 40, 0], armFar: [60, 30, 0] },
+    { t: 0.78, lean: 26, twist: 28, crouch: 0.18, head: 8, footNear: [0.45, 0, 0], armNear: [95, 0, 0], armFar: [-15, 40, 0], hands: 'open' },
+    { t: 1.0, lean: 30, twist: 22, armNear: [20, 5, 0], armFar: [-10, 45, 0], hold: true },
+    { t: 1.5, hold: true, lean: 16, twist: 0, armNear: [30, 10, 0] },
+    { t: 1.75, lean: 6, crouch: 0.05, footNear: [0.25, 0.08, 0], armNear: [14, 14, 4], armFar: [-4, 22, 4] },
+    { t: 1.95, lean: 0, crouch: 0, head: 0, footNear: [0.05, 0, 0], armNear: [7, 16, 10], armFar: [-9, 24, 4], hands: 'relaxed' },
+  ] }; })(typeof self !== 'undefined' ? self : this);
+
+/* actions/throwball.js */
+// actions/throwball.js - one overarm throw of the football, baseball or basketball in `wear.hold`: the ball goes to the hand, leaves it at the front of the swing and flies off.
+(function (g) {
+  const END = 1.95, OUT = 0.83, LEN = 2.72;   // LEN: how long the whole throw lasts for an ordinary adult, with the settling
+  (g.CharActions = g.CharActions || {}).throwball = {
+    channel: 'body', doc: 'throw the ball in wear.hold overarm; it leaves the hand and flies off (without a ball the arm only mimes it)', planted: 'none', anticipation: 0.6, settle: 1.2, contact: true, face: 'determined',
+    depth: (t, a, len) => { const k = Math.max(0.5, Math.min(2, len / LEN)); return { toss: { t, k, out: OUT * k, end: len - t } }; },
+    keys: [
+      { t: 0.5, lean: -14, twist: -30, crouch: 0.1, head: -4, footNear: [0.1, 0, 0], armNear: [168, 88, 0], armFar: [82, 12, 0], hands: 'grip' },
+      { t: 0.68, lean: 6, twist: 5, crouch: 0.15, footNear: [0.4, 0.1, 0], armNear: [146, 46, 0], armFar: [60, 30, 0] },
+      { t: 0.80, lean: 22, twist: 28, crouch: 0.18, head: 6, footNear: [0.45, 0, 0], armNear: [102, 2, 0], armFar: [-15, 40, 0], hands: 'open' },
+      { t: 1.0, lean: 28, twist: 22, armNear: [24, 5, 0], armFar: [-10, 45, 0], hold: true },
+      { t: 1.45, hold: true, lean: 14, twist: 0, armNear: [30, 10, 0] },
+      { t: 1.72, lean: 6, crouch: 0.05, footNear: [0.25, 0.08, 0], armNear: [14, 14, 4], armFar: [-4, 22, 4] },
+      { t: END, lean: 0, crouch: 0, head: 0, footNear: [0.05, 0, 0], armNear: [7, 16, 10], armFar: [-9, 24, 4], hands: 'relaxed' },
+    ] };
+})(typeof self !== 'undefined' ? self : this);
+
+/* actions/throwto.js */
+// actions/throwto.js - a paired action with a prop (docs/PAIRS.md, docs/PROPS.md):
+// A: throwto(with=B, prop=ball). A throws underarm at the key marked release; the prop flies on an arc;
+// B reaches with both hands and catches it at the key marked catch.
+(function (g) { (g.CharActions = g.CharActions || {}).throwto = {
+  pair: true, doc: 'throw a held prop to the partner, who catches it', gap: 4, args: { prop: '' },
+  a: {
+    keys: [
+      { t: 0.35, lean: -8, crouch: 0.15, armNear: [-40, 20, 0], hands: 'grip' },
+      { t: 0.6, lean: 10, crouch: 0.05, armNear: [100, 10, 0], hands: 'open', release: true },
+      { t: 0.8, lean: 6, armNear: [120, 15, 0] },
+      { t: 1.4, pose: 'stand', hands: 'relaxed' },
+    ] },
+  b: {
+    keys: [
+      { t: 0.5, lean: -2, handNear: ['front', -0.1, 0.25], handFar: ['front', -0.1, 0.3], hands: 'open' },
+      { t: 1.15, lean: -4, handNear: ['front', -0.15, 0.2], handFar: ['front', -0.15, 0.25], hands: 'grip', catch: true },
+      { t: 1.3, lean: -8, crouch: 0.1, handNear: ['chest', 0.3, -0.05], handFar: ['chest', 0.28, -0.02] },
+      { t: 1.8, pose: 'stand' },
+    ] },
+  // two v2 people: an underarm swing with follow-through; the catcher watches it in, takes it with both hands and gives with the weight
+  v2: {
+    face: 0.6, apart: 4.4,
+    a: {
+      face: [{ from: 0, to: 0.7, browH: 0.3, smile: 0.4 }, { from: 0.75, to: 2.2, smile: 1, browH: 0.5, mouth: 'smile' }],
+      keys: [
+        { t: 0.38, lean: 9, crouch: 0.16, armNear: [-46, 12, 0], hands: { near: 'grip', far: 'relaxed' } },
+        { t: 0.6, lean: -2, crouch: 0.02, armNear: [84, 14, 0], hands: 'open', release: true },
+        { t: 0.76, lean: -5, head: -3, armNear: [126, 16, 0] },
+        { t: 1.05, lean: -2, armNear: [104, 34, 0] },
+        { t: 1.6, pose: 'stand', hands: 'relaxed' },
+      ] },
+    b: {
+      face: [{ from: 0.2, to: 1.1, browH: 0.7, lid: 1.15, mouth: 'o' }, { from: 1.2, to: 2.6, smile: 1, browH: 0.6, mouth: 'open', eye: 'happy' }],
+      keys: [
+        { t: 0.5, lean: 3, crouch: 0.08, armNear: [40, 58, 0], armFar: [46, 54, 0], hands: 'open' },
+        { t: 1.0, lean: 2, crouch: 0.04, handNear: ['front', -0.12, 0.2], handFar: ['front', -0.12, 0.2], hands: 'open' },
+        { t: 1.15, lean: 0, handNear: ['front', -0.12, 0.2], handFar: ['front', -0.12, 0.2], hands: 'grip', catch: true },
+        { t: 1.32, lean: -4, crouch: 0.12, handNear: ['front', -0.02, 0.04], handFar: ['front', -0.02, 0.04] },
+        { t: 1.9, pose: 'stand', armNear: [25, 75, -6] },
+      ] },
+  },
+}; })(typeof self !== 'undefined' ? self : this);
+
+/* actions/thumbsup.js */
+// actions/thumbsup.js - fist thrust forward with the thumb up, a nod and a grin, held.
+(function (g) { (g.CharActions = g.CharActions || {}).thumbsup = {
+  channel: 'arms', doc: 'thumbs up with a nod', face: 'happy', hold: 0.9, release: 0.4,
+  keys: [
+    { t: 0.25, armNear: [35, 100, 0], head: -3, lean: -2 },
+    { t: 0.5, handNear: ['chest', 0.55, 0.3], hands: { near: 'thumb' }, head: 8, lean: 3 },
+    { t: 0.62, handNear: ['chest', 0.6, 0.32], head: -3, lean: 1 },
+    { t: 0.8, head: -2, hold: true },
+  ] }; })(typeof self !== 'undefined' ? self : this);
