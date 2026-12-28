@@ -127,6 +127,9 @@ class SceneTemplateDesigner {
     window.addEventListener("pagehide", () => this.releasePreview());
     void this.load();
     void this.loadApplicationProjects();
+    void this.loadImportProjects();
+    void this.loadProps();
+    void this.loadCharacters();
   }
 
   private async load(): Promise<void> {
