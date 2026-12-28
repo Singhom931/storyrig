@@ -35,6 +35,8 @@ class StoryBrief(BaseModel):
     desired_scene_count: int = Field(ge=1, le=12, default=3)
     cast_ids: list[str] = Field(min_length=1, max_length=20)
     location_ids: list[str] = Field(default_factory=list, max_length=30)
+    cast_roles: dict[str, str] = Field(default_factory=dict, max_length=20)
+    cast_profiles: dict[str, str] = Field(default_factory=dict, max_length=20)
 
     @model_validator(mode="after")
     def validate_reference_lists(self) -> StoryBrief:
@@ -42,6 +44,16 @@ class StoryBrief(BaseModel):
             raise ValueError("Story brief cast IDs must be unique.")
         if len(self.location_ids) != len(set(self.location_ids)):
             raise ValueError("Story brief location IDs must be unique.")
+        unknown_role_ids = sorted(set(self.cast_roles) - set(self.cast_ids))
+        if unknown_role_ids:
+            raise ValueError(f"Cast roles reference unknown character IDs: {unknown_role_ids}.")
+        unknown_profile_ids = sorted(set(self.cast_profiles) - set(self.cast_ids))
+        if unknown_profile_ids:
+            raise ValueError(f"Cast profiles reference unknown character IDs: {unknown_profile_ids}.")
+        if any(not role.strip() or len(role) > 100 for role in self.cast_roles.values()):
+            raise ValueError("Cast roles must be non-empty and at most 100 characters.")
+        if any(not profile.strip() or len(profile) > 2500 for profile in self.cast_profiles.values()):
+            raise ValueError("Cast profiles must be non-empty and at most 2500 characters.")
         return self
 
 
