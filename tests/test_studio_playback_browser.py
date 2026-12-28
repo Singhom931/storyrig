@@ -582,7 +582,8 @@ def test_studio_page_initializes_and_displays_saved_projects() -> None:
                             headers: {"Content-Type": "application/json"}
                         });
                     }
-                    return new Response(JSON.stringify({detail: "Unexpected fixture URL: " + url}), {
+                    const message = "Unexpected fixture URL: " + url;
+                    return new Response(JSON.stringify({detail: message}), {
                         status: 404,
                         headers: {"Content-Type": "application/json"}
                     });
