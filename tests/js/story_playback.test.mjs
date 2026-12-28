@@ -701,7 +701,7 @@ test("dialogue preview assigns the saved audio URL directly and clears it withou
     [
       extractFunction(script, "previewDialogueCue"),
       extractFunction(script, "clearDialoguePreview"),
-    ].join("\\n"),
+    ].join("\n"),
     context,
   );
 
