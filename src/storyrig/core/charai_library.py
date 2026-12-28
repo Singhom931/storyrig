@@ -55,12 +55,19 @@ class CharAICharacterDefinition(BaseModel):
             raise ValueError("Humanoid characters must use the skin form.")
         if self.form == "skin" and self.kind == "animal":
             raise ValueError("Animal characters must use the puppet form.")
-        if self.source == "charai_library" and (
-            self.license_name != "CC BY 4.0" or not self.attribution.strip()
-        ):
-            raise ValueError(
-                "Ready-made CharAI characters require CC BY 4.0 and an attribution notice."
+        if self.source == "charai_library":
+            apache_base = (
+                self.form == "skin"
+                and self.base_character in {"mannequin", "classic-mannequin"}
             )
+            if apache_base and self.license_name != "Apache-2.0":
+                raise ValueError("CharAI mannequin base designs require Apache-2.0.")
+            if not apache_base and (
+                self.license_name != "CC BY 4.0" or not self.attribution.strip()
+            ):
+                raise ValueError(
+                    "Ready-made CharAI characters require CC BY 4.0 and an attribution notice."
+                )
         try:
             payload = json.dumps(self.definition, ensure_ascii=False, allow_nan=False)
         except (TypeError, ValueError) as exc:
