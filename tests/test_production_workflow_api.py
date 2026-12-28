@@ -90,6 +90,17 @@ def test_generated_dialogue_assigns_distinct_stable_kokoro_voices():
     }
 
 
+def test_dialogue_default_voice_resolves_legacy_language_to_installed_kokoro_id(monkeypatch):
+    from storyrig.api.production_workflows import _resolve_dialogue_default_voice
+
+    monkeypatch.delenv("STORYRIG_TTS_VOICE", raising=False)
+    assert _resolve_dialogue_default_voice(["af_alloy", "af_heart", "am_adam"]) == "af_heart"
+    monkeypatch.setenv("STORYRIG_TTS_VOICE", "en")
+    assert _resolve_dialogue_default_voice(["af_alloy", "af_heart", "am_adam"]) == "af_heart"
+    monkeypatch.setenv("STORYRIG_TTS_VOICE", "am_adam")
+    assert _resolve_dialogue_default_voice(["af_heart", "am_adam"]) == "am_adam"
+
+
 def test_production_workflow_prepares_scenes_and_waits_for_approval(
     tmp_path, monkeypatch
 ):
