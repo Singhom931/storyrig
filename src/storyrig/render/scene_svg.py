@@ -185,6 +185,8 @@ class ScenePreviewRequest(BaseModel):
         ids.extend(item.id for item in self.charai_characters)
         if len(ids) != len(set(ids)):
             raise ValueError("Scene character IDs must be unique")
+        if any(item.x > self.width for item in self.charai_characters):
+            raise ValueError("CharAI character x positions must fit the scene width")
         layer_ids = [item.id for item in self.environment_layers]
         if len(layer_ids) != len(set(layer_ids)):
             raise ValueError("Environment layer IDs must be unique")
