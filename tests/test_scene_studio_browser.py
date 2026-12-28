@@ -265,7 +265,7 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
                 "() => document.querySelector('#scene-status').textContent.includes('preview ready') && " +
                 "document.querySelector('#character-library-status').textContent.includes('Applied')"
             )
-            assert page.locator("#character-placements legend").inner_text() == "Hero"
+            assert page.locator("#character-placements legend").first.inner_text() == "Hero"
             page.get_by_role("button", name="Save selected character as new design").click()
             page.wait_for_function("() => window.savedLibraryPost !== null")
             assert page.evaluate("window.savedLibraryPost.name") == "Hero"
