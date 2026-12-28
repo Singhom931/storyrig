@@ -3,8 +3,8 @@ from __future__ import annotations
 import pytest
 
 from storyrig.animation.timeline import AnimationTimeline
-from storyrig.render.profiles import apply_render_profile
 from storyrig.render.charai_renderer import CharAIRenderCharacter
+from storyrig.render.profiles import apply_render_profile
 from storyrig.render.scene_svg import ScenePreviewRequest, SceneRenderRequest
 
 
