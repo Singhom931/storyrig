@@ -119,6 +119,7 @@ def export_production_video(
     segment_units = [count + 1 for count in frame_counts]
     total_units = sum(segment_units) + 1
     completed_before = 0
+    used_video_encoders: set[str] = set()
     started = time.monotonic()
     try:
         with tempfile.TemporaryDirectory(prefix="storyrig-production-") as working:
@@ -147,7 +148,7 @@ def export_production_video(
                     raise RuntimeError(
                         f"Production video export exceeded {timeout_seconds} seconds."
                     )
-                export_scene_video(
+                segment_result = export_scene_video(
                     request,
                     segment,
                     cache_root=cache_root,
@@ -158,6 +159,7 @@ def export_production_video(
                     progress_callback=report_segment,
                     cancel_check=cancel_check,
                 )
+                used_video_encoders.add(str(segment_result.get("video_encoder", "unknown")))
                 segment_paths.append(segment)
                 completed_before += units
                 raise_if_cancelled(cancel_check)
@@ -285,5 +287,6 @@ def export_production_video(
         "width": first.scene.width,
         "height": first.scene.height,
         "duration_seconds": manifest.duration_seconds,
+        "video_encoders": sorted(used_video_encoders),
         "quality": quality_report,
     }
