@@ -49,10 +49,15 @@ class StoryBrief(BaseModel):
             raise ValueError(f"Cast roles reference unknown character IDs: {unknown_role_ids}.")
         unknown_profile_ids = sorted(set(self.cast_profiles) - set(self.cast_ids))
         if unknown_profile_ids:
-            raise ValueError(f"Cast profiles reference unknown character IDs: {unknown_profile_ids}.")
+            raise ValueError(
+                f"Cast profiles reference unknown character IDs: {unknown_profile_ids}."
+            )
         if any(not role.strip() or len(role) > 100 for role in self.cast_roles.values()):
             raise ValueError("Cast roles must be non-empty and at most 100 characters.")
-        if any(not profile.strip() or len(profile) > 2500 for profile in self.cast_profiles.values()):
+        if any(
+            not profile.strip() or len(profile) > 2500
+            for profile in self.cast_profiles.values()
+        ):
             raise ValueError("Cast profiles must be non-empty and at most 2500 characters.")
         return self
 
