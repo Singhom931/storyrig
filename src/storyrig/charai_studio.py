@@ -97,7 +97,16 @@ const puppetNames = Object.keys(puppets).sort();
 function status(message, kind=""){$("status").textContent=message;$("status").dataset.kind=kind}
 function stop(){if(timer)clearInterval(timer);timer=null;if(mount){mount.destroy();mount=null}}
 function currentKind(){return selectedKindOverride||(form==="puppet"?(creaturePuppets.has(selected)?"creature":"animal"):(creatureSkins.has(selected)?"creature":"human"))}
-function baseDefinition(){return form==="skin"?JSON.parse(JSON.stringify(skins[selected]||{})):{}}
+function cleanDefinition(value){
+ if(Array.isArray(value))return value.filter(item=>item!==null).map(cleanDefinition);
+ if(value&&typeof value==="object")return Object.fromEntries(Object.entries(value).filter(([,item])=>item!==null).map(([key,item])=>[key,cleanDefinition(item)]));
+ return value;
+}
+function baseDefinition(){
+ const source=form==="skin"?skins[selected]:puppets[selected];
+ if(!source)return {};
+ try{return cleanDefinition(JSON.parse(JSON.stringify(source)))}catch(error){return {name:selected}}
+}
 function updateFields(){
  $("display-name").value=selected?selected.replace(/[-_]/g," ").replace(/\b\w/g,c=>c.toUpperCase()):"";
  $("design-id").value=selected?selected.replace(/[^a-zA-Z0-9_-]/g,"_"):"";
