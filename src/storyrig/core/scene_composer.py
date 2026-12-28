@@ -15,9 +15,10 @@ from storyrig.core.asset_sourcing import (
 from storyrig.core.character_library import CharacterLibraryStore
 from storyrig.core.charai_library import CharAICharacterLibrary
 from storyrig.core.prop_library import PropLibraryStore
+from storyrig.core.props import PropDefinition
 from storyrig.core.scene_library import SceneTemplateDefinition, SceneTemplateLibraryStore
 from storyrig.core.environment_directives import infer_scene_environment
-from storyrig.core.models import CharacterDefinition, Vec2
+from storyrig.core.models import CharacterDefinition, SceneAction, Vec2
 from storyrig.core.rig import build_default_rig
 from storyrig.render.charai_renderer import (
     CharAIActionKeyframe,
@@ -28,6 +29,7 @@ from storyrig.render.scene_svg import (
     EnvironmentLayer,
     EnvironmentShape,
     ScenePreviewCharacter,
+    ScenePreviewProp,
     ScenePreviewRequest,
 )
 
@@ -504,6 +506,86 @@ def compose_story_scenes(
             })
         return result.payload
 
+    def resolve_scene_props(scene) -> list[ScenePreviewProp]:
+        """Place every prop referenced by this scene's timed actions."""
+        actions_by_prop: dict[str, SceneAction] = {}
+        for action in scene.actions:
+            if action.prop_id:
+                actions_by_prop.setdefault(action.prop_id, action)
+
+        resolved: list[ScenePreviewProp] = []
+        for index, (prop_id, action) in enumerate(actions_by_prop.items()):
+            policy = policies.get("props", "mixed")
+            stored = (
+                prop_store.get(prop_id)
+                if prop_store is not None and policy != "generate_new"
+                else None
+            )
+            definition = stored.definition if stored is not None else None
+            if stored is not None and asset_resolution is not None:
+                asset_resolution.append({
+                    "kind": "prop",
+                    "asset_id": f"prop:{prop_id}",
+                    "name": stored.definition.name,
+                    "version": stored.version,
+                    "reused": True,
+                })
+            if definition is None and resolver is not None:
+                name = prop_id.replace("_", " ").replace("-", " ").title()
+                try:
+                    result = resolver.resolve(
+                        AssetSourceRequest(
+                            kind="prop",
+                            policy=policy,
+                            name=name,
+                            description=action.description or "",
+                            stable_id=prop_id,
+                        )
+                    )
+                except (AssetGenerationUnavailable, SavedAssetNotFound):
+                    if policy != "mixed":
+                        raise
+                    result = None
+                if result is not None:
+                    definition = PropDefinition.model_validate(result.payload)
+                    if asset_resolution is not None:
+                        asset_resolution.append({
+                            "kind": "prop",
+                            "asset_id": result.asset_id,
+                            "name": result.name,
+                            "version": result.version,
+                            "reused": result.reused,
+                        })
+
+            if definition is None:
+                if policy == "saved_only":
+                    raise SavedAssetNotFound(
+                        f"No saved prop sufficiently matches {prop_id!r}."
+                    )
+                if policy == "generate_new":
+                    raise AssetGenerationUnavailable(
+                        f"No prop generator is configured for {prop_id!r}."
+                    )
+                name = prop_id.replace("_", " ").replace("-", " ").title()
+                definition = PropDefinition(id=prop_id, name=name)
+
+            actor_position = scene.starting_positions.get(
+                action.actor_id, Vec2(x=640, y=560)
+            )
+            ground_y = 620.0
+            position = action.reach_target or Vec2(
+                x=min(1240.0, max(40.0, actor_position.x + 80.0)),
+                y=ground_y - definition.height / 2,
+            )
+            resolved.append(
+                ScenePreviewProp(
+                    definition=definition,
+                    position=position,
+                    z_index=5 + index,
+                )
+            )
+        return resolved
+
     charai_by_id = (
         {
             character_id: charai_store.get(character_id)
@@ -519,6 +601,7 @@ def compose_story_scenes(
 
     for scene in draft.scenes:
         background, ground, hills, sun = _scene_palette(scene)
+        scene_props = resolve_scene_props(scene)
         count = len(scene.character_ids)
         characters: list[ScenePreviewCharacter] = []
         charai_characters: list[CharAIRenderCharacter] = []
@@ -650,6 +733,15 @@ def compose_story_scenes(
                     "title": scene.title,
                     "characters": characters,
                     "charai_characters": charai_characters,
+                    "loose_props": [
+                        *template_scene.loose_props,
+                        *[
+                            prop for prop in scene_props
+                            if prop.definition.id not in {
+                                item.definition.id for item in template_scene.loose_props
+                            }
+                        ],
+                    ],
                 }
             )
         else:
@@ -664,5 +756,6 @@ def compose_story_scenes(
                 environment_layers=[scenery],
                 characters=characters,
                 charai_characters=charai_characters,
+                loose_props=scene_props,
             )
     return compositions
