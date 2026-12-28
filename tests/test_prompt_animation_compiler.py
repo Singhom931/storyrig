@@ -36,12 +36,12 @@ def test_prompt_compiler_supports_custom_multi_beat_human_gestures() -> None:
 
 
 def test_prompt_compiler_rejects_prompts_without_supported_actions() -> None:
-    with pytest.raises(ValueError, match="plain language"):
+    with pytest.raises(ValueError, match="could not identify"):
         compile_prompt_animation("The character stands in the rain.")
 
 
 def test_prompt_compiler_rejects_executable_or_unknown_action_text() -> None:
-    with pytest.raises(ValueError, match="could not identify"):
+    with pytest.raises(ValueError, match="plain language"):
         compile_prompt_animation("process.exit(1); run arbitrary code")
 
 
