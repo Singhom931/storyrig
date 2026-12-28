@@ -6,8 +6,6 @@ import pytest
 
 from storyrig.render.charai_renderer import (
     CharAIRenderCharacter,
-    CharAIRenderError,
-    render_charai_svg_frame,
     render_charai_svg_frames,
 )
 
