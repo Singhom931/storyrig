@@ -1,5 +1,4 @@
-"""CharAI-backed character authoring workspace."""
-# ruff: noqa: E501
+# ruff: noqa: E501, I001
 
 from fastapi.responses import HTMLResponse
 
