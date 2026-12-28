@@ -767,10 +767,9 @@ def test_story_timeline_preview_carries_camera_state_and_resets_on_cuts_or_rever
     assert "storyCameraState=frame.camera_state||null" in html
     assert "storyCameraTime=target" in html
     assert "storyCameraSceneId=scene.scene_id" in html
-    assert (
-        "storyCameraState=null;storyCameraTime=null;storyCameraSceneId=null;"
-        "for(const player"
-    ) in html
+    assert "storyCameraState=null;storyCameraTime=null;storyCameraSceneId=null;" in html
+    assert "storyFramePreviewUrl=null;" in html
+    assert "for(const player of storyPlaybackAudioPlayers.values())" in html
 
 
 
@@ -1143,3 +1142,15 @@ def test_dialogue_studio_can_audition_a_voice_without_saving_audio():
     assert "/api/v1/dialogue/voices/preview" in html
     assert "Nothing was saved to the project." in html
     assert "$('dialogueVoiceAudition').onclick=auditionDialogueVoice" in html
+
+
+def test_studio_has_dedicated_story_frame_preview_and_audio_metadata_validation():
+    html = studio_page().body.decode()
+    assert 'aria-label="Real-time story frame preview"' in html
+    assert 'id="storyFramePreview"' in html
+    assert "storyFramePreviewUrl=URL.createObjectURL" in html
+    assert "storyTimelineData.preview_timeline||{id:'story-preview-'" in html
+    assert "performance.now()-storyPlaybackLastFrameAt>=100" in html
+    assert "function waitForDialogueAudioMetadata(audio)" in html
+    assert "Audio metadata did not load." in html
+    assert "async function playDialogueAudio(audio,label)" in html

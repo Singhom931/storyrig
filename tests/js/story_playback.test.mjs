@@ -318,7 +318,7 @@ function makeSceneSelectionHarness(starterForScene, previewScene) {
     },
     document: { createElement: () => ({ alt: "", src: "" }) },
     sceneSelectionSequence: 0,
-    scenePreviewUrl: null,
+    scenePreviewUrl: null, storyFramePreviewUrl: null,
     sceneState: null,
     selectedProjectSceneId: null,
     savedSceneRequests: {},
@@ -341,7 +341,7 @@ function makeSceneSelectionHarness(starterForScene, previewScene) {
     drawCameraOverview: () => {},
     updateProjectSceneLabel: () => {},
     $: (id) => {
-      if (id === "sceneStage") return stage;
+      if (id === "sceneStage" || id === "storyFramePreview") return stage;
       if (!elements.has(id)) elements.set(id, { value: "", textContent: "" });
       return elements.get(id);
     },

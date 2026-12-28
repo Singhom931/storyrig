@@ -11,6 +11,19 @@ Start the local StoryRig server with `storyrig run` and open:
 - Asset library: http://127.0.0.1:4310/assets
 - API reference: http://127.0.0.1:4310/docs
 
+## Build the browser workspaces
+
+The browser clients are TypeScript modules compiled into the package's static directory. From the repository root, run:
+
+```bash
+cd frontend
+npm install
+npm run build
+cd ..
+```
+
+Rebuild after changing a frontend module, then restart StoryRig so the updated workspace assets are served.
+
 The Creator is a prompt-first interface backed by the AI provider already configured in `.storyrig/config.json`.
 
 ## Video story
@@ -258,3 +271,10 @@ Open **Scene Template Designer** at `/scene-template-designer`, select a saved t
 Applying a template copies its environment layers, loose props, dimensions, and camera settings into the selected scene. StoryRig preserves the target scene ID and title and keeps its existing story-character definitions and rig/placement data. Other scenes are left unchanged. The operation uses optimistic version checking and is rejected for approved projects. If a project has no saved scene composition yet, use Scene Studio to auto-compose or save its scenes first.
 
 The API endpoint is `POST /api/v1/director/projects/{story_id}/scenes/apply-template`. Its request includes `template_id`, `expected_template_version`, `scene_id`, `expected_version`, and `updated_by`.
+
+
+## Full-story frame and dialogue preview
+
+Studio's full-story timeline includes a dedicated 16:9 frame preview. Scrubbing or playing the story renders the selected scene at the global playhead, including static compositions that do not yet have animation clips. During playback, frame rendering is sampled at up to 10 frames per second while dialogue and production audio remain synchronized to the story clock.
+
+Dialogue playback waits for browser audio metadata before reporting a duration or attempting playback. Malformed, empty, or unsupported audio is reported as an error instead of appearing as a misleading zero-second clip.
