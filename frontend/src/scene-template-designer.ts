@@ -5,6 +5,9 @@ import type {
   SceneCompositionDocument,
   SceneTemplateDefinition,
   StoredSceneTemplate,
+  StoredProp,
+  StoredCharacter,
+  DirectorSceneSummary,
 } from "./types.js";
 
 const one = <T extends Element>(selector: string): T => {
@@ -60,6 +63,28 @@ class SceneTemplateDesigner {
   private applyProjectVersion: number | null = null;
   private templateDirty = false;
 
+  private readonly importProject = one<HTMLSelectElement>("#import-project");
+  private readonly importScene = one<HTMLSelectElement>("#import-scene");
+  private readonly importButton = one<HTMLButtonElement>("#import-scene-button");
+  private readonly importStatus = one<HTMLSpanElement>("#import-status");
+  private importProjectRecord: DirectorProject | null = null;
+  private importScenes: DirectorSceneSummary[] = [];
+  private importSequence = 0;
+  private readonly propSearch = one<HTMLInputElement>("#prop-library-search");
+  private readonly propSelect = one<HTMLSelectElement>("#prop-library-select");
+  private readonly propSearchButton = one<HTMLButtonElement>("#prop-library-search-button");
+  private readonly propAddButton = one<HTMLButtonElement>("#prop-library-add");
+  private readonly propStatus = one<HTMLParagraphElement>("#prop-library-status");
+  private savedProps: StoredProp[] = [];
+  private propRequest = 0;
+  private readonly characterSearch = one<HTMLInputElement>("#character-library-search");
+  private readonly characterSelect = one<HTMLSelectElement>("#character-library-select");
+  private readonly characterSearchButton = one<HTMLButtonElement>("#character-library-search-button");
+  private readonly characterAddButton = one<HTMLButtonElement>("#character-library-add");
+  private readonly characterStatus = one<HTMLParagraphElement>("#character-library-status");
+  private savedCharacters: StoredCharacter[] = [];
+  private characterRequest = 0;
+
   mount(): void {
     one<HTMLButtonElement>("#search-button").addEventListener("click", () => void this.load());
     this.search.addEventListener("keydown", (event) => {
@@ -80,6 +105,21 @@ class SceneTemplateDesigner {
       event.preventDefault();
       void this.save();
     });
+    this.importProject.addEventListener("change", () => void this.loadImportProject());
+    this.importScene.addEventListener("change", () => this.updateImportButton());
+    this.importButton.addEventListener("click", () => void this.importProjectScene());
+    this.propSearchButton.addEventListener("click", () => void this.loadProps());
+    this.propSearch.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") { event.preventDefault(); void this.loadProps(); }
+    });
+    this.propSelect.addEventListener("change", () => this.updatePropAddButton());
+    this.propAddButton.addEventListener("click", () => this.addSelectedLibraryProp());
+    this.characterSearchButton.addEventListener("click", () => void this.loadCharacters());
+    this.characterSearch.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") { event.preventDefault(); void this.loadCharacters(); }
+    });
+    this.characterSelect.addEventListener("change", () => this.updateCharacterAddButton());
+    this.characterAddButton.addEventListener("click", () => void this.addSelectedLibraryCharacter());
     for (const field of Object.values(fields)) {
       field.addEventListener("input", () => this.markDirty());
       field.addEventListener("change", () => this.markDirty());
@@ -87,6 +127,9 @@ class SceneTemplateDesigner {
     window.addEventListener("pagehide", () => this.releasePreview());
     void this.load();
     void this.loadApplicationProjects();
+    void this.loadImportProjects();
+    void this.loadProps();
+    void this.loadCharacters();
   }
 
   private async load(): Promise<void> {
@@ -122,6 +165,279 @@ class SceneTemplateDesigner {
     } catch (error) {
       if (request !== this.request) return;
       this.libraryStatus.textContent = `Could not load scene templates: ${this.describe(error)}`;
+    }
+  }
+
+  private async loadProps(): Promise<void> {
+    const request = ++this.propRequest;
+    this.propStatus.textContent = "Loading reusable props…";
+    this.propSearchButton.disabled = true;
+    try {
+      const result = await this.api.listLibraryProps(this.propSearch.value);
+      if (request !== this.propRequest) return;
+      this.savedProps = result.props;
+      this.propSelect.replaceChildren(
+        new Option("Choose a saved prop…", ""),
+        ...this.savedProps.map((stored) => new Option(
+          `${stored.definition.name} · ${stored.definition.id} · v${stored.version}`,
+          stored.definition.id,
+        )),
+      );
+      this.propStatus.textContent = result.count
+        ? `${result.count} reusable prop(s) available.`
+        : "No saved props match this search. Save a prop from Scene Studio or Prop Designer first.";
+    } catch (error) {
+      if (request !== this.propRequest) return;
+      this.savedProps = [];
+      this.propSelect.replaceChildren(new Option("No saved props available", ""));
+      this.propStatus.textContent = `Could not load reusable props: ${this.describe(error)}`;
+    } finally {
+      if (request === this.propRequest) {
+        this.propSearchButton.disabled = false;
+        this.updatePropAddButton();
+      }
+    }
+  }
+
+  private updatePropAddButton(): void {
+    this.propAddButton.disabled = !this.savedProps.some(
+      (stored) => stored.definition.id === this.propSelect.value,
+    );
+  }
+
+  private addSelectedLibraryProp(): void {
+    const stored = this.savedProps.find((item) => item.definition.id === this.propSelect.value);
+    if (!stored) return;
+    try {
+      const scene = this.scene();
+      const existing = scene.loose_props ?? [];
+      const suffix = typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID().replace(/-/g, "").slice(0, 10)
+        : Math.random().toString(36).slice(2, 12);
+      const definition = structuredClone(stored.definition);
+      definition.id = `${stored.definition.id}_${suffix}`.slice(0, 80);
+      const maxZ = existing.reduce((value, item) => {
+        const z = Number(item.z_index);
+        return Number.isFinite(z) ? Math.max(value, z) : value;
+      }, -1);
+      const instance = {
+        definition,
+        position: {
+          x: Math.max(definition.width / 2, Math.min(scene.width - definition.width / 2, scene.width / 2)),
+          y: Math.max(definition.height / 2, Math.min(scene.height - definition.height / 2, scene.height / 2)),
+        },
+        z_index: maxZ + 1,
+      };
+      existing.push(instance);
+      fields.looseProps.value = JSON.stringify(existing, null, 2);
+      this.markDirty();
+      this.clearPreview();
+      this.status.dataset.kind = "success";
+      this.status.textContent = `Added ${definition.name} from the reusable prop library. Render the preview and save the template to persist it.`;
+      this.propStatus.textContent = `Added ${definition.name} as scene instance ${definition.id}.`;
+    } catch (error) {
+      this.status.dataset.kind = "error";
+      this.status.textContent = `Could not add saved prop: ${this.describe(error)}`;
+    }
+  }
+
+  private async loadCharacters(): Promise<void> {
+    const request = ++this.characterRequest;
+    this.characterStatus.textContent = "Loading reusable characters…";
+    this.characterSearchButton.disabled = true;
+    try {
+      const result = await this.api.listLibraryCharacters(this.characterSearch.value);
+      if (request !== this.characterRequest) return;
+      this.savedCharacters = result.characters;
+      this.characterSelect.replaceChildren(
+        new Option("Choose a saved character…", ""),
+        ...this.savedCharacters.map((stored) => new Option(
+          `${stored.definition.name} · ${stored.definition.id} · v${stored.version}`,
+          stored.definition.id,
+        )),
+      );
+      this.characterStatus.textContent = result.count
+        ? `${result.count} reusable character(s) available.`
+        : "No saved characters match this search. Save a design in Character Designer first.";
+    } catch (error) {
+      if (request !== this.characterRequest) return;
+      this.savedCharacters = [];
+      this.characterSelect.replaceChildren(new Option("No saved characters available", ""));
+      this.characterStatus.textContent = `Could not load reusable characters: ${this.describe(error)}`;
+    } finally {
+      if (request === this.characterRequest) {
+        this.characterSearchButton.disabled = false;
+        this.updateCharacterAddButton();
+      }
+    }
+  }
+
+  private updateCharacterAddButton(): void {
+    this.characterAddButton.disabled = !this.savedCharacters.some(
+      (stored) => stored.definition.id === this.characterSelect.value,
+    );
+  }
+
+  private async addSelectedLibraryCharacter(): Promise<void> {
+    const stored = this.savedCharacters.find(
+      (item) => item.definition.id === this.characterSelect.value,
+    );
+    if (!stored) return;
+    this.characterAddButton.disabled = true;
+    try {
+      const scene = this.scene();
+      const starter = await this.api.getSceneStarter();
+      const rigTemplate = starter.characters?.[0];
+      if (!rigTemplate) throw new Error("The scene starter did not include a character rig.");
+      const existing = scene.characters ?? [];
+      const suffix = typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID().replace(/-/g, "").slice(0, 10)
+        : Math.random().toString(36).slice(2, 12);
+      const definition = structuredClone(stored.definition);
+      definition.id = `${stored.definition.id}_${suffix}`.slice(0, 64);
+      const maxZ = existing.reduce((value, item) => {
+        const z = Number(item.z_index);
+        return Number.isFinite(z) ? Math.max(value, z) : value;
+      }, 9);
+      const groundY = typeof scene.ground_y === "number"
+        ? scene.ground_y
+        : scene.height * 0.86;
+      const offset = (existing.length % 3 - 1) * 110;
+      const character = {
+        ...structuredClone(rigTemplate),
+        definition,
+        position: {
+          x: Math.max(40, Math.min(scene.width - 40, scene.width / 2 + offset)),
+          y: Math.max(80, Math.min(scene.height - 20, groundY - 60)),
+        },
+        z_index: maxZ + 1,
+      };
+      existing.push(character);
+      fields.characters.value = JSON.stringify(existing, null, 2);
+      this.markDirty();
+      this.clearPreview();
+      this.status.dataset.kind = "success";
+      this.status.textContent = `Added ${definition.name} with a default rig and IK constraints. Render the preview and save the template to persist it.`;
+      this.characterStatus.textContent = `Added ${definition.name} as scene character ${definition.id}.`;
+    } catch (error) {
+      this.status.dataset.kind = "error";
+      this.status.textContent = `Could not add saved character: ${this.describe(error)}`;
+    } finally {
+      this.updateCharacterAddButton();
+    }
+  }
+
+  private async loadImportProjects(): Promise<void> {
+    this.importStatus.textContent = "Loading saved projects…";
+    try {
+      const result = await this.api.listProjects({ limit: 100 });
+      this.importProject.replaceChildren(
+        new Option("Choose a story project…", ""),
+        ...result.projects.map((project) =>
+          new Option(
+            `${String(project.brief.title || project.story_id)} · ${project.story_id} · ${project.status}`,
+            project.story_id,
+          ),
+        ),
+      );
+      this.importStatus.textContent = result.count
+        ? `${result.count} saved project(s) available.`
+        : "No saved projects found yet.";
+    } catch (error) {
+      this.importStatus.textContent = `Could not load projects: ${this.describe(error)}`;
+    }
+  }
+
+  private async loadImportProject(): Promise<void> {
+    const sequence = ++this.importSequence;
+    const storyId = this.importProject.value;
+    this.importProjectRecord = null;
+    this.importScenes = [];
+    this.importScene.replaceChildren(new Option("Choose a project scene…", ""));
+    this.importScene.disabled = true;
+    this.updateImportButton();
+    if (!storyId) {
+      this.importStatus.textContent = "Choose a story project.";
+      return;
+    }
+    this.importStatus.textContent = "Loading project scenes…";
+    try {
+      const project = await this.api.getProject(storyId);
+      const snapshot = await this.api.getSceneCompositions(storyId);
+      if (sequence !== this.importSequence) return;
+      this.importProjectRecord = project;
+      this.importScenes = (project.draft.scenes || []).filter(
+        (scene): scene is DirectorSceneSummary =>
+          typeof scene.scene_id === "string" && typeof scene.title === "string",
+      );
+      this.importScene.replaceChildren(
+        new Option("Choose a project scene…", ""),
+        ...this.importScenes.map((scene) =>
+          new Option(scene.title, scene.scene_id),
+        ),
+      );
+      this.importScene.disabled = !this.importScenes.length;
+      this.importScene.dataset.compositionVersion = String(snapshot.version);
+      this.importScene.dataset.hasSavedComposition = String(
+        Object.keys(snapshot.scene_requests).length > 0,
+      );
+      this.importStatus.textContent = this.importScenes.length
+        ? `Loaded ${this.importScenes.length} scene(s) from ${String(project.brief.title || storyId)}. Existing saved layouts will be imported where available.`
+        : "This project has no scenes to import.";
+    } catch (error) {
+      if (sequence !== this.importSequence) return;
+      this.importStatus.textContent = `Could not load project scenes: ${this.describe(error)}`;
+    }
+    this.updateImportButton();
+  }
+
+  private updateImportButton(): void {
+    this.importButton.disabled = !this.importProjectRecord || !this.importScene.value;
+  }
+
+  private async importProjectScene(): Promise<void> {
+    const project = this.importProjectRecord;
+    const sceneId = this.importScene.value;
+    const summary = this.importScenes.find((scene) => scene.scene_id === sceneId);
+    if (!project || !sceneId || !summary) return;
+    const sequence = ++this.importSequence;
+    this.importButton.disabled = true;
+    this.importStatus.textContent = `Loading ${summary.title}…`;
+    try {
+      const snapshot = await this.api.getSceneCompositions(project.story_id);
+      if (sequence !== this.importSequence) return;
+      const saved = snapshot.scene_requests[sceneId];
+      const scene = saved
+        ? structuredClone(saved)
+        : await this.api.getSceneStarter();
+      if (sequence !== this.importSequence) return;
+      const slug = (value: string): string =>
+        value.toLowerCase().replace(/[^a-z0-9_-]+/g, "_").replace(/^_+|_+$/g, "");
+      const templateId = `project_${slug(project.story_id)}_${slug(sceneId)}`.slice(0, 80);
+      this.newTemplate();
+      const importedDefinition: SceneTemplateDefinition = {
+        id: templateId,
+        name: summary.title.slice(0, 160),
+        description: `Imported from story project ${project.story_id}, scene ${sceneId}.`,
+        scene: { ...scene, id: sceneId, title: summary.title },
+      };
+      this.populate(importedDefinition);
+      this.selectedDefinition = importedDefinition;
+      fields.id.value = templateId;
+      fields.id.readOnly = false;
+      this.editorTitle.textContent = `Import ${summary.title}`;
+      this.version.textContent = "Not saved · imported from project";
+      this.saveButton.textContent = "Save as reusable template";
+      this.status.dataset.kind = "success";
+      this.status.textContent = saved
+        ? `Loaded saved scene layout “${summary.title}”. Save it to create a reusable template; the source project is unchanged.`
+        : `Loaded starter layout for “${summary.title}”. This project has no saved composition for that scene yet. Save it to create a reusable template.`;
+      this.importStatus.textContent = `Loaded ${summary.title} into the editor.`;
+      this.clearPreview();
+    } catch (error) {
+      this.importStatus.textContent = `Could not import scene: ${this.describe(error)}`;
+    } finally {
+      this.updateImportButton();
     }
   }
 

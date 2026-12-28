@@ -112,11 +112,7 @@ class DialogueTrackStore:
         now = self._now()
         track_json = track.model_dump_json()
         with self._connection() as connection:
-            status = self._require_project(connection, story_id)
-            if status != "pending_approval":
-                raise DirectorDraftConflict(
-                    "Approved story projects cannot change their dialogue track."
-                )
+            self._require_project(connection, story_id)
             current = connection.execute(
                 "SELECT version FROM director_dialogue_tracks WHERE story_id = ?",
                 (story_id,),
@@ -181,11 +177,7 @@ class DialogueTrackStore:
             )
         now = self._now()
         with self._connection() as connection:
-            status = self._require_project(connection, story_id)
-            if status != "pending_approval":
-                raise DirectorDraftConflict(
-                    "Approved story projects cannot change their dialogue track."
-                )
+            self._require_project(connection, story_id)
             current = connection.execute(
                 "SELECT version FROM director_dialogue_tracks WHERE story_id = ?",
                 (story_id,),

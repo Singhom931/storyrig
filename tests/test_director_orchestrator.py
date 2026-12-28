@@ -50,6 +50,21 @@ def make_orchestrator(tmp_path, planner):
             handler=lambda value: {"scene_id": value.scene_prompt.lower().replace(" ", "-")},
         )
     )
+    for kind in (
+        "story.generate",
+        "dialogue.generate",
+        "voice.assign",
+        "dialogue.synthesize",
+        "video.render",
+    ):
+        registry.register(
+            SpecialistCapability(
+                kind=kind,
+                input_model=PromptInput,
+                output_model=PlanOutput,
+                handler=lambda value: {"plan_id": value.prompt},
+            )
+        )
     dispatcher = ProductionTaskDispatcher(store, registry)
     return DirectorOrchestrator(planner=planner, task_store=store, dispatcher=dispatcher), store
 
@@ -408,3 +423,276 @@ def test_generated_asset_task_gets_deterministic_stable_id(tmp_path):
     second_id = second.tasks[0].input["stable_id"]
     assert first_id == second_id
     assert first_id.startswith("asset_")
+
+
+
+def test_scene_compose_receives_resolved_asset_dependency_outputs(tmp_path):
+    class AssetInput(BaseModel):
+        kind: str
+        policy: str
+
+    class AssetOutput(BaseModel):
+        kind: str
+        asset_id: str
+        name: str
+        version: int
+        reused: bool
+        payload: dict
+        scene_id: str | None = None
+
+    class SceneInput(BaseModel):
+        story_id: str
+        asset_policies: dict = {}
+        resolved_assets: list[dict] = []
+
+    class SceneOutput(BaseModel):
+        received: list[dict]
+
+    store = ProductionTaskGraphStore(tmp_path / "tasks.sqlite3")
+    registry = SpecialistRegistry()
+    registry.register(
+        SpecialistCapability(
+            kind="asset.resolve",
+            input_model=AssetInput,
+            output_model=AssetOutput,
+            handler=lambda value: {
+                "kind": value.kind,
+                "asset_id": "prop:lantern",
+                "name": "Lantern",
+                "version": 2,
+                "reused": True,
+                "payload": {"id": "lantern", "name": "Lantern"},
+                "scene_id": "opening",
+            },
+        )
+    )
+    registry.register(
+        SpecialistCapability(
+            kind="scene.compose",
+            input_model=SceneInput,
+            output_model=SceneOutput,
+            handler=lambda value: {"received": value.resolved_assets},
+        )
+    )
+    director = DirectorOrchestrator(
+        planner=lambda prompt: {
+            "title": "Lantern story",
+            "source_prompt": prompt,
+            "tasks": [
+                {
+                    "id": "lantern",
+                    "kind": "asset.resolve",
+                    "input": {"kind": "prop", "policy": "mixed"},
+                },
+                {
+                    "id": "compose",
+                    "kind": "scene.compose",
+                    "input": {"story_id": "lantern-story"},
+                    "dependencies": ["lantern"],
+                },
+            ],
+        },
+        task_store=store,
+        dispatcher=ProductionTaskDispatcher(store, registry),
+    )
+
+    submitted = director.submit_prompt("A lantern story", workflow_id="asset-placement")
+    compose_task = next(task for task in submitted.tasks if task.id == "compose")
+    assert compose_task.input["resolved_assets"][0]["payload"] == {
+        "$task_output": {"task_id": "lantern", "path": "payload"}
+    }
+    dispatcher = director.dispatcher
+    assert dispatcher.dispatch_ready("asset-placement")[0].status == "succeeded"
+    result = dispatcher.dispatch_ready("asset-placement")[0]
+    assert result.status == "succeeded"
+    assert result.output["received"][0]["asset_id"] == "prop:lantern"
+    assert result.output["received"][0]["scene_id"] == "opening"
+
+
+def test_scene_compose_must_depend_on_every_resolved_asset(tmp_path):
+    class AssetInput(BaseModel):
+        kind: str
+        policy: str
+        name: str
+
+    class AssetOutput(BaseModel):
+        asset_id: str
+
+    store = ProductionTaskGraphStore(tmp_path / "tasks.sqlite3")
+    registry = SpecialistRegistry()
+    registry.register(
+        SpecialistCapability(
+            kind="asset.resolve",
+            input_model=AssetInput,
+            output_model=AssetOutput,
+            handler=lambda value: {"asset_id": value.name},
+        )
+    )
+    registry.register(
+        SpecialistCapability(
+            kind="scene.compose",
+            input_model=SceneInput,
+            output_model=SceneOutput,
+            handler=lambda value: {"scene_id": value.scene_prompt},
+        )
+    )
+    director = DirectorOrchestrator(
+        planner=lambda prompt: {
+            "title": "Lantern story",
+            "source_prompt": prompt,
+            "tasks": [
+                {
+                    "id": "lantern",
+                    "kind": "asset.resolve",
+                    "input": {"kind": "prop", "name": "Lantern"},
+                },
+                {
+                    "id": "compose",
+                    "kind": "scene.compose",
+                    "input": {"scene_prompt": "Forest"},
+                },
+            ],
+        },
+        task_store=store,
+        dispatcher=ProductionTaskDispatcher(store, registry),
+    )
+
+    with pytest.raises(DirectorPlanningError, match="depend on every asset.resolve"):
+        director.submit_prompt("A fox finds a lantern", workflow_id="missing-asset-edge")
+    assert store.list("missing-asset-edge") == []
+
+
+
+@pytest.mark.parametrize(
+    "tasks",
+    [
+        [
+            {"id": "story", "kind": "story.generate", "input": {"prompt": "A fox story"}},
+            {"id": "dialogue", "kind": "dialogue.generate", "input": {"prompt": "A fox story"}},
+        ],
+        [
+            {"id": "story", "kind": "story.generate", "input": {"prompt": "A fox story"}},
+            {
+                "id": "dialogue",
+                "kind": "dialogue.generate",
+                "input": {"prompt": "A fox story"},
+                "dependencies": ["story"],
+            },
+            {"id": "voice", "kind": "voice.assign", "input": {"prompt": "A fox story"}},
+        ],
+        [
+            {"id": "story", "kind": "story.generate", "input": {"prompt": "A fox story"}},
+            {
+                "id": "dialogue",
+                "kind": "dialogue.generate",
+                "input": {"prompt": "A fox story"},
+                "dependencies": ["story"],
+            },
+            {
+                "id": "voice",
+                "kind": "voice.assign",
+                "input": {"prompt": "A fox story"},
+                "dependencies": ["dialogue"],
+            },
+            {
+                "id": "audio",
+                "kind": "dialogue.synthesize",
+                "input": {"prompt": "A fox story"},
+            },
+        ],
+        [
+            {"id": "scene", "kind": "scene.compose", "input": {"scene_prompt": "Forest"}},
+            {"id": "render", "kind": "video.render", "input": {"prompt": "A fox story"}},
+        ],
+    ],
+)
+def test_director_rejects_missing_required_production_stage_dependency(tmp_path, tasks):
+    prompt = "A fox story"
+    director, store = make_orchestrator(
+        tmp_path,
+        lambda value: {
+            "title": "Fox Story",
+            "source_prompt": value,
+            "tasks": tasks,
+        },
+    )
+
+    with pytest.raises(DirectorPlanningError, match="must depend on every"):
+        director.submit_prompt(prompt, workflow_id="missing-stage-edge")
+    assert store.list("missing-stage-edge") == []
+
+
+def test_video_render_must_wait_for_dialogue_synthesis(tmp_path):
+    prompt = "A fox story"
+    director, store = make_orchestrator(
+        tmp_path,
+        lambda value: {
+            "title": "Fox Story",
+            "source_prompt": value,
+            "tasks": [
+                {"id": "story", "kind": "story.generate", "input": {"prompt": value}},
+                {
+                    "id": "dialogue",
+                    "kind": "dialogue.generate",
+                    "input": {"prompt": value},
+                    "dependencies": ["story"],
+                },
+                {
+                    "id": "voice",
+                    "kind": "voice.assign",
+                    "input": {"prompt": value},
+                    "dependencies": ["dialogue"],
+                },
+                {
+                    "id": "audio",
+                    "kind": "dialogue.synthesize",
+                    "input": {"prompt": value},
+                    "dependencies": ["voice"],
+                },
+                {
+                    "id": "scene",
+                    "kind": "scene.compose",
+                    "input": {"scene_prompt": "Forest"},
+                },
+                {
+                    "id": "render",
+                    "kind": "video.render",
+                    "input": {"prompt": value},
+                    "dependencies": ["scene"],
+                },
+            ],
+        },
+    )
+
+    with pytest.raises(DirectorPlanningError, match="dialogue.synthesize"):
+        director.submit_prompt(prompt, workflow_id="render-before-audio")
+    assert store.list("render-before-audio") == []
+
+
+
+def test_silent_video_plan_can_render_without_dialogue_tasks(tmp_path):
+    prompt = "A silent fox explores a forest"
+    director, store = make_orchestrator(
+        tmp_path,
+        lambda value: {
+            "title": "Silent Fox",
+            "source_prompt": value,
+            "tasks": [
+                {
+                    "id": "scene",
+                    "kind": "scene.compose",
+                    "input": {"scene_prompt": "Forest"},
+                },
+                {
+                    "id": "render",
+                    "kind": "video.render",
+                    "input": {"prompt": value},
+                    "dependencies": ["scene"],
+                },
+            ],
+        },
+    )
+
+    submitted = director.submit_prompt(prompt, workflow_id="silent-fox")
+    assert {task.id for task in submitted.tasks} == {"scene", "render"}
+    assert store.list("silent-fox")

@@ -140,7 +140,7 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
                                     {scene_id: "opening", title: "Opening"},
                                     {scene_id: "ending", title: "Ending"}
                                 ]},
-                                status: "pending_approval", version: 2
+                                status: "approved", version: 2
                             }]
                         }), {status: 200, headers: {"Content-Type": "application/json"}});
                     }
@@ -152,7 +152,7 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
                                     {scene_id: "opening", title: "Opening"},
                                     {scene_id: "ending", title: "Ending"}
                                 ]},
-                            status: "pending_approval", version: 2
+                            status: "approved", version: 2
                         }}), {status: 200, headers: {"Content-Type": "application/json"}});
                     }
                     if (url.pathname.endsWith("/director/projects/scene-demo/scenes") &&

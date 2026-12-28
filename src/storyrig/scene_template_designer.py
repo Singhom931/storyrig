@@ -46,6 +46,18 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 </head>
 <body><main id="scene-template-designer">
 <header><div><h1>Scene Template Designer</h1><p>Author reusable, self-contained scene layouts with environments, props, characters, and camera settings.</p></div><nav><a href="/prop-designer">Prop Designer</a> · <a href="/character-designer">Character Designer</a> · <a href="/scene-studio">Scene Studio</a></nav></header>
+<section class="panel" id="project-scene-import">
+<h2>Import a saved project scene</h2>
+<p class="muted">Load a scene created in StoryRig's Create or Studio workflow into this editor, then save it as a reusable template. This does not modify the original project.</p>
+<div class="fields">
+<label>Story project<select id="import-project"><option value="">Loading projects…</option></select></label>
+<label>Project scene<select id="import-scene" disabled><option value="">Choose a project first…</option></select></label>
+</div>
+<div class="toolbar">
+<button id="import-scene-button" type="button" disabled>Load project scene into editor</button>
+<span id="import-status" class="muted" role="status" aria-live="polite">Loading saved projects…</span>
+</div>
+</section>
 <section class="panel">
 <h2>Scene template library</h2>
 <div class="toolbar">
@@ -79,7 +91,27 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 <h3>Environment and scene contents</h3>
 <label class="full">Environment layers JSON<textarea id="environment-layers" spellcheck="false" placeholder="[]">[]</textarea></label>
 <label class="full">Loose props JSON<textarea id="loose-props" spellcheck="false" placeholder="[]">[]</textarea></label>
+<div class="full" id="reusable-prop-library">
+<h3>Reusable prop library</h3>
+<div class="toolbar">
+<label style="flex:1;min-width:180px">Search saved props<input id="prop-library-search" type="search" placeholder="Name or prop ID"></label>
+<button id="prop-library-search-button" type="button">Search props</button>
+<label style="flex:1;min-width:180px">Saved prop<select id="prop-library-select"><option value="">Loading saved props…</option></select></label>
+<button id="prop-library-add" type="button" disabled>Add to scene</button>
+</div>
+<p id="prop-library-status" class="muted" role="status" aria-live="polite">Loading reusable props…</p>
+</div>
 <label class="full">Characters JSON<textarea id="characters" spellcheck="false" placeholder="[]">[]</textarea></label>
+<div class="full" id="reusable-character-library">
+<h3>Reusable character library</h3>
+<div class="toolbar">
+<label style="flex:1;min-width:180px">Search saved characters<input id="character-library-search" type="search" placeholder="Name or character ID"></label>
+<button id="character-library-search-button" type="button">Search characters</button>
+<label style="flex:1;min-width:180px">Saved character<select id="character-library-select"><option value="">Loading saved characters…</option></select></label>
+<button id="character-library-add" type="button" disabled>Add to scene</button>
+</div>
+<p id="character-library-status" class="muted" role="status" aria-live="polite">Loading reusable characters…</p>
+</div>
 <p class="muted full">Advanced content uses the same validated schema as Scene Studio. Character entries include their character definition, rig, position, and optional attachments.</p>
 </div>
 <div class="toolbar">

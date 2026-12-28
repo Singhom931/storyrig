@@ -154,6 +154,92 @@ class DirectorOrchestrator:
                 "No registered specialist supports: " + ", ".join(missing)
             )
 
+        asset_tasks = {
+            task.id: task for task in plan.tasks if task.kind == "asset.resolve"
+        }
+        for compose_task in (
+            task for task in plan.tasks if task.kind == "scene.compose"
+        ):
+            missing_asset_dependencies = sorted(
+                set(asset_tasks) - set(compose_task.dependencies)
+            )
+            if missing_asset_dependencies:
+                raise DirectorPlanningError(
+                    "scene.compose tasks must depend on every asset.resolve task; "
+                    "missing dependencies: " + ", ".join(missing_asset_dependencies)
+                )
+        # Validate the semantic production chain before any task is persisted.
+        # A task graph can be acyclic yet still omit a required production stage.
+        required_predecessors = {
+            "dialogue.generate": ("story.generate",),
+            "voice.assign": ("dialogue.generate",),
+            "dialogue.synthesize": ("voice.assign",),
+            "video.render": ("scene.compose",),
+        }
+        tasks_by_kind: dict[str, list[PlannedProductionTask]] = {}
+        for task in plan.tasks:
+            tasks_by_kind.setdefault(task.kind, []).append(task)
+        for task in plan.tasks:
+            required_kinds = required_predecessors.get(task.kind, ())
+            for required_kind in required_kinds:
+                candidates = tasks_by_kind.get(required_kind, [])
+                if not candidates:
+                    raise DirectorPlanningError(
+                        f"{task.kind} task {task.id!r} requires a {required_kind} task."
+                    )
+                missing_predecessors = sorted(
+                    candidate.id
+                    for candidate in candidates
+                    if candidate.id not in task.dependencies
+                )
+                if missing_predecessors:
+                    raise DirectorPlanningError(
+                        f"{task.kind} task {task.id!r} must depend on every "
+                        f"{required_kind} task; missing dependencies: "
+                        + ", ".join(missing_predecessors)
+                    )
+        synthesis_tasks = tasks_by_kind.get("dialogue.synthesize", [])
+        if synthesis_tasks:
+            for render_task in tasks_by_kind.get("video.render", []):
+                missing_audio_dependencies = sorted(
+                    task.id
+                    for task in synthesis_tasks
+                    if task.id not in render_task.dependencies
+                )
+                if missing_audio_dependencies:
+                    raise DirectorPlanningError(
+                        f"video.render task {render_task.id!r} must depend on every "
+                        "dialogue.synthesize task; missing dependencies: "
+                        + ", ".join(missing_audio_dependencies)
+                    )
+
+        scoped_assets = [
+            task for task in asset_tasks.values() if task.input.get("scene_id")
+        ]
+        if scoped_assets:
+            story_tasks = [
+                task for task in plan.tasks if task.kind == "story.generate"
+            ]
+            if len(story_tasks) != 1:
+                raise DirectorPlanningError(
+                    "Scene-scoped assets require exactly one story.generate task."
+                )
+            planned_scene_ids = set(story_tasks[0].input.get("scene_ids", []))
+            if not planned_scene_ids:
+                raise DirectorPlanningError(
+                    "story.generate must declare scene_ids when assets target specific scenes."
+                )
+            unknown_scene_ids = sorted({
+                str(task.input["scene_id"])
+                for task in scoped_assets
+                if task.input["scene_id"] not in planned_scene_ids
+            })
+            if unknown_scene_ids:
+                raise DirectorPlanningError(
+                    "Scene-scoped assets target unknown planned scene IDs: "
+                    + ", ".join(unknown_scene_ids)
+                )
+
         identifier = workflow_id or uuid4().hex
         specs = []
         policy_fields = {
@@ -162,8 +248,34 @@ class DirectorOrchestrator:
             "prop": "props",
             "object": "objects",
         }
+        tasks_by_id = {task.id: task for task in plan.tasks}
         for task in plan.tasks:
             task_input = dict(task.input)
+            if task.kind == "scene.compose":
+                # Scene composition must receive the same user-selected policies as
+                # standalone asset-resolution tasks; otherwise prompt-level choices
+                # would be persisted but silently ignored by the production pipeline.
+                task_input["asset_policies"] = plan.asset_policies.model_dump(mode="json")
+                asset_dependencies = [
+                    dependency_id
+                    for dependency_id in task.dependencies
+                    if dependency_id in tasks_by_id
+                    and tasks_by_id[dependency_id].kind == "asset.resolve"
+                ]
+                task_input["resolved_assets"] = [
+                    {
+                        field: {
+                            "$task_output": {
+                                "task_id": dependency_id,
+                                "path": field,
+                            }
+                        }
+                        for field in (
+                            "kind", "asset_id", "name", "version", "reused", "payload", "scene_id"
+                        )
+                    }
+                    for dependency_id in asset_dependencies
+                ]
             if task.kind == "asset.resolve":
                 asset_kind = task_input.get("kind")
                 policy_field = (
