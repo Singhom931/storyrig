@@ -90,16 +90,17 @@ def test_production_audio_mix_accepts_more_than_sixteen_tracks(tmp_path):
     assert len(store.get("audio-mix-story")["tracks"]) == 24
 
 
-def test_production_audio_mix_is_locked_after_approval(tmp_path):
+def test_production_audio_mix_remains_editable_after_approval(tmp_path):
     database = tmp_path / "director.sqlite3"
     make_project(database)
     projects = DirectorDraftStore(database)
     projects.approve("audio-mix-story", expected_version=1, approved_by="reviewer")
-    with pytest.raises(DirectorDraftConflict, match="cannot change production audio mixes"):
-        ProductionAudioMixStore(database).save(
-            "audio-mix-story", [AudioTrack(file="score.mp3")],
-            expected_version=0, actor="studio",
-        )
+    saved = ProductionAudioMixStore(database).save(
+        "audio-mix-story", [AudioTrack(file="score.mp3")],
+        expected_version=0, actor="studio",
+    )
+    assert saved["version"] == 1
+    assert projects.get("audio-mix-story").status == "approved"
 
 
 def test_production_audio_mix_api_saves_reads_and_lists_revisions(tmp_path, monkeypatch):
