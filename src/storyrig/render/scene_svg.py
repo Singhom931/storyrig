@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from html import escape
+from xml.etree import ElementTree
 from math import cos, exp, radians, sin
 from pathlib import PurePosixPath
 from typing import Annotated, Literal
@@ -20,6 +21,10 @@ from storyrig.core.props import (
     evaluate_prop_attachment,
 )
 from storyrig.core.rig import CharacterRig, RigPose, evaluate_rig, evaluate_sockets
+from storyrig.render.charai_renderer import (
+    CharAIRenderCharacter,
+    render_charai_svg_frames,
+)
 from storyrig.render.rig_svg import render_rig_svg
 
 
@@ -159,6 +164,7 @@ class ScenePreviewRequest(BaseModel):
     environment_layers: list[EnvironmentLayer] = Field(default_factory=list)
     loose_props: list[ScenePreviewProp] = Field(default_factory=list)
     characters: list[ScenePreviewCharacter] = Field(default_factory=list)
+    charai_characters: list[CharAIRenderCharacter] = Field(default_factory=list, max_length=20)
 
     @field_validator("background_color", "ground_color")
     @classmethod
@@ -174,6 +180,7 @@ class ScenePreviewRequest(BaseModel):
     @model_validator(mode="after")
     def validate_scene_contents(self) -> ScenePreviewRequest:
         ids = [item.definition.id for item in self.characters]
+        ids.extend(item.id for item in self.charai_characters)
         if len(ids) != len(set(ids)):
             raise ValueError("Scene character IDs must be unique")
         layer_ids = [item.id for item in self.environment_layers]
@@ -369,6 +376,14 @@ def resolve_camera_framing(
                 center_x + half_width,
                 center_y + half_height,
             ))
+    charai_ground = request.ground_y if request.ground_y is not None else 560.0
+    for character in request.charai_characters:
+        bounds.append((
+            character.x - 160,
+            charai_ground - 360,
+            character.x + 160,
+            charai_ground,
+        ))
     for prop in request.loose_props:
         angle = radians(prop.angle_degrees)
         half_width = (
@@ -425,6 +440,7 @@ def render_scene_svg(
     request: ScenePreviewRequest,
     *,
     environment_channels: dict[str, float] | None = None,
+    charai_svg: str | None = None,
 ) -> str:
     """Compose environment depth layers and character rigs into one SVG scene.
 
@@ -470,6 +486,30 @@ def render_scene_svg(
             f'y2="{request.ground_y:.3f}" stroke="{request.ground_color}" stroke-width="3"/>'
         )
         drawables.append((-1_000_000, 0, ground))
+
+    if request.charai_characters:
+        if charai_svg is None:
+            charai_svg = render_charai_svg_frames(
+                request.charai_characters,
+                [0.0],
+                duration_seconds=4.0,
+                width=request.width,
+                ground_y=request.ground_y if request.ground_y is not None else 560.0,
+            )[0]
+        if not charai_svg.startswith("<svg") or "</svg>" not in charai_svg:
+            raise ValueError("CharAI renderer returned invalid SVG markup.")
+        charai_root = ElementTree.fromstring(charai_svg)
+        if charai_root.tag.rsplit("}", 1)[-1] != "svg":
+            raise ValueError("CharAI renderer output must have an SVG root element.")
+        charai_root.set("data-charai-layer", "true")
+        charai_root.set("x", "0")
+        charai_root.set("y", "0")
+        charai_root.set("width", str(request.width))
+        charai_root.set("height", str(request.height))
+        charai_root.set("preserveAspectRatio", "xMidYMid meet")
+        drawables.append(
+            (0, 1, ElementTree.tostring(charai_root, encoding="unicode"))
+        )
 
     for prop in request.loose_props:
         definition = prop.definition
@@ -723,7 +763,11 @@ def _handover_attachment(
     )
 
 
-def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
+def render_scene_frame(
+    request: SceneFrameRequest,
+    *,
+    charai_svg: str | None = None,
+) -> dict[str, object]:
     """Sample a timeline, apply actor-scoped channels, and render one SVG frame.
 
     Channels such as actor.hero.joint.upper_arm_l and actor.hero.root.x
@@ -1202,7 +1246,11 @@ def render_scene_frame(request: SceneFrameRequest) -> dict[str, object]:
         },
         "camera_viewport": camera_viewport_bounds(frame_scene),
         "events": sampled["events"],
-        "svg": render_scene_svg(frame_scene, environment_channels=channels),
+        "svg": render_scene_svg(
+            frame_scene,
+            environment_channels=channels,
+            charai_svg=charai_svg,
+        ),
     }
     if request.include_collision_report:
         from storyrig.render.visual_qa import (
@@ -1232,6 +1280,21 @@ def render_scene_sequence(request: SceneRenderRequest) -> dict[str, object]:
     """Render a complete timeline as a deterministic, timestamped SVG sequence."""
     frames: list[dict[str, object]] = []
     previous_time = -1.0
+    charai_frames = (
+        render_charai_svg_frames(
+            request.scene.charai_characters,
+            request.frame_times,
+            duration_seconds=request.timeline.duration_seconds,
+            width=request.scene.width,
+            ground_y=(
+                request.scene.ground_y
+                if request.scene.ground_y is not None
+                else 560.0
+            ),
+        )
+        if request.scene.charai_characters
+        else []
+    )
     for index, time_seconds in enumerate(request.frame_times):
         frame = render_scene_frame(
             SceneFrameRequest(
@@ -1239,7 +1302,8 @@ def render_scene_sequence(request: SceneRenderRequest) -> dict[str, object]:
                 timeline=request.timeline,
                 time_seconds=time_seconds,
                 previous_time_seconds=previous_time,
-            )
+            ),
+            charai_svg=charai_frames[index] if charai_frames else None,
         )
         frames.append(
             {
