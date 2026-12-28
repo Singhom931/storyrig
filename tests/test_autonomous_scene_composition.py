@@ -403,3 +403,110 @@ def test_auto_compose_api_honors_saved_only_asset_policies(tmp_path, monkeypatch
     reused_ids = {item["asset_id"] for item in payload["asset_resolution"]}
     assert {"scene:opening", "scene:arrival", "character:hero", "character:guide"} <= reused_ids
     assert all(item["reused"] is True for item in payload["asset_resolution"])
+
+
+def test_auto_composition_places_saved_props_referenced_by_scene_actions(tmp_path):
+    from storyrig.core.character_library import CharacterLibraryStore
+    from storyrig.core.models import Vec2
+    from storyrig.core.prop_library import PropLibraryStore
+    from storyrig.core.props import PropDefinition
+    from storyrig.core.scene_library import SceneTemplateLibraryStore
+
+    database = tmp_path / "story-props.sqlite3"
+    characters = CharacterLibraryStore(database)
+    props = PropLibraryStore(database)
+    templates = SceneTemplateLibraryStore(database)
+    saved_lantern = PropDefinition(
+        id="lantern",
+        name="Glass Market Lantern",
+        width=42,
+        height=68,
+        color="#D9A441",
+        material="glass",
+    )
+    props.save(saved_lantern)
+    draft = StoryDraft(
+        story_id="market-scene",
+        title="The Night Market",
+        scenes=[
+            DirectorSceneDraft(
+                scene_id="market",
+                title="Market at night",
+                summary="The hero picks up a glowing lantern from a stall.",
+                dramatic_purpose="Introduce the magical object.",
+                duration_seconds=8,
+                character_ids=["hero"],
+                starting_positions={"hero": Vec2(x=420, y=560)},
+                actions=[
+                    {
+                        "actor_id": "hero",
+                        "motion": "walk",
+                        "description": "Reach for the glass market lantern.",
+                        "prop_id": "lantern",
+                        "prop_action": "pickup",
+                        "reach_target": Vec2(x=510, y=586),
+                    }
+                ],
+            )
+        ],
+    )
+    resolution = []
+
+    compositions = compose_story_scenes(
+        draft,
+        character_store=characters,
+        prop_store=props,
+        scene_template_store=templates,
+        asset_resolution=resolution,
+    )
+
+    scene = compositions["market"]
+    assert len(scene.loose_props) == 1
+    placed = scene.loose_props[0]
+    assert placed.definition == saved_lantern
+    assert placed.position == Vec2(x=510, y=586)
+    assert placed.z_index == 5
+    assert {
+        item["asset_id"] for item in resolution
+    } == {"character:hero", "prop:lantern"}
+
+
+def test_auto_composition_requires_saved_story_props_under_saved_only_policy(tmp_path):
+    import pytest
+
+    from storyrig.core.character_library import CharacterLibraryStore
+    from storyrig.core.prop_library import PropLibraryStore
+    from storyrig.core.scene_library import SceneTemplateLibraryStore
+
+    database = tmp_path / "strict-story-props.sqlite3"
+    draft = StoryDraft(
+        story_id="strict-prop-scene",
+        title="The Missing Relic",
+        scenes=[
+            DirectorSceneDraft(
+                scene_id="relic",
+                title="The relic chamber",
+                summary="The hero reaches for an ancient relic.",
+                dramatic_purpose="Reveal the relic.",
+                duration_seconds=6,
+                character_ids=["hero"],
+                actions=[
+                    {
+                        "actor_id": "hero",
+                        "motion": "walk",
+                        "prop_id": "ancient_relic",
+                        "prop_action": "pickup",
+                    }
+                ],
+            )
+        ],
+    )
+
+    with pytest.raises(ValueError, match="No saved prop"):
+        compose_story_scenes(
+            draft,
+            character_store=CharacterLibraryStore(database),
+            prop_store=PropLibraryStore(database),
+            scene_template_store=SceneTemplateLibraryStore(database),
+            asset_policies={"props": "saved_only"},
+        )
