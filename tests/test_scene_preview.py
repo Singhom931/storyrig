@@ -317,8 +317,8 @@ def test_charai_scene_preview_keeps_scene_coordinates_at_draft_resolution(monkey
     root = ET.fromstring(render_scene_svg(request, charai_svg=charai_svg))
     embedded = root.find(f".//{SVG}svg[@data-charai-layer='true']")
     assert embedded is not None
-    assert embedded.attrib["viewBox"] == "0 0 640 720"
-    assert embedded.attrib["preserveAspectRatio"] == "none"
+    assert embedded.attrib["viewBox"] == "0 0 1280 720"
+    assert embedded.attrib["preserveAspectRatio"] == "xMidYMid meet"
     ground = root.find(f".//{SVG}line[@data-ground='true']")
     assert ground is not None
     assert float(ground.attrib["y1"]) == pytest.approx(280.0)
