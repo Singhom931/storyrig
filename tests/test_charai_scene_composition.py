@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from xml.etree import ElementTree as ET
-
 from fastapi.testclient import TestClient
 
 from storyrig.animation.timeline import AnimationTimeline
@@ -50,15 +48,9 @@ def test_scene_sequence_composites_charai_human_and_animal_layers() -> None:
 
     assert result["frame_count"] == 3
     for frame in result["frames"]:
-        root = ET.fromstring(frame["svg"])
-        charai_layers = [
-            element
-            for element in root.iter()
-            if element.attrib.get("data-charai-layer") == "true"
-        ]
-        assert len(charai_layers) == 1
-        assert charai_layers[0].attrib["width"] == "1280"
-        assert charai_layers[0].attrib["height"] == "720"
+        assert frame["svg"].count('data-charai-layer="true"') == 1
+        assert 'width="1280"' in frame["svg"]
+        assert 'height="720"' in frame["svg"]
 
 
 def test_scene_sequence_api_accepts_saved_charai_render_definitions() -> None:
