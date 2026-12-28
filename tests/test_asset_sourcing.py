@@ -249,3 +249,50 @@ def test_generate_new_is_idempotent_when_retried_after_library_write(tmp_path):
     assert first.reused is False
     assert second.reused is True
     assert calls == ["workflow-crate"]
+
+
+
+def test_long_story_description_does_not_dilute_an_exact_asset_name_match(tmp_path):
+    resolver = _resolver(tmp_path)
+    resolver.prop_store.save(
+        PropDefinition(id="market-lantern", name="Market Lantern", material="glass")
+    )
+    description = (
+        "A warm practical light used throughout the market at dusk. "
+        "It hangs beside stalls, illuminates nearby faces, and contributes "
+        "to the recurring visual identity of this location. "
+    ) * 4
+
+    result = resolver.resolve(
+        {
+            "kind": "prop",
+            "policy": "saved_only",
+            "name": "Market Lantern",
+            "description": description,
+        }
+    )
+
+    assert result.asset_id == "prop:market-lantern"
+    assert result.reused is True
+
+
+def test_asset_match_uses_context_to_rank_candidates_after_name_match(tmp_path):
+    resolver = _resolver(tmp_path)
+    resolver.prop_store.save(
+        PropDefinition(id="wooden-lantern", name="Market Lantern", material="wood")
+    )
+    resolver.prop_store.save(
+        PropDefinition(id="glass-lantern", name="Market Lantern", material="glass")
+    )
+
+    result = resolver.resolve(
+        {
+            "kind": "prop",
+            "policy": "saved_only",
+            "name": "Market Lantern",
+            "description": "A glass lantern hanging above the market stalls.",
+        }
+    )
+
+    assert result.asset_id == "prop:glass-lantern"
+    assert result.reused is True
