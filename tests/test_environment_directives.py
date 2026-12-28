@@ -95,7 +95,7 @@ def test_scene_composer_renders_weather_and_night_direction():
         ],
     )
     scene = compose_story_scenes(draft)["stormy"]
-    shapes = scene.environment_layers[0].shapes
+    shapes = [shape for layer in scene.environment_layers for shape in layer.shapes]
 
     assert scene.background_color == "#202B49"
     assert sum(shape.kind == "line" for shape in shapes) == 14
@@ -135,7 +135,7 @@ def test_scene_composer_adds_deterministic_biome_specific_scenery(title, expecte
 
     first = compose_story_scenes(draft)["location"]
     second = compose_story_scenes(draft)["location"]
-    shapes = first.environment_layers[0].shapes
+    shapes = [shape for layer in first.environment_layers for shape in layer.shapes]
 
     assert any(shape.kind == expected_kind for shape in shapes)
     assert first.model_dump(mode="json") == second.model_dump(mode="json")
