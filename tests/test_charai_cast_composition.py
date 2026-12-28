@@ -9,7 +9,7 @@ from storyrig.core.charai_library import (
 )
 from storyrig.core.director import DirectorSceneDraft, StoryBrief, StoryDraft
 from storyrig.core.director_store import DirectorDraftStore
-from storyrig.core.models import Vec2
+from storyrig.core.models import SceneAction, Vec2
 from storyrig.render.scene_svg import ScenePreviewRequest
 
 
@@ -22,10 +22,13 @@ def _create_saved_cast_project(database, *, save_character: bool = True) -> None
         tone="adventurous",
         target_duration_seconds=12,
         desired_scene_count=2,
-        cast_ids=["mara"],
+        cast_ids=["mara", "dog"],
         location_ids=["forest", "castle"],
-        cast_roles={"mara": "the explorer"},
-        cast_profiles={"mara": "Saved character Mara, an explorer."},
+        cast_roles={"mara": "the explorer", "dog": "Mara's companion"},
+        cast_profiles={
+            "mara": "Saved character Mara, an explorer.",
+            "dog": "Saved animal character, Mara's dog companion.",
+        },
     )
     draft = StoryDraft(
         story_id="saved-cast-film",
@@ -37,7 +40,11 @@ def _create_saved_cast_project(database, *, save_character: bool = True) -> None
                 summary="Mara begins her journey through the forest.",
                 dramatic_purpose="Introduce the protagonist.",
                 duration_seconds=6,
-                character_ids=["mara"],
+                character_ids=["mara", "dog"],
+                actions=[
+                    SceneAction(actor_id="mara", motion="wave"),
+                    SceneAction(actor_id="dog", motion="walk"),
+                ],
             ),
             DirectorSceneDraft(
                 scene_id="castle",
@@ -45,14 +52,16 @@ def _create_saved_cast_project(database, *, save_character: bool = True) -> None
                 summary="Mara reaches the distant castle.",
                 dramatic_purpose="Show the journey's destination.",
                 duration_seconds=6,
-                character_ids=["mara"],
+                character_ids=["mara", "dog"],
+                actions=[SceneAction(actor_id="mara", motion="walk")],
                 starting_positions={"mara": Vec2(x=360, y=560)},
             ),
         ],
     )
     DirectorDraftStore(database).create(brief, draft, actor="test")
     if save_character:
-        CharAICharacterLibrary(database).save(
+        library = CharAICharacterLibrary(database)
+        library.save(
             CharAICharacterDefinition(
                 id="mara",
                 name="Mara",
@@ -64,6 +73,17 @@ def _create_saved_cast_project(database, *, save_character: bool = True) -> None
                     "face": {"eyes": {"color": "amber"}},
                     "hair": {"style": "braid", "color": "#34251C"},
                 },
+            )
+        )
+        library.save(
+            CharAICharacterDefinition(
+                id="dog",
+                name="Dog",
+                kind="animal",
+                form="puppet",
+                prompt="A loyal four-legged dog companion.",
+                base_character="dog",
+                definition={"body": {"length": 1.1}, "coat": {"color": "#A66B42"}},
             )
         )
 
@@ -89,13 +109,19 @@ def test_auto_composition_uses_the_same_saved_charai_character_in_every_scene(
     assert set(requests) == {"forest", "castle"}
     for scene in requests.values():
         assert scene.characters == []
-        assert len(scene.charai_characters) == 1
-        saved = scene.charai_characters[0]
-        assert saved.id == "mara"
-        assert saved.base_character == "kai"
-        assert saved.definition["face"]["eyes"]["color"] == "amber"
-    assert requests["forest"].charai_characters[0].x == 640
-    assert requests["castle"].charai_characters[0].x == 360
+        assert {item.id for item in scene.charai_characters} == {"mara", "dog"}
+        saved = {item.id: item for item in scene.charai_characters}
+        assert saved["mara"].base_character == "kai"
+        assert saved["mara"].definition["face"]["eyes"]["color"] == "amber"
+        assert saved["dog"].form == "puppet"
+        assert saved["dog"].base_character == "dog"
+    forest = {item.id: item for item in requests["forest"].charai_characters}
+    castle = {item.id: item for item in requests["castle"].charai_characters}
+    assert forest["mara"].x == 80
+    assert castle["mara"].x == 360
+    assert forest["mara"].action == "hi()"
+    assert forest["dog"].action == "trot()"
+    assert castle["mara"].action == "walk()"
 
 
 def test_auto_composition_does_not_replace_a_missing_selected_charai_cast_member(
