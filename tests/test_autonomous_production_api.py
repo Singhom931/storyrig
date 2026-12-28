@@ -14,6 +14,34 @@ class FakeDirectorProvider:
     def generate_structured(
         self, *, system_prompt, user_prompt, output_schema, schema_name
     ):
+        if schema_name.startswith("storyrig_") and schema_name.endswith("_asset"):
+            from storyrig.core.models import CharacterDefinition
+            from storyrig.core.props import PropDefinition
+            from storyrig.core.scene_library import SceneTemplateDefinition
+            from storyrig.render.scene_svg import ScenePreviewRequest
+
+            fields = {
+                line.split(":", 1)[0].strip(): line.split(":", 1)[1].strip()
+                for line in user_prompt.splitlines()
+                if ":" in line
+            }
+            stable_id = fields["stable id"]
+            name = fields["name"]
+            kind = schema_name.removeprefix("storyrig_").removesuffix("_asset")
+            if kind == "character":
+                return CharacterDefinition(
+                    id=stable_id, name=name, hair_style="curly", clothing_style="coat"
+                ).model_dump(mode="json")
+            if kind == "scene":
+                return SceneTemplateDefinition(
+                    id=stable_id,
+                    name=name,
+                    scene=ScenePreviewRequest(id=stable_id, title=name),
+                ).model_dump(mode="json")
+            if kind in {"prop", "object"}:
+                return PropDefinition(
+                    id=stable_id, name=name, material="metal"
+                ).model_dump(mode="json")
         if schema_name == "director_production_plan":
             prompt = json.loads(user_prompt)["creative_prompt"]
             return {
