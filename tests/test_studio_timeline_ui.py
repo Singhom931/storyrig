@@ -1024,3 +1024,12 @@ def test_studio_timeline_can_render_a_bounded_contact_sheet():
     assert "scene:readScene(),timeline:timelinePayload()" in html
     assert "sample_count:8,columns:4,thumbnail_width:480" in html
     assert "Regenerate after scene or timeline edits." in html
+
+def test_dialogue_studio_can_audition_a_voice_without_saving_audio():
+    html = studio_page().body.decode()
+    assert 'id="dialogueVoiceAudition"' in html
+    assert "async function auditionDialogueVoice()" in html
+    assert "/api/v1/dialogue/voices/preview" in html
+    assert "Nothing was saved to the project." in html
+    assert "$('dialogueVoiceAudition').onclick=auditionDialogueVoice" in html
+
