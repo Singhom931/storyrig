@@ -164,7 +164,9 @@ class ScenePreviewRequest(BaseModel):
     environment_layers: list[EnvironmentLayer] = Field(default_factory=list)
     loose_props: list[ScenePreviewProp] = Field(default_factory=list)
     characters: list[ScenePreviewCharacter] = Field(default_factory=list)
-    charai_characters: list[CharAIRenderCharacter] = Field(default_factory=list, max_length=20)
+    charai_characters: list[CharAIRenderCharacter] = Field(
+        default_factory=list, max_length=20
+    )
 
     @field_validator("background_color", "ground_color")
     @classmethod
