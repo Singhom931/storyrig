@@ -721,7 +721,7 @@ export class SceneStudio {
         const card = this.placements.querySelector<HTMLElement>(
           `[data-character-index="${index}"]`,
         );
-        const xInput = card?.querySelector<HTMLInputElement>('input[data-charai-axis="x"]');
+        const xInput = card?.querySelector<HTMLInputElement>('input[data-axis="x"]');
         const yInput = card?.querySelector<HTMLInputElement>('input[data-axis="y"]');
         if (xInput) xInput.value = String(character.position.x);
         if (yInput) yInput.value = String(character.position.y);
@@ -765,7 +765,7 @@ export class SceneStudio {
         const card = this.placements.querySelector<HTMLElement>(
           `[data-charai-index="${index}"]`,
         );
-        const xInput = card?.querySelector<HTMLInputElement>('input[data-axis="x"]');
+        const xInput = card?.querySelector<HTMLInputElement>('input[data-charai-axis="x"]');
         if (xInput) xInput.value = String(character.x);
         this.dirtySceneIds.add(sceneId);
         this.previewRequest += 1;
@@ -870,7 +870,7 @@ export class SceneStudio {
       const card = this.placements.querySelector<HTMLElement>(
         `[data-charai-index="${index}"]`,
       );
-      const xInput = card?.querySelector<HTMLInputElement>('input[data-axis="x"]');
+      const xInput = card?.querySelector<HTMLInputElement>('input[data-charai-axis="x"]');
       if (xInput) xInput.value = String(character.x);
       this.dirtySceneIds.add(sceneId);
       this.previewRequest += 1;
