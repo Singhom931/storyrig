@@ -1173,35 +1173,39 @@ async function auditionDialogueVoice(){
  }catch(error){if(request===dialoguePreviewRequest)dialogueSay(error.message+' Use the audio controls to play if autoplay is blocked.',true)}
  finally{button.disabled=false}
 }
-function previewDialogueCue(){
+async function previewDialogueCue(){
  const cue=selectedDialogueCue();
  if(!cue?.audio_file){dialogueSay('Synthesize and save this cue before previewing.',true);return}
- const request=++dialoguePreviewRequest,audio=$('dialogueAudio');
+ const request=++dialoguePreviewRequest,audio=$('dialogueAudio'),button=$('dialoguePreview');
  audio.pause();
  if(dialoguePreviewObjectUrl){URL.revokeObjectURL(dialoguePreviewObjectUrl);dialoguePreviewObjectUrl=null}
- audio.hidden=false;
- audio.src=dialogueProjectUrl('/cues/'+encodeURIComponent(cue.id)+'/audio')+'?v='+dialogueVersion;
- dialogueSay('Starting saved audio preview…');
- audio.onloadedmetadata=()=>{
-  if(request===dialoguePreviewRequest&&Number.isFinite(audio.duration)&&audio.duration>0)
-   dialogueSay('Saved audio · '+audio.duration.toFixed(2)+'s');
- };
- audio.onerror=()=>{
-  if(request===dialoguePreviewRequest)
-   dialogueSay('Audio preview failed: the browser could not load or decode the saved audio.',true);
- };
+ audio.removeAttribute('src');audio.load();audio.hidden=false;button.disabled=true;
+ dialogueSay('Loading and validating saved audio…');
  try{
-  const attempt=audio.play();
-  if(attempt&&typeof attempt.then==='function')attempt.then(()=>{
-   if(request===dialoguePreviewRequest)
-    dialogueSay('Playing saved audio'+(Number.isFinite(audio.duration)&&audio.duration>0?' · '+audio.duration.toFixed(2)+'s':''));
-  }).catch(error=>{
-   if(request===dialoguePreviewRequest)
-    dialogueSay('Audio is loaded. Press Play in the audio control to listen'+(error?.message?': '+error.message:'.'));
-  });
+  const url=dialogueProjectUrl('/cues/'+encodeURIComponent(cue.id)+'/audio')+'?v='+dialogueVersion;
+  const response=await fetch(url,{cache:'no-store'});
+  if(!response.ok){
+   let detail='Saved audio request failed ('+response.status+').';
+   try{const payload=await response.json();if(typeof payload.detail==='string')detail=payload.detail}catch{}
+   throw Error(detail);
+  }
+  const blob=await response.blob();
+  if(!blob.size)throw Error('The saved audio endpoint returned an empty file.');
+  if(request!==dialoguePreviewRequest)return;
+  dialoguePreviewObjectUrl=URL.createObjectURL(blob);
+  audio.src=dialoguePreviewObjectUrl;audio.load();
+  const duration=await waitForDialogueAudioMetadata(audio);
+  if(request!==dialoguePreviewRequest)return;
+  try{
+   await audio.play();
+   dialogueSay('Playing saved audio · '+duration.toFixed(2)+'s');
+  }catch(error){
+   dialogueSay('Saved audio is ready · '+duration.toFixed(2)+'s. Press Play in the audio control to listen'+(error?.message?': '+error.message:'.'));
+  }
  }catch(error){
-  if(request===dialoguePreviewRequest)
-   dialogueSay('Audio is loaded. Press Play in the audio control to listen'+(error?.message?': '+error.message:'.'));
+  if(request===dialoguePreviewRequest)dialogueSay('Saved audio preview failed: '+error.message,true);
+ }finally{
+  if(request===dialoguePreviewRequest)button.disabled=false;
  }
 }
 async function loadDialogueHistory(notify=true){if(!s.p)return;try{const data=await call(dialogueProjectUrl('/revisions'));const host=$('dialogueHistory');if(!data.revisions.length){host.textContent='No saved dialogue revisions yet.';return}host.replaceChildren(...data.revisions.map(revision=>{const row=document.createElement('div');row.className='revision';const label=document.createElement('span');label.textContent='v'+revision.version+' · '+revision.actor+' · '+revision.created_at;row.append(label);if(revision.version!==dialogueVersion){const button=document.createElement('button');button.textContent='Restore';button.setAttribute('aria-label','Restore dialogue revision '+revision.version);button.onclick=()=>restoreDialogueRevision(revision.version);row.append(button)}return row}));if(notify)dialogueSay('Dialogue revision history refreshed.')}catch(e){dialogueSay(e.message,true)}}
