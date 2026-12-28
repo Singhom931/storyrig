@@ -6,6 +6,7 @@ import pytest
 
 from storyrig.render.charai_renderer import (
     CharAIRenderCharacter,
+    render_charai_svg_frame,
     render_charai_svg_frames,
 )
 
@@ -51,3 +52,16 @@ def test_charai_renderer_rejects_untrusted_action_script_text() -> None:
             base_character="kai",
             action='hi(); process.exit(1)',
         )
+
+
+def test_charai_node_renderer_single_frame_wrapper() -> None:
+    if shutil.which("node") is None:
+        pytest.skip("Node.js is required for the CharAI renderer integration test.")
+
+    character = CharAIRenderCharacter(
+        id="single_frame_kai",
+        form="skin",
+        base_character="kai",
+    )
+    frame = render_charai_svg_frame(character)
+    assert frame.startswith("<svg")
