@@ -558,7 +558,8 @@ def test_studio_page_initializes_and_displays_saved_projects() -> None:
             page.add_init_script(
                 """
                 window.fetch = async (input) => {
-                    const url = String(input);
+                    const requestUrl = new URL(String(input), window.location.href);
+                    const url = requestUrl.pathname + requestUrl.search;
                     if (url.startsWith("/api/v1/director/projects?")) {
                         return new Response(JSON.stringify({
                             count: 1,
@@ -589,6 +590,12 @@ def test_studio_page_initializes_and_displays_saved_projects() -> None:
                     });
                 };
                 """
+            )
+            # set_content() uses about:blank, which cannot resolve the Studio's
+            # same-origin relative API requests. Give the fixture a real origin.
+            html = html.replace(
+                '<html lang="en">',
+                '<html lang="en"><head><base href="http://localhost/"></head>',
             )
             page.set_content(html)
             project = page.locator("#list .project")
