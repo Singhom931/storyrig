@@ -394,6 +394,7 @@ def _execute_prepare(workflow_id: str) -> None:
         from storyrig.api.routes import (
             _charai_character_library_store,
             _director_store,
+            _merge_saved_charai_cast,
             _scene_composition_store,
             _validate_scene_assets,
         )
@@ -446,7 +447,10 @@ def _execute_prepare(workflow_id: str) -> None:
         scene_ids = [scene.scene_id for scene in draft.scenes]
         merged = {
             scene_id: (
-                ScenePreviewRequest.model_validate(existing[scene_id])
+                _merge_saved_charai_cast(
+                    ScenePreviewRequest.model_validate(existing[scene_id]),
+                    generated[scene_id],
+                )
                 if scene_id in existing else generated[scene_id]
             )
             for scene_id in scene_ids
