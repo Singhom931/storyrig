@@ -37,6 +37,7 @@ from storyrig.animation.timeline import (
     TimelineSampleRequest,
     sample_timeline,
 )
+from storyrig.core.asset_catalog import AssetCatalog, AssetKind
 from storyrig.core.asset_registry import get_image_asset, list_image_assets
 from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_asset
 from storyrig.core.catalog import motion_catalog
@@ -2029,6 +2030,50 @@ def delete_library_prop(
     if not deleted:
         raise HTTPException(status_code=404, detail="Prop not found.")
     return Response(status_code=204)
+
+
+
+def _asset_catalog() -> AssetCatalog:
+    database_path = os.environ.get(
+        "STORYRIG_DIRECTOR_DB", ".storyrig/director.sqlite3"
+    )
+    return AssetCatalog(
+        character_store=CharacterLibraryStore(database_path),
+        prop_store=PropLibraryStore(database_path),
+        scene_store=SceneTemplateLibraryStore(database_path),
+        image_root=str(_asset_root()),
+    )
+
+
+@router.get("/library/assets", tags=["assets"])
+def list_asset_catalog(
+    q: str | None = None,
+    kind: str | None = None,
+    tags: str | None = None,
+) -> dict[str, object]:
+    """List reusable assets through one read-only catalogue API."""
+    kinds: set[AssetKind] | None = None
+    if kind:
+        requested = {item.strip().lower() for item in kind.split(",") if item.strip()}
+        allowed = {"scene", "character", "prop", "object", "image"}
+        if not requested or not requested.issubset(allowed):
+            raise HTTPException(
+                status_code=422,
+                detail="Asset kind must be one or more of: scene, character, prop, object, image.",
+            )
+        kinds = requested  # type: ignore[assignment]
+    requested_tags = {
+        item.strip() for item in (tags or "").split(",") if item.strip()
+    }
+    entries = _asset_catalog().list(
+        query=q,
+        kinds=kinds,
+        tags=requested_tags,
+    )
+    return {
+        "count": len(entries),
+        "assets": [entry.model_dump(mode="json") for entry in entries],
+    }
 
 
 @router.get("/library/scene-templates", tags=["scene-templates"])
