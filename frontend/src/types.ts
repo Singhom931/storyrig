@@ -66,6 +66,21 @@ export interface StoredCharacter {
   updated_at: string;
 }
 
+export interface ImageAssetRecord {
+  id: string;
+  name: string;
+  width: number;
+  height: number;
+  tags: string[];
+  media_type: string;
+  license: { license_name: string; attribution?: string };
+}
+
+export interface ImageAssetList {
+  count: number;
+  assets: ImageAssetRecord[];
+}
+
 export interface CharacterLibraryList {
   count: number;
   characters: StoredCharacter[];
