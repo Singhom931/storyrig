@@ -566,9 +566,24 @@ def test_scene_compose_must_depend_on_every_resolved_asset(tmp_path):
 @pytest.mark.parametrize(
     ("predecessor_kind", "task_kind", "predecessor_input", "task_input"),
     [
-        ("story.generate", "dialogue.generate", {"prompt": "A fox story"}, {"prompt": "A fox story"}),
-        ("dialogue.generate", "voice.assign", {"prompt": "A fox story"}, {"prompt": "A fox story"}),
-        ("voice.assign", "dialogue.synthesize", {"prompt": "A fox story"}, {"prompt": "A fox story"}),
+        (
+            "story.generate",
+            "dialogue.generate",
+            {"prompt": "A fox story"},
+            {"prompt": "A fox story"},
+        ),
+        (
+            "dialogue.generate",
+            "voice.assign",
+            {"prompt": "A fox story"},
+            {"prompt": "A fox story"},
+        ),
+        (
+            "voice.assign",
+            "dialogue.synthesize",
+            {"prompt": "A fox story"},
+            {"prompt": "A fox story"},
+        ),
         ("scene.compose", "video.render", {"scene_prompt": "Forest"}, {"prompt": "A fox story"}),
     ],
 )
