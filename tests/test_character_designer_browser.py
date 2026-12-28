@@ -25,6 +25,12 @@ def test_primary_character_designer_route_uses_charai_studio() -> None:
     assert movie_studio.status_code == 200
     assert 'href="/character-designer"' in movie_studio.text
 
+    directory = client.get("/")
+    assert directory.status_code == 200
+    assert 'href="/character-designer"' in directory.text
+    assert 'href="/charai-studio"' not in directory.text
+    assert directory.text.count("Character Studio") == 1
+
 
 def test_primary_character_studio_uses_bundled_charai_assets() -> None:
     client = TestClient(app)
