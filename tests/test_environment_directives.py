@@ -98,7 +98,8 @@ def test_scene_composer_renders_weather_and_night_direction():
     shapes = [shape for layer in scene.environment_layers for shape in layer.shapes]
 
     assert scene.background_color == "#202B49"
-    assert sum(shape.kind == "line" for shape in shapes) == 14
+    # Eight foreground details are now part of the composed forest environment.
+    assert sum(shape.kind == "line" for shape in shapes) == 22
     assert sum(shape.kind == "circle" and shape.fill == "#F7F1D5" for shape in shapes) == 5
 
 
