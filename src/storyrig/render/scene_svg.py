@@ -529,6 +529,7 @@ def render_scene_svg(
         # Keep CharAI's native 1280x720 viewBox. Its film script scales
         # scene-space X positions and actor size into this logical frame so
         # the nested SVG's output scaling preserves scene coordinates.
+        charai_root.set("preserveAspectRatio", "xMidYMid meet")
         drawables.append(
             (0, 1, ElementTree.tostring(charai_root, encoding="unicode"))
         )
