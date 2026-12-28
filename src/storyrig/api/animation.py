@@ -7,10 +7,17 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from storyrig.animation.prompt_compiler import compile_prompt_animation
 from storyrig.core.charai_library import CharAICharacterLibrary
-from storyrig.core.director_store import DirectorDraftStore, DirectorDraftNotFound, DirectorDraftConflict
+from storyrig.core.director_store import (
+    DirectorDraftConflict,
+    DirectorDraftNotFound,
+    DirectorDraftStore,
+)
 from storyrig.core.scene_compositions import SceneCompositionStore
+from storyrig.render.charai_renderer import (
+    CharAIRenderCharacter,
+    render_charai_svg_frames,
+)
 from storyrig.render.scene_svg import ScenePreviewRequest
-from storyrig.render.charai_renderer import CharAIRenderCharacter, render_charai_svg_frames
 
 router = APIRouter(prefix="/api/v1/animation", tags=["animation"])
 
@@ -183,7 +190,11 @@ def attach_prompt_animation_to_scene(
             )
         appended = [
             item.model_copy(
-                update={"time_seconds": round(item.time_seconds + request.start_seconds, 3)}
+                update={
+                    "time_seconds": round(
+                        item.time_seconds + request.start_seconds, 3
+                    )
+                }
             )
             for item in result.actions
         ]
@@ -194,7 +205,10 @@ def attach_prompt_animation_to_scene(
                 detail="CharAI actor already has 40 action keyframes; remove or consolidate actions first.",
             )
         updated_actor = actor.model_copy(
-            update={"actions": combined, "action": combined[0].action if combined else actor.action}
+            update={
+                "actions": combined,
+                "action": combined[0].action if combined else actor.action,
+            }
         )
         actors = list(scene.charai_characters)
         actors[actor_index] = updated_actor
