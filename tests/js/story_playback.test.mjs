@@ -449,6 +449,7 @@ function makeStorySeekHarness() {
     storyCameraTime: null,
     storyCameraSceneId: null,
     scenePreviewUrl: null,
+    storyFramePreviewUrl: null,
     sceneState: null,
     selectedProjectSceneId: null,
     storyTimelineData: {
