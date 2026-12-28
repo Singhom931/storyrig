@@ -4,7 +4,6 @@ import type {
   CharacterDefinition,
   CharacterLibraryList,
   ImageAssetList,
-  ImageAssetList,
   StoredCharacter,
   PropDefinition,
   PropLibraryList,
@@ -95,7 +94,8 @@ export class StoryRigApi {
   async listAssets(query = ""): Promise<ImageAssetList> {
     const params = new URLSearchParams();
     if (query.trim()) params.set("q", query.trim());
-    const suffix = params.size ? `?${params.toString()}` : "";
+    const serialized = params.toString();
+    const suffix = serialized ? `?${serialized}` : "";
     const payload = await this.request<unknown>(`/assets${suffix}`);
     if (!isRecord(payload) || typeof payload.count !== "number" ||
         !Array.isArray(payload.assets) || !payload.assets.every((item) =>
@@ -453,6 +453,8 @@ export type {
   AutoComposeSceneCompositionsResult,
   CharacterDefinition,
   CharacterLibraryList,
+  ImageAssetList,
+  ImageAssetRecord,
   StoredCharacter,
   PropDefinition,
   PropLibraryList,
