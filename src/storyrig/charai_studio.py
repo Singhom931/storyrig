@@ -152,7 +152,9 @@ $("generate-character").addEventListener("click",async()=>{
  const baseId=customBase||selected,kind=currentKind(),name=$("design-id").value.trim()||selected+"_original";
  const button=$("generate-character");button.disabled=true;status("Generating a distinct "+kind+" design from your brief…");
  try{
-  const schema=schemaFrom(base);\n  if(JSON.stringify(schema).length>28000)throw Error("This starter definition is too complex for one prompt remix. Choose a simpler base design.");\n  const response=await fetch("/api/v1/ai/generate",{method:"POST",headers:{"Content-Type":"application/json"},
+  const schema=schemaFrom(base);
+  if(JSON.stringify(schema).length>28000)throw Error("This starter definition is too complex for one prompt remix. Choose a simpler base design.");
+  const response=await fetch("/api/v1/ai/generate",{method:"POST",headers:{"Content-Type":"application/json"},
    body:JSON.stringify({
     response_format:"json",output_schema:schema,
     system_prompt:"You are CharAI's character designer. Return a complete data-only character definition matching the supplied schema exactly. Preserve every key and value type. Do not output JavaScript, functions, imports, or extra fields. Make the result visually distinctive and coherent: vary proportions, face/eyes, hair or fur, markings, palette, clothing or accessories, and silhouette. For animals and creatures, respect their anatomy and species-specific body structure. Keep all colors as six-digit hex values and numeric dimensions within plausible positive ranges.",
