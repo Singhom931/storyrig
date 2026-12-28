@@ -399,6 +399,35 @@ def test_kokoro_factory_uses_explicit_local_model_paths(tmp_path, monkeypatch):
     assert instance.list_voices()[0]["id"] == "af_sarah"
 
 
+def test_kokoro_factory_auto_selects_configured_model(tmp_path, monkeypatch):
+    import sys
+    import types
+
+    from storyrig.core.speech_provider import KokoroONNXProvider, create_speech_provider_from_env
+
+    model = tmp_path / "kokoro.onnx"
+    voices = tmp_path / "voices.bin"
+    model.write_bytes(b"model")
+    voices.write_bytes(b"voices")
+
+    class FakeKokoro:
+        def __init__(self, *_args):
+            self.voices = types.SimpleNamespace(files=["af_sarah"])
+            self.sess = types.SimpleNamespace(get_providers=lambda: ["CPUExecutionProvider"])
+
+    monkeypatch.setitem(sys.modules, "kokoro_onnx", types.SimpleNamespace(Kokoro=FakeKokoro))
+    monkeypatch.setitem(sys.modules, "onnxruntime", types.SimpleNamespace(preload_dlls=lambda: None))
+    monkeypatch.setenv("STORYRIG_TTS_PROVIDER", "auto")
+    monkeypatch.setenv("STORYRIG_KOKORO_MODEL", str(model))
+    monkeypatch.setenv("STORYRIG_KOKORO_VOICES", str(voices))
+    monkeypatch.delenv("STORYRIG_PIPER_VOICES", raising=False)
+    monkeypatch.delenv("STORYRIG_PIPER_MODEL", raising=False)
+
+    provider = create_speech_provider_from_env()
+    assert isinstance(provider, KokoroONNXProvider)
+    assert provider.runtime_info()["device"] == "cpu"
+
+
 def test_kokoro_factory_requires_both_model_paths(monkeypatch):
     from storyrig.core.speech_provider import create_speech_provider_from_env
 
