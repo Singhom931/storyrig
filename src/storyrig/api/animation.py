@@ -202,7 +202,10 @@ def attach_prompt_animation_to_scene(
         if len(combined) > 40:
             raise HTTPException(
                 status_code=422,
-                detail="CharAI actor already has 40 action keyframes; remove or consolidate actions first.",
+                detail=(
+                    "CharAI actor already has 40 action keyframes; "
+                    "remove or consolidate actions first."
+                ),
             )
         updated_actor = actor.model_copy(
             update={
