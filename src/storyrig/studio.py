@@ -871,6 +871,47 @@ function appendProductionQualityReport(host,report){
  }
  host.append(panel);
 }
+function renderProductionProgress(jobId){
+ const host=$('productionStatus');host.replaceChildren();
+ const heading=document.createElement('div');heading.className='muted';
+ const bar=document.createElement('progress');bar.max=100;bar.value=0;bar.setAttribute('aria-label','Production MP4 render progress');bar.style.display='block';bar.style.width='min(100%, 560px)';bar.style.height='18px';bar.style.margin='8px 0';
+ const detail=document.createElement('div');detail.className='muted';detail.setAttribute('aria-live','polite');
+ host.append(heading,bar,detail);
+ return current=>{
+  const percent=Math.max(0,Math.min(100,Math.round((Number(current.progress)||0)*100)));
+  heading.textContent='Render job '+jobId+' · '+current.status+' · '+percent+'%';
+  bar.value=percent;bar.setAttribute('aria-valuetext',percent+' percent');
+  const completed=Number(current.completed_units)||0,total=Number(current.total_units)||0;
+  detail.textContent=total?completed.toLocaleString()+' / '+total.toLocaleString()+' render units completed':'Waiting for render worker…';
+ };
+}
+function watchProductionRender(jobId,onUpdate){
+ return new Promise((resolve,reject)=>{
+  let finished=false,stream=null,polling=false;
+  const finish=(error,value)=>{if(finished)return;finished=true;if(stream)stream.close();error?reject(error):resolve(value)};
+  const accept=current=>{
+   onUpdate(current);
+   if(current.status==='completed')finish(null,current);
+   else if(current.status==='failed'||current.status==='cancelled')finish(Error(current.error||('Production render '+current.status+'.')));
+  };
+  const poll=async()=>{
+   if(finished||polling)return;polling=true;
+   if(stream){stream.close();stream=null}
+   while(!finished){
+    try{accept(await call('/api/v1/render-jobs/'+encodeURIComponent(jobId)))}
+    catch(error){finish(error);break}
+    if(!finished)await new Promise(resolve=>setTimeout(resolve,1000));
+   }
+  };
+  if(typeof EventSource==='undefined'){poll();return}
+  stream=new EventSource('/api/v1/render-jobs/'+encodeURIComponent(jobId)+'/events');
+  stream.addEventListener('render-job',event=>{
+   try{accept(JSON.parse(event.data))}
+   catch(error){finish(error)}
+  });
+  stream.onerror=()=>{if(!finished)poll()};
+ });
+}
 async function renderProductionVideo(){
  if(!s.p){say('Select a project before production rendering.','error');return}
  if(productionAudioDirty){say('Save the production audio mix before rendering; unsaved Studio edits are not included.','error');return}
@@ -879,22 +920,11 @@ async function renderProductionVideo(){
  try{
   const job=await call('/api/v1/render-jobs/production',{method:'POST',body:JSON.stringify({story_id:s.p.story_id})});
   activeProductionJobId=job.id;$('productionCancel').disabled=false;
-  $('productionStatus').textContent='Render job '+job.id+' · '+job.status;
-  for(let attempt=0;attempt<600;attempt++){
-   await new Promise(resolve=>setTimeout(resolve,1000));
-   const current=await call('/api/v1/render-jobs/'+encodeURIComponent(job.id));
-   $('productionStatus').textContent='Render job '+job.id+' · '+current.status+' · '+Math.round((current.progress||0)*100)+'%';
-   if(current.status==='completed'){
-    activeProductionJobId=null;$('productionCancel').disabled=true;
-    const link=document.createElement('a');link.href=current.download_url;link.textContent='Download production MP4';link.style.display='inline-block';link.style.marginLeft='8px';$('productionStatus').append(link);appendProductionQualityReport($('productionStatus'),current.result?.quality);say('Production MP4 is ready.','good');return;
-   }
-   if(current.status==='failed'||current.status==='cancelled'){
-    activeProductionJobId=null;$('productionCancel').disabled=true;
-    throw Error(current.error||('Production render '+current.status+'.'));
-   }
-  }
-  throw Error('Render is still running. Job ID: '+job.id);
- }catch(e){say(e.message,'error');$('productionStatus').textContent=e.message}
+  const updateProgress=renderProductionProgress(job.id);updateProgress(job);
+  const current=await watchProductionRender(job.id,updateProgress);
+  activeProductionJobId=null;$('productionCancel').disabled=true;
+  const link=document.createElement('a');link.href=current.download_url;link.textContent='Download production MP4';link.style.display='inline-block';link.style.marginLeft='8px';$('productionStatus').append(link);appendProductionQualityReport($('productionStatus'),current.result?.quality);say('Production MP4 is ready.','good');
+ }catch(e){activeProductionJobId=null;$('productionCancel').disabled=true;say(e.message,'error');$('productionStatus').textContent=e.message}
  finally{button.disabled=!Object.keys(savedSceneRequests).length}
 }
 async function loadSceneStarter(){try{const d=await call('/api/v1/studio/scenes/starter');sceneState=d.scene;writeScene();populateSceneControls();await renderScenePreview()}catch(e){$('sceneStage').textContent=e.message}}
