@@ -627,7 +627,7 @@ export class SceneStudio {
           new Option("Trot right", "trot-right"),
           new Option("Jump", "jump()"),
         );
-        const match = character.action?.match(/^trot\\(to=(-?\\d+(?:\\.\\d+)?)\\)$/);
+        const match = character.action?.match(/^trot\(to=(-?\d+(?:\.\d+)?)\)$/);
         actionSelect.value = match
           ? Number(match[1]) < character.x ? "trot-left" : "trot-right"
           : character.action || "";
