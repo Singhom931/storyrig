@@ -236,8 +236,9 @@ async function createVideo(prompt){
  const savedIds=selectedCast.map(entry=>entry.item.definition.id);
  if(castPolicy==="selected_only"&&!savedIds.length)throw new Error("Select at least one saved CharAI character, or choose the generated-cast policy to create an original cast.");
  if(castPolicy==="include_generated"){
-  brief.cast_ids=[...new Set([...savedIds,...brief.cast_ids])].slice(0,20);
-  if(brief.cast_ids.length>20)throw new Error("This story needs more than 20 cast members; reduce the cast and try again.");
+  const combinedCastIds=[...new Set([...savedIds,...brief.cast_ids])];
+  if(combinedCastIds.length>20)throw new Error("This story needs more than 20 cast members; reduce the cast and try again.");
+  brief.cast_ids=combinedCastIds;
  }else{
   brief.cast_ids=savedIds;
  }
