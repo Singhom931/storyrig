@@ -23,6 +23,7 @@ class CharAIRenderCharacter(BaseModel):
 
     id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
     form: Literal["skin", "puppet"]
+    name: str | None = Field(default=None, max_length=100)
     base_character: str | None = Field(default=None, max_length=80)
     definition: dict[str, Any] = Field(default_factory=dict)
     x: float = Field(default=640, ge=0, le=7680)
