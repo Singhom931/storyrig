@@ -29,6 +29,13 @@ _SCENE_BLOCKING_RULES = (
     "actions; do not place characters outside the frame."
 )
 
+_CAST_CONTINUITY_RULES = (
+    "Saved cast continuity: when cast_roles or cast_profiles are present in the brief, "
+    "treat those character IDs, assigned story roles, and visual identities as canonical. "
+    "Use only those IDs for the selected cast, preserve their distinguishing visual traits "
+    "in scene descriptions, and do not silently replace them with newly invented characters."
+)
+
 
 def _parse_json_response(response_text: str) -> object:
     """Parse a JSON value from a model response, tolerating fences and short preambles.
@@ -194,7 +201,7 @@ class OpenAICompatibleDirectorProvider:
             "For each action, set motion to exactly one registered motion ID; "
             "put natural-language acting instructions in description, never in motion. "
             "Registered motions: " + json.dumps(motion_catalog(), ensure_ascii=False)
-            + " " + _ACTION_FIELD_RULES + " " + _SCENE_BLOCKING_RULES
+            + " " + _ACTION_FIELD_RULES + " " + _SCENE_BLOCKING_RULES + " " + _CAST_CONTINUITY_RULES
         )
         return self.generate_structured(
             system_prompt=system_prompt,
@@ -286,7 +293,12 @@ class ChatGPTWebDirectorProvider:
             "action, motion must be exactly one registered motion ID; put natural-language "
             "acting instructions in the optional description field, never in motion. "
             "Registered motions: " + json.dumps(motion_catalog(), ensure_ascii=False)
-            + "\n" + _ACTION_FIELD_RULES + "\n" + _SCENE_BLOCKING_RULES
+            + "\n"
+            + _ACTION_FIELD_RULES
+            + "\n"
+            + _SCENE_BLOCKING_RULES
+            + "\n"
+            + _CAST_CONTINUITY_RULES
         )
         return self.generate_structured(
             system_prompt=system_prompt,

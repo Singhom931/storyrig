@@ -415,3 +415,32 @@ def test_chatgpt_web_provider_generates_non_story_structured_output(monkeypatch)
     assert "You are a production planner." in captured["prompt"]
     assert "JSON Schema:" in captured["prompt"]
     assert '{"creative_prompt":"A fox story"}' in captured["prompt"]
+
+
+def test_director_prompt_preserves_saved_cast_roles_and_visual_profiles(monkeypatch):
+    captured = {}
+
+    def fake_urlopen(request, timeout):
+        captured["payload"] = json.loads(request.data)
+        return FakeResponse(response_payload('{"story_id":"demo","scenes":[]}'))
+
+    monkeypatch.setattr("storyrig.core.director_provider.urlopen", fake_urlopen)
+    brief = make_brief().model_copy(
+        update={
+            "cast_roles": {"courier": "protagonist"},
+            "cast_profiles": {
+                "courier": "A compact courier with a copper braid, amber eyes, and a blue coat."
+            },
+        }
+    )
+    provider = OpenAICompatibleDirectorProvider(
+        base_url="http://localhost:11434/v1", model="local-story-model"
+    )
+    provider.generate(brief, output_schema={"type": "object"})
+
+    system_prompt = captured["payload"]["messages"][0]["content"]
+    user_prompt = captured["payload"]["messages"][1]["content"]
+    assert "Saved cast continuity" in system_prompt
+    assert "canonical" in system_prompt
+    assert "protagonist" in user_prompt
+    assert "copper braid" in user_prompt
