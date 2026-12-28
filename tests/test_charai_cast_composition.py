@@ -152,7 +152,7 @@ def test_auto_composition_uses_the_same_saved_charai_character_in_every_scene(
         (item.time_seconds, item.action) for item in forest["mara"].actions
     ] == [(0, "hi()"), (2, "clap()"), (3, "shrug()")]
     assert forest["dog"].action == "trot(to=1040)"
-    assert castle["mara"].action == "walk()"
+    assert castle["mara"].action == "walk(to=520)"
 
     if shutil.which("node") is not None:
         rendered = render_scene_sequence(
