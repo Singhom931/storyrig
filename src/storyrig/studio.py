@@ -764,7 +764,9 @@ async function retryProductionPreparation(){
   if(current.status==='rendering'){
    for(let attempt=0;attempt<600;attempt++){
     const latest=await call(api+'/'+encodeURIComponent(storyId)+'/production-workflows/'+encodeURIComponent(workflowId));
-    $('productionStatus').textContent='Production retry · '+latest.status;
+    $('productionStatus').textContent=latest.status==='rendering'
+     ?await productionRenderProgressLabel(latest,'Production retry')
+     :'Production retry · '+latest.status;
     if(latest.status==='completed'){
      setProductionRetry(null);
      const link=document.createElement('a');link.href=latest.download_url;link.textContent='Download production MP4';link.style.display='inline-block';link.style.marginLeft='8px';$('productionStatus').append(link);say('Production MP4 is ready.','good');return;
@@ -782,6 +784,19 @@ async function retryProductionPreparation(){
  }catch(e){$('productionStatus').textContent=e.message;say(e.message,'error')}
  finally{button.disabled=false}
 }
+async function productionRenderProgressLabel(workflow,prefix){
+ const label=prefix||'Autonomous production';
+ if(!workflow.render_job_id)return label+' · rendering · starting render job…';
+ try{
+  const job=await call('/api/v1/render-jobs/'+encodeURIComponent(workflow.render_job_id));
+  const total=Number(job.total_units)||0,completed=Number(job.completed_units)||0;
+  const percent=total?Math.max(0,Math.min(100,Math.round((Number(job.progress)||0)*100))):0;
+  const detail=total?completed.toLocaleString()+' / '+total.toLocaleString()+' render units':'waiting for render worker';
+  return label+' · rendering · '+percent+'% · '+detail;
+ }catch(error){
+  return label+' · rendering · connecting to render worker…';
+ }
+}
 async function watchAutonomousProduction(){
  if(!s.p)return;
  try{
@@ -789,7 +804,9 @@ async function watchAutonomousProduction(){
   const workflow=list.workflows?.[0];if(!workflow||!['rendering','completed','failed'].includes(workflow.status))return;
   for(let attempt=0;attempt<600;attempt++){
    const current=await call(api+'/'+encodeURIComponent(s.p.story_id)+'/production-workflows/'+encodeURIComponent(workflow.id));
-   $('productionStatus').textContent='Autonomous production · '+current.status;
+   $('productionStatus').textContent=current.status==='rendering'
+    ?await productionRenderProgressLabel(current,'Autonomous production')
+    :'Autonomous production · '+current.status;
    if(current.status==='completed'){
     setProductionRetry(null);
     const link=document.createElement('a');link.href=current.download_url;link.textContent='Download production MP4';link.style.display='inline-block';link.style.marginLeft='8px';$('productionStatus').append(link);say('Autonomous production MP4 is ready.','good');return;
