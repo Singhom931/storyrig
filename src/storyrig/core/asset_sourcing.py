@@ -236,6 +236,10 @@ class AssetSourceResolver:
 
     def resolve(self, request: AssetSourceRequest | dict[str, object]) -> AssetSourceResult:
         value = AssetSourceRequest.model_validate(request)
+        if value.policy == "generate_new" and value.stable_id is None:
+            value = value.model_copy(
+                update={"stable_id": _generated_stable_id(value)}
+            )
         saved = self._best_saved_match(value)
         if value.policy == "generate_new" and value.stable_id:
             # A deterministic ID makes a generation task safe to retry after the
