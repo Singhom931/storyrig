@@ -20,6 +20,8 @@ from storyrig.render.validation import validate_mp4_output
 
 @lru_cache(maxsize=8)
 def _ffmpeg_encoders(executable: str) -> str:
+    if not shutil.which(executable) and not Path(executable).is_file():
+        return ""
     try:
         result = subprocess.run(
             [executable, "-hide_banner", "-encoders"],
