@@ -48,6 +48,6 @@ def test_prompt_compiler_rejects_executable_or_unknown_action_text() -> None:
 def test_prompt_compiler_rejects_excessive_duration_and_action_count() -> None:
     with pytest.raises(ValueError, match="duration"):
         compile_prompt_animation("The character waves.", duration_seconds=121)
-    prompt = " then ".join(["waves"] * 21)
+    prompt = " then ".join(["waves", "jumps"] * 11)
     with pytest.raises(ValueError, match="20 distinct"):
         compile_prompt_animation(prompt)
