@@ -163,6 +163,32 @@ def test_generation_without_planner_id_uses_deterministic_retry_safe_id(tmp_path
     ]
 
 
+def test_mixed_generates_with_deterministic_id_when_no_saved_match_exists(tmp_path):
+    calls = []
+
+    def generator(kind, stable_id, name, _description, _tags):
+        calls.append(stable_id)
+        assert kind == "character"
+        return CharacterDefinition(id=stable_id, name=name, hair_style="curly")
+
+    resolver = _resolver(tmp_path, generator=generator)
+    request = {
+        "kind": "character",
+        "policy": "mixed",
+        "name": "Tavi",
+        "description": "A curious curly-haired mechanic.",
+    }
+
+    first = resolver.resolve(request)
+    retry = resolver.resolve(request)
+
+    assert first.asset_id.startswith("character:generated-")
+    assert first.asset_id == retry.asset_id
+    assert first.reused is False
+    assert retry.reused is True
+    assert calls == [first.asset_id.removeprefix("character:")]
+
+
 def test_generation_policy_requires_a_configured_generator(tmp_path):
     resolver = _resolver(tmp_path)
 
