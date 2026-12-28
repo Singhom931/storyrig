@@ -66,6 +66,26 @@ def test_charai_renderer_accepts_every_bundled_action_module_for_skins() -> None
         )
 
 
+def test_charai_renderer_executes_action_modules_for_skin_performances() -> None:
+    if shutil.which("node") is None:
+        pytest.skip("Node.js is required for the CharAI renderer integration test.")
+    character = CharAIRenderCharacter(
+        id="action_performance",
+        form="skin",
+        base_character="kai",
+        actions=[
+            CharAIActionKeyframe(time_seconds=0, action="armscrossed()"),
+            CharAIActionKeyframe(time_seconds=1, action="facepalm()"),
+            CharAIActionKeyframe(time_seconds=2, action="salute()"),
+        ],
+    )
+    frames = render_charai_svg_frames(
+        [character], [0, 1, 2], duration_seconds=3
+    )
+    assert len(frames) == 3
+    assert all(frame.startswith("<svg") for frame in frames)
+
+
 def test_charai_renderer_rejects_human_action_modules_for_animal_puppets() -> None:
     with pytest.raises(ValueError, match="species-compatible"):
         CharAIRenderCharacter(
