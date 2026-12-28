@@ -95,7 +95,7 @@ def test_scene_template_designer_previews_creates_updates_and_deletes_templates(
                     window.templateRequests.push({path: url.pathname, method, body});
                     if (url.pathname === "/api/v1/director/projects" && method === "GET") {
                         return new Response(JSON.stringify({
-                            count: 1, projects: [{
+                            count: 2, projects: [{
                                 story_id: "story_one",
                                 brief: {},
                                 draft: {scenes: [{scene_id: "scene_one", title: "Story scene"}]},
@@ -103,6 +103,11 @@ def test_scene_template_designer_previews_creates_updates_and_deletes_templates(
                                 created_at: "2026-12-27T14:00:00+00:00",
                                 updated_at: "2026-12-27T14:00:00+00:00",
                                 approved_by: null, approved_at: null
+                            }, {
+                                story_id: "imported-story",
+                                brief: {title: "Imported story"},
+                                draft: {scenes: [{scene_id: "opening", title: "Opening scene"}]},
+                                status: "approved", version: 3
                             }]
                         }), {status: 200, headers: {"Content-Type": "application/json"}});
                     }
