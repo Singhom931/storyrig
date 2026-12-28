@@ -28,6 +28,7 @@ class CharAICharacterDefinition(BaseModel):
     form: CharAIForm
     prompt: str = Field(default="", max_length=4000)
     base_character: str | None = Field(default=None, max_length=80)
+    is_modified: bool = False
     definition: dict[str, Any] = Field(default_factory=dict)
     source: Literal["custom", "charai_library"] = "custom"
     source_reference: str | None = Field(default=None, max_length=500)
