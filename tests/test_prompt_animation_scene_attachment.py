@@ -75,7 +75,7 @@ def test_attach_prompt_animation_appends_actions_to_saved_scene_actor(monkeypatc
 
     saved_scene = ScenePreviewRequest.model_validate(compositions.saved["scene_a"])
     actor = saved_scene.charai_characters[0]
-    assert [item.action for item in actor.actions] == ["run()", "hi()"]
+    assert [item.action for item in actor.actions] == ["run(to=800)", "hi()"]
     assert [item.time_seconds for item in actor.actions] == [2, 4]
     assert result["scene_composition_version"] == 4
     assert result["total_actor_actions"] == 2
