@@ -40,7 +40,7 @@ button.primary{background:#80b8ff;color:#0b1420;border-color:#80b8ff}button:disa
 <script src="/static/charai-actions.js"></script>
 </head>
 <body>
-<header><strong>StoryRig <span style="color:#85baff">/ Character Studio</span></strong><nav><a href="/character-designer">Legacy Character Designer</a> · <a href="/studio">Movie Studio</a> · <a href="/">Home</a></nav></header>
+<header><strong>StoryRig <span style="color:#85baff">/ Character Studio</span></strong><nav><a href="/studio">Movie Studio</a> · <a href="/">Home</a></nav></header>
 <main>
 <h1>Character Studio</h1>
 <p class="lead">Build reusable people, animals, and creatures with CharAI's dedicated skin and puppet systems. Preview the actual character engine, save designs to your StoryRig library, and keep identities separate from individual movie projects.</p>
