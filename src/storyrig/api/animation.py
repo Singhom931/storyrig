@@ -2,11 +2,16 @@ from __future__ import annotations
 
 import os
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from storyrig.animation.prompt_compiler import compile_prompt_animation
 from storyrig.core.charai_library import CharAICharacterLibrary
+from storyrig.core.charai_performance_library import (
+    CharAIPerformanceConflict,
+    CharAIPerformanceDefinition,
+    CharAIPerformanceLibrary,
+)
 from storyrig.core.director_store import (
     DirectorDraftConflict,
     DirectorDraftNotFound,
@@ -255,8 +260,6 @@ class DeletePerformanceRequest(BaseModel):
 
 
 def _performance_store():
-    from storyrig.core.charai_performance_library import CharAIPerformanceLibrary
-
     return CharAIPerformanceLibrary(_director_database_path())
 
 
@@ -283,11 +286,6 @@ def save_prompt_charai_performance(
     request: SavePromptPerformanceRequest,
 ) -> dict[str, object]:
     """Compile a prompt and persist it as a reusable CharAI performance."""
-    from storyrig.core.charai_performance_library import (
-        CharAIPerformanceConflict,
-        CharAIPerformanceDefinition,
-    )
-
     character = _library().get(request.character_id)
     if character is None:
         raise HTTPException(status_code=404, detail="Saved CharAI character not found.")
@@ -326,9 +324,6 @@ def get_saved_charai_performance(performance_id: str) -> dict[str, object]:
 def delete_saved_charai_performance(
     performance_id: str, request: DeletePerformanceRequest
 ):
-    from fastapi import Response
-    from storyrig.core.charai_performance_library import CharAIPerformanceConflict
-
     try:
         deleted = _performance_store().delete(
             performance_id, expected_version=request.expected_version
@@ -359,8 +354,6 @@ def attach_saved_charai_performance(
     request: AttachSavedPerformanceRequest,
 ) -> dict[str, object]:
     """Apply a saved reusable performance to a compatible actor in a scene."""
-    from storyrig.core.charai_performance_library import CharAIPerformanceLibrary
-
     database_path = _director_database_path()
     try:
         project = DirectorDraftStore(database_path).get(story_id)
