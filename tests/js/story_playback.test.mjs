@@ -884,3 +884,44 @@ test("story playback primes every scheduled audio clip during the Play gesture",
     assert.equal(player.dataset.playPrimed, "1");
   }
 });
+
+
+test("dialogue preview starts playback synchronously inside the preview click handler", () => {
+  const audio = {
+    hidden: true,
+    src: "",
+    paused: true,
+    playCalls: 0,
+    pauseCalls: 0,
+    pause() { this.pauseCalls += 1; this.paused = true; },
+    play() {
+      this.playCalls += 1;
+      this.paused = false;
+      return Promise.resolve();
+    },
+  };
+  const messages = [];
+  const context = vm.createContext({
+    URL: { revokeObjectURL() {} },
+    dialoguePreviewRequest: 0,
+    dialoguePreviewObjectUrl: null,
+    dialogueVersion: 3,
+    selectedDialogueCue: () => ({ id: "fox line/1", audio_file: "dialogue/fox.wav" }),
+    dialogueSay: (message) => messages.push(message),
+    dialogueProjectUrl: (suffix) => "/api/v1/projects/fox/dialogue" + suffix,
+    encodeURIComponent,
+    $: (id) => {
+      assert.equal(id, "dialogueAudio");
+      return audio;
+    },
+  });
+  vm.runInContext(extractFunction(script, "previewDialogueCue"), context);
+
+  context.previewDialogueCue();
+
+  assert.equal(audio.playCalls, 1, "play() must be called before returning to the event loop");
+  assert.equal(audio.src, "/api/v1/projects/fox/dialogue/cues/fox%20line%2F1/audio?v=3");
+  assert.equal(audio.hidden, false);
+  assert.equal(audio.paused, false);
+  assert.match(messages[0], /Starting saved audio preview/);
+});
