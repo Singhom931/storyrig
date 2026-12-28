@@ -448,12 +448,27 @@ function storyPlaybackTick(){
  }
  if(time>=duration){pauseStoryPlayback();storyPlaybackSetPosition(duration);seekStoryTimeline(duration)}
 }
+function primeStoryPlaybackAudio(){
+ for(const item of storyPlaybackMedia()){
+  const player=storyPlaybackPlayer(item.key,item.url,item.volume);
+  if(player.dataset.playPrimed==='1')continue;
+  player.muted=true;
+  try{
+   const attempt=player.play();
+   player.pause();
+   if(attempt&&typeof attempt.catch==='function')attempt.catch(()=>{});
+   player.dataset.playPrimed='1';
+  }catch{player.pause()}
+  player.muted=false;
+ }
+}
 function startStoryPlayback(){
  if(!storyTimelineData||!(storyTimelineData.duration_seconds>0))return;
  if(storyPlaybackTimer!==null)pauseStoryPlayback();
  let current=Number($('storyTimelineTime').value)||0;
  if(current>=storyTimelineData.duration_seconds){current=0;storyPlaybackSetPosition(0)}
  for(const player of storyPlaybackAudioPlayers.values()){delete player.dataset.playBlocked;delete player.dataset.playPending}
+ primeStoryPlaybackAudio();
  storyPlaybackAnchorTime=current;storyPlaybackStartedAt=performance.now();storyPlaybackLastFrameAt=0;
  $('storyTimelinePlay').disabled=true;$('storyTimelinePause').disabled=false;
  $('storyTimelineStatus').textContent='Playing story preview · synchronized audio enabled';
