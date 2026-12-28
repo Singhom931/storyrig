@@ -18,6 +18,7 @@ from storyrig.core.prop_library import PropLibraryStore
 from storyrig.core.props import PropDefinition
 from storyrig.core.scene_library import SceneTemplateDefinition, SceneTemplateLibraryStore
 from storyrig.core.environment_directives import infer_scene_environment
+from storyrig.core.scene_set_dressing import story_landmark_shapes
 from storyrig.core.models import CharacterDefinition, SceneAction, Vec2
 from storyrig.core.rig import build_default_rig
 from storyrig.render.charai_renderer import (
@@ -693,6 +694,7 @@ def compose_story_scenes(
                     fill=hills,
                 ),
                 *_biome_shapes(scene),
+                *story_landmark_shapes(scene),
                 EnvironmentShape(
                     kind="circle",
                     x=1050,
