@@ -201,6 +201,8 @@ $("save").addEventListener("click",async()=>{
   license_name:source==="charai_library"?"CC BY 4.0":"User-created",
   attribution:source==="charai_library"?(modified?"Characters (changed): CharAI by riponcm, https://github.com/riponcm/CharAI (CC BY 4.0)":"Characters: CharAI by riponcm, https://github.com/riponcm/CharAI (CC BY 4.0)"):""};
  $("definition").value=JSON.stringify(definition,null,2);
+ if(!Array.from($("catalog").options).some(option=>option.value===id)){const option=document.createElement("option");option.value=id;option.textContent=id;$("catalog").append(option)}
+ $("catalog").value=id;
  try{
   const response=await fetch("/api/v1/library/charai-characters",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
   const data=await response.json();if(!response.ok)throw Error(data.detail||"Save failed");
