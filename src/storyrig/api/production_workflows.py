@@ -933,7 +933,6 @@ def _execute_prepare(workflow_id: str) -> None:
                     raise ValueError(
                         "Automatically authored dialogue cannot exceed 3600 seconds."
                     )
-                default_voice = _resolve_dialogue_default_voice(available_voice_ids)
                 speaker_ids = sorted({line.speaker_id for _, _, _, line in scene_lines})
                 configured_provider = (
                     os.environ.get("STORYRIG_TTS_PROVIDER", "auto").strip().lower()
@@ -948,6 +947,7 @@ def _execute_prepare(workflow_id: str) -> None:
                 available_voice_ids = (
                     configured_kokoro_voice_ids() if use_kokoro else []
                 )
+                default_voice = _resolve_dialogue_default_voice(available_voice_ids)
                 speaker_voice_ids = _assign_dialogue_voice_ids(
                     speaker_ids,
                     default_voice=default_voice,
