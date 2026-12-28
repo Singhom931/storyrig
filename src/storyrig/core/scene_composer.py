@@ -13,11 +13,13 @@ from storyrig.core.asset_sourcing import (
     SavedAssetNotFound,
 )
 from storyrig.core.character_library import CharacterLibraryStore
+from storyrig.core.charai_library import CharAICharacterLibrary
 from storyrig.core.prop_library import PropLibraryStore
 from storyrig.core.scene_library import SceneTemplateDefinition, SceneTemplateLibraryStore
 from storyrig.core.environment_directives import infer_scene_environment
 from storyrig.core.models import CharacterDefinition, Vec2
 from storyrig.core.rig import build_default_rig
+from storyrig.render.charai_renderer import CharAIRenderCharacter
 from storyrig.render.scene_svg import (
     EnvironmentLayer,
     EnvironmentShape,
@@ -377,6 +379,8 @@ def compose_story_scenes(
     asset_policies: dict[str, str] | None = None,
     asset_resolution: list[dict[str, object]] | None = None,
     asset_generator: AssetGenerator | None = None,
+    charai_store: CharAICharacterLibrary | None = None,
+    selected_charai_ids: set[str] | None = None,
 ) -> dict[str, ScenePreviewRequest]:
     """Build deterministic, editable starter compositions for every drafted scene.
 
@@ -429,6 +433,7 @@ def compose_story_scenes(
         background, ground, hills, sun = _scene_palette(scene)
         count = len(scene.character_ids)
         characters: list[ScenePreviewCharacter] = []
+        charai_characters: list[CharAIRenderCharacter] = []
         for index, character_id in enumerate(scene.character_ids):
             default_x = (
                 640.0 if count == 1 else 80.0 + index * (1120.0 / (count - 1))
@@ -442,6 +447,25 @@ def compose_story_scenes(
                 else "left"
             )
             facing = scene.starting_facings.get(character_id, default_facing)
+            if charai_store is not None:
+                saved_charai = charai_store.get(character_id)
+                if saved_charai is not None:
+                    definition = saved_charai.definition
+                    charai_characters.append(
+                        CharAIRenderCharacter(
+                            id=definition.id,
+                            form=definition.form,
+                            base_character=definition.base_character,
+                            definition=definition.definition,
+                            x=position.x,
+                        )
+                    )
+                    continue
+                if selected_charai_ids and character_id in selected_charai_ids:
+                    raise ValueError(
+                        f"Selected saved CharAI character '{character_id}' "
+                        "no longer exists in the character library."
+                    )
             name = character_id.replace("_", " ").replace("-", " ").title()
             saved_character = resolve_saved(
                 "character", name, "", character_id
@@ -527,6 +551,7 @@ def compose_story_scenes(
                     "id": scene.scene_id,
                     "title": scene.title,
                     "characters": characters,
+                    "charai_characters": charai_characters,
                 }
             )
         else:
@@ -540,5 +565,6 @@ def compose_story_scenes(
                 ground_color=ground,
                 environment_layers=[scenery],
                 characters=characters,
+                charai_characters=charai_characters,
             )
     return compositions
