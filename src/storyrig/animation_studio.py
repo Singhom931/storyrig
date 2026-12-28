@@ -39,14 +39,14 @@ a{color:#9db4ff}@media(max-width:640px){.row{grid-template-columns:1fr}body{padd
 <label for="prompt">Animation prompt</label>
 <textarea id="prompt" maxlength="2000">The character runs forward, jumps, lands, then waves hello.</textarea>
 <div class="row"><div><label for="duration">Duration (seconds)</label><input id="duration" type="number" min="0.5" max="120" step="0.5" value="6"></div><div><label>&nbsp;</label><button id="preview">Generate preview</button></div></div>
-<div class="row"><div><label for="story">Project/story ID (optional, to attach)</label><input id="story" placeholder="story_id"></div><div><label for="scene">Scene ID</label><input id="scene" placeholder="scene_id"></div></div><button id="attach" disabled>Attach performance to scene</button><div id="status" role="status">Choose a saved CharAI character to begin.</div>
+<div class="row"><div><label for="story">Project/story ID (optional, to attach)</label><input id="story" placeholder="story_id"></div><div><label for="scene">Scene ID</label><input id="scene" placeholder="scene_id"></div></div><button id="attach" disabled>Attach performance to scene</button><div class="row"><div><label for="story">Project/story ID (optional, to attach)</label><input id="story" placeholder="story_id"></div><div><label for="scene">Scene ID</label><input id="scene" placeholder="scene_id"></div></div><button id="attach" disabled>Attach performance to scene</button><div id="status" role="status">Choose a saved CharAI character to begin.</div>
 </section>
 <section class="panel"><h2>Compiled performance</h2><p id="hint">Your interpreted action beats will appear here.</p><div class="beats" id="beats"></div><div class="frames" id="frames"></div></section>
 </main>
 <script>
 const actor=document.querySelector("#actor"),prompt=document.querySelector("#prompt"),duration=document.querySelector("#duration");
 const status=document.querySelector("#status"),beats=document.querySelector("#beats"),frames=document.querySelector("#frames");
-const button=document.querySelector("#preview");let objectUrls=[];
+const button=document.querySelector("#preview"),attach=document.querySelector("#attach");\nconst story=document.querySelector("#story"),scene=document.querySelector("#scene");let objectUrls=[],lastPrompt="";
 function clearFrames(){for(const url of objectUrls)URL.revokeObjectURL(url);objectUrls=[];frames.replaceChildren()}
 async function loadActors(){try{const response=await fetch("/api/v1/library/charai-characters");if(!response.ok)throw new Error("Could not load the CharAI library.");
 const data=await response.json();actor.replaceChildren(new Option("Choose a saved character…",""),...data.characters.map(item=>new Option(item.definition.name+" · "+item.definition.kind,item.definition.id)));
@@ -60,7 +60,7 @@ const data=await response.json();if(!response.ok)throw new Error(data.detail||"A
 for(const item of data.interpretation){const chip=document.createElement("span");chip.className="beat";chip.textContent=item;beats.append(chip)}
 data.frames.forEach((svg,index)=>{const url=URL.createObjectURL(new Blob([svg],{type:"image/svg+xml"}));objectUrls.push(url);const card=document.createElement("div");card.className="frame";const image=document.createElement("img");image.src=url;image.alt=data.character_name+" animation preview at "+data.times[index]+" seconds";const caption=document.createElement("small");caption.textContent=data.times[index].toFixed(2)+"s";card.append(image,caption);frames.append(card)});
 document.querySelector("#hint").textContent="CharAI preview for "+data.character_name+". The prompt is compiled into existing CharAI actions; each beat is shown in the order interpreted.";
-status.textContent="Preview ready. No saved character or production scene was changed.";
+status.textContent="Preview ready. No saved character or production scene was changed.";lastPrompt=prompt.value;attach.disabled=false;
 }catch(error){status.textContent=error.message}finally{button.disabled=false}});
 void loadActors();
 </script>
