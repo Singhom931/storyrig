@@ -25,7 +25,7 @@ class CharAIRenderCharacter(BaseModel):
     form: Literal["skin", "puppet"]
     base_character: str | None = Field(default=None, max_length=80)
     definition: dict[str, Any] = Field(default_factory=dict)
-    x: float = Field(default=640, ge=0, le=1280)
+    x: float = Field(default=640, ge=0, le=7680)
     action: str | None = Field(default=None, max_length=80)
 
     @field_validator("base_character")
@@ -72,7 +72,7 @@ def _build_film_script(
         x = round(character.x, 3)
         if character.form == "skin":
             lines.append(f"actor {actor} = skin {character.id} at {x}")
-            action = character.action or "hi()"
+            action = character.action or "stand()"
         else:
             lines.append(f"puppet {actor} = {character.id} at {x}")
             action = character.action or "stand()"
