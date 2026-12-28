@@ -9,6 +9,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 from storyrig import __version__
 from storyrig.api.ai import router as ai_router
 from storyrig.api.animation import router as animation_router
+from storyrig.api.animation import router as animation_router
 from storyrig.api.charai import router as charai_router
 from storyrig.api.dialogue_jobs import recover_and_schedule_dialogue_jobs
 from storyrig.api.dialogue_jobs import router as dialogue_jobs_router
@@ -24,6 +25,7 @@ from storyrig.api.scene_template_application import (
     router as scene_template_application_router,
 )
 from storyrig.asset_library import asset_library_page
+from storyrig.animation_studio import animation_studio_page
 from storyrig.charai_studio import charai_studio_page
 from storyrig.creator import creator_page
 from storyrig.project_browser import project_browser_page
@@ -60,6 +62,7 @@ app.include_router(render_jobs_router)
 app.include_router(dialogue_jobs_router)
 app.include_router(production_workflows_router)
 app.include_router(ai_router)
+app.include_router(animation_router)
 app.include_router(animation_router)
 app.include_router(charai_router)
 app.include_router(scene_template_application_router)
@@ -249,6 +252,12 @@ def frontend_asset(asset_name: str) -> FileResponse:
 def scene_studio_workspace():
     """Serve the incremental TypeScript scene composition editor."""
     return scene_studio_page()
+
+
+@app.get("/animation-studio", response_class=HTMLResponse, include_in_schema=False)
+def animation_studio_workspace():
+    """Serve the prompt-first CharAI animation authoring workspace."""
+    return animation_studio_page()
 
 
 @app.get("/character-designer", response_class=HTMLResponse, include_in_schema=False)
