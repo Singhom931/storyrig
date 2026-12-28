@@ -316,6 +316,7 @@ def create_core_specialist_registry(
             scene_template_store=scene_template_store,
             asset_policies=value.asset_policies.model_dump(mode="json"),
             asset_resolution=asset_resolution,
+            asset_generator=generate_asset,
         )
         for scene in draft.scenes:
             scene_assets = [
