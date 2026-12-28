@@ -26,7 +26,7 @@ textarea{min-height:420px;font:12px/1.5 ui-monospace,monospace;resize:vertical}#
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 </style>
 <a class="skip-link" href="#main-content">Skip to main content</a>
-<header><b>StoryRig / Studio</b><span class="muted">Story director workspace · <a href="/create" style="color:#91baff;text-decoration:none">Open Creator ↗</a></span></header>
+<header><b>StoryRig / Studio</b><span class="muted">Story director workspace · <a href="/create" style="color:#91baff;text-decoration:none">Open Creator ↗</a> · <a href="/character-designer" style="color:#91baff;text-decoration:none">Character Studio ↗</a></span></header>
 <div class="layout"><aside class="stack"><h2>Projects</h2><input id="q" aria-label="Search story ID or title" placeholder="Search story ID or title"><select id="status" aria-label="Filter projects by approval status"><option value="">All statuses</option><option>pending_approval</option><option>approved</option></select>
 <div class="row"><button id="refresh">Refresh</button><button id="prev" aria-label="Previous projects">←</button><button id="next" aria-label="Next projects">→</button></div><div id="count" class="muted"></div><div id="list" class="projects"></div>
 <div class="panel"><h2>Import package</h2><input id="file" type="file" aria-label="Import StoryRig JSON package" accept="application/json"><button id="import">Import JSON</button></div></aside>
