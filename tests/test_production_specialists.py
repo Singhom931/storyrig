@@ -506,6 +506,7 @@ def test_director_runs_prompt_to_render_dependency_chain_with_generated_audio(
     monkeypatch.setenv("STORYRIG_RENDER_OUTPUT_ROOT", str(tmp_path / "render-output"))
     monkeypatch.setenv("STORYRIG_RENDER_CACHE_ROOT", str(tmp_path / "render-cache"))
     monkeypatch.setenv("STORYRIG_RENDER_RETENTION_SECONDS", "3600")
+
     class MultiSceneDirectorProvider(FakeDirectorProvider):
         def generate(self, brief, *, output_schema):
             self.draft_calls += 1
@@ -721,9 +722,11 @@ def test_director_runs_prompt_to_render_dependency_chain_with_generated_audio(
     ]
     assert len(video_streams) == 1
     assert video_streams[0]["codec_name"] == "h264"
+    assert video_streams[0]["width"] > 0
+    assert video_streams[0]["height"] > 0
     assert len(audio_streams) == 1
     assert audio_streams[0]["codec_name"] == "aac"
-    assert float(metadata["format"]["duration"]) > 0
+    assert 7.5 <= float(metadata["format"]["duration"]) <= 8.5
 
 
 def test_video_render_specialist_submits_a_render_job(tmp_path):
