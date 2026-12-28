@@ -319,7 +319,10 @@ def test_kokoro_provider_lists_installed_voices_and_returns_valid_wav(tmp_path, 
     voices.write_bytes(b"voices")
 
     class FakeKokoro:
+        instances = 0
+
         def __init__(self, model_path, voices_path):
+            type(self).instances += 1
             assert model_path == str(model.resolve())
             assert voices_path == str(voices.resolve())
             self.voices = types.SimpleNamespace(files=["af_sarah", "am_adam", "bf_emma"])
@@ -339,6 +342,9 @@ def test_kokoro_provider_lists_installed_voices_and_returns_valid_wav(tmp_path, 
         sys.modules, "onnxruntime", types.SimpleNamespace(preload_dlls=lambda: None)
     )
     instance = KokoroONNXProvider(str(model), str(voices))
+    second_instance = KokoroONNXProvider(str(model), str(voices))
+    assert second_instance.engine is instance.engine
+    assert FakeKokoro.instances == 1
     catalog = instance.list_voices()
     assert [item["id"] for item in catalog] == ["af_sarah", "am_adam", "bf_emma"]
     assert catalog[0]["language"] == "en-us"
