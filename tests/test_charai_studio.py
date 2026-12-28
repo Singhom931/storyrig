@@ -70,6 +70,7 @@ def test_charai_studio_renders_human_and_animal_with_real_engine() -> None:
         if (url === "/api/v1/ai/generate") {
             const request = JSON.parse(options.body);
             window.__charaiGenerationSchema = request.output_schema;
+            window.__charaiSystemPrompt = request.system_prompt;
             const key = Object.keys(window.CharSkins).sort()[0];
             const output = JSON.parse(JSON.stringify(window.CharSkins[key]));
             output.face = {
@@ -116,6 +117,11 @@ def test_charai_studio_renders_human_and_animal_with_real_engine() -> None:
             page.set_content(html)
             page.locator("#stage svg").wait_for(state="visible", timeout=15000)
             assert page.locator("#stage svg").count() == 1
+            assert page.locator("#catalog").input_value() == "alice"
+            has_classic_options = page.evaluate(
+                "() => Array.from(document.querySelectorAll('#catalog option')).some(option => option.textContent.includes('(classic)'))"
+            )
+            assert has_classic_options
             catalogue = page.evaluate("""() => ({
                 skins: Object.keys(window.CharSkins || {}).length,
                 puppets: Object.keys(window.CharPuppets || {}).length,
@@ -137,6 +143,11 @@ def test_charai_studio_renders_human_and_animal_with_real_engine() -> None:
             assert schema["additionalProperties"] is True
             assert schema["properties"]["face"]["additionalProperties"] is True
             assert schema["properties"]["hair"]["additionalProperties"] is True
+            system_prompt = page.evaluate("window.__charaiSystemPrompt")
+            assert "body.arms" in system_prompt
+            assert "face.beast" in system_prompt
+            assert "face.kind" in system_prompt
+            assert "wear.arms" in system_prompt
             generated = page.locator("#definition").input_value()
             assert '"slit": 0.55' in generated
             assert '"style": "braid"' in generated
