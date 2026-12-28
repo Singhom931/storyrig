@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -77,6 +79,20 @@ def _tokens(value: str) -> set[str]:
         for token in re.findall(r"[a-z0-9]+", value.casefold())
         if len(token) > 1
     }
+
+
+def _generated_stable_id(request: AssetSourceRequest) -> str:
+    """Create a deterministic ID when a planner omits one for a new asset."""
+    canonical = {
+        "kind": "prop" if request.kind == "object" else request.kind,
+        "name": " ".join(request.name.casefold().split()),
+        "description": " ".join(request.description.casefold().split()),
+        "tags": sorted({" ".join(tag.casefold().split()) for tag in request.tags}),
+    }
+    digest = hashlib.sha256(
+        json.dumps(canonical, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    ).hexdigest()[:20]
+    return f"generated-{digest}"
 
 
 class AssetSourceResolver:
@@ -255,6 +271,10 @@ class AssetSourceResolver:
                     f"No saved {value.kind} asset sufficiently matches {value.name!r}."
                 )
 
+        if value.stable_id is None:
+            value = value.model_copy(
+                update={"stable_id": _generated_stable_id(value)}
+            )
         generated = self._generate(value)
         stored = self._persist(value, generated)
         prefix = "prop" if value.kind == "object" else value.kind
