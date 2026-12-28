@@ -1,0 +1,78 @@
+from __future__ import annotations
+
+import os
+
+from fastapi import APIRouter, HTTPException, Response
+
+from storyrig.core.charai_library import (
+    CharAICharacterDefinition,
+    CharAICharacterDeleteRequest,
+    CharAICharacterLibrary,
+    CharAICharacterUpdateRequest,
+    CharAILibraryConflict,
+)
+
+router = APIRouter(prefix="/api/v1/library/charai-characters", tags=["CharAI characters"])
+
+
+def _store() -> CharAICharacterLibrary:
+    return CharAICharacterLibrary(
+        os.environ.get("STORYRIG_DIRECTOR_DB", ".storyrig/director.sqlite3")
+    )
+
+
+def _payload(stored) -> dict[str, object]:
+    return {
+        "definition": stored.definition.model_dump(mode="json"),
+        "version": stored.version,
+        "updated_at": stored.updated_at,
+    }
+
+
+@router.get("")
+def list_charai_characters(q: str | None = None) -> dict[str, object]:
+    characters = _store().list(q)
+    return {"count": len(characters), "characters": [_payload(item) for item in characters]}
+
+
+@router.post("", status_code=201)
+def create_charai_character(definition: CharAICharacterDefinition) -> dict[str, object]:
+    try:
+        return _payload(_store().save(definition))
+    except CharAILibraryConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.get("/{character_id}")
+def get_charai_character(character_id: str) -> dict[str, object]:
+    stored = _store().get(character_id)
+    if stored is None:
+        raise HTTPException(status_code=404, detail="CharAI character not found.")
+    return _payload(stored)
+
+
+@router.put("/{character_id}")
+def update_charai_character(
+    character_id: str, request: CharAICharacterUpdateRequest
+) -> dict[str, object]:
+    if request.character.id != character_id:
+        raise HTTPException(status_code=422, detail="Path and character IDs must match.")
+    try:
+        return _payload(
+            _store().save(request.character, expected_version=request.expected_version)
+        )
+    except CharAILibraryConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.delete("/{character_id}", status_code=204)
+def delete_charai_character(
+    character_id: str, request: CharAICharacterDeleteRequest
+) -> Response:
+    try:
+        deleted = _store().delete(character_id, expected_version=request.expected_version)
+    except CharAILibraryConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if not deleted:
+        raise HTTPException(status_code=404, detail="CharAI character not found.")
+    return Response(status_code=204)
