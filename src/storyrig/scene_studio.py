@@ -42,6 +42,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 #scene-handles{position:absolute;inset:0;pointer-events:none}
 .character-handle{position:absolute;transform:translate(-50%,-50%);min-width:34px;padding:6px 9px;border:2px solid #d6e8ff;border-radius:999px;background:#315b85;color:#fff;font-size:.8rem;white-space:nowrap;touch-action:none;pointer-events:auto;cursor:grab;box-shadow:0 2px 8px #0009}
 .character-handle:active{cursor:grabbing;background:#4778ad}
+.charai-character-handle{background:#57447b;border-color:#d9c9ff}
+.charai-character-handle:active{background:#765ba5}
 .character-handle:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #character-placements{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:12px}
 .character-card{min-width:0;border:1px solid #39445a;border-radius:10px;padding:14px}
@@ -60,7 +62,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 </style>
 </head>
 <body><main id="scene-studio">
-<header><div><h1>Scene Studio</h1><p>Adjust character positions in scene coordinates, preview the composition, and save a versioned scene layout.</p></div><a href="/studio">Open full Studio ↗</a></header>
+<header><div><h1>Scene Studio</h1><p>Adjust native characters and saved CharAI skins or puppets, preview their placements and performances, and save a versioned scene layout.</p></div><a href="/studio">Open full Studio ↗</a></header>
 <section class="panel">
 <h2>Choose a project and scene</h2>
 <div class="controls">
