@@ -115,7 +115,7 @@ def render_charai_svg_frames(
 
     root = Path(__file__).resolve().parents[1]
     asset_root = root / "static"
-    renderer_script = Path(__file__).with_name("charai_node_renderer.cjs")
+    renderer_script = asset_root / "charai-node-renderer.cjs"
     if not renderer_script.is_file() or not (asset_root / "charai-engine.js").is_file():
         raise CharAIRenderError("The vendored CharAI engine assets are unavailable.")
 
