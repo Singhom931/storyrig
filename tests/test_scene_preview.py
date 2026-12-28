@@ -22,6 +22,7 @@ from storyrig.core.ik import IKConstraint
 from storyrig.core.models import CharacterDefinition, Vec2
 from storyrig.core.props import PropAttachment, PropDefinition, evaluate_prop_attachment
 from storyrig.core.rig import build_default_rig
+from storyrig.render.charai_renderer import CharAIRenderCharacter
 from storyrig.render.scene_svg import (
     EnvironmentLayer,
     EnvironmentShape,
