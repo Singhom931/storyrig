@@ -558,7 +558,7 @@ def test_studio_page_initializes_and_displays_saved_projects() -> None:
             page.add_init_script(
                 """
                 window.fetch = async (input) => {
-                    const requestUrl = new URL(String(input), window.location.href);
+                    const requestUrl = new URL(String(input), document.baseURI);
                     const url = requestUrl.pathname + requestUrl.search;
                     if (url.startsWith("/api/v1/director/projects?")) {
                         return new Response(JSON.stringify({
