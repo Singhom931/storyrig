@@ -1558,11 +1558,6 @@ def synthesize_director_dialogue_cue(
                 duration = frames / sample_rate
         except (wave.Error, EOFError) as exc:
             raise ValueError("Speech provider returned an invalid WAV file.") from exc
-        if duration > cue.end_seconds - cue.start_seconds:
-            raise ValueError(
-                "Generated speech is longer than the cue window; extend end_seconds and retry."
-            )
-
         audio_root = Path(os.environ.get("STORYRIG_AUDIO_ROOT", ".storyrig/audio")).resolve()
         relative_path = Path("dialogue") / f"{uuid.uuid4().hex}.wav"
         destination = audio_root / relative_path
@@ -1707,11 +1702,6 @@ def _synthesize_director_dialogue_batch_impl(
                     if frames <= 0 or sample_rate <= 0:
                         raise ValueError("Generated WAV must contain audio frames.")
                     duration = frames / sample_rate
-                if duration > cue.end_seconds - cue.start_seconds and not allow_timing_overflow:
-                    raise ValueError(
-                        "Generated speech is longer than the cue window; "
-                        "extend end_seconds and retry."
-                    )
                 relative_path = Path("dialogue") / f"{uuid.uuid4().hex}.wav"
                 destination = audio_root / relative_path
                 destination.parent.mkdir(parents=True, exist_ok=True)
