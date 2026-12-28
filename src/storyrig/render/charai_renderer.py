@@ -16,6 +16,41 @@ class CharAIRenderError(RuntimeError):
     """Raised when the vendored CharAI engine cannot produce an SVG frame."""
 
 
+_CHARAI_ACTION_MODULES = frozenset({
+    "armscrossed", "backaway", "beckon", "bless", "bow", "carry", "checkwatch",
+    "clap", "count", "cower", "cry", "dance", "dismiss", "dribble", "examine",
+    "explain", "facepalm", "fistpump", "gasp", "getup", "give", "handshake",
+    "handsonhips", "hi", "highfive", "hug", "jumpjoy", "knock", "lean",
+    "liedown", "lookaround", "meditate", "namaste", "offerhand", "pat", "pickup",
+    "playflute", "playtrumpet", "pluck", "pointbeckon", "pull", "punchblock",
+    "punchfall", "push", "putdown", "ready", "salute", "scratchhead", "shakehead",
+    "shiver", "shove", "shrug", "sigh", "skip", "slump", "standup", "stepback",
+    "stepup", "stomp", "stumble", "sweep", "swing", "tantrum", "think", "throw",
+    "throwball", "throwto", "thumbsup", "tripfall", "yawn",
+})
+_CHARAI_BUILTIN_ACTIONS = frozenset({
+    "hi", "stand", "walk", "run", "jump", "trot", "slither", "fly",
+    "dance", "clap", "bow", "hug", "handshake",
+})
+_CHARAI_HUMAN_ACTIONS = _CHARAI_ACTION_MODULES | _CHARAI_BUILTIN_ACTIONS
+_CHARAI_PUPPET_ACTIONS = _CHARAI_BUILTIN_ACTIONS
+
+
+def is_supported_charai_skin_action(name: str) -> bool:
+    """Return whether a no-argument action module is available for CharAI skins."""
+    return name in _CHARAI_ACTION_MODULES
+
+
+def _validate_action_call(value: str) -> str:
+    match = re.fullmatch(r"([a-z][a-z0-9_]*)\(\)", value)
+    if match and match.group(1) in _CHARAI_HUMAN_ACTIONS:
+        return value
+    match = re.fullmatch(r"trot\(to=(-?\d+(?:\.\d+)?)\)", value)
+    if match and -7680 <= float(match.group(1)) <= 7680:
+        return value
+    raise ValueError("CharAI action is not in the supported safe action library")
+
+
 class CharAIActionKeyframe(BaseModel):
     """One timestamped, validated action in a CharAI character performance."""
 
@@ -27,27 +62,7 @@ class CharAIActionKeyframe(BaseModel):
     @field_validator("action")
     @classmethod
     def validate_action(cls, value: str) -> str:
-        allowed = {
-            "hi()",
-            "stand()",
-            "walk()",
-            "run()",
-            "jump()",
-            "trot()",
-            "slither()",
-            "fly()",
-            "dance()",
-            "clap()",
-            "bow()",
-            "hug()",
-            "handshake()",
-        }
-        if value in allowed:
-            return value
-        match = re.fullmatch(r"trot\(to=(-?\d+(?:\.\d+)?)\)", value)
-        if match and -7680 <= float(match.group(1)) <= 7680:
-            return value
-        raise ValueError("CharAI action is not in the supported safe action list")
+        return _validate_action_call(value)
 
 
 class CharAIRenderCharacter(BaseModel):
@@ -74,17 +89,7 @@ class CharAIRenderCharacter(BaseModel):
     @field_validator("action")
     @classmethod
     def validate_action(cls, value: str | None) -> str | None:
-        allowed = {
-            "hi()", "stand()", "walk()", "run()", "jump()", "trot()",
-            "slither()", "fly()", "dance()", "clap()", "bow()", "hug()",
-            "handshake()",
-        }
-        if value is None or value in allowed:
-            return value
-        match = re.fullmatch(r"trot\(to=(-?\d+(?:\.\d+)?)\)", value)
-        if match and -7680 <= float(match.group(1)) <= 7680:
-            return value
-        raise ValueError("CharAI action is not in the supported safe action list")
+        return _validate_action_call(value) if value is not None else None
 
     @model_validator(mode="after")
     def validate_definition_source(self) -> CharAIRenderCharacter:
@@ -92,6 +97,16 @@ class CharAIRenderCharacter(BaseModel):
             raise ValueError(
                 "A CharAI character needs a saved definition or a base library character."
             )
+        if self.form == "puppet":
+            action_calls = ([self.action] if self.action else []) + [
+                item.action for item in self.actions
+            ]
+            for action in action_calls:
+                name = action.split("(", 1)[0]
+                if name not in _CHARAI_PUPPET_ACTIONS:
+                    raise ValueError(
+                        "Animal and creature puppets must use species-compatible actions."
+                    )
         return self
 
 

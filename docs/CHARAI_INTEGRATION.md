@@ -39,12 +39,13 @@ Upstream: https://github.com/riponcm/CharAI
 
 Upstream source and library commit must be pinned and recorded before vendoring the runtime/catalogue. Do not treat the combined package metadata as a substitute for the distinct engine and character licenses.
 
-## Follow-on implementation slices
+## Current implementation status
 
-1. Complete: vendor the pinned CharAI engine, all 224 skins, all 46 animal/creature puppets, all 70 actions, and upstream license notices.
-2. Add a browser-backed CharAI renderer for transparent character previews and deterministic animation sampling.
-3. Upgrade Character Designer into a prompt-to-character studio with category-specific controls, live preview, and versioned save.
-4. Add cast selection and role assignment to movie creation. StoryBrief cast_ids must resolve to saved library IDs; scene drafts must preserve those IDs and their visual profiles.
-5. Add visual regression/contact-sheet tests for humans, quadrupeds, birds, serpents, and creatures, plus identity continuity across scenes.
+1. Complete: the pinned CharAI engine and full local catalogue are vendored (224 skins: 204 modern v2 and 20 classic; 46 animal/creature puppets; 70 action modules).
+2. Complete: Character Studio uses the real CharAI browser engine, lists modern v2 skins first, labels classic designs, supports prompt-based JSON-safe remixing, previews generated designs, and saves versioned characters.
+3. Complete: saved human, animal, and creature designs are available to Creator cast selection with stable IDs, role labels, visual profiles, provenance, and attribution.
+4. Complete: auto-composition resolves saved cast IDs and preserves the same CharAI definition across scenes. The scene renderer samples deterministic CharAI frames and composites the transparent SVG layer with the environment and other scene elements; MP4 production export uses that scene renderer.
+5. Complete: the production CharAI renderer accepts all 70 bundled no-argument action modules for human skins. Animal and creature puppets retain the species-compatible locomotion/action subset. The generic StoryRig director motion vocabulary remains separate and maps its supported motions to CharAI equivalents; arbitrary action DSL is never accepted.
+6. Remaining: expand validated argument schemas for parameterized CharAI modules, add broad visual regression/contact-sheet coverage across the catalogue, and continue improving director-to-CharAI acting translation.
 
-The current branch includes the pinned compiled engine bundle and full upstream character/action catalogue, a browser-backed character studio, prompt-based structured skin/puppet remixing, versioned persistence, and a Creator cast picker with role assignment. The Creator sends selected saved character IDs, their role labels, visual profiles, and attribution notices to the director. Final scene rendering still needs the next adapter: the current production renderer does not yet composite CharAI actors and puppets into exported frames.
+The engine and catalogue are bundled locally; production rendering does not fetch upstream assets at runtime. The current action validator intentionally permits only known module names with empty argument lists (plus the bounded puppet trot target). Add parameterized action forms only with explicit per-action argument validation, never by accepting arbitrary DSL or JavaScript.

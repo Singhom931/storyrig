@@ -57,6 +57,7 @@ def _create_saved_cast_project(database, *, save_character: bool = True) -> None
                         start_seconds=2,
                         duration_seconds=1,
                     ),
+                    SceneAction(actor_id="mara", motion="shrug", start_seconds=3),
                     SceneAction(actor_id="dog", motion="walk"),
                 ],
             ),
@@ -149,7 +150,7 @@ def test_auto_composition_uses_the_same_saved_charai_character_in_every_scene(
     assert forest["mara"].action == "hi()"
     assert [
         (item.time_seconds, item.action) for item in forest["mara"].actions
-    ] == [(0, "hi()"), (2, "clap()")]
+    ] == [(0, "hi()"), (2, "clap()"), (3, "shrug()")]
     assert forest["dog"].action == "trot(to=1040)"
     assert castle["mara"].action == "walk()"
 

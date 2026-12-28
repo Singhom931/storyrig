@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import re
 import shutil
+from pathlib import Path
 
 import pytest
 
 from storyrig.render.charai_renderer import (
+    CharAIActionKeyframe,
     CharAIRenderCharacter,
     render_charai_svg_frame,
     render_charai_svg_frames,
@@ -39,13 +42,69 @@ def test_charai_node_renderer_outputs_human_and_animal_svg_frames() -> None:
     assert all('viewBox="0 0 1280 720"' in frame for frame in frames)
 
 
+def test_charai_renderer_accepts_every_bundled_action_module_for_skins() -> None:
+    asset_path = (
+        Path(__file__).resolve().parents[1]
+        / "src"
+        / "storyrig"
+        / "static"
+        / "charai-actions.js"
+    )
+    source = asset_path.read_text(encoding="utf-8")
+    names = re.findall(
+        r"CharActions\s*=\s*g\.CharActions\s*\|\|\s*\{\}\)\.([A-Za-z0-9_]+)",
+        source,
+    )
+    assert len(names) == 70
+    assert len(set(names)) == 70
+    for index, name in enumerate(names):
+        CharAIRenderCharacter(
+            id=f"action_skin_{index}",
+            form="skin",
+            base_character="kai",
+            actions=[CharAIActionKeyframe(time_seconds=0, action=f"{name}()")],
+        )
+
+
+def test_charai_renderer_executes_action_modules_for_skin_performances() -> None:
+    if shutil.which("node") is None:
+        pytest.skip("Node.js is required for the CharAI renderer integration test.")
+    character = CharAIRenderCharacter(
+        id="action_performance",
+        form="skin",
+        base_character="kai",
+        actions=[
+            CharAIActionKeyframe(time_seconds=0, action="armscrossed()"),
+            CharAIActionKeyframe(time_seconds=1, action="facepalm()"),
+            CharAIActionKeyframe(time_seconds=2, action="salute()"),
+        ],
+    )
+    frames = render_charai_svg_frames(
+        [character], [0, 1, 2], duration_seconds=3
+    )
+    assert len(frames) == 3
+    assert all(frame.startswith("<svg") for frame in frames)
+
+
+def test_charai_renderer_rejects_human_action_modules_for_animal_puppets() -> None:
+    with pytest.raises(ValueError, match="species-compatible"):
+        CharAIRenderCharacter(
+            id="dog_with_human_action",
+            form="puppet",
+            base_character="dog",
+            actions=[
+                CharAIActionKeyframe(time_seconds=0, action="armscrossed()")
+            ],
+        )
+
+
 def test_charai_renderer_requires_a_definition_or_library_base() -> None:
     with pytest.raises(ValueError, match="needs a saved definition"):
         CharAIRenderCharacter(id="missing_base", form="skin")
 
 
 def test_charai_renderer_rejects_untrusted_action_script_text() -> None:
-    with pytest.raises(ValueError, match="safe action list"):
+    with pytest.raises(ValueError, match="safe action library"):
         CharAIRenderCharacter(
             id="safe_id",
             form="skin",
