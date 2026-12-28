@@ -103,6 +103,14 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
                         method: init.method || "GET",
                         body: init.body ? JSON.parse(init.body) : null
                     });
+                    if (url.pathname === "/api/v1/assets" &&
+                        (init.method || "GET") === "GET") {
+                        return new Response(JSON.stringify({count: 1, assets: [{
+                            id: "lantern_asset", name: "Lantern image", width: 240, height: 320,
+                            tags: ["prop", "light"], media_type: "image/png",
+                            license: {license_name: "CC0-1.0", attribution: "Test creator"}
+                        }]}), {status: 200, headers: {"Content-Type": "application/json"}});
+                    }
                     if (url.pathname === "/api/v1/library/scene-templates" &&
                         (init.method || "GET") === "GET") {
                         return new Response(JSON.stringify({
@@ -209,6 +217,15 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             )
             _serve_scene_studio(page, html)
             page.goto("http://storyrig.test/scene-studio")
+            page.wait_for_function(
+                "() => document.querySelector('#scene-prop-asset-choice option[value=lantern_asset]')"
+            )
+            page.locator("#scene-prop-asset-choice").select_option("lantern_asset")
+            assert page.locator("#scene-prop-asset-id").input_value() == "lantern_asset"
+            assert page.locator("#scene-prop-name").input_value() == "Lantern image"
+            assert page.locator("#scene-prop-width").input_value() == "240"
+            assert page.locator("#scene-prop-height").input_value() == "320"
+            assert "CC0-1.0" in page.locator("#scene-prop-status").inner_text()
             page.wait_for_function(
                 "() => document.querySelector('#scene-project option[value=scene-demo]')"
             )
@@ -471,6 +488,9 @@ def test_scene_studio_route_is_available_and_keeps_full_studio_separate() -> Non
     assert 'id="character-library-choice"' in html
     assert 'id="character-library-apply"' in html
     assert 'id="scene-asset-props"' in html
+    assert 'id="scene-prop-asset-search"' in html
+    assert 'id="scene-prop-asset-choice"' in html
+    assert 'id="scene-prop-asset-search-button"' in html
     assert 'id="scene-prop-asset-id"' in html
     assert 'id="scene-prop-add"' in html
     assert 'src="/static/scene-studio.js"' in html

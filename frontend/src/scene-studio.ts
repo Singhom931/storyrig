@@ -3,6 +3,7 @@ import type {
   CameraViewport,
   CharAISceneCharacterComposition,
   CharacterDefinition,
+  ImageAssetRecord,
   PropDefinition,
   StoredCharacter,
   DirectorProject,
@@ -61,6 +62,12 @@ export class SceneStudio {
   private readonly templateApply: HTMLButtonElement;
   private readonly templateStatus: HTMLElement;
   private readonly templateCount: HTMLElement;
+  private readonly propAssetSearch: HTMLInputElement;
+  private readonly propAssetChoice: HTMLSelectElement;
+  private readonly propAssetSearchButton: HTMLButtonElement;
+  private readonly propAssetCount: HTMLElement;
+  private assetRecords: ImageAssetRecord[] = [];
+  private assetRequest = 0;
   private readonly propAssetId: HTMLInputElement;
   private readonly propName: HTMLInputElement;
   private readonly propWidth: HTMLInputElement;
@@ -111,6 +118,10 @@ export class SceneStudio {
     this.templateApply = one(root, "#scene-template-apply");
     this.templateStatus = one(root, "#scene-template-status");
     this.templateCount = one(root, "#scene-template-count");
+    this.propAssetSearch = one(root, "#scene-prop-asset-search");
+    this.propAssetChoice = one(root, "#scene-prop-asset-choice");
+    this.propAssetSearchButton = one(root, "#scene-prop-asset-search-button");
+    this.propAssetCount = one(root, "#scene-prop-asset-count");
     this.propAssetId = one(root, "#scene-prop-asset-id");
     this.propName = one(root, "#scene-prop-name");
     this.propWidth = one(root, "#scene-prop-width");
@@ -171,8 +182,17 @@ export class SceneStudio {
     this.templateChoice.addEventListener("change", () => this.updateSceneTemplateButtons());
     this.templateApply.addEventListener("click", () => this.applySceneTemplate());
     this.propAdd.addEventListener("click", () => void this.addAssetProp());
+    this.propAssetSearchButton.addEventListener("click", () => void this.loadImageAssets());
+    this.propAssetSearch.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        void this.loadImageAssets();
+      }
+    });
+    this.propAssetChoice.addEventListener("change", () => this.selectImageAsset());
     void this.loadLibraryCharacters();
     void this.loadSceneTemplates();
+    void this.loadImageAssets();
     void this.loadProjects();
   }
 
@@ -427,6 +447,41 @@ export class SceneStudio {
       `Applied “${stored.definition.name}”. Character definitions and rigs were preserved. Save the scene layout to persist.`;
     this.renderPlacements();
     void this.render();
+  }
+
+  private async loadImageAssets(): Promise<void> {
+    const request = ++this.assetRequest;
+    this.propAssetCount.textContent = "Loading image assets…";
+    try {
+      const result = await this.api.listAssets(this.propAssetSearch.value);
+      if (request !== this.assetRequest) return;
+      this.assetRecords = result.assets;
+      this.propAssetChoice.replaceChildren(
+        new Option("Choose an image asset…", ""),
+        ...result.assets.map((asset) => new Option(
+          `${asset.name} · ${asset.width}×${asset.height} · ${asset.id}`,
+          asset.id,
+        )),
+      );
+      this.propAssetCount.textContent = `${result.count} image asset(s)`;
+      this.propStatus.textContent = result.count
+        ? "Choose an asset to fill its ID, name, and natural dimensions."
+        : "No image assets match. Upload one in Asset Library first.";
+    } catch (error) {
+      if (request !== this.assetRequest) return;
+      this.propAssetCount.textContent = "Asset Library unavailable";
+      this.propStatus.textContent = `Could not load image assets: ${describeError(error)}`;
+    }
+  }
+
+  private selectImageAsset(): void {
+    const asset = this.assetRecords.find((item) => item.id === this.propAssetChoice.value);
+    if (!asset) return;
+    this.propAssetId.value = asset.id;
+    this.propName.value = asset.name;
+    this.propWidth.value = String(asset.width);
+    this.propHeight.value = String(asset.height);
+    this.propStatus.textContent = `${asset.name} · ${asset.license.license_name}${asset.license.attribution ? ` · ${asset.license.attribution}` : ""}`;
   }
 
   private async addAssetProp(): Promise<void> {

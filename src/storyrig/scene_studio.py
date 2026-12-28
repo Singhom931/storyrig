@@ -118,7 +118,13 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 </section>
 <section class="panel" id="scene-asset-props">
 <h2>Add an image asset as a loose prop</h2>
-<p class="muted">Use an image asset ID from Asset Library. The prop definition is stored in the reusable prop library; its scene position remains local until you save the scene layout.</p>
+<p class="muted">Search the Asset Library and select an image. Its license and attribution are shown before you add it. The prop definition is stored in the reusable prop library; its scene position remains local until you save the scene layout.</p>
+<div class="library-controls">
+<label>Search image assets<input id="scene-prop-asset-search" type="search" placeholder="Search by name or ID"></label>
+<label>Available image assets<select id="scene-prop-asset-choice"><option value="">Loading image assets…</option></select></label>
+<button id="scene-prop-asset-search-button" type="button">Search assets</button>
+<span id="scene-prop-asset-count" class="muted">Loading image assets…</span>
+</div>
 <div class="library-controls">
 <label>Image asset ID<input id="scene-prop-asset-id" maxlength="80" pattern="[a-zA-Z0-9_-]+" placeholder="asset_lantern"></label>
 <label>Prop name<input id="scene-prop-name" maxlength="100" placeholder="Lantern"></label>
