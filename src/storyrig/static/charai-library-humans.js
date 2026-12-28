@@ -4826,3 +4826,174 @@
     shoes: { style: 'tall', color: '#181a24' },
   };
 });
+
+/* skins/starshield.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// Star-shield hero, our own: a woman in a cream, burgundy and teal panel suit, finned burgundy helmet, pointed shield with one gold star.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'starshield', look: 'v2',
+    body: { height: 1.8, weight: 0.2, bust: 0.35, muscle: 0.55, shoulders: 1.08 },
+    motion: { weight: 0.55, energy: 0.8, age: 'adult' },
+    skin: '#c98a62',
+    face: { eyes: { color: 'green' }, nose: 14, jaw: 0.56, smile: 0.5, lashes: true, lips: '#a8404a', brow: { t: 8, c: '#4a2a20', tilt: -0.3 } },
+    hair: { style: 'ponytail', color: '#4a2a20' },
+    hat: { type: 'hero', color: '#7a2440', trim: '#2a9a94', fins: true },
+    wear: {
+      hero: { color: '#f3e6c8', second: '#7a2440', trim: '#2a9a94', style: 'panels' },
+      gloves: '#2a9a94',
+      belt: '#2a9a94',
+      hold: { type: 'starshield', color: '#7a2440', gem: '#f6c23c', blade: '#f3e6c8' },
+    },
+    shoes: { style: 'boot', color: '#7a2440' },
+  };
+});
+
+/* skins/stickblue.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+(function (root, factory) { const s = factory(); if (typeof module === 'object' && module.exports) module.exports = s; else (root.CharSkins = root.CharSkins || {})[s.name] = s; })(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return { name: 'stickblue', look: 'v2', body: { height: 1.6, head: 1.28, legs: 0.88, neck: 0.8 }, motion: { weight: 0.35, energy: 0.7, age: 'adult' },
+    skin: '#2b5fd0', stick: { body: 'solid', eyeStyle: 'big', ink: '#16306e', limbs: '#2b5fd0', fill: '#2b5fd0', faceLine: '#ffffff', browColor: '#ffffff' }, face: { smile: 0.6 }, hair: { style: 'quiff', color: '#ffb52e' },
+    wear: {} };
+});
+
+/* skins/stickboss.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+(function (root, factory) { const s = factory(); if (typeof module === 'object' && module.exports) module.exports = s; else (root.CharSkins = root.CharSkins || {})[s.name] = s; })(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return { name: 'stickboss', look: 'v2', body: { height: 1.68, head: 1.3, legs: 0.86, neck: 0.8 }, motion: { weight: 0.6, energy: 0.4, age: 'adult' },
+    skin: '#ffffff', stick: { body: 'line', eyeStyle: 'big' }, face: { smile: -0.1, brow: { tilt: -0.5 } }, hair: { style: 'side', color: '#2a2430' },
+    wear: { top: { color: '#3a4260', sleeves: 1.85, open: true, under: '#ffffff', length: 0.14 }, legs: { type: 'trousers', color: '#2f3650' }, tie: '#d8433a' }, shoes: { style: 'plain', color: '#5a3a28' } };
+});
+
+/* skins/stickboy.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+(function (root, factory) { const s = factory(); if (typeof module === 'object' && module.exports) module.exports = s; else (root.CharSkins = root.CharSkins || {})[s.name] = s; })(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return { name: 'stickboy', look: 'v2', body: { height: 1.2, head: 1.42, legs: 0.9, neck: 0.8 }, motion: { weight: 0.2, energy: 0.9, age: 'child' },
+    skin: '#ffffff', stick: { body: 'line', eyeStyle: 'dots', nose: true }, face: { smile: 0.8, blush: 1 }, hair: { style: 'spiky', color: '#8a5228' },
+    wear: { top: { color: '#3f8fd6', sleeves: 0.45, stripes: '#ffffff' }, legs: { type: 'shorts', color: '#39415c', length: 0.7 } }, shoes: { style: 'sneaker', color: '#e8503a' } };
+});
+
+/* skins/stickbuilder.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+(function (root, factory) { const s = factory(); if (typeof module === 'object' && module.exports) module.exports = s; else (root.CharSkins = root.CharSkins || {})[s.name] = s; })(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return { name: 'stickbuilder', look: 'v2', body: { height: 1.58, head: 1.32, legs: 0.86, neck: 0.8 }, motion: { weight: 0.45, energy: 0.6, age: 'adult' },
+    skin: '#ffffff', stick: { body: 'line', eyeStyle: 'dots', nose: true }, face: { smile: 0.8, blush: 0.8, lashes: true }, hair: { style: 'ponytail', color: '#7a4422', tie: '#e8503a' }, hat: { type: 'hardhat', color: '#ffc52e' },
+    wear: { top: { color: '#ef7a2f', sleeves: 0.6, stripes: '#ffe98a' }, legs: { type: 'trousers', color: '#3f5f9a' } }, shoes: { style: 'boot', color: '#7a5230' } };
+});
+
+/* skins/stickchamp.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+(function (root, factory) { const s = factory(); if (typeof module === 'object' && module.exports) module.exports = s; else (root.CharSkins = root.CharSkins || {})[s.name] = s; })(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return { name: 'stickchamp', look: 'v2', body: { height: 1.76, head: 1.06, legs: 0.9, neck: 0.8, muscle: 0.72 }, motion: { weight: 0.6, energy: 0.7, age: 'adult' },
+    skin: '#ffffff', stick: { body: 'line', eyeStyle: 'big' }, face: { smile: 0.6, lashes: true }, hair: { style: 'ponytail', color: '#c8642a', tie: '#38b0a0' }, hat: { type: 'headband', color: '#38b0a0' },
+    wear: { top: { color: '#38b0a0' }, legs: { type: 'shorts', color: '#2f3650', length: 0.6 } } };
+});
+
+/* skins/stickchef.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+(function (root, factory) { const s = factory(); if (typeof module === 'object' && module.exports) module.exports = s; else (root.CharSkins = root.CharSkins || {})[s.name] = s; })(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return { name: 'stickchef', look: 'v2', body: { height: 1.6, head: 1.34, legs: 0.86, neck: 0.8 }, motion: { weight: 0.5, energy: 0.5, age: 'adult' },
+    skin: '#ffffff', stick: { body: 'line', eyeStyle: 'dots', nose: true }, face: { smile: 0.8, moustache: '#5a3020', blush: 1 }, hair: { style: 'bald' }, hat: { type: 'chef', color: '#ffffff' },
+    wear: { top: { color: '#ffffff', sleeves: 1.5, buttons: true, length: 0.1 }, legs: { type: 'trousers', color: '#5c6478' }, scarf: '#e0483e' }, shoes: { style: 'plain', color: '#39343f' } };
+});
+
+/* skins/stickcool.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+(function (root, factory) { const s = factory(); if (typeof module === 'object' && module.exports) module.exports = s; else (root.CharSkins = root.CharSkins || {})[s.name] = s; })(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return { name: 'stickcool', look: 'v2', body: { height: 1.6, head: 1.34, legs: 0.86, neck: 0.8 }, motion: { weight: 0.3, energy: 0.7, age: 'adult' },
+    skin: '#ffffff', stick: { body: 'oval', eyeStyle: 'dots' }, face: { smile: 0.8, glasses: 'shades' }, hair: { style: 'curly', color: '#2a2230' },
+    wear: {}, shoes: { style: 'sneaker', color: '#38b0a0' } };
+});
+
+/* skins/stickdad.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+(function (root, factory) { const s = factory(); if (typeof module === 'object' && module.exports) module.exports = s; else (root.CharSkins = root.CharSkins || {})[s.name] = s; })(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return { name: 'stickdad', look: 'v2', body: { height: 1.68, head: 1.3, legs: 0.86, neck: 0.8 }, motion: { weight: 0.5, energy: 0.4, age: 'adult' },
+    skin: '#ffffff', stick: { body: 'line', eyeStyle: 'dots', nose: true }, face: { smile: 0.7, moustache: '#4a2f22', glasses: 'round' }, hair: { style: 'side', color: '#4a2f22' },
+    wear: { top: { color: '#a8d4ea', sleeves: 0.7, length: 0.08 }, legs: { type: 'trousers', color: '#8a6a4a' }, tie: '#c8343f' }, shoes: { style: 'plain', color: '#4a2f22' } };
+});
+
+/* skins/stickdoctor.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+(function (root, factory) { const s = factory(); if (typeof module === 'object' && module.exports) module.exports = s; else (root.CharSkins = root.CharSkins || {})[s.name] = s; })(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return { name: 'stickdoctor', look: 'v2', body: { height: 1.56, head: 1.34, legs: 0.86, neck: 0.8 }, motion: { weight: 0.3, energy: 0.5, age: 'adult' },
+    skin: '#ffffff', stick: { body: 'line', eyeStyle: 'big', lips: '#c4506a' }, face: { smile: 0.8, lashes: true, blush: 0.8 }, hair: { style: 'bun', color: '#3a2420', tie: '#38b0a0' },
+    wear: { top: { color: '#ffffff', sleeves: 1.8, open: true, under: '#7fd0c8', length: 0.42, loose: 0.6, mark: { type: 'cross', color: '#e0483e' } }, legs: { type: 'trousers', color: '#4fa8a0' } }, shoes: { style: 'plain', color: '#ffffff' } };
+});
+
+/* skins/stickfighter.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+(function (root, factory) { const s = factory(); if (typeof module === 'object' && module.exports) module.exports = s; else (root.CharSkins = root.CharSkins || {})[s.name] = s; })(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return { name: 'stickfighter', look: 'v2', body: { height: 1.56, head: 1.26, legs: 0.9, neck: 0.8 }, motion: { weight: 0.25, energy: 0.8, age: 'adult' },
+    skin: '#1d1b26', stick: { body: 'solid', eyeStyle: 'big', ink: '#1d1b26', waist: 0.032 }, face: { smile: 0.4, lashes: true }, hair: { style: 'ponytail', color: '#c2334f', tie: '#ffd24a' },
+    wear: { belt: '#ffd24a' } };
+});
+
+/* skins/stickgamer.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+(function (root, factory) { const s = factory(); if (typeof module === 'object' && module.exports) module.exports = s; else (root.CharSkins = root.CharSkins || {})[s.name] = s; })(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return { name: 'stickgamer', look: 'v2', body: { height: 1.52, head: 1.36, legs: 0.86, neck: 0.8 }, motion: { weight: 0.3, energy: 0.5, age: 'teen' },
+    skin: '#ffffff', stick: { body: 'line', eyeStyle: 'big', iris: '#3f9f7a' }, face: { smile: 0.6 }, hair: { style: 'short', color: '#2f2a3c' }, hat: { type: 'headphones', color: '#2f2a3c', trim: '#38d0a8' },
+    wear: { top: { color: '#38a88a', sleeves: 1.8, loose: 1, hood: true, length: 0.12 }, legs: { type: 'trousers', color: '#39415c' } }, shoes: { style: 'sneaker', color: '#ffffff' } };
+});
+
+/* skins/stickgirl.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+(function (root, factory) { const s = factory(); if (typeof module === 'object' && module.exports) module.exports = s; else (root.CharSkins = root.CharSkins || {})[s.name] = s; })(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return { name: 'stickgirl', look: 'v2', body: { height: 1.14, head: 1.44, legs: 0.9, neck: 0.8 }, motion: { weight: 0.2, energy: 0.9, age: 'child' },
+    skin: '#ffffff', stick: { body: 'line', eyeStyle: 'dots', nose: true }, face: { smile: 0.9, blush: 1, lashes: true }, hair: { style: 'pigtails', color: '#e2a03a', tie: '#e8497a' },
+    wear: { top: { color: '#ef6f9a', sleeves: 0.35 }, legs: { type: 'skirt', color: '#ef6f9a', length: 0.8, wide: 1.2, dots: '#ffffff' } }, shoes: { style: 'plain', color: '#7a4fc0' } };
+});
+
+/* skins/stickgraduate.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+(function (root, factory) { const s = factory(); if (typeof module === 'object' && module.exports) module.exports = s; else (root.CharSkins = root.CharSkins || {})[s.name] = s; })(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return { name: 'stickgraduate', look: 'v2', body: { height: 1.52, head: 1.34, legs: 0.86, neck: 0.8 }, motion: { weight: 0.25, energy: 0.6, age: 'adult' },
+    skin: '#ffffff', stick: { body: 'line', eyeStyle: 'big' }, face: { smile: 0.9, lashes: true, blush: 0.8 }, hair: { style: 'bob', color: '#241a1c' }, hat: { type: 'gradcap', color: '#2c3a6a', trim: '#f2b632' },
+    wear: { top: { color: '#2c3a6a', sleeves: 1.4, under: '#ffffff' }, legs: { type: 'skirt', color: '#2c3a6a', length: 1.3, wide: 0.9 } } };
+});
+
+/* skins/stickgrandma.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+(function (root, factory) { const s = factory(); if (typeof module === 'object' && module.exports) module.exports = s; else (root.CharSkins = root.CharSkins || {})[s.name] = s; })(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return { name: 'stickgrandma', look: 'v2', body: { height: 1.44, head: 1.36, legs: 0.86, neck: 0.8 }, motion: { weight: 0.5, energy: 0.25, age: 'old' },
+    skin: '#ffffff', stick: { body: 'line', eyeStyle: 'dots', nose: true, lips: '#c4506a' }, face: { smile: 0.8, wrinkles: true, blush: 0.8, glasses: 'round' }, hair: { style: 'bun', color: '#d6d9e2', tie: '#8a5ab8' },
+    wear: { top: { color: '#8a5ab8', sleeves: 1.8 }, legs: { type: 'skirt', color: '#8a5ab8', length: 1.35, wide: 0.9, trim: '#e4c8f4' }, scarf: '#f0c24a' } };
+});
+
+/* skins/stickgrandpa.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+(function (root, factory) { const s = factory(); if (typeof module === 'object' && module.exports) module.exports = s; else (root.CharSkins = root.CharSkins || {})[s.name] = s; })(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return { name: 'stickgrandpa', look: 'v2', body: { height: 1.5, head: 1.36, legs: 0.86, neck: 0.8 }, motion: { weight: 0.5, energy: 0.25, age: 'old' },
+    skin: '#ffffff', stick: { body: 'line', eyeStyle: 'dots', nose: true }, face: { smile: 0.6, beard: '#e9ebf0', wrinkles: true, glasses: 'round' }, hair: { style: 'bald' },
+    wear: { top: { color: '#4f8a6a', sleeves: 1.8, buttons: '#f6e2a8' }, legs: { type: 'trousers', color: '#7a6a5a' }, cane: '#a9713e' } };
+});
+
+/* skins/stickhero.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+(function (root, factory) { const s = factory(); if (typeof module === 'object' && module.exports) module.exports = s; else (root.CharSkins = root.CharSkins || {})[s.name] = s; })(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return { name: 'stickhero', look: 'v2', body: { height: 1.66, head: 1.26, legs: 0.9, neck: 0.8 }, motion: { weight: 0.4, energy: 0.8, age: 'adult' },
+    skin: '#ffffff', stick: { body: 'line', eyeStyle: 'big' }, face: { smile: 0.7 }, hair: { style: 'quiff', color: '#23304f' },
+    wear: { top: { color: '#2f9e6e', sleeves: 1.85, length: 0.02, mark: { type: 'star', color: '#ffd24a' } }, legs: { type: 'trousers', color: '#2f9e6e' }, belt: '#ffd24a', cape: '#ef7a2f' }, shoes: { style: 'boot', color: '#ef7a2f' } };
+});
