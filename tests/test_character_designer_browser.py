@@ -21,6 +21,10 @@ def test_primary_character_designer_route_uses_charai_studio() -> None:
     assert 'id="design-form"' not in primary.text
     assert "Legacy Character Designer" not in primary.text
 
+    movie_studio = client.get("/studio")
+    assert movie_studio.status_code == 200
+    assert 'href="/character-designer"' in movie_studio.text
+
 
 def test_primary_character_studio_uses_bundled_charai_assets() -> None:
     client = TestClient(app)
