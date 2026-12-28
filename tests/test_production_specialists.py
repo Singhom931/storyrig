@@ -479,6 +479,145 @@ def test_voice_casting_uses_available_catalog_and_persists_assignments(tmp_path)
     assert provider.voice_casting_calls == 1
 
 
+
+def test_director_runs_prompt_to_render_dependency_chain_with_generated_audio(
+    tmp_path, monkeypatch
+):
+    from storyrig.core.director_orchestrator import DirectorOrchestrator
+
+    database = tmp_path / "director.sqlite3"
+    monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(tmp_path / "audio"))
+    provider = FakeDirectorProvider()
+    submissions = []
+    registry = create_core_specialist_registry(
+        provider,
+        database_path=database,
+        speech_provider=FakeSpeechProvider(),
+        render_submitter=lambda story_id, profile: (
+            submissions.append((story_id, profile))
+            or {"id": "render-job-e2e", "status": "queued"}
+        ),
+    )
+    task_store = ProductionTaskGraphStore(database)
+    prompt = "A fox discovers a lantern in a snowy forest."
+    plan = {
+        "title": "The Lantern Fox",
+        "source_prompt": prompt,
+        "asset_policies": {
+            "scenes": "mixed",
+            "characters": "mixed",
+            "props": "mixed",
+            "objects": "mixed",
+        },
+        "tasks": [
+            {
+                "id": "story",
+                "kind": "story.generate",
+                "input": {
+                    "prompt": prompt,
+                    "story_id": "prompt-to-render-fox",
+                    "scene_ids": ["opening"],
+                },
+            },
+            {
+                "id": "opening-template",
+                "kind": "asset.resolve",
+                "input": {
+                    "kind": "scene",
+                    "name": "The lantern path",
+                    "stable_id": "opening",
+                },
+                "dependencies": ["story"],
+            },
+            {
+                "id": "compose",
+                "kind": "scene.compose",
+                "input": {
+                    "story_id": {
+                        "$task_output": {"task_id": "story", "path": "story_id"}
+                    },
+                },
+                "dependencies": ["story", "opening-template"],
+            },
+            {
+                "id": "dialogue",
+                "kind": "dialogue.generate",
+                "input": {
+                    "story_id": {
+                        "$task_output": {"task_id": "story", "path": "story_id"}
+                    },
+                },
+                "dependencies": ["story"],
+            },
+            {
+                "id": "voices",
+                "kind": "voice.assign",
+                "input": {
+                    "story_id": {
+                        "$task_output": {"task_id": "dialogue", "path": "story_id"}
+                    },
+                },
+                "dependencies": ["dialogue"],
+            },
+            {
+                "id": "speech",
+                "kind": "dialogue.synthesize",
+                "input": {
+                    "story_id": {
+                        "$task_output": {"task_id": "voices", "path": "story_id"}
+                    },
+                },
+                "dependencies": ["voices"],
+            },
+            {
+                "id": "render",
+                "kind": "video.render",
+                "input": {
+                    "story_id": {
+                        "$task_output": {"task_id": "compose", "path": "story_id"}
+                    },
+                    "render_profile": "draft",
+                },
+                "dependencies": ["compose", "speech"],
+            },
+        ],
+    }
+    director = DirectorOrchestrator(
+        planner=lambda _prompt: plan,
+        task_store=task_store,
+        dispatcher=ProductionTaskDispatcher(task_store, registry),
+    )
+
+    submitted = director.submit_prompt(prompt, workflow_id="prompt-to-render")
+    results = director.run_until_quiescent(submitted.workflow_id)
+
+    assert len(results) == 7
+    assert all(result.status == "succeeded" for result in results)
+    assert director.progress(submitted.workflow_id).completed_ratio == 1.0
+    assert submissions == [("prompt-to-render-fox", "draft")]
+
+    from storyrig.core.dialogue_store import DialogueTrackStore
+
+    dialogue = DialogueTrackStore(database).get("prompt-to-render-fox")
+    track = DialogueTrack.model_validate(dialogue["track"])
+    assert len(track.cues) == 1
+    assert track.cues[0].voice_id == "warm-en"
+    assert track.cues[0].audio_file
+    assert (tmp_path / "audio" / track.cues[0].audio_file).is_file()
+
+    composition = SceneCompositionStore(database).get("prompt-to-render-fox")
+    assert list(composition["scene_requests"]) == ["opening"]
+    assert any(
+        item["definition"]["id"] == "fox"
+        for item in composition["scene_requests"]["opening"]["characters"]
+    )
+    render_task = task_store.get(submitted.workflow_id, "render")
+    assert render_task.output == {
+        "story_id": "prompt-to-render-fox",
+        "render_job_id": "render-job-e2e",
+        "status": "queued",
+    }
+
 def test_video_render_specialist_submits_a_render_job(tmp_path):
     submissions = []
 
