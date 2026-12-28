@@ -55,6 +55,36 @@ def _character_skin_color(character_id: str) -> str:
     return _SKIN_COLORS[palette_index]
 
 
+def _charai_action_for_scene(scene, character_id: str, form: str) -> str | None:
+    """Translate the director's primary motion into a safe CharAI action."""
+    action = next(
+        (item for item in scene.actions if item.actor_id == character_id),
+        None,
+    )
+    if action is None:
+        return None
+    motion = str(action.motion)
+    skin_actions = {
+        "idle": "stand()",
+        "walk": "walk()",
+        "run": "run()",
+        "jump": "jump()",
+        "wave": "hi()",
+        "clap": "clap()",
+        "bow": "bow()",
+        "celebrate": "dance()",
+        "sneak": "walk()",
+    }
+    puppet_actions = {
+        "idle": "stand()",
+        "walk": "trot()",
+        "run": "trot()",
+        "jump": "jump()",
+        "sneak": "trot()",
+    }
+    return (puppet_actions if form == "puppet" else skin_actions).get(motion)
+
+
 def _scene_palette(scene) -> tuple[str, str, str, str]:
     directive = infer_scene_environment(scene)
     if directive.time_of_day == "night" or directive.biome == "cavern":
@@ -458,6 +488,9 @@ def compose_story_scenes(
                             base_character=definition.base_character,
                             definition=definition.definition,
                             x=position.x,
+                            action=_charai_action_for_scene(
+                                scene, character_id, definition.form
+                            ),
                         )
                     )
                     continue
