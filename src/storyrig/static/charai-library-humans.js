@@ -3869,3 +3869,477 @@
     shoes: { style: 'boot', color: '#7a4a2a', sole: '#2a1a12' },
   };
 });
+
+/* skins/pecosbill.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// Pecos Bill: tall-tale super cowboy, huge pale hat, ginger moustache, turquoise shirt, red neckerchief, fringed chaps, lasso.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'pecosbill', look: 'v2',
+    body: { height: 2.0, weight: 0.24, muscle: 0.75, shoulders: 1.18, legs: 1.06 },
+    motion: { weight: 0.6, energy: 0.9, age: 'adult' },
+    skin: '#dfa075',
+    face: { eyes: { color: 'green' }, nose: 22, jaw: 0.68, chin: 1.06, smile: 0.9, moustache: 'big', beardColor: '#e8762a', brow: { t: 12, c: '#c85a1c' }, freckles: true },
+    hair: { style: 'wavy', color: '#e0701f', length: 1.1, fringe: 'side' },
+    hat: { type: 'cowboy', color: '#f6ead0', band: '#1f9a9a' },
+    wear: {
+      top: { color: '#1fb3ad', sleeves: 1.8, length: 0.12, collar: 'flat', trim: '#f6ead0', cuff: '#f6ead0', buttons: 3, buttonColor: '#f6ead0' },
+      scarf: { color: '#d8332f', length: 0.8 },
+      legs: { color: '#6a452c', length: 1.85, waist: true },
+      chaps: { color: '#c98a48', trim: '#f6ead0' },
+      belt: '#5a3018',
+      hold: { type: 'lasso', color: '#e8c478' },
+    },
+    shoes: { style: 'cowboy', color: '#7a3a22', sole: '#2a150c' },
+  };
+});
+
+/* skins/pia.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'pia', look: 'v2',
+    body: { height: 1.55, weight: 0.5, muscle: 0.3, belly: 0, hips: 1.1 },
+    motion: { weight: 0.5, energy: 0.95, age: 'child' },
+    skin: '#a8673f',
+    face: {
+      eyes: { color: 'brown', w: 0.23, h: 0.275 },
+      nose: 16, jaw: 0.58, cheek: 1.05, cheekLines: true,
+      brow: { t: 8, c: '#2a1a14' },
+      smile: 0.8, freckles: true, lips: '#8f3f3a',
+    },
+    hair: { style: 'ponytail', color: '#2a1a14', fringe: 'side', tie: '#ff7a1a' },
+    hat: { type: 'headband', color: '#ff7a1a' },
+    wear: {
+      top: { color: '#1f8a5b', sleeves: 0.6, length: 0.35, stripes: '#f4f1e6', collar: 'round' },
+      legs: { type: 'trousers', color: '#1f2440', length: 0.8, wide: 0.5 },
+      socks: '#f4f1e6',
+    },
+    shoes: { style: 'sneaker', color: '#ff7a1a', sole: '#f4f1e6' },
+  };
+});
+
+/* skins/pirate.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// A swaggering pirate with a tricorn, eyepatch, curled moustache, plum long coat, striped shirt and cutlass.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'pirate', look: 'v2',
+    body: { height: 1.78, weight: 0.3, shoulders: 1.06 },
+    motion: { weight: 0.55, energy: 0.65, age: 'adult' },
+    skin: '#c98a62',
+    face: {
+      eyes: { color: 'grey', w: 0.205, h: 0.245 }, nose: 24, jaw: 0.6, chin: 1.06, cheek: 0.86, smile: 0.7,
+      brow: { t: 11, c: '#2a1a14' }, moustache: 'curl', beard: 'stubble', beardColor: '#2a1a14', eyepatch: '#1d1a22', earrings: '#f2bc3c',
+    },
+    hair: { style: 'wavy', color: '#33201a', length: 1.2, fringe: 'none' },
+    hat: { type: 'tricorn', color: '#34263c', band: '#e8b33c', trim: '#e8b33c', badge: true },
+    wear: {
+      top: { color: '#f6efe0', sleeves: 1.8, collar: 'round', stripes: '#c8403a' },
+      robe: { color: '#7a2b58', trim: '#e8b33c', open: true, length: 1.2, bell: 0.4 },
+      legs: { color: '#3b3346', length: 1.5 },
+      belt: '#e8b33c', sash: '#d8433f',
+      hold: { type: 'sword', gem: '#e8b33c', blade: '#dfe6ee' },
+    },
+    shoes: { style: 'tall', color: '#3a241a', sole: '#1c120e' },
+  };
+});
+
+/* skins/policeofficer.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// A cheerful, sturdy police officer in a navy uniform with a peaked police cap, gold badge, tie and belt.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'policeofficer', look: 'v2',
+    body: { height: 1.8, weight: 0.35, belly: 0.1, muscle: 0.4, shoulders: 1.08 },
+    motion: { weight: 0.65, energy: 0.45, age: 'adult' },
+    skin: '#e6a87e',
+    face: {
+      eyes: { color: 'blue', w: 0.2, h: 0.24 },
+      nose: 18, jaw: 0.68, cheek: 0.94, smile: 0.45,
+      beard: 'stubble', beardColor: '#8a5a3a',
+      brow: { t: 10, c: '#5a3418' },
+    },
+    hair: { style: 'short', color: '#7a4a22', fringe: 'none' },
+    hat: { type: 'police', color: '#22356e', band: '#15192c', trim: '#f4bc2c' },
+    wear: {
+      top: { color: '#2a427f', sleeves: 1.8, length: 0.1, collar: 'flat', trim: '#8fb4ea', pockets: true },
+      tie: '#141828',
+      badge: 'shield',
+      belt: '#17141c',
+      legs: { color: '#1f2d58', length: 1.85, wide: 0.4 },
+    },
+    shoes: { style: 'boot', color: '#17141c' },
+  };
+});
+
+/* skins/prince.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// A prince in a cream coat with gold trim, a red sash, a crown, tall boots and a short cape.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'prince', look: 'v2',
+    body: { height: 1.78, weight: 0.1, shoulders: 1.12, legs: 1.06, muscle: 0.2 },
+    motion: { weight: 0.35, energy: 0.6, age: 'adult' },
+    skin: '#eab28c',
+    face: { eyes: { color: 'blue', w: 0.21, h: 0.245 }, nose: { bridge: true }, jaw: 0.62, chin: 1.04, smile: 0.7, brow: { t: 9, c: '#7a4a1c' } },
+    hair: { style: 'short', color: '#b9782f', fringe: 'side' },
+    hat: { type: 'crown', color: '#f7c233', gem: '#d8344c', trim: '#3f8fe0' },
+    wear: {
+      top: { color: '#f7efd8', sleeves: 1.8, length: 0.6, flare: 0.8, trim: '#e8ae2c', cuff: '#e8ae2c', hem: '#e8ae2c', double: true, collar: 'none' },
+      legs: { color: '#33508c', length: 1.85 },
+      sash: '#d8344c', belt: '#e8ae2c',
+      cape: { color: '#2f5fb8', length: 0.55 },
+    },
+    shoes: { style: 'tall', color: '#3a2420', cuff: '#e8ae2c' },
+  };
+});
+
+/* skins/princess.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// A princess with long dark braids in a rose ball gown, with a tiara, necklace and gloves.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'princess', look: 'v2',
+    body: { height: 1.62, weight: 0.12, bust: 0.3, neck: 1.08, hips: 1.15 },
+    motion: { weight: 0.2, energy: 0.5, age: 'adult' },
+    skin: '#8a5638',
+    face: { eyes: { color: 'brown', w: 0.23, h: 0.28 }, lashes: true, nose: 13, jaw: 0.5, cheek: 0.96, smile: 0.7, lips: '#b83a5c', earrings: '#ffd34e', blush: 0.7, brow: { t: 6, c: '#24140f' } },
+    hair: { style: 'locs', color: '#2a1a18', length: 1.8, fringe: 'none', tie: '#ffd34e' },
+    hat: { type: 'tiara', color: '#ffd34e', gem: '#3fd6e8' },
+    wear: {
+      top: { color: '#ec5f8e', sleeves: 0.45, bell: 1.8, length: 1.75, flare: 4, trim: '#ffd9e6', hem: '#ffd9e6', collar: 'round' },
+      legs: { color: '#ec5f8e', length: 0.4 },
+      belt: '#ffd34e', cape: { color: '#b8336e', length: 0.9 }, necklace: '#ffd34e', gloves: '#fff3f7',
+    },
+    shoes: { style: 'shoe', color: '#ffd34e' },
+  };
+});
+
+/* skins/priya.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// A lively schoolgirl in a yellow kurta with a pink scarf, a long plait and jingling bangles.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'priya', look: 'v2',
+    body: { height: 1.38, weight: 0.16 },
+    motion: { weight: 0.2, energy: 0.9, age: 'child' },
+    skin: '#c08055',
+    face: { eyes: { color: 'brown', w: 0.235, h: 0.285 }, nose: 0, jaw: 0.50, smile: 0.9, brow: { t: 7, c: '#1e1620' }, lashes: true, bindi: '#d8306a', earrings: '#f2c14e' },
+    hair: { style: 'braid', length: 2.2, color: '#1e1620', fringe: 'side', tie: '#e8408a' },
+    wear: {
+      top: { color: '#f6b52e', sleeves: 1.25, length: 1.12, flare: 0.9, collar: 'round', trim: '#e8408a', hem: '#e8408a', pattern: 'dots' },
+      legs: { color: '#1f9a8c', length: 1.85, wide: 1 },
+      dupatta: { color: '#e8408a', trim: '#ffe08a' },
+      bangles: { color: '#1f9a8c', trim: '#f2b63c' },
+    },
+    shoes: { style: 'curl', color: '#e8408a', bell: '#f2b63c' },
+  };
+});
+
+/* skins/pumpkinhead.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// A tall lanky pumpkin-headed man with a glowing grin, vine-green scarf, long brown coat and a lantern.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'pumpkinhead', look: 'v2',
+    body: { height: 1.8, weight: 0.02, hips: 0.86, legs: 1.1, head: 1.1, shoulders: 0.95 },
+    motion: { weight: 0.25, energy: 0.65, age: 'adult' },
+    skin: '#ee8420',
+    face: { kind: 'pumpkin', color: '#ee8420', glow: '#ffd94a', smile: 1 },
+    hair: { style: 'bald' },
+    wear: {
+      top: { color: '#7a4a2c', sleeves: 1.8, length: 0.95, flare: 1.4, ragged: true, collar: 'none', lapel: true, under: '#d9a640', buttons: 3, trim: '#c98f3c' },
+      legs: { color: '#3b3346', length: 1.85, wide: 0 },
+      scarf: { color: '#4f9a3c', length: 1.4, stripe: '#9fcf4a' },
+      hold: { type: 'lantern', color: '#4a3b2c', gem: '#ffd34d' },
+    },
+    shoes: { style: 'curl', color: '#3a2618', sole: '#c98f3c' },
+  };
+});
+
+/* skins/quarterback.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// Football quarterback: wide pads, teal and orange jersey 12, helmet with face bars, cream trousers, football.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'quarterback', look: 'v2',
+    body: { height: 1.9, weight: 0.34, belly: 0, muscle: 0.8, shoulders: 1.16 },
+    motion: { weight: 0.7, energy: 0.8, age: 'adult' },
+    skin: '#c98a5e',
+    face: { eyes: { color: 'brown' }, nose: 18, jaw: 0.7, smile: 0.6, brow: { t: 11, c: '#3a241c' } },
+    hair: { style: 'buzz', color: '#3a241c' },
+    hat: { type: 'football', color: '#178a8c', stripe: '#f4861f', trim: '#eef1f4' },
+    wear: {
+      pads: true,
+      top: { color: '#178a8c', sleeves: 0.7, length: 0.14, trim: '#f4861f', number: '12', cuff: '#f4861f' },
+      legs: { color: '#f3e8cf', length: 1.3, waist: true },
+      socks: { color: '#f4861f', length: 0.85 },
+      belt: '#f4861f',
+      hold: { type: 'football', color: '#9a4a28' },
+    },
+    shoes: { style: 'sneaker', color: '#2c2a3a' },
+  };
+});
+
+/* skins/rama.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// Rama: deep blue skin, a high knot of hair, saffron dhoti and shoulder cloth, with his bow in hand and a quiver on his back.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'rama', look: 'v2',
+    body: {"height": 1.86, "weight": 0.2, "belly": 0, "muscle": 0.6, "shoulders": 1.1},
+    motion: {"weight": 0.55, "energy": 0.45, "age": "adult"},
+    skin: "#4f86c6",
+    face: {"eyes": {"color": "brown", "w": 0.205, "h": 0.245}, "nose": 0, "jaw": 0.6, "smile": 0.35, "brow": {"t": 9, "c": "#161426"}, "earrings": "#f0b42a", "paint": {"type": "naam", "color": "#fff3e0", "dot": "#d8332c"}},
+    hair: {"style": "sage", "length": 1.15, "color": "#1a1628", "tie": "#f0b42a", "fringe": "none"},
+    wear: {"legs": {"type": "dhoti", "color": "#f28c1c", "length": 1.8, "wide": 0.8}, "drape": "#f6a21e", "beads": "#7a3b22", "necklace": "#f0b42a", "bangles": {"color": "#f0b42a", "trim": "#b5761a"}, "hold": {"type": "bow", "hand": "far", "color": "#8a4a22"}, "back": {"type": "quiver", "color": "#8a3a26", "gem": "#f6cf5a"}},
+    shoes: "bare",
+  };
+});
+
+/* skins/reaper.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// A cheerful skeleton reaper in a black hooded robe with violet edges, leaning on a scythe.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'reaper', look: 'v2',
+    body: { height: 1.88, weight: 0.05, shoulders: 1.08, head: 1.04 },
+    motion: { weight: 0.3, energy: 0.3, age: 'adult' },
+    skin: '#eee9da',
+    face: { kind: 'skull', color: '#eee9da', glow: '#7ef0d0', smile: 0.6 },
+    hat: { type: 'hood', color: '#322b47', trim: '#8a74c4', point: 0.7 },
+    hair: { style: 'bald' },
+    wear: {
+      top: { color: '#322b47', sleeves: 1.8, length: 1.75, flare: 2, bell: 1.4, ragged: true, collar: 'none', trim: '#8a74c4', hem: '#8a74c4' },
+      legs: { color: '#322b47', length: 1.6 },
+      belt: '#8a74c4',
+      hold: { type: 'scythe', color: '#8a5a34', blade: '#cfd8e6', gem: '#8a74c4' },
+    },
+    shoes: { style: 'boot', color: '#1d1929' },
+  };
+});
+
+/* skins/redhood.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// Little Red Hood, a curly-haired girl in a bright red hooded cape, a cream dress and a lantern for the dark woods.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'redhood', look: 'v2',
+    body: { height: 1.38, weight: 0.2 },
+    motion: { weight: 0.2, energy: 0.7, age: 'child' },
+    skin: '#e8b08a',
+    face: {
+      eyes: { color: 'brown', w: 0.24, h: 0.29 },
+      nose: 12, jaw: 0.52, chin: 0.92, cheek: 1.0, smile: 0.5,
+      blush: 1, freckles: true, lashes: true,
+      brow: { t: 6, c: '#5a2e18' },
+    },
+    hair: { style: 'braid', color: '#8a4a20', fringe: 'full', length: 1.5, tie: '#f6b23c' },
+    hat: { type: 'hood', color: '#dd2c2a', trim: '#f6b23c', point: 0.45 },
+    wear: {
+      cape: { color: '#dd2c2a', length: 0.9 },
+      top: { color: '#f8ecd2', sleeves: 1.8, length: 1.1, flare: 2, collar: 'flat', trim: '#dd2c2a', hem: '#dd2c2a' },
+      belt: '#7a4526',
+      legs: { color: '#f8ecd2', length: 0.4 },
+      socks: { color: '#fbf6ea', length: 0.7 },
+      hold: { type: 'lantern', color: '#4a3a34', gem: '#ffd45a' },
+    },
+    shoes: { style: 'boot', color: '#6b3a24' },
+  };
+});
+
+/* skins/ren.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// skins/ren.js - Ren, a small quick girl of about six: black high bunch, blue dungarees, yellow scarf and boots.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'ren', look: 'v2',
+    body: { height: 1.08, weight: 0.08, head: 1.05, feet: 1.05 },
+    motion: { weight: 0.1, energy: 0.95, age: 'child' },
+    skin: '#c98d62',
+    face: {
+      eyes: { color: 'black', w: 0.25, h: 0.3 },
+      nose: 12, jaw: 0.49, chin: 0.91, cheek: 0.98, smile: 0.65,
+      brow: { t: 8, c: '#1d1a22' },
+    },
+    hair: { style: 'highpony', color: '#231c24', fringe: 'short', tie: '#f7c51e' },
+    wear: {
+      top: { color: '#f3ead2', sleeves: 1.35, collar: 'round', trim: '#d9cba8' },
+      legs: { color: '#3566a8', length: 1.45, wide: 0.3 },
+      bib: '#3566a8',
+      scarf: { color: '#f7c51e', length: 1.2 },
+      socks: { color: '#f3ead2', length: 0.62 },
+    },
+    shoes: { style: 'sneaker', color: '#f7c51e', sole: '#fbf3dc' },
+  };
+});
+
+/* skins/ripvanwinkle.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// Rip Van Winkle: just woken, huge grey beard, floppy old hat, patched faded green coat, breeches, stockings, walking stick.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'ripvanwinkle', look: 'v2',
+    body: { height: 1.7, weight: 0.3, belly: 0.3, hunch: 0.45 },
+    motion: { weight: 0.55, energy: 0.2, age: 'elder' },
+    skin: '#e8b394',
+    face: { eyes: { color: 'grey', w: 0.2, h: 0.2 }, nose: 27, smile: 0.1, bags: true, wrinkles: true, brow: { t: 13, c: '#c9c6c0', tilt: 0.55 }, beard: 'long', beardLength: 2.2, beardColor: '#d6d3cc', moustache: 'big' },
+    hair: { style: 'long', color: '#c9c6c0', length: 1.3, fringe: 'none' },
+    hat: { type: 'sunhat', color: '#8a6a48', band: '#5a3f2a' },
+    wear: {
+      top: { color: '#6f9474', sleeves: 1.8, length: 0.9, flare: 0.6, lapel: true, under: '#e8dcc0', buttons: 3, buttonColor: '#a8844f', cuff: '#57775c' },
+      patches: '#b8743f',
+      legs: { color: '#8a6444', length: 1.15 },
+      socks: { color: '#e4dcc6', length: 0.9 },
+      belt: '#4a3020',
+      cane: '#8a5a34',
+    },
+    shoes: { style: 'shoe', color: '#4a2e20' },
+  };
+});
+
+/* skins/rishi.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// A wise forest sage: silver topknot with prayer beads, long beard, saffron shoulder cloth and dhoti.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'rishi', look: 'v2',
+    body: { height: 1.84, weight: 0.24, belly: 0, muscle: 0.7, shoulders: 1.1 },
+    motion: { weight: 0.55, energy: 0.35, age: 'adult' },
+    skin: '#cf9468',
+    face: { eyes: { color: 'brown', w: 0.19, h: 0.23 }, nose: 20, jaw: 0.58, smile: 0.35, brow: { t: 11, c: '#d9dade' }, beard: 'long', moustache: 'big', beardColor: '#dfe0e6', wrinkles: true, paint: { type: 'tilak', color: '#c8352b' } },
+    hair: { style: 'sage', length: 1.9, color: '#d3d5dc', tie: '#7a3b22' },
+    wear: {
+      legs: { type: 'dhoti', color: '#e8722a', length: 1.78, wide: 2 },
+      drape: '#e8722a',
+      beads: '#7a3b22',
+    },
+    shoes: 'bare',
+  };
+});
+
+/* skins/robinhood.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// A merry archer in a forest-green tunic and feathered cap, with a bow, a quiver and tall boots.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'robinhood', look: 'v2',
+    body: { height: 1.76, weight: 0.1, shoulders: 1.04 },
+    motion: { weight: 0.3, energy: 0.85, age: 'adult' },
+    skin: '#e3a67c',
+    face: { eyes: { color: 'green', w: 0.215, h: 0.26 }, nose: 16, jaw: 0.54, smile: 1, brow: { t: 9, c: '#8a4a1c' }, moustache: 'curl', beardColor: '#a3561f' },
+    hair: { style: 'short', color: '#a3561f', fringe: 'side' },
+    hat: { type: 'robin', color: '#2f7d3f', feather: '#e8432f', band: '#1f5a2e' },
+    wear: {
+      top: { color: '#2f7d3f', sleeves: 1.8, length: 0.6, flare: 1, collar: 'flat', trim: '#c9a24a', ragged: true },
+      legs: { color: '#8a6a3c', length: 1.85, wide: 0 },
+      belt: '#6b3b22',
+      cape: { color: '#1f5a3a', length: 0.6 },
+      back: { type: 'quiver', color: '#8a4a25', gem: '#e8432f' },
+      hold: { type: 'bow', color: '#b0742f' },
+    },
+    shoes: { style: 'tall', color: '#6b3b22', cuff: '#a0662f' },
+  };
+});
+
+/* skins/robotpal.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// A small cream-coloured helper robot with teal joints and a happy screen face.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'robotpal', look: 'v2',
+    body: { height: 1.4, weight: 0.45, belly: 0, head: 1.08 },
+    motion: { weight: 0.6, energy: 0.7, age: 'child' },
+    skin: '#f2e8cf',
+    face: { kind: 'robot', color: '#f2e8cf', screen: '#17323a', glow: '#5ff2dc', smile: 1 },
+    hair: { style: 'bald' },
+    wear: { machine: { color: '#f2e8cf', joint: '#2aa7a0', trim: '#f08a3c' } },
+    shoes: { style: 'plated', color: '#2aa7a0', sole: '#1d5f63' },
+  };
+});
