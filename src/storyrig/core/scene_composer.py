@@ -100,7 +100,11 @@ def _charai_action_for_scene(
 
 
 def _charai_actions_for_scene(
-    scene, character_id: str, form: str, position_x: float, facing: str
+    scene,
+    character_id: str,
+    form: str,
+    position_x: float,
+    facing: str,
 ) -> list[CharAIActionKeyframe]:
     """Translate every timed director action for one saved CharAI actor."""
     result = []
@@ -530,7 +534,11 @@ def compose_story_scenes(
                 if saved_charai is not None:
                     definition = saved_charai.definition
                     performance = _charai_actions_for_scene(
-                        scene, character_id, definition.form, position.x, facing
+                        scene,
+                        character_id,
+                        definition.form,
+                        position.x,
+                        facing,
                     )
                     charai_characters.append(
                         CharAIRenderCharacter(
