@@ -4,12 +4,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from storyrig.api.app import app
+from storyrig.core.charai_library import CharAICharacterDefinition, CharAICharacterLibrary
 from storyrig.core.charai_performance_library import (
     CharAIPerformanceConflict,
     CharAIPerformanceDefinition,
     CharAIPerformanceLibrary,
 )
-from storyrig.core.charai_library import CharAICharacterDefinition, CharAICharacterLibrary
 from storyrig.render.charai_renderer import CharAIActionKeyframe
 
 
