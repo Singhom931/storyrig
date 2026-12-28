@@ -85,7 +85,11 @@ def test_charai_studio_renders_human_and_animal_with_real_engine() -> None:
                 freckles: true,
             };
             output.hair = {...(output.hair || {}), style: "braid", color: "#34204f", length: 1.8};
-            output.body = {...(output.body || {}), height: 1.92, weight: 0.42, muscle: 0.55, arms: 1.12, shoulders: 1.08, hands: 1.06};
+            output.body = {
+                ...(output.body || {}),
+                height: 1.92, weight: 0.42, muscle: 0.55,
+                arms: 1.12, shoulders: 1.08, hands: 1.06,
+            };
             return new Response(JSON.stringify({output}), {
                 status: 200, headers: {"Content-Type": "application/json"}
             });
