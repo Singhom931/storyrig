@@ -159,7 +159,7 @@ def test_auto_composition_uses_the_same_saved_charai_character_in_every_scene(
                 scene=requests["forest"],
                 timeline=AnimationTimeline(
                     id="saved-cast-render",
-                    duration_seconds=1,
+                    duration_seconds=6,
                 ),
                 fps=1,
             )
