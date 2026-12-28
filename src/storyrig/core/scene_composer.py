@@ -6,6 +6,7 @@ import hashlib
 
 from storyrig.core.director import StoryDraft
 from storyrig.core.asset_sourcing import (
+    AssetGenerator,
     AssetGenerationUnavailable,
     AssetSourceRequest,
     AssetSourceResolver,
@@ -375,6 +376,7 @@ def compose_story_scenes(
     scene_template_store: SceneTemplateLibraryStore | None = None,
     asset_policies: dict[str, str] | None = None,
     asset_resolution: list[dict[str, object]] | None = None,
+    asset_generator: AssetGenerator | None = None,
 ) -> dict[str, ScenePreviewRequest]:
     """Build deterministic, editable starter compositions for every drafted scene.
 
@@ -390,6 +392,7 @@ def compose_story_scenes(
             character_store=character_store,
             prop_store=prop_store,
             scene_store=scene_template_store,
+            generator=asset_generator,
         )
 
     def resolve_saved(
