@@ -3,6 +3,8 @@ import type {
   AutoComposeSceneCompositionsResult,
   CharacterDefinition,
   CharacterLibraryList,
+  ImageAssetList,
+  ImageAssetList,
   StoredCharacter,
   PropDefinition,
   PropLibraryList,
@@ -88,6 +90,23 @@ export class StoryRigApi {
   constructor(baseUrl = "/api/v1", fetchImpl: typeof fetch = fetch) {
     this.baseUrl = baseUrl.replace(/\/$/, "");
     this.fetchImpl = fetchImpl;
+  }
+
+  async listAssets(query = ""): Promise<ImageAssetList> {
+    const params = new URLSearchParams();
+    if (query.trim()) params.set("q", query.trim());
+    const suffix = params.size ? `?${params.toString()}` : "";
+    const payload = await this.request<unknown>(`/assets${suffix}`);
+    if (!isRecord(payload) || typeof payload.count !== "number" ||
+        !Array.isArray(payload.assets) || !payload.assets.every((item) =>
+          isRecord(item) && typeof item.id === "string" &&
+          typeof item.name === "string" && typeof item.width === "number" &&
+          typeof item.height === "number" && Array.isArray(item.tags) &&
+          isRecord(item.license) && typeof item.license.license_name === "string"
+        )) {
+      throw new TypeError("Unexpected image-asset library response.");
+    }
+    return payload as unknown as ImageAssetList;
   }
 
   async listLibraryCharacters(query = ""): Promise<CharacterLibraryList> {
