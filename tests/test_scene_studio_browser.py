@@ -162,10 +162,16 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
                             scene_requests: {
                                 opening: {
                                     id: "opening", title: "Opening", width: 1280, height: 720,
+                                    ground_y: 620,
                                     characters: [{
                                         definition: {id: "hero", name: "Hero", hair_style: "story-hair"},
                                         rig: {character_id: "hero", marker: "story-rig"},
                                         position: {x: 180, y: 560}, z_index: 10
+                                    }],
+                                    charai_characters: [{
+                                        id: "mara", name: "Mara", form: "skin",
+                                        base_character: "kai", definition: {},
+                                        x: 900, action: "hi()"
                                     }]
                                 }
                             }
@@ -211,7 +217,20 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
                 "() => document.querySelector('#scene-preview').naturalWidth === 1280"
             )
             assert page.locator("#scene-version").inner_text() == "Saved composition v2"
-            assert page.locator("#character-placements legend").inner_text() == "Hero"
+            assert page.locator("#character-placements legend").first.inner_text() == "Hero"
+            assert page.locator('#character-placements [data-charai-index="0"] legend').inner_text() == "Mara"
+            assert page.locator('#character-placements [data-charai-index="0"] input[data-axis="x"]').input_value() == "900"
+            assert page.locator('#character-placements [data-charai-index="0"] select').input_value() == "hi()"
+            charai_x = page.locator('#character-placements [data-charai-index="0"] input[data-axis="x"]')
+            charai_x.fill("910")
+            charai_x.press("Tab")
+            page.wait_for_function(
+                "() => document.querySelector('#scene-status').textContent.includes('preview ready')"
+            )
+            page.locator('#character-placements [data-charai-index="0"] select').select_option("walk()")
+            page.wait_for_function(
+                "() => document.querySelector('#scene-status').textContent.includes('preview ready')"
+            )
 
             page.wait_for_function(
                 "() => document.querySelector('#scene-template-choice option[value=market-template]')"
@@ -226,12 +245,15 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             assert page.locator('#character-placements input[data-axis="x"]').input_value() == "440"
             assert page.locator('#character-placements input[data-axis="y"]').input_value() == "500"
             assert page.locator('#character-placements select[data-facing]').input_value() == "left"
-            assert page.locator("#character-placements legend").inner_text() == "Hero"
+            assert page.locator("#character-placements legend").first.inner_text() == "Hero"
+            assert page.locator('#character-placements [data-charai-index="0"] legend').inner_text() == "Mara"
             applied_preview = page.evaluate(
                 "window.sceneStudioRequests.filter((item) => item.path === '/api/v1/scenes/preview').at(-1)"
             )
             assert applied_preview["body"]["characters"][0]["definition"]["hair_style"] == "story-hair"
             assert applied_preview["body"]["characters"][0]["rig"]["marker"] == "story-rig"
+            assert applied_preview["body"]["charai_characters"][0]["id"] == "mara"
+            assert applied_preview["body"]["charai_characters"][0]["action"] == "walk()"
 
             page.wait_for_function(
                 "() => document.querySelector('#character-library-choice option[value=design-mara]')"
@@ -345,6 +367,33 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             assert page.locator('#character-placements input[data-axis="y"]').input_value() == "410"
             assert page.locator('#character-placements select[data-facing]').input_value() == "left"
             assert page.locator('input[data-expression="mouth_open"]').input_value() == "0.8"
+            charai_handle = page.locator('#scene-handles button[data-charai-index="0"]')
+            charai_handle_box = charai_handle.bounding_box()
+            charai_stage_box = page.locator("#scene-stage").bounding_box()
+            assert charai_handle_box is not None and charai_stage_box is not None
+            page.mouse.move(
+                charai_handle_box["x"] + charai_handle_box["width"] / 2,
+                charai_handle_box["y"] + charai_handle_box["height"] / 2,
+            )
+            page.mouse.down()
+            page.mouse.move(
+                charai_stage_box["x"] + charai_stage_box["width"] * 0.75,
+                charai_handle_box["y"] + charai_handle_box["height"] / 2,
+                steps=4,
+            )
+            page.mouse.up()
+            page.wait_for_function(
+                "() => document.querySelector('#character-placements [data-charai-index=\"0\"] input[data-axis=x]').value === '640'"
+            )
+            charai_handle = page.locator('#scene-handles button[data-charai-index="0"]')
+            charai_handle.focus()
+            page.keyboard.press("ArrowRight")
+            page.wait_for_function(
+                "() => document.querySelector('#character-placements [data-charai-index=\"0\"] input[data-axis=x]').value === '650'"
+            )
+            page.wait_for_function(
+                "() => document.querySelector('#scene-status').textContent.includes('preview ready')"
+            )
             page.get_by_role("button", name="Render preview").click()
             page.wait_for_function(
                 "() => document.querySelector('#scene-status').textContent.includes('preview ready')"
@@ -382,6 +431,15 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             assert page.evaluate(
                 "window.savedScenePayload.scene_requests.opening.characters.length"
             ) == 1
+            assert page.evaluate(
+                "window.savedScenePayload.scene_requests.opening.charai_characters[0].x"
+            ) == 650
+            assert page.evaluate(
+                "window.savedScenePayload.scene_requests.opening.charai_characters[0].action"
+            ) == "walk()"
+            assert page.evaluate(
+                "window.savedScenePayload.scene_requests.opening.charai_characters[0].name"
+            ) == "Mara"
             assert page.evaluate(
                 "window.savedScenePayload.scene_requests.opening.camera_mode"
             ) == "manual"
