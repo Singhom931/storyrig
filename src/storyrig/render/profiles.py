@@ -49,6 +49,20 @@ def apply_render_profile(
             cap = min(7680 / width, 4320 / height)
             width = round(width * cap)
             height = round(height * cap)
-        scene = request.scene.model_copy(update={"width": width, "height": height})
+        # Character positions are expressed in scene-space pixels. Keep them in
+        # sync with the resized CharAI stage, otherwise a valid source position
+        # can fall outside a draft/standard/high render canvas.
+        x_scale = width / source_width
+        charai_characters = [
+            character.model_copy(update={"x": round(character.x * x_scale, 3)})
+            for character in request.scene.charai_characters
+        ]
+        scene = request.scene.model_copy(
+            update={
+                "width": width,
+                "height": height,
+                "charai_characters": charai_characters,
+            }
+        )
         profiled.append(request.model_copy(update={"scene": scene, "fps": fps}))
     return profiled, fps
