@@ -174,7 +174,6 @@ def render_charai_svg_frame(
     time_seconds: float = 0,
     duration_seconds: float = 4,
     width: int = 1280,
-    height: int = 720,
     ground_y: float = 560,
     node_binary: str | None = None,
 ) -> str:
@@ -184,7 +183,6 @@ def render_charai_svg_frame(
         [time_seconds],
         duration_seconds=duration_seconds,
         width=width,
-        height=height,
         ground_y=ground_y,
         node_binary=node_binary,
     )[0]
