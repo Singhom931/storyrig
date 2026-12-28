@@ -50,7 +50,13 @@ def _create_saved_cast_project(database, *, save_character: bool = True) -> None
                 duration_seconds=6,
                 character_ids=["mara", "dog"],
                 actions=[
-                    SceneAction(actor_id="mara", motion="wave"),
+                    SceneAction(actor_id="mara", motion="wave", duration_seconds=1),
+                    SceneAction(
+                        actor_id="mara",
+                        motion="clap",
+                        start_seconds=2,
+                        duration_seconds=1,
+                    ),
                     SceneAction(actor_id="dog", motion="walk"),
                 ],
             ),
@@ -141,6 +147,9 @@ def test_auto_composition_uses_the_same_saved_charai_character_in_every_scene(
     assert forest["mara"].x == 80
     assert castle["mara"].x == 360
     assert forest["mara"].action == "hi()"
+    assert [
+        (item.time_seconds, item.action) for item in forest["mara"].actions
+    ] == [(0, "hi()"), (2, "clap()")]
     assert forest["dog"].action == "trot(to=1040)"
     assert castle["mara"].action == "walk()"
 
@@ -150,12 +159,12 @@ def test_auto_composition_uses_the_same_saved_charai_character_in_every_scene(
                 scene=requests["forest"],
                 timeline=AnimationTimeline(
                     id="saved-cast-render",
-                    duration_seconds=1,
+                    duration_seconds=6,
                 ),
                 fps=1,
             )
         )
-        assert rendered["frame_count"] == 2
+        assert rendered["frame_count"] == 7
         assert all(
             frame["svg"].count('data-charai-layer="true"') == 1
             for frame in rendered["frames"]

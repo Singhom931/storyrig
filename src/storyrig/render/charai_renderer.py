@@ -16,6 +16,40 @@ class CharAIRenderError(RuntimeError):
     """Raised when the vendored CharAI engine cannot produce an SVG frame."""
 
 
+class CharAIActionKeyframe(BaseModel):
+    """One timestamped, validated action in a CharAI character performance."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    time_seconds: float = Field(ge=0, le=900)
+    action: str = Field(min_length=1, max_length=80)
+
+    @field_validator("action")
+    @classmethod
+    def validate_action(cls, value: str) -> str:
+        allowed = {
+            "hi()",
+            "stand()",
+            "walk()",
+            "run()",
+            "jump()",
+            "trot()",
+            "slither()",
+            "fly()",
+            "dance()",
+            "clap()",
+            "bow()",
+            "hug()",
+            "handshake()",
+        }
+        if value in allowed:
+            return value
+        match = re.fullmatch(r"trot\(to=(-?\d+(?:\.\d+)?)\)", value)
+        if match and -7680 <= float(match.group(1)) <= 7680:
+            return value
+        raise ValueError("CharAI action is not in the supported safe action list")
+
+
 class CharAIRenderCharacter(BaseModel):
     """A saved CharAI character placed on a transparent render layer."""
 
@@ -28,6 +62,7 @@ class CharAIRenderCharacter(BaseModel):
     definition: dict[str, Any] = Field(default_factory=dict)
     x: float = Field(default=640, ge=0, le=7680)
     action: str | None = Field(default=None, max_length=80)
+    actions: list[CharAIActionKeyframe] = Field(default_factory=list, max_length=40)
 
     @field_validator("base_character")
     @classmethod
@@ -80,8 +115,11 @@ def _build_film_script(
         else:
             lines.append(f"puppet {actor} = {character.id} at {x}")
             action = character.action or "stand()"
-        if action:
-            lines.append(f"0 {actor}: {action}")
+        scheduled = character.actions or [
+            CharAIActionKeyframe(time_seconds=0, action=action)
+        ]
+        for keyframe in sorted(scheduled, key=lambda item: item.time_seconds):
+            lines.append(f"{keyframe.time_seconds:g} {actor}: {keyframe.action}")
     return "\n".join(lines) + "\n"
 
 

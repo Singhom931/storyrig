@@ -321,7 +321,7 @@ def validate_story_draft(brief: StoryBrief, draft: StoryDraft) -> list[str]:
                     f"Scene {index} action {action_index} references interaction target "
                     f"'{action.target_actor_id}' who is not assigned to the scene."
                 )
-            if action.duration_seconds > scene.duration_seconds:
+            if action.start_seconds + action.duration_seconds > scene.duration_seconds:
                 errors.append(
                     f"Scene {index} action {action_index} exceeds the scene duration."
                 )
