@@ -25,7 +25,7 @@ class CharAIRenderCharacter(BaseModel):
     form: Literal["skin", "puppet"]
     base_character: str | None = Field(default=None, max_length=80)
     definition: dict[str, Any] = Field(default_factory=dict)
-    x: float = Field(default=640, ge=0, le=1280)
+    x: float = Field(default=640, ge=0, le=7680)
     action: str | None = Field(default=None, max_length=80)
 
     @field_validator("base_character")
