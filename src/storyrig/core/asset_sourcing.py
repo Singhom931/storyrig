@@ -261,7 +261,7 @@ class AssetSourceResolver:
         return AssetSourceResult(
             kind=value.kind,
             asset_id=f"{prefix}:{generated.id}",
-            name=value.name,
+            name=generated.name,
             version=stored.version,
             reused=False,
             payload=generated.model_dump(mode="json"),
