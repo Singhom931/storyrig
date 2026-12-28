@@ -42,6 +42,7 @@ from storyrig.core.asset_registry import get_image_asset, list_image_assets
 from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_asset
 from storyrig.core.catalog import motion_catalog
 from storyrig.core.character_library import CharacterLibraryConflict, CharacterLibraryStore
+from storyrig.core.charai_library import CharAICharacterLibrary
 from storyrig.core.dialogue import DialogueTrack, SpeechSynthesisRequest
 from storyrig.core.dialogue_store import DialogueTrackStore
 from storyrig.core.director import (
