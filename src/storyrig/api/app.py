@@ -23,8 +23,8 @@ from storyrig.api.routes import router
 from storyrig.api.scene_template_application import (
     router as scene_template_application_router,
 )
-from storyrig.asset_library import asset_library_page
 from storyrig.animation_studio import animation_studio_page
+from storyrig.asset_library import asset_library_page
 from storyrig.charai_studio import charai_studio_page
 from storyrig.creator import creator_page
 from storyrig.project_browser import project_browser_page
