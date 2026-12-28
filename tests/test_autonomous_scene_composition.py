@@ -94,7 +94,7 @@ def test_auto_compose_creates_all_scene_layouts_and_preserves_manual_work(
     assert castle.background_color != forest.background_color
     assert castle.characters[0].definition.id == "hero"
     assert castle.characters[0].rig.character_id == "hero"
-    assert castle.environment_layers[0].id == "auto-scenery"
+    assert castle.environment_layers[0].id == "auto-distant"
 
 
 def test_auto_compose_is_idempotent_and_checks_optimistic_version(
