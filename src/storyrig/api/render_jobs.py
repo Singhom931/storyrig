@@ -302,7 +302,7 @@ def _execute_render_job(job_id: str) -> None:
             key: result[key]
             for key in (
                 "scene_count", "frame_count", "fps", "width", "height",
-                "duration_seconds", "quality",
+                "duration_seconds", "video_encoders", "video_encoder", "quality",
             )
             if key in result
         }
