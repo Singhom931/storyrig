@@ -39,7 +39,7 @@ a{color:#9db4ff}@media(max-width:640px){.row{grid-template-columns:1fr}body{padd
 <label for="prompt">Animation prompt</label>
 <textarea id="prompt" maxlength="2000">The character runs forward, jumps, lands, then waves hello.</textarea>
 <div class="row"><div><label for="duration">Duration (seconds)</label><input id="duration" type="number" min="0.5" max="120" step="0.5" value="6"></div><div><label>&nbsp;</label><button id="preview">Generate preview</button></div></div>
-<div class="row"><div><label for="story">Project/story ID (optional, to attach)</label><input id="story" placeholder="story_id"></div><div><label for="scene">Scene ID</label><input id="scene" placeholder="scene_id"></div></div><button id="attach" disabled>Attach performance to scene</button><div id="status" role="status">Choose a saved CharAI character to begin.</div>
+<div class="row"><div><label for="story">Project/story ID (optional, to attach)</label><input id="story" placeholder="story_id"></div><div><label for="scene">Scene ID</label><input id="scene" placeholder="scene_id"></div><div><label for="start">Start time in scene (seconds)</label><input id="start" type="number" min="0" step="0.1" value="0"></div></div><button id="attach" disabled>Attach performance to scene</button><div id="status" role="status">Choose a saved CharAI character to begin.</div>
 </section>
 <section class="panel"><h2>Compiled performance</h2><p id="hint">Your interpreted action beats will appear here.</p><div class="beats" id="beats"></div><div class="frames" id="frames"></div></section>
 </main>
@@ -47,7 +47,7 @@ a{color:#9db4ff}@media(max-width:640px){.row{grid-template-columns:1fr}body{padd
 const actor=document.querySelector("#actor"),prompt=document.querySelector("#prompt"),duration=document.querySelector("#duration");
 const status=document.querySelector("#status"),beats=document.querySelector("#beats"),frames=document.querySelector("#frames");
 const button=document.querySelector("#preview"),attach=document.querySelector("#attach");
-const story=document.querySelector("#story"),scene=document.querySelector("#scene");let objectUrls=[],lastPrompt="";
+const story=document.querySelector("#story"),scene=document.querySelector("#scene"),start=document.querySelector("#start");let objectUrls=[],lastPrompt="";
 function clearFrames(){for(const url of objectUrls)URL.revokeObjectURL(url);objectUrls=[];frames.replaceChildren()}
 async function loadActors(){try{const response=await fetch("/api/v1/library/charai-characters");if(!response.ok)throw new Error("Could not load the CharAI library.");
 const data=await response.json();actor.replaceChildren(new Option("Choose a saved character…",""),...data.characters.map(item=>new Option(item.definition.name+" · "+item.definition.kind,item.definition.id)));
@@ -66,7 +66,7 @@ status.textContent="Preview ready. No saved character or production scene was ch
 attach.addEventListener("click",async()=>{if(!lastPrompt||!actor.value||!story.value.trim()||!scene.value.trim()){status.textContent="Generate a preview and enter both project and scene IDs.";return}
 attach.disabled=true;status.textContent="Attaching performance to project scene…";
 try{const current=await fetch("/api/v1/director/projects/"+encodeURIComponent(story.value.trim())+"/scenes");const snapshot=await current.json();if(!current.ok)throw new Error(snapshot.detail||"Could not load scene compositions.");
-const response=await fetch("/api/v1/animation/projects/"+encodeURIComponent(story.value.trim())+"/scenes/"+encodeURIComponent(scene.value.trim())+"/characters/"+encodeURIComponent(actor.value)+"/attach",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({character_id:actor.value,prompt:lastPrompt,duration_seconds:Number(duration.value),start_seconds:0,expected_version:snapshot.version,updated_by:"animation-studio"})});const data=await response.json();if(!response.ok)throw new Error(data.detail||"Could not attach performance.");status.textContent="Attached "+data.attached_actions.length+" actions to "+data.character_name+". Scene composition version "+data.scene_composition_version+".";lastPrompt="";
+const response=await fetch("/api/v1/animation/projects/"+encodeURIComponent(story.value.trim())+"/scenes/"+encodeURIComponent(scene.value.trim())+"/characters/"+encodeURIComponent(actor.value)+"/attach",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({character_id:actor.value,prompt:lastPrompt,duration_seconds:Number(duration.value),start_seconds:Number(start.value),expected_version:snapshot.version,updated_by:"animation-studio"})});const data=await response.json();if(!response.ok)throw new Error(data.detail||"Could not attach performance.");status.textContent="Attached "+data.attached_actions.length+" actions to "+data.character_name+". Scene composition version "+data.scene_composition_version+".";lastPrompt="";
 }catch(error){status.textContent=error.message}finally{attach.disabled=false}});
 void loadActors();
 </script>
