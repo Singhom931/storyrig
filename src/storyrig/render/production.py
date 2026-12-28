@@ -63,7 +63,7 @@ def export_production_video(
     audio_root: str | None = None,
     ffmpeg_path: str | None = None,
     max_bytes: int = 512 * 1024 * 1024,
-    timeout_seconds: int = 900,
+    timeout_seconds: int = 7200,
     fps: int = 24,
     progress_callback=None,
     cancel_check=None,
