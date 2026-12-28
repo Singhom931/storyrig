@@ -21,3 +21,26 @@ nvidia-smi
 ```
 
 If StoryRig runs on a CPU-only cloud instance, it will use `libx264` even when the user's desktop has an NVIDIA GPU. SVG-to-PNG frame rasterization remains CPU-based; NVENC accelerates MP4 encoding, not the scene drawing stage.
+
+
+## Neural voice inference on the GPU
+
+The Dialogue & Voice Studio already supports two pre-render checks: **Audition selected voice** synthesizes the current text without saving it, and **Preview saved audio** plays the generated cue. The voice catalog now reports the ONNX execution providers configured for Kokoro, so a CPU fallback is visible rather than silently assumed to be GPU-backed.
+
+For a Windows x64 machine with a supported NVIDIA driver/CUDA runtime, install the optional GPU speech stack in the StoryRig environment:
+
+```powershell
+pip install -e ".[kokoro-gpu]"
+```
+
+Download the Kokoro ONNX model and voice pack separately, then configure:
+
+```powershell
+$env:STORYRIG_KOKORO_MODEL = "C:\\StoryRig\\models\\kokoro-v1.0.onnx"
+$env:STORYRIG_KOKORO_VOICES = "C:\\StoryRig\\models\\voices-v1.0.bin"
+$env:STORYRIG_TTS_PROVIDER = "auto"
+```
+
+With `STORYRIG_TTS_PROVIDER=auto`, StoryRig selects Kokoro when both model files are configured, Piper when a Piper model/registry is configured, and eSpeak NG otherwise. Set `STORYRIG_TTS_PROVIDER=espeak-ng` to force the lightweight fallback. The Kokoro GPU extra supplies ONNX Runtime's GPU build; if CUDA is unavailable or its runtime DLLs do not match, the catalog will report CPU execution. The voice catalog reports configured execution providers, not a guarantee that every individual ONNX operator runs on CUDA.
+
+Kokoro model weights and voice packs are not downloaded automatically. This keeps model downloads explicit and avoids unexpected large downloads on startup.
