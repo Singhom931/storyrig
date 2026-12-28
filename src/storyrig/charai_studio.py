@@ -90,6 +90,7 @@ const creatureSkins = new Set(["ghost","goblin","ogre","skeleton","mummy","werew
 const creaturePuppets = new Set(["dragon","trex"]);
 const skinNames = Object.keys(skins).sort();
 const puppetNames = Object.keys(puppets).sort();
+function assertSafeId(value){if(!/^[a-zA-Z0-9_-]{1,64}$/.test(value))throw Error("Character IDs may contain only letters, numbers, underscores, and hyphens.");return value}
 function status(message, kind=""){$("status").textContent=message;$("status").dataset.kind=kind}
 function stop(){if(timer)clearInterval(timer);timer=null;if(mount){mount.destroy();mount=null}}
 function currentKind(){return selectedKindOverride||(form==="puppet"?(creaturePuppets.has(selected)?"creature":"animal"):(creatureSkins.has(selected)?"creature":"human"))}
@@ -109,6 +110,7 @@ function updateFields(){
  $("definition").value=JSON.stringify(baseDefinition(),null,2);custom=false;customBase=null;selectedKindOverride=null;
 }
 function scriptFor(){
+ assertSafeId(selected);
  const actor="Preview";
  if(form==="skin")return 'film "StoryRig character preview" 5s\nstage width=640 ground=550\nactor '+actor+' = skin '+selected+' at 320\n0 '+actor+': stand()\n1 '+actor+': hi()\n';
  return 'film "StoryRig creature preview" 5s\nstage width=640 ground=550\npuppet '+actor+' = '+selected+' at 320\n0 '+actor+': stand()\n';
@@ -145,7 +147,7 @@ $("generate-character").addEventListener("click",async()=>{
  if(!prompt){status("Describe the character before asking AI to generate it.","error");return}
  let base;try{base=JSON.parse($("definition").value)}catch(error){status("Base character JSON is invalid: "+error.message,"error");return}
  if(!base||typeof base!=="object"||Array.isArray(base)||!Object.keys(base).length){status("The selected starter has no editable CharAI definition.","error");return}
- const baseId=customBase||selected,kind=currentKind(),name=$("design-id").value.trim()||selected+"_original";
+ const baseId=customBase||selected,kind=currentKind(),name=assertSafeId($("design-id").value.trim()||selected+"_original");
  const button=$("generate-character");button.disabled=true;status("Generating a distinct "+kind+" design from your brief…");
  try{
   const schema=schemaFrom(base);
@@ -183,6 +185,7 @@ $("apply-definition").addEventListener("click",()=>{
 $("save").addEventListener("click",async()=>{
  const id=$("design-id").value.trim(),name=$("display-name").value.trim();
  if(!id||!name){status("Enter a character ID and display name before saving.","error");return}
+ if(!/^[a-zA-Z0-9_-]{1,64}$/.test(id)){status("Character IDs may contain only letters, numbers, underscores, and hyphens.","error");return}
  let definition;try{definition=JSON.parse($("definition").value)}catch(error){status("Definition JSON is invalid: "+error.message,"error");return}
  const baseline=baseDefinition(),modified=custom||id!==selected||JSON.stringify(definition)!==JSON.stringify(baseline);
  if(modified&&!customBase)customBase=selected;
