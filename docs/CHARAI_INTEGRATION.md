@@ -10,7 +10,7 @@ CharAI separates anatomy instead of forcing every subject through a humanoid ske
 - Animal puppets: dedicated quadruped, bird, snake, amphibian, and other animal rigs.
 - Creature designs: humanoid fantasy skins and dedicated creature puppets, including dragons and other non-human bodies.
 
-The current upstream library documentation lists 204 people, 10 four-legged animals, 5 other animals, and 16 creatures. It also includes a separate classic library. The upstream library changes over time; the bundled catalogue must record the exact upstream commit it was copied from.
+The pinned upstream snapshot contains 224 skin definitions, 46 animal/creature puppet definitions, and 70 action modules. This includes modern and classic designs, humanoid fantasy/monster forms, quadrupeds, birds, snakes, amphibians, dragons, and other non-human bodies. The bundled catalogue is local and records the exact upstream commit.
 
 ## Integration boundaries
 
@@ -41,10 +41,10 @@ Upstream source and library commit must be pinned and recorded before vendoring 
 
 ## Follow-on implementation slices
 
-1. Vendor a pinned CharAI engine build, human skins, animal/creature puppets, action definitions, and all license notices.
+1. Complete: vendor the pinned CharAI engine, all 224 skins, all 46 animal/creature puppets, all 70 actions, and upstream license notices.
 2. Add a browser-backed CharAI renderer for transparent character previews and deterministic animation sampling.
 3. Upgrade Character Designer into a prompt-to-character studio with category-specific controls, live preview, and versioned save.
 4. Add cast selection and role assignment to movie creation. StoryBrief cast_ids must resolve to saved library IDs; scene drafts must preserve those IDs and their visual profiles.
 5. Add visual regression/contact-sheet tests for humans, quadrupeds, birds, serpents, and creatures, plus identity continuity across scenes.
 
-The current branch includes the pinned compiled engine bundle with human/creature rendering, a starter asset set, a browser-backed character studio, prompt-based structured skin/puppet remixing, versioned persistence, and a Creator cast picker with role assignment. The Creator sends selected saved character IDs, their role labels, visual profiles, and attribution notices to the director. Final scene rendering still needs the next adapter: the current production renderer does not yet composite CharAI actors and puppets into exported frames.
+The current branch includes the pinned compiled engine bundle and full upstream character/action catalogue, a browser-backed character studio, prompt-based structured skin/puppet remixing, versioned persistence, and a Creator cast picker with role assignment. The Creator sends selected saved character IDs, their role labels, visual profiles, and attribution notices to the director. Final scene rendering still needs the next adapter: the current production renderer does not yet composite CharAI actors and puppets into exported frames.
