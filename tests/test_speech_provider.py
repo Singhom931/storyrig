@@ -319,10 +319,16 @@ def test_kokoro_provider_lists_installed_voices_and_returns_valid_wav(tmp_path, 
     voices.write_bytes(b"voices")
 
     class FakeKokoro:
+        instances = 0
+
         def __init__(self, model_path, voices_path):
+            type(self).instances += 1
             assert model_path == str(model.resolve())
             assert voices_path == str(voices.resolve())
             self.voices = types.SimpleNamespace(files=["af_sarah", "am_adam", "bf_emma"])
+            self.sess = types.SimpleNamespace(
+                get_providers=lambda: ["CUDAExecutionProvider", "CPUExecutionProvider"]
+            )
 
         def create(self, text, *, voice, speed, lang):
             assert text == "Hello from StoryRig."
@@ -332,11 +338,23 @@ def test_kokoro_provider_lists_installed_voices_and_returns_valid_wav(tmp_path, 
             return [0.0, 0.25, -0.25, 1.0, -1.0] * 8000, 24000
 
     monkeypatch.setitem(sys.modules, "kokoro_onnx", types.SimpleNamespace(Kokoro=FakeKokoro))
+    monkeypatch.setitem(
+        sys.modules, "onnxruntime", types.SimpleNamespace(preload_dlls=lambda: None)
+    )
     instance = KokoroONNXProvider(str(model), str(voices))
+    second_instance = KokoroONNXProvider(str(model), str(voices))
+    assert second_instance.engine is instance.engine
+    assert FakeKokoro.instances == 1
     catalog = instance.list_voices()
     assert [item["id"] for item in catalog] == ["af_sarah", "am_adam", "bf_emma"]
     assert catalog[0]["language"] == "en-us"
     assert catalog[0]["age_gender"] == "adult/female"
+    assert instance.runtime_info() == {
+        "execution_providers": ["CUDAExecutionProvider", "CPUExecutionProvider"],
+        "gpu_execution_enabled": True,
+        "gpu_providers": ["CUDAExecutionProvider"],
+        "device": "gpu",
+    }
     audio = instance.synthesize(request(voice_id="af_sarah", speaking_rate=1.25))
     assert audio.startswith(b"RIFF") and audio[8:12] == b"WAVE"
     assert measure_wav_duration(audio) == pytest.approx(5 / 24000 * 8000)
@@ -358,6 +376,9 @@ def test_kokoro_provider_rejects_missing_files_and_unknown_voices(tmp_path, monk
             self.voices = types.SimpleNamespace(files=["af_sarah"])
 
     monkeypatch.setitem(sys.modules, "kokoro_onnx", types.SimpleNamespace(Kokoro=FakeKokoro))
+    monkeypatch.setitem(
+        sys.modules, "onnxruntime", types.SimpleNamespace(preload_dlls=lambda: None)
+    )
     with pytest.raises(RuntimeError, match="model.*not found"):
         KokoroONNXProvider(str(tmp_path / "missing.onnx"), str(voices))
     instance = KokoroONNXProvider(str(model), str(voices))
@@ -381,6 +402,9 @@ def test_kokoro_factory_uses_explicit_local_model_paths(tmp_path, monkeypatch):
             self.voices = types.SimpleNamespace(files=["af_sarah"])
 
     monkeypatch.setitem(sys.modules, "kokoro_onnx", types.SimpleNamespace(Kokoro=FakeKokoro))
+    monkeypatch.setitem(
+        sys.modules, "onnxruntime", types.SimpleNamespace(preload_dlls=lambda: None)
+    )
     monkeypatch.setenv("STORYRIG_TTS_PROVIDER", "kokoro-onnx")
     monkeypatch.setenv("STORYRIG_KOKORO_MODEL", str(model))
     monkeypatch.setenv("STORYRIG_KOKORO_VOICES", str(voices))
@@ -388,6 +412,37 @@ def test_kokoro_factory_uses_explicit_local_model_paths(tmp_path, monkeypatch):
     instance = create_speech_provider_from_env()
     assert isinstance(instance, KokoroONNXProvider)
     assert instance.list_voices()[0]["id"] == "af_sarah"
+
+
+def test_kokoro_factory_auto_selects_configured_model(tmp_path, monkeypatch):
+    import sys
+    import types
+
+    from storyrig.core.speech_provider import KokoroONNXProvider, create_speech_provider_from_env
+
+    model = tmp_path / "kokoro.onnx"
+    voices = tmp_path / "voices.bin"
+    model.write_bytes(b"model")
+    voices.write_bytes(b"voices")
+
+    class FakeKokoro:
+        def __init__(self, *_args):
+            self.voices = types.SimpleNamespace(files=["af_sarah"])
+            self.sess = types.SimpleNamespace(get_providers=lambda: ["CPUExecutionProvider"])
+
+    monkeypatch.setitem(sys.modules, "kokoro_onnx", types.SimpleNamespace(Kokoro=FakeKokoro))
+    monkeypatch.setitem(
+        sys.modules, "onnxruntime", types.SimpleNamespace(preload_dlls=lambda: None)
+    )
+    monkeypatch.setenv("STORYRIG_TTS_PROVIDER", "auto")
+    monkeypatch.setenv("STORYRIG_KOKORO_MODEL", str(model))
+    monkeypatch.setenv("STORYRIG_KOKORO_VOICES", str(voices))
+    monkeypatch.delenv("STORYRIG_PIPER_VOICES", raising=False)
+    monkeypatch.delenv("STORYRIG_PIPER_MODEL", raising=False)
+
+    provider = create_speech_provider_from_env()
+    assert isinstance(provider, KokoroONNXProvider)
+    assert provider.runtime_info()["device"] == "cpu"
 
 
 def test_kokoro_factory_requires_both_model_paths(monkeypatch):

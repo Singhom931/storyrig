@@ -22,6 +22,7 @@ from storyrig.core.ik import IKConstraint
 from storyrig.core.models import CharacterDefinition, Vec2
 from storyrig.core.props import PropAttachment, PropDefinition, evaluate_prop_attachment
 from storyrig.core.rig import build_default_rig
+from storyrig.render.charai_renderer import CharAIRenderCharacter
 from storyrig.render.scene_svg import (
     EnvironmentLayer,
     EnvironmentShape,
@@ -288,6 +289,43 @@ def test_scene_preview_rejects_mismatched_rig_identity():
 
     with pytest.raises(ValidationError, match="must match"):
         ScenePreviewCharacter.model_validate(character.model_dump())
+
+
+def test_charai_scene_preview_keeps_scene_coordinates_at_draft_resolution(monkeypatch):
+    from storyrig.render.scene_svg import resolve_camera_framing
+
+    request = ScenePreviewRequest(
+        id="charai_draft_scale",
+        title="CharAI draft resolution",
+        width=640,
+        height=360,
+        ground_y=560,
+        charai_characters=[
+            CharAIRenderCharacter(
+                id="kai",
+                form="skin",
+                base_character="kai",
+                x=320,
+            )
+        ],
+    )
+    charai_svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" '
+        'viewBox="0 0 1280 720" width="100%" height="100%">'
+        '<rect x="0" y="0" width="1280" height="720"/></svg>'
+    )
+    root = ET.fromstring(render_scene_svg(request, charai_svg=charai_svg))
+    embedded = root.find(f".//{SVG}svg[@data-charai-layer='true']")
+    assert embedded is not None
+    assert embedded.attrib["viewBox"] == "0 0 1280 720"
+    assert embedded.attrib["preserveAspectRatio"] == "xMidYMid meet"
+    ground = root.find(f".//{SVG}line[@data-ground='true']")
+    assert ground is not None
+    assert float(ground.attrib["y1"]) == pytest.approx(280.0)
+    camera_x, camera_y, zoom = resolve_camera_framing(request)
+    assert camera_x == pytest.approx(0.0)
+    assert camera_y == pytest.approx(190.0)
+    assert zoom > 1.0
 
 
 def test_scene_preview_api_returns_svg():

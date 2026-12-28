@@ -117,13 +117,17 @@ def _build_film_script(
     width: int,
     ground_y: float,
 ) -> str:
+    # CharAI's frame() is fixed at 1280x720. Keep its logical stage at that
+    # size and scale scene-space actor positions/sizes into it. The resulting
+    # SVG is then reduced to the requested scene dimensions by the parent SVG.
+    coordinate_scale = 1280 / width
     lines = [
         f'film "StoryRig CharAI render" {duration_seconds:.3f}s',
-        f"stage width={width} ground={ground_y:.3f} scale=68",
+        f"stage width=1280 ground={ground_y:.3f} scale={68 * coordinate_scale:.3f}",
     ]
     for index, character in enumerate(characters):
         actor = f"Actor{index}"
-        x = round(character.x, 3)
+        x = round(character.x * coordinate_scale, 3)
         if character.form == "skin":
             lines.append(f"actor {actor} = skin {character.id} at {x}")
             action = character.action or "stand()"

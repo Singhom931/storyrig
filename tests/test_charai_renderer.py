@@ -9,9 +9,27 @@ import pytest
 from storyrig.render.charai_renderer import (
     CharAIActionKeyframe,
     CharAIRenderCharacter,
+    _build_film_script,
     render_charai_svg_frame,
     render_charai_svg_frames,
 )
+
+
+def test_charai_film_script_scales_draft_scene_coordinates_to_native_stage():
+    character = CharAIRenderCharacter(
+        id="draft_kai",
+        form="skin",
+        base_character="kai",
+        x=320,
+    )
+    script = _build_film_script(
+        [character],
+        duration_seconds=2,
+        width=640,
+        ground_y=560,
+    )
+    assert "stage width=1280 ground=560.000 scale=136.000" in script
+    assert "actor Actor0 = skin draft_kai at 640" in script
 
 
 def test_charai_node_renderer_outputs_human_and_animal_svg_frames() -> None:

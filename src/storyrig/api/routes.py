@@ -2438,8 +2438,16 @@ def list_dialogue_voices() -> dict[str, object]:
         voices = provider.list_voices()
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+    runtime_info = getattr(provider, "runtime_info", None)
+    runtime = runtime_info() if callable(runtime_info) else {
+        "device": "cpu",
+        "gpu_execution_enabled": False,
+        "execution_providers": [],
+        "gpu_providers": [],
+    }
     return {
         "provider": getattr(provider, "provider_name", "espeak-ng"),
+        "runtime": runtime,
         "voices": voices,
         "count": len(voices),
     }

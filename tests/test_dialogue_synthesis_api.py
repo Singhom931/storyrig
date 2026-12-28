@@ -149,6 +149,31 @@ def test_dialogue_audio_preview_returns_not_found_without_audio(tmp_path, monkey
     assert response.status_code == 404
 
 
+def test_dialogue_voice_preview_streams_disposable_audio_without_saving(tmp_path, monkeypatch):
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
+    monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(tmp_path / "audio"))
+    monkeypatch.setattr(
+        "storyrig.api.routes.create_speech_provider_from_env",
+        lambda: FakeSpeechProvider(),
+    )
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/dialogue/voices/preview",
+            json={
+                "text": "The lantern is fading.",
+                "voice_id": "en",
+                "speaking_rate": 1.0,
+            },
+        )
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "audio/wav"
+    assert response.headers["cache-control"] == "private, no-store"
+    assert float(response.headers["X-Audio-Duration"]) == 1.25
+    assert response.content.startswith(b"RIFF")
+    assert not (tmp_path / "director.sqlite3").exists()
+    assert not (tmp_path / "audio").exists()
+
+
 def test_dialogue_voice_catalog_api_returns_local_voices(monkeypatch):
     class VoiceProvider:
         provider_name = "piper"
@@ -156,6 +181,14 @@ def test_dialogue_voice_catalog_api_returns_local_voices(monkeypatch):
         def list_voices(self):
             return [{"id": "en-us", "language": "en", "name": "English (America)",
                      "age_gender": "--/M", "priority": 5}]
+
+        def runtime_info(self):
+            return {
+                "device": "gpu",
+                "gpu_execution_enabled": True,
+                "execution_providers": ["CUDAExecutionProvider", "CPUExecutionProvider"],
+                "gpu_providers": ["CUDAExecutionProvider"],
+            }
 
     monkeypatch.setattr("storyrig.api.routes.create_speech_provider_from_env",
                         lambda: VoiceProvider())
@@ -165,6 +198,8 @@ def test_dialogue_voice_catalog_api_returns_local_voices(monkeypatch):
     assert response.json()["provider"] == "piper"
     assert response.json()["count"] == 1
     assert response.json()["voices"][0]["id"] == "en-us"
+    assert response.json()["runtime"]["gpu_execution_enabled"] is True
+    assert response.json()["runtime"]["gpu_providers"] == ["CUDAExecutionProvider"]
 
 
 def test_dialogue_voice_catalog_reports_missing_local_provider(monkeypatch):

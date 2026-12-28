@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import tempfile
 import wave
+from functools import lru_cache
 from pathlib import Path
 
 from storyrig.core.dialogue import SpeechAudioFormat, SpeechSynthesisRequest
@@ -56,6 +57,59 @@ def measure_wav_duration(audio: bytes) -> float:
         return frames / sample_rate
 
 
+def configured_kokoro_voice_ids() -> list[str]:
+    """Read the voice names from a local Kokoro NPZ voice pack without loading the model."""
+    voices_path = os.environ.get("STORYRIG_KOKORO_VOICES", "").strip()
+    if not voices_path:
+        raise RuntimeError("STORYRIG_KOKORO_VOICES is required for Kokoro voice assignment.")
+    try:
+        import numpy as np
+
+        with np.load(Path(voices_path).expanduser(), allow_pickle=False) as voice_pack:
+            names = list(getattr(voice_pack, "files", []))
+    except Exception as exc:
+        raise RuntimeError(f"Could not read Kokoro voice pack '{voices_path}': {exc}") from exc
+    voice_ids = sorted({
+        name for name in names
+        if isinstance(name, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", name)
+    })
+    if not voice_ids:
+        raise RuntimeError("Kokoro voice pack contains no usable voice IDs.")
+    return voice_ids
+
+
+@lru_cache(maxsize=2)
+def _load_kokoro_engine(
+    model_path: str,
+    voices_path: str,
+    model_mtime_ns: int,
+    voices_mtime_ns: int,
+):
+    """Reuse the loaded ONNX session across voice auditions and cue synthesis."""
+    try:
+        import onnxruntime
+        from kokoro_onnx import Kokoro
+    except ImportError as exc:
+        raise RuntimeError(
+            "Kokoro support requires the optional dependency; install StoryRig with "
+            "the [kokoro] or [kokoro-gpu] extra."
+        ) from exc
+    # ONNX Runtime can preload CUDA/cuDNN DLLs from installed Python packages
+    # (including PyTorch wheels) before constructing its inference session.
+    preload_dlls = getattr(onnxruntime, "preload_dlls", None)
+    if callable(preload_dlls):
+        try:
+            preload_dlls()
+        except Exception:
+            # Provider discovery below remains authoritative; CPU fallback is
+            # reported in the voice catalog if CUDA cannot be initialized.
+            pass
+    try:
+        return Kokoro(model_path, voices_path)
+    except Exception as exc:
+        raise RuntimeError(f"Kokoro could not load its model and voices: {exc}") from exc
+
+
 class KokoroONNXProvider:
     """Natural multi-voice WAV synthesis backed by the Kokoro ONNX runtime."""
 
@@ -89,22 +143,36 @@ class KokoroONNXProvider:
             raise RuntimeError(f"Kokoro voices file '{voices_path}' was not found.")
         if not language or len(language) > 32 or max_output_bytes < 44:
             raise ValueError("Kokoro language and output limit are invalid.")
-        try:
-            from kokoro_onnx import Kokoro
-        except ImportError as exc:
-            raise RuntimeError(
-                "Kokoro support requires the optional dependency; install StoryRig with "
-                "the [kokoro] extra."
-            ) from exc
-        try:
-            self.engine = Kokoro(str(model.resolve()), str(voices.resolve()))
-        except Exception as exc:
-            raise RuntimeError(f"Kokoro could not load its model and voices: {exc}") from exc
+        self.engine = _load_kokoro_engine(
+            str(model.resolve()),
+            str(voices.resolve()),
+            model.stat().st_mtime_ns,
+            voices.stat().st_mtime_ns,
+        )
         self.model_path = str(model.resolve())
         self.voices_path = str(voices.resolve())
         self.default_language = language
         self.max_output_bytes = max_output_bytes
+        session = getattr(self.engine, "sess", None)
+        get_providers = getattr(session, "get_providers", None)
+        self.execution_providers = (
+            list(get_providers()) if callable(get_providers) else []
+        )
         self._voice_ids = self._read_voice_ids()
+
+    def runtime_info(self) -> dict[str, object]:
+        """Report the ONNX providers configured for this Kokoro model session."""
+        gpu_providers = [
+            provider
+            for provider in self.execution_providers
+            if provider not in {"CPUExecutionProvider", "AzureExecutionProvider"}
+        ]
+        return {
+            "execution_providers": list(self.execution_providers),
+            "gpu_execution_enabled": bool(gpu_providers),
+            "gpu_providers": gpu_providers,
+            "device": "gpu" if gpu_providers else "cpu",
+        }
 
     def _read_voice_ids(self) -> list[str]:
         voice_data = getattr(self.engine, "voices", None)
@@ -431,7 +499,20 @@ def create_speech_provider_from_env() -> (
     EspeakNGProvider | PiperProvider | MultiVoicePiperProvider | KokoroONNXProvider
 ):
     """Build the explicitly selected local provider without adding a Python TTS dependency."""
-    provider = os.environ.get("STORYRIG_TTS_PROVIDER", "espeak-ng").strip().lower()
+    provider = os.environ.get("STORYRIG_TTS_PROVIDER", "auto").strip().lower()
+    if provider == "auto":
+        if (
+            os.environ.get("STORYRIG_KOKORO_MODEL", "").strip()
+            or os.environ.get("STORYRIG_KOKORO_VOICES", "").strip()
+        ):
+            provider = "kokoro-onnx"
+        elif (
+            os.environ.get("STORYRIG_PIPER_VOICES", "").strip()
+            or os.environ.get("STORYRIG_PIPER_MODEL", "").strip()
+        ):
+            provider = "piper"
+        else:
+            provider = "espeak-ng"
     if provider in {"kokoro", "kokoro-onnx"}:
         model_path = os.environ.get("STORYRIG_KOKORO_MODEL", "").strip()
         voices_path = os.environ.get("STORYRIG_KOKORO_VOICES", "").strip()

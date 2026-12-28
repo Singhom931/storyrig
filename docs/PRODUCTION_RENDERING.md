@@ -21,3 +21,40 @@ nvidia-smi
 ```
 
 If StoryRig runs on a CPU-only cloud instance, it will use `libx264` even when the user's desktop has an NVIDIA GPU. SVG-to-PNG frame rasterization remains CPU-based; NVENC accelerates MP4 encoding, not the scene drawing stage.
+
+
+## Neural voice inference on the GPU
+
+The Dialogue & Voice Studio already supports two pre-render checks: **Audition selected voice** synthesizes the current text without saving it, and **Preview saved audio** plays the generated cue. The voice catalog now reports the ONNX execution providers configured for Kokoro, so a CPU fallback is visible rather than silently assumed to be GPU-backed.
+
+For a Windows x64 machine with a supported NVIDIA driver/CUDA runtime, install the optional GPU speech stack in the StoryRig environment:
+
+```powershell
+pip install -e ".[kokoro-gpu]"
+```
+
+Download the Kokoro ONNX model and voice pack separately, then configure:
+
+```powershell
+$env:STORYRIG_KOKORO_MODEL = "C:\\StoryRig\\models\\kokoro-v1.0.onnx"
+$env:STORYRIG_KOKORO_VOICES = "C:\\StoryRig\\models\\voices-v1.0.bin"
+$env:STORYRIG_TTS_PROVIDER = "auto"
+# Optional: require CUDA rather than letting ONNX Runtime choose a fallback.
+$env:ONNX_PROVIDER = "CUDAExecutionProvider"
+```
+
+With `STORYRIG_TTS_PROVIDER=auto`, StoryRig selects Kokoro when both model files are configured, Piper when a Piper model/registry is configured, and eSpeak NG otherwise. Set `STORYRIG_TTS_PROVIDER=espeak-ng` to force the lightweight fallback. The Kokoro GPU extra supplies ONNX Runtime's GPU build. On Python 3.10, StoryRig constrains ONNX Runtime GPU below 1.24 to match the supported Python/runtime combination; if CUDA is unavailable or its runtime DLLs do not match, the catalog will report CPU execution. Set `ONNX_PROVIDER=CUDAExecutionProvider` to require CUDA explicitly instead of allowing provider auto-selection. The voice catalog reports configured execution providers, not a guarantee that every individual ONNX operator runs on CUDA.
+
+Kokoro model weights and voice packs are not downloaded automatically. This keeps model downloads explicit and avoids unexpected large downloads on startup.
+
+
+## CharAI draft-size coordinate handling
+
+CharAI's bundled stage renders a fixed 1280x720 logical frame. StoryRig maps that frame into lower-resolution scene exports without shrinking horizontal actor positions or leaving the ground/camera in the 720p coordinate space. A 640x360 render therefore retains the same logical actor placement while scaling the vertical stage to the output height.
+
+
+## Render throughput controls
+
+StoryRig rasterizes SVG frames in a bounded thread pool so multiple frames can be prepared while the NVENC encoder waits for input. The default worker count is automatic (up to 8 and never more than the detected CPU count); set `STORYRIG_FRAME_WORKERS=1` to disable parallel rasterization or choose a value from 1 to 16. SVG rasterization itself is still CPU-based in this renderer.
+
+For NVIDIA encoding, `STORYRIG_NVENC_PRESET=p1` selects the fastest NVENC preset; `p2` is the default speed-oriented compromise, and `p3` through `p7` trade speed for more compression efficiency/quality. This controls the encoding stage only; it does not turn the SVG renderer into a CUDA renderer.

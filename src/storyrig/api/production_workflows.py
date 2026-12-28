@@ -25,6 +25,7 @@ from storyrig.core.production_workflows import (
     ProductionWorkflowNotFound,
     ProductionWorkflowStore,
 )
+from storyrig.core.speech_provider import configured_kokoro_voice_ids
 
 router = APIRouter(
     prefix="/api/v1/director/projects/{story_id}/production-workflows",
@@ -38,6 +39,31 @@ def _store() -> ProductionWorkflowStore:
     return ProductionWorkflowStore(
         os.environ.get("STORYRIG_PRODUCTION_WORKFLOW_DB", ".storyrig/production-workflows.sqlite3")
     )
+
+
+def _assign_dialogue_voice_ids(
+    speaker_ids: list[str],
+    *,
+    default_voice: str,
+    available_voice_ids: list[str],
+) -> dict[str, str]:
+    """Assign stable, distinct installed English voices to generated speakers."""
+    voice_ids = sorted(set(available_voice_ids))
+    english_voice_ids = [
+        voice_id for voice_id in voice_ids
+        if voice_id[:1].lower() in {"a", "b"}
+    ]
+    if english_voice_ids:
+        voice_ids = english_voice_ids
+    if default_voice in voice_ids:
+        voice_ids.remove(default_voice)
+        voice_ids.insert(0, default_voice)
+    if not voice_ids:
+        return {speaker_id: default_voice for speaker_id in sorted(set(speaker_ids))}
+    return {
+        speaker_id: voice_ids[index % len(voice_ids)]
+        for index, speaker_id in enumerate(sorted(set(speaker_ids)))
+    }
 
 
 def _dialogue_scene_coverage(scenes, track) -> dict[str, object]:
@@ -892,8 +918,30 @@ def _execute_prepare(workflow_id: str) -> None:
                     )
                 default_voice = os.environ.get("STORYRIG_TTS_VOICE", "en").strip() or "en"
                 speaker_ids = sorted({line.speaker_id for _, _, _, line in scene_lines})
+                configured_provider = (
+                    os.environ.get("STORYRIG_TTS_PROVIDER", "auto").strip().lower()
+                )
+                use_kokoro = configured_provider in {"kokoro", "kokoro-onnx"} or (
+                    configured_provider == "auto"
+                    and (
+                        os.environ.get("STORYRIG_KOKORO_MODEL", "").strip()
+                        or os.environ.get("STORYRIG_KOKORO_VOICES", "").strip()
+                    )
+                )
+                available_voice_ids = (
+                    configured_kokoro_voice_ids() if use_kokoro else []
+                )
+                speaker_voice_ids = _assign_dialogue_voice_ids(
+                    speaker_ids,
+                    default_voice=default_voice,
+                    available_voice_ids=available_voice_ids,
+                )
                 speakers = [
-                    DialogueSpeaker(id=speaker_id, name=speaker_id, voice_id=default_voice)
+                    DialogueSpeaker(
+                        id=speaker_id,
+                        name=speaker_id,
+                        voice_id=speaker_voice_ids[speaker_id],
+                    )
                     for speaker_id in speaker_ids
                 ]
                 cues = []
@@ -907,7 +955,7 @@ def _execute_prepare(workflow_id: str) -> None:
                                 text=line.text,
                                 start_seconds=scene_offset + line.start_seconds,
                                 end_seconds=scene_offset + line.end_seconds,
-                                voice_id=default_voice,
+                                voice_id=speaker_voice_ids[line.speaker_id],
                             )
                         )
                     scene_offset += scene.duration_seconds
@@ -939,6 +987,7 @@ def _execute_prepare(workflow_id: str) -> None:
                         "author_dialogue": {
                             "status": "completed",
                             "cue_count": len(cues),
+                            "speaker_voice_assignments": speaker_voice_ids,
                             "ai_generation_enabled": generate_missing_dialogue,
                             "ai_generated_scene_ids": ai_generated_scene_ids,
                             "ai_generated_cue_count": ai_generated_cue_count,

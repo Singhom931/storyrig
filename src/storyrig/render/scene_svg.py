@@ -336,6 +336,16 @@ def _render_environment_shape(shape: EnvironmentShape) -> str:
     return f'<polygon points="{points}" {common}/>'
 
 
+def _charai_vertical_scale(request: ScenePreviewRequest) -> float:
+    """Map CharAI's fixed 1280x720 logical stage onto the scene output height."""
+    return request.height / 720.0
+
+
+def _charai_ground_y(request: ScenePreviewRequest) -> float:
+    ground = request.ground_y if request.ground_y is not None else 560.0
+    return ground * _charai_vertical_scale(request)
+
+
 def resolve_camera_framing(
     request: ScenePreviewRequest,
 ) -> tuple[float, float, float]:
@@ -380,11 +390,12 @@ def resolve_camera_framing(
                 center_x + half_width,
                 center_y + half_height,
             ))
-    charai_ground = request.ground_y if request.ground_y is not None else 560.0
+    charai_ground = _charai_ground_y(request)
+    charai_height = 360 * _charai_vertical_scale(request)
     for character in request.charai_characters:
         bounds.append((
             character.x - 160,
-            charai_ground - 360,
+            charai_ground - charai_height,
             character.x + 160,
             charai_ground,
         ))
@@ -484,10 +495,15 @@ def render_scene_svg(
         drawables.append((layer.z_index, 0, group))
 
     if request.ground_y is not None:
+        ground_y = (
+            _charai_ground_y(request)
+            if request.charai_characters
+            else request.ground_y
+        )
         ground = (
             f'<line data-ground="true" x1="{camera_x - request.width / zoom:.3f}" '
-            f'y1="{request.ground_y:.3f}" x2="{camera_x + request.width / zoom:.3f}" '
-            f'y2="{request.ground_y:.3f}" stroke="{request.ground_color}" stroke-width="3"/>'
+            f'y1="{ground_y:.3f}" x2="{camera_x + request.width / zoom:.3f}" '
+            f'y2="{ground_y:.3f}" stroke="{request.ground_color}" stroke-width="3"/>'
         )
         drawables.append((-1_000_000, 0, ground))
 
@@ -510,6 +526,9 @@ def render_scene_svg(
         charai_root.set("y", "0")
         charai_root.set("width", str(request.width))
         charai_root.set("height", str(request.height))
+        # Keep CharAI's native 1280x720 viewBox. Its film script scales
+        # scene-space X positions and actor size into this logical frame so
+        # the nested SVG's output scaling preserves scene coordinates.
         charai_root.set("preserveAspectRatio", "xMidYMid meet")
         drawables.append(
             (0, 1, ElementTree.tostring(charai_root, encoding="unicode"))
