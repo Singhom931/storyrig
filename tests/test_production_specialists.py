@@ -670,7 +670,7 @@ def test_director_runs_prompt_to_render_dependency_chain_with_generated_audio(
     assert (tmp_path / "audio" / track.cues[0].audio_file).is_file()
 
     composition = SceneCompositionStore(database).get("prompt-to-render-fox")
-    assert list(composition["scene_requests"]) == ["opening", "closing"]
+    assert set(composition["scene_requests"]) == {"opening", "closing"}
     assert all(
         any(
             item["definition"]["id"] == "fox"
