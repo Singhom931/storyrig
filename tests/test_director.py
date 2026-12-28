@@ -861,6 +861,7 @@ def test_storyrig_studio_page_serves_project_workspace():
     assert "/api/v1/scenes/frame" in response.text
     assert response.headers["x-content-type-options"] == "nosniff"
     assert "frame-ancestors 'none'" in response.headers["content-security-policy"]
+    assert "media-src 'self' blob:" in response.headers["content-security-policy"]
 
 
 def test_studio_scene_starter_is_a_valid_preview_payload():
