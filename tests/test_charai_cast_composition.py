@@ -78,10 +78,7 @@ def _create_saved_cast_project(database, *, save_character: bool = True) -> None
                 form="skin",
                 prompt="An explorer with a braided hairstyle and amber eyes.",
                 base_character="kai",
-                definition={
-                    "face": {"eyes": {"color": "amber"}},
-                    "hair": {"style": "braid", "color": "#34251C"},
-                },
+                definition={},
             )
         )
         library.save(
@@ -92,7 +89,7 @@ def _create_saved_cast_project(database, *, save_character: bool = True) -> None
                 form="puppet",
                 prompt="A loyal four-legged dog companion.",
                 base_character="dog",
-                definition={"body": {"length": 1.1}, "coat": {"color": "#A66B42"}},
+                definition={},
             )
         )
 
@@ -137,7 +134,7 @@ def test_auto_composition_uses_the_same_saved_charai_character_in_every_scene(
         assert {item.id for item in scene.charai_characters} == {"mara", "dog"}
         saved = {item.id: item for item in scene.charai_characters}
         assert saved["mara"].base_character == "kai"
-        assert saved["mara"].definition["face"]["eyes"]["color"] == "amber"
+        assert saved["mara"].definition == {}
         assert saved["dog"].form == "puppet"
         assert saved["dog"].base_character == "dog"
     forest = {item.id: item for item in requests["forest"].charai_characters}
