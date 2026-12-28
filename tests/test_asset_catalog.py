@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+from PIL import Image
+
 from storyrig.core.asset_catalog import AssetCatalog, AssetSourcingPolicies
+from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_asset
 from storyrig.core.character_library import CharacterLibraryStore
 from storyrig.core.models import CharacterDefinition
 from storyrig.core.prop_library import PropLibraryStore
@@ -77,3 +80,44 @@ def test_asset_sourcing_policies_are_independent_and_default_to_mixed():
         "props": "mixed",
         "objects": "mixed",
     }
+
+
+def test_catalog_exposes_image_provenance_license_and_integrity_metadata(tmp_path):
+    source = tmp_path / "forest.png"
+    Image.new("RGB", (320, 160), "green").save(source)
+    image_root = tmp_path / "images"
+    record = import_image_asset(
+        source,
+        image_root,
+        asset_id="forest",
+        name="Forest Background",
+        tags=["environment", "forest"],
+        provenance=AssetProvenance(
+            source_kind="user_upload",
+            creator="test artist",
+            source_reference="upload-42",
+        ),
+        license=AssetLicense(
+            license_name="CC-BY-4.0",
+            attribution="Test artist",
+            source_url="https://example.test/forest",
+        ),
+    )
+    database = tmp_path / "director.sqlite3"
+    catalog = AssetCatalog(
+        character_store=CharacterLibraryStore(database),
+        prop_store=PropLibraryStore(database),
+        scene_store=SceneTemplateLibraryStore(database),
+        image_root=str(image_root),
+    )
+
+    entry = catalog.get("image:forest")
+
+    assert entry is not None
+    assert entry.provenance == record.provenance.model_dump(mode="json")
+    assert entry.license == record.license.model_dump(mode="json")
+    assert entry.sha256 == record.sha256
+    assert entry.media_type == "image/png"
+    assert (entry.width, entry.height, entry.size_bytes) == (
+        320, 160, record.size_bytes
+    )
