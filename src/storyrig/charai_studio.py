@@ -188,7 +188,7 @@ $("save").addEventListener("click",async()=>{
  const id=$("design-id").value.trim(),name=$("display-name").value.trim();
  if(!id||!name){status("Enter a character ID and display name before saving.","error");return}
  let definition;try{definition=JSON.parse($("definition").value)}catch(error){status("Definition JSON is invalid: "+error.message,"error");return}
- const baseline=baseDefinition(),modified=custom||JSON.stringify(definition)!==JSON.stringify(baseline);
+ const baseline=baseDefinition(),modified=custom||id!==selected||JSON.stringify(definition)!==JSON.stringify(baseline);
  if(modified&&!customBase)customBase=selected;
  const kind=currentKind(),source=modified?(customBase?"charai_library":"custom"):"charai_library";
  const baseId=modified?customBase:selected;
