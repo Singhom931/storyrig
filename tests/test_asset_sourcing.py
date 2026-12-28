@@ -136,12 +136,7 @@ def test_generation_without_planner_id_uses_deterministic_retry_safe_id(tmp_path
     def generator(kind, stable_id, name, description, _tags):
         generated_ids.append(stable_id)
         assert kind == "prop"
-        return PropDefinition(
-            id=stable_id,
-            name=name,
-            material="metal",
-            description=description,
-        )
+        return PropDefinition(id=stable_id, name=name, material="metal")
 
     resolver = _resolver(tmp_path, generator=generator)
     request = {
