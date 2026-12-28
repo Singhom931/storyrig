@@ -90,12 +90,23 @@ class KokoroONNXProvider:
         if not language or len(language) > 32 or max_output_bytes < 44:
             raise ValueError("Kokoro language and output limit are invalid.")
         try:
+            import onnxruntime
             from kokoro_onnx import Kokoro
         except ImportError as exc:
             raise RuntimeError(
                 "Kokoro support requires the optional dependency; install StoryRig with "
-                "the [kokoro] extra."
+                "the [kokoro] or [kokoro-gpu] extra."
             ) from exc
+        # ONNX Runtime can preload CUDA/cuDNN DLLs from installed Python packages
+        # (including PyTorch wheels) before constructing its inference session.
+        preload_dlls = getattr(onnxruntime, "preload_dlls", None)
+        if callable(preload_dlls):
+            try:
+                preload_dlls()
+            except Exception:
+                # Provider discovery below remains authoritative; CPU fallback is
+                # reported in the voice catalog if CUDA cannot be initialized.
+                pass
         try:
             self.engine = Kokoro(str(model.resolve()), str(voices.resolve()))
         except Exception as exc:
@@ -454,7 +465,7 @@ def create_speech_provider_from_env() -> (
     if provider == "auto":
         if (
             os.environ.get("STORYRIG_KOKORO_MODEL", "").strip()
-            and os.environ.get("STORYRIG_KOKORO_VOICES", "").strip()
+            or os.environ.get("STORYRIG_KOKORO_VOICES", "").strip()
         ):
             provider = "kokoro-onnx"
         elif (
