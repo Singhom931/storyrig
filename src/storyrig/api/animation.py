@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from storyrig.animation.prompt_compiler import compile_prompt_animation
 from storyrig.core.charai_library import CharAICharacterLibrary
+from storyrig.render.charai_renderer import CharAIRenderCharacter, render_charai_svg_frames
 
 router = APIRouter(prefix="/api/v1/animation", tags=["animation"])
 
@@ -50,4 +51,48 @@ def compile_animation_prompt(request: PromptAnimationRequest) -> dict[str, objec
         "actions": [item.model_dump(mode="json") for item in result.actions],
         "engine": "CharAI",
         "mode": "composed_charai_actions",
+    }
+
+
+@router.post("/preview")
+def preview_animation_prompt(request: PromptAnimationRequest) -> dict[str, object]:
+    """Compile and render a small contact sheet of the requested CharAI performance."""
+    character = _library().get(request.character_id)
+    if character is None:
+        raise HTTPException(status_code=404, detail="Saved CharAI character not found.")
+    try:
+        result = compile_prompt_animation(
+            request.prompt,
+            form=character.definition.form,
+            duration_seconds=request.duration_seconds,
+        )
+        render_character = CharAIRenderCharacter(
+            id=character.definition.id,
+            form=character.definition.form,
+            name=character.definition.name,
+            base_character=character.definition.base_character,
+            definition=character.definition.definition,
+            actions=result.actions,
+        )
+        sample_count = min(8, max(2, int(request.duration_seconds * 2) + 1))
+        times = [
+            round(index * request.duration_seconds / (sample_count - 1), 3)
+            for index in range(sample_count)
+        ]
+        frames = render_charai_svg_frames(
+            [render_character],
+            times,
+            duration_seconds=request.duration_seconds,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {
+        "character_id": character.definition.id,
+        "character_name": character.definition.name,
+        "interpretation": result.interpretation,
+        "times": times,
+        "frames": frames,
+        "engine": "CharAI",
     }
