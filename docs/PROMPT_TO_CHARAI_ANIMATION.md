@@ -70,6 +70,7 @@ timestamped actions in the same persistent SQLite database used by StoryRig.
 - `GET /api/v1/animation/library` lists saved performances; optional `q`
   searches names and source prompts.
 - `GET /api/v1/animation/library/{performance_id}` reads one saved version.
+- `PUT /api/v1/animation/library/{performance_id}` replaces a saved performance name, duration, interpretation, and ordered timestamped action keyframes. Supply `expected_version`; stale edits return a conflict.
 - `DELETE /api/v1/animation/library/{performance_id}` requires its
   `expected_version` to prevent stale deletion.
 - `POST /api/v1/animation/projects/{story_id}/scenes/{scene_id}/characters/{character_id}/attach-saved/{performance_id}`
@@ -81,4 +82,8 @@ A saved skin performance can be reused by other skin characters; a saved
 puppet performance can be reused by animal or creature puppets. Puppet
 definitions reject human-only action modules. Library updates use optimistic
 version checks, and saving a duplicate ID returns a conflict rather than
-silently replacing the existing performance.
+silently replacing the existing performance. The Animation Studio timeline
+editor loads a saved version, lets users add/remove keyframes and edit their
+times and validated CharAI action calls, then saves the complete timeline as a
+new version. Keyframe times must be unique, ordered, and within the performance
+duration; the action allowlist and puppet compatibility rules still apply.

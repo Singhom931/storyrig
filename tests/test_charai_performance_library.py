@@ -95,6 +95,36 @@ def test_reusable_charai_performance_api_round_trip(tmp_path, monkeypatch) -> No
         assert created.json()["version"] == 1
         assert created.json()["definition"]["actions"][0]["action"] == "hi()"
 
+        edited_actions = created.json()["definition"]["actions"]
+        edited_actions[0] = {**edited_actions[0], "time_seconds": 0.25, "action": "stand()"}
+        updated = client.put(
+            "/api/v1/animation/library/friendly_wave",
+            json={
+                "expected_version": 1,
+                "name": "Friendly wave edited",
+                "prompt": "The character waves hello.",
+                "duration_seconds": 4,
+                "interpretation": ["Pause", "Wave"],
+                "actions": edited_actions,
+            },
+        )
+        assert updated.status_code == 200, updated.text
+        assert updated.json()["version"] == 2
+        assert updated.json()["definition"]["actions"][0]["time_seconds"] == 0.25
+        assert updated.json()["definition"]["actions"][0]["action"] == "stand()"
+        stale = client.put(
+            "/api/v1/animation/library/friendly_wave",
+            json={
+                "expected_version": 1,
+                "name": "Stale edit",
+                "prompt": "The character waves hello.",
+                "duration_seconds": 4,
+                "interpretation": ["Wave"],
+                "actions": edited_actions,
+            },
+        )
+        assert stale.status_code == 409
+
         listed = client.get("/api/v1/animation/library?q=Friendly")
         assert listed.status_code == 200
         assert listed.json()["count"] == 1
@@ -109,7 +139,7 @@ def test_reusable_charai_performance_api_round_trip(tmp_path, monkeypatch) -> No
         deleted = client.request(
             "DELETE",
             "/api/v1/animation/library/friendly_wave",
-            json={"expected_version": 1},
+            json={"expected_version": 2},
         )
         assert deleted.status_code == 204
         assert client.get("/api/v1/animation/library/friendly_wave").status_code == 404
