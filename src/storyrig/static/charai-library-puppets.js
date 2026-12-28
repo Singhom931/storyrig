@@ -987,3 +987,617 @@
     spots: [[0.06, 0.15, 0.05], [0.24, 0.19, 0.05], [0.16, 0.06, 0.035], [0.4, 0.17, 0.032], [-0.06, 0.06, 0.03]],
   });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
+
+/* extras/puppets/classic-lamb.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// puppets/classic-lamb.js - a small white lamb with a black face and legs and a tiny bell on a red
+// collar. Format: see puppets/bird.js. About 58 px tall at scale 1 (Kai is about 200 px).
+// States: stand (default, holds), bleat (1.3 s), tremble (holds: frightened shiver), walk(to)
+// (ground, 55 px/s), pronk (1.1 s: happy bounces in place), nuzzle (2.4 s: rubs its head
+// against whoever is in front, eyes shut), lie (holds: lying down, legs folded).
+(function (g) {
+  'use strict';
+  const TAU = Math.PI * 2;
+  const r1 = v => Math.round(v * 100) / 100;
+  const frac = x => x - Math.floor(x);
+  const hash = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+  const C = { wool: '#fbf7ef', woolShade: '#e2d8cb', face: '#2a2327', faceLight: '#40363b', leg: '#2a2327', legFar: '#1b1619', hoof: '#5a4a44',
+    ear: '#2a2327', earIn: '#c98a8a', eye: '#ffffff', pupil: '#141012', mouth: '#7a2b3a', collar: '#d4372d', bell: '#f0c040', bellDark: '#b78a22', line: '#2a1c22' };
+
+  function blink(t) {
+    const k = Math.floor(t / 2.7), bt = k * 2.7 + 0.5 + hash(k + 7) * 1.6;
+    return Math.abs(t - bt) < 0.08 ? 1 : 0;
+  }
+  const KEYS = ['lift', 'tilt', 'headA', 'headX', 'headY', 'ear', 'mouth', 'fN', 'fF', 'bN', 'bF', 'shiver', 'tail', 'blink', 'bell', 'fold'];
+  function pose(state, since, t) {
+    const p = {};
+    for (const k of KEYS) p[k] = 0;
+    p.blink = blink(t);
+    p.bell = 6 * Math.sin(t * 2.3);
+    p.ear = 6 * Math.sin(t * 0.8) + (frac(t / 3.7) < 0.08 ? 14 : 0);      // occasional ear flick
+    p.tail = frac(t / 2.9) < 0.18 ? 22 * Math.sin(t * 30) : 0;          // occasional tail wag
+    p.lift = 0.6 * Math.sin(t * 2.6);                                      // breathing
+    if (state === 'stand') {
+      p.headA = 4 * Math.sin(t * 0.7); p.headY = 0.6 * Math.sin(t * 1.3);
+    } else if (state === 'bleat') {
+      const env = Math.sin(Math.PI * Math.min(1, since / 1.3));
+      const pulse = Math.max(0, Math.sin(since * TAU * 1.6));
+      p.headA = -28 * env; p.headX = 1.5 * env; p.headY = -3 * env;
+      p.mouth = env * (0.4 + 0.6 * pulse); p.ear = -18 * env; p.tilt = -4 * env; p.lift += 1.5 * env * pulse;
+      p.bell = 18 * env * Math.sin(since * 14); p.tail = 10 * env * Math.sin(since * 20);
+    } else if (state === 'tremble') {
+      const s = Math.min(1, since / 0.3);
+      p.shiver = s * 1.3 * Math.sin(t * 42); p.headA = 16 * s; p.headY = 2 * s; p.ear = 34 * s; p.tail = -10 * s; p.lift = -1 * s + 0.4 * Math.sin(t * 37);
+      p.bell = s * 10 * Math.sin(t * 40); p.fN = -4 * s; p.bN = 4 * s; p.fF = -2 * s; p.bF = 2 * s;
+    } else if (state === 'walk') {
+      const ph = since * TAU * 2.1, s = Math.sin(ph);
+      p.fN = 24 * s; p.bF = 24 * s; p.fF = -24 * s; p.bN = -24 * s;
+      p.lift = 1.6 * Math.abs(Math.cos(ph)); p.headA = 3 * Math.sin(ph * 2); p.headY = 1.2 * Math.cos(ph * 2); p.bell = 14 * Math.sin(ph);
+    } else if (state === 'pronk') {
+      const f = frac(since / 0.55), air = Math.sin(Math.PI * f);
+      p.lift = 16 * air; p.tilt = -6 * Math.cos(Math.PI * f); p.fN = -10 * air; p.fF = -6 * air; p.bN = 10 * air; p.bF = 6 * air;
+      p.headA = -10 * air; p.ear = -20 * air; p.tail = 20 * Math.sin(since * 26); p.bell = 20 * Math.sin(since * 12);
+      p.mouth = 0.3 * air;
+    } else if (state === 'nuzzle') {
+      const env = Math.sin(Math.PI * Math.min(1, since / 2.4)), w = Math.min(1, since / 0.3);
+      p.headA = 22 * w + 8 * env * Math.sin(since * 7); p.headX = 5 * w; p.headY = 2 * w + 2.5 * env * Math.sin(since * 7 + 1);
+      p.tilt = 4 * w; p.blink = since > 0.3 && since < 2.2 ? 1 : p.blink; p.ear = 26 * w;
+      p.tail = 24 * env * Math.sin(since * 28); p.bell = 10 * Math.sin(since * 7);
+    } else if (state === 'lie') {
+      const s = Math.min(1, since / 0.5);
+      p.fold = s; p.lift -= 14 * s; p.headA = 6 * s;
+    }
+    return p;
+  }
+
+  function render(p) {
+    const wool = [[-20, -30, 10], [-13, -40, 11], [0, -43, 12], [12, -40, 11], [19, -32, 10], [14, -22, 9], [0, -20, 10], [-14, -22, 9], [0, -31, 15]];
+    const circles = (list, fill, dy, extra) => list.map(([x, y, r]) => `<circle cx="${x}" cy="${y + (dy || 0)}" r="${r + (extra || 0)}" fill="${fill}"/>`).join('');
+    // legs hang from the hips; fold bends them under the body when lying down
+    const leg = (x, ang, col) => {
+      const L = 20 * (1 - 0.55 * p.fold);
+      return `<g transform="translate(${x} -21) rotate(${r1(ang + 70 * p.fold * (x > 0 ? -1 : 1))})"><rect x="-2.7" y="-2" width="5.4" height="${r1(L + 2)}" rx="2.7" fill="${col}"/><rect x="-3.1" y="${r1(L - 3)}" width="6.2" height="4" rx="1.2" fill="${C.hoof}"/></g>`;
+    };
+    const legsFar = leg(16, p.fF, C.legFar) + leg(-12, p.bF, C.legFar);
+    const legsNear = leg(11, p.fN, C.leg) + leg(-17, p.bN, C.leg);
+    const tail = `<g transform="rotate(${r1(p.tail)} -24 -36)"><circle cx="-29" cy="-37" r="5.5" fill="${C.line}"/><circle cx="-29" cy="-37" r="4.2" fill="${C.wool}"/></g>`;
+    const body = circles(wool, C.line, 0, 1.6) + circles(wool, C.woolShade, 0) + circles(wool, C.wool, -3, -1.5) +
+      `<path d="M-16 -42Q-10 -47 -4 -44M2 -48Q8 -50 13 -45" fill="none" stroke="${C.woolShade}" stroke-width="1.6" stroke-linecap="round"/>`;
+    // head, pivoting at the neck
+    const eye = p.blink > 0.5
+      ? `<path d="M9.6 -4.6Q12 -2.6 14.4 -4.6" fill="none" stroke="${C.eye}" stroke-width="1.5" stroke-linecap="round"/>`
+      : `<circle cx="12" cy="-4.4" r="2.7" fill="${C.eye}"/><circle cx="12.7" cy="-4.2" r="1.6" fill="${C.pupil}"/><circle cx="13.2" cy="-4.9" r="0.6" fill="#fff"/>`;
+    const mouth = p.mouth > 0.05 ? `<ellipse cx="17.6" cy="${r1(4.4 + p.mouth)}" rx="2.2" ry="${r1(0.4 + 2.4 * p.mouth)}" fill="${C.mouth}"/>` : `<path d="M15.6 4.6Q17.2 5.6 18.8 4.4" fill="none" stroke="${C.faceLight}" stroke-width="1"/>`;
+    const ear = (x, y, ang, col, inner) => `<g transform="translate(${x} ${y}) rotate(${r1(ang)})"><path d="M0 0Q-7 -5 -15 -1Q-8 4 0 2Z" fill="${col}" stroke="${C.line}" stroke-width="1"/>${inner ? `<path d="M-2 0.4Q-7 -2 -11 -0.6Q-7 1.6 -2 1.4Z" fill="${C.earIn}"/>` : ''}</g>`;
+    const head = `<g transform="translate(${r1(17 + p.headX)} ${r1(-39 + p.headY)}) rotate(${r1(p.headA)})">` +
+      ear(5, -6, -20 + p.ear * 0.8, C.legFar, false) +
+      `<path d="M-2 -7C4 -12 14 -11 19 -5C23 0 22 6 17 7.5C12 9 4 6 0 2C-3 -1 -4 -4 -2 -7Z" fill="${C.face}" stroke="${C.line}" stroke-width="1.6"/>` +
+      `<path d="M14 -9C17 -7 19 -4 20 -1" fill="none" stroke="${C.faceLight}" stroke-width="1.4" stroke-linecap="round"/>` +
+      eye + mouth + `<circle cx="19.6" cy="0.6" r="0.9" fill="${C.faceLight}"/>` +
+      `<circle cx="4" cy="-9" r="5.5" fill="${C.wool}" stroke="${C.line}" stroke-width="1.2"/><circle cx="8.6" cy="-10.4" r="4.4" fill="${C.wool}"/>` +
+      ear(4, -4, 10 + p.ear, C.ear, true) + '</g>';
+    // collar and bell (the bell swings from the collar)
+    const collar = `<path d="M13 -46Q20 -40 22 -32" fill="none" stroke="${C.collar}" stroke-width="3.2" stroke-linecap="round"/>` +
+      `<g transform="translate(21.5 -33) rotate(${r1(p.bell)})"><path d="M-3 1.5Q-3 -3.2 0 -3.2Q3 -3.2 3 1.5L3.8 3.2L-3.8 3.2Z" fill="${C.bell}" stroke="${C.bellDark}" stroke-width="0.8"/><circle cx="0" cy="4" r="1.1" fill="${C.bellDark}"/></g>`;
+    return `<g transform="translate(${r1(p.shiver)} ${r1(-p.lift)})">${legsFar}${legsNear}<g transform="rotate(${r1(p.tilt)} 0 -30)">${tail}${body}${collar}${head}</g></g>`;
+  }
+
+  const lamb = {
+    name: 'classic-lamb', height: 58, initial: 'stand', blend: 0.25,
+    states: {
+      stand: { loop: true, doc: 'stand, breathing, ears and tail flick now and then' },
+      bleat: { dur: 1.3, then: 'stand', doc: 'lift the head and bleat' },
+      tremble: { loop: true, doc: 'shiver with fear, head and ears down (holds)' },
+      walk: { travel: 'ground', speed: 55, then: 'stand', doc: 'trot along the ground to=' },
+      pronk: { dur: 1.1, then: 'stand', doc: 'bounce in place for joy, two hops' },
+      nuzzle: { dur: 2.4, then: 'stand', doc: 'rub its head against whoever is in front, eyes shut' },
+      lie: { loop: true, doc: 'lie down with the legs folded (holds)' },
+    },
+    pose, render,
+    draw: (t, state, since) => render(pose(state, since, t)),
+  };
+  (g.CharPuppets = g.CharPuppets || {})['classic-lamb'] = lamb;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+/* extras/puppets/classic-lion.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// puppets/classic-lion.js - a male lion: tawny coat, big dark-brown mane, pale muzzle, dark tail tuft.
+// Built on src/quad.js (CharQuad): body numbers + a drawn head. Format and states: docs/ANIMALS.md.
+//   puppet Leo = lion at 300
+//   1.0 Leo: walk(to=700)     +0 Leo: stand()     Leo: look(at=front)
+(function (g) {
+  'use strict';
+  const Q = g.CharQuad;
+  if (!Q) return;   // needs src/quad.js loaded first
+  const C = { coat: '#d9a455', coatDark: '#b27d3a', pale: '#ecd2a0', paleDark: '#c9a874', mane: '#7a4a24', maneDark: '#5a3318',
+    nose: '#6b3a3a', eye: '#2a1a0e', iris: '#d8a020', mouth: '#7a2b2b', tongue: '#d9707a', inner: '#8a5a38',
+    paw: '#d9a455', pawDark: '#b27d3a', tailTip: '#5a3318' };
+
+  function head(p, B, C, k) {
+    const s = B.head, r = k.r1;
+    let o = '';
+    // lower jaw
+    const ja = 34 * p.jaw, hinge = [0.42 * s, 0.14 * s];
+    o += `<g transform="rotate(${r(ja)} ${r(hinge[0])} ${r(hinge[1])})">` +
+      (p.jaw > 0.05 ? `<path d="M${r(0.4 * s)} ${r(0.06 * s)}L${r(0.94 * s)} ${r(0.06 * s)}L${r(0.9 * s)} ${r(0.2 * s)}L${r(0.44 * s)} ${r(0.24 * s)}Z" fill="${C.mouth}"/>` +
+        `<path d="M${r(0.78 * s)} ${r(0.08 * s)}L${r(0.82 * s)} ${r(0.17 * s)}L${r(0.86 * s)} ${r(0.08 * s)}Z" fill="#f6f0e0"/>` : '') +
+      (p.tongue > 0.05 ? `<path d="M${r(0.55 * s)} ${r(0.16 * s)}L${r(0.85 * s)} ${r(0.16 * s)}Q${r(0.8 * s)} ${r(0.3 * s)} ${r(0.62 * s)} ${r(0.26 * s)}Z" fill="${C.tongue}"/>` : '') +
+      `<path d="M${r(0.36 * s)} ${r(0.1 * s)}C${r(0.6 * s)} ${r(0.15 * s)} ${r(0.8 * s)} ${r(0.13 * s)} ${r(0.92 * s)} ${r(0.13 * s)}C${r(0.9 * s)} ${r(0.24 * s)} ${r(0.7 * s)} ${r(0.3 * s)} ${r(0.42 * s)} ${r(0.28 * s)}Z" fill="${C.pale}"/></g>`;
+    // skull: broad, flat-faced
+    o += k.blob([[-0.1 * s, -0.12 * s], [0.06 * s, -0.4 * s], [0.4 * s, -0.44 * s], [0.62 * s, -0.3 * s], [0.9 * s, -0.22 * s],
+      [1.0 * s, -0.08 * s], [0.96 * s, 0.08 * s], [0.45 * s, 0.14 * s], [0.08 * s, 0.26 * s], [-0.12 * s, 0.12 * s]], C.coat);
+    // pale muzzle
+    o += k.blob([[0.62 * s, -0.12 * s], [0.9 * s, -0.2 * s], [1.0 * s, -0.08 * s], [0.96 * s, 0.1 * s], [0.5 * s, 0.14 * s], [0.52 * s, -0.02 * s]], C.pale);
+    // nose
+    o += k.blob([[0.88 * s, -0.22 * s], [1.01 * s, -0.17 * s], [1.01 * s, -0.08 * s], [0.9 * s, -0.1 * s]], C.nose);
+    // whisker dots
+    o += `<circle cx="${r(0.8 * s)}" cy="${r(-0.03 * s)}" r="${r(0.012 * s)}" fill="${C.coatDark}"/><circle cx="${r(0.72 * s)}" cy="${r(0.0)}" r="${r(0.012 * s)}" fill="${C.coatDark}"/>`;
+    // eye
+    const ex = 0.52 * s, ey = -0.2 * s, shut = Math.max(p.blink, p.squint || 0);
+    if (shut > 0.5) o += `<path d="M${r(ex - 0.07 * s)} ${r(ey)}Q${r(ex)} ${r(ey + 0.05 * s)} ${r(ex + 0.07 * s)} ${r(ey)}" stroke="${C.eye}" stroke-width="${r(0.035 * s)}" fill="none" stroke-linecap="round"/>`;
+    else o += `<path d="M${r(ex - 0.08 * s)} ${r(ey + 0.01 * s)}Q${r(ex)} ${r(ey - 0.08 * s)} ${r(ex + 0.08 * s)} ${r(ey)}Q${r(ex)} ${r(ey + 0.06 * s)} ${r(ex - 0.08 * s)} ${r(ey + 0.01 * s)}Z" fill="${C.iris}"/>` +
+      `<circle cx="${r(ex + 0.01 * s)}" cy="${r(ey + (p.eye || 0) * -0.02 * s)}" r="${r(0.03 * s)}" fill="${C.eye}"/>` +
+      `<path d="M${r(ex - 0.1 * s)} ${r(ey - 0.06 * s)}L${r(ex + 0.1 * s)} ${r(ey - 0.04 * s)}" stroke="${C.coatDark}" stroke-width="${r(0.035 * s)}" stroke-linecap="round"/>`;
+    // near ear: small and round, sits in the mane
+    o += k.ear('fold', [0.12 * s, -0.4 * s], 0.28 * s, -10 - p.ear * 0.8, C.coat, C.inner);
+    return o;
+  }
+  const headFar = (p, B, C, k) => k.ear('fold', [0.16 * B.head, -0.42 * B.head], 0.26 * B.head, -30 - p.earFar * 0.8, C.coatDark);
+  function marks(p, B, C, k) {   // pale belly and chest tuft
+    return k.blob([k.at(0.12, 0.3, -0.52), k.at(0.9, 0.3, -0.52), k.at(0.95, 0.1, -0.2), k.at(0.5, 0, -0.22), k.at(0.15, 0.1, -0.24)], C.pale);
+  }
+
+  const lion = Q.make({
+    name: 'classic-lion', seed: 11, voice: 'roar',
+    body: { length: 140, chest: 62, leg: 62, head: 50, neck: 30, tail: 92, ear: 'none', tuck: 0.3, thick: 1.2, paw: 1.25, mass: 190,
+      tailWidth: [0.18, 0.12], tailCarry: -10, neckAngle: 24, headAngle: -8, gallop: 'rotary', trotAt: 4.2, gallopAt: 9.5, hunter: true,
+      mane: { style: 'ruff', size: 1.15 } },
+    palette: C, head, headFar, marks,
+  });
+  (g.CharPuppets = g.CharPuppets || {})['classic-lion'] = lion;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+/* extras/puppets/classic-monkey.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// puppets/classic-monkey.js - Miko-type monkey: chestnut fur, dark cap, cream face mask, dark hands and feet.
+// Built on src/primate.js (CharPrimate): body numbers, a palette and a drawn head.
+//   puppet Miko = monkey at 300
+//   0.5 Miko: walk(to=600)   +0 Miko: sit()   +1 Miko: scratch()   +0 Miko: pickup()   +0 Miko: stand()
+// States: rest walk run sit stand scratch pickup hoot leap swing (and turn). docs/ANIMALS-MORE.md
+(function (g) {
+  'use strict';
+  const P = g.CharPrimate;
+  if (!P) return;   // needs src/primate.js loaded first
+  const C = { fur: '#7b5234', furDark: '#5d3c25', cap: '#3d2b20', face: '#ecc9a2', faceDark: '#cfa77d', skin: '#5b4537', skinDark: '#45342a',
+    eye: '#1d1410', mouth: '#4a221d', fruit: '#e0a32e', fruitDark: '#b97f1c', leaf: '#5f8f3a', vine: '#6b5a2e' };
+  // head space: origin at the top of the neck, muzzle +x, y down
+  function head(p, B, C, k) {
+    const s = B.head, r = k.r1, X = q => [q[0] * s, q[1] * s];
+    let o = '';
+    o += k.blob([[-0.1, -0.2], [0.05, -0.62], [0.45, -0.8], [0.8, -0.6], [0.9, -0.3], [0.8, 0.05], [0.4, 0.15], [0.05, 0.1]].map(X), C.fur);   // skull with cheek fur
+    o += k.blob([[0.1, -0.6], [0.45, -0.82], [0.78, -0.62], [0.62, -0.55], [0.3, -0.52]].map(X), C.cap);                                   // dark cap
+    o += k.ell(X([0.3, -0.36]), 0.13 * s, 0.15 * s, 0, C.faceDark);                                                                        // ear
+    o += k.blob([[0.5, -0.55], [0.82, -0.52], [0.95, -0.3], [1.0, -0.1], [0.85, 0.08], [0.6, 0.05], [0.5, -0.2]].map(X), C.face);         // face mask
+    const pr = p.purse || 0, jaw = p.jaw || 0;
+    // muzzle: pushes forward into an O when hooting
+    o += k.blob([[0.78, -0.2], [1.02 + 0.12 * pr, -0.18], [1.1 + 0.14 * pr, -0.04], [1.0 + 0.1 * pr, 0.1 + 0.08 * jaw], [0.8, 0.1 + 0.06 * jaw]].map(X), C.face);
+    if (pr > 0.1) o += k.ell(X([1.1 + 0.15 * pr, -0.02 + 0.03 * jaw]), (0.03 + 0.04 * pr) * s, (0.04 + 0.05 * pr + 0.04 * jaw) * s, 0, C.mouth);
+    else o += `<path d="M${r(0.82 * s)} ${r(0.04 * s)}Q${r(0.95 * s)} ${r(0.08 * s)} ${r(1.03 * s)} ${r(0.03 * s)}" stroke="${C.mouth}" stroke-width="${r(0.035 * s)}" fill="none" stroke-linecap="round"/>`;
+    o += k.ell(X([1.02 + 0.12 * pr, -0.15]), 0.025 * s, 0.018 * s, 0, C.faceDark);                                                         // nostril
+    // eye under a heavy brow
+    const ex = 0.76 * s, ey = -0.34 * s, shut = Math.max(p.blink || 0, p.squint || 0);
+    o += `<path d="M${r(0.6 * s)} ${r(-0.46 * s)}Q${r(0.76 * s)} ${r(-0.52 * s)} ${r(0.92 * s)} ${r(-0.42 * s)}" stroke="${C.faceDark}" stroke-width="${r(0.06 * s)}" fill="none" stroke-linecap="round"/>`;
+    o += shut > 0.5 ? `<path d="M${r(ex - 0.06 * s)} ${r(ey)}Q${r(ex)} ${r(ey + 0.04 * s)} ${r(ex + 0.06 * s)} ${r(ey)}" stroke="${C.eye}" stroke-width="${r(0.03 * s)}" fill="none"/>`
+      : `<circle cx="${r(ex)}" cy="${r(ey)}" r="${r(0.07 * s)}" fill="${C.eye}"/><circle cx="${r(ex + 0.02 * s)}" cy="${r(ey - 0.025 * s)}" r="${r(0.022 * s)}" fill="#fff"/>`;
+    return o;
+  }
+  const monkey = P.make({ name: 'classic-monkey', seed: 9, palette: C, head,
+    body: { torso: 54, chest: 30, arm: [31, 31, 13], leg: [24, 24, 17], head: 30, neck: 6, tail: 115 } });
+  (g.CharPuppets = g.CharPuppets || {})['classic-monkey'] = monkey;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+/* extras/puppets/classic-snake.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// puppets/classic-snake.js - Sable, a sand-coloured ground snake with chocolate saddles, a dark cap and a cream belly.
+// Built on src/serpent.js (CharSerpent): body numbers + a palette + a band pattern. See docs/ANIMALS-OTHER.md.
+//   puppet Sable = snake at 200
+//   0.0 Sable: slither(to=700)    +0 Sable: coil()    +0 Sable: rear()    +0 Sable: flick()    Sable: strike(at=Frog)
+// States: rest slither coil rear flick strike look.
+(function (g) {
+  'use strict';
+  const S = g.CharSerpent;
+  if (!S) return;   // needs src/serpent.js loaded first
+  (g.CharPuppets = g.CharPuppets || {})['classic-snake'] = S.make({
+    name: 'classic-snake',
+    body: { length: 260, thick: 16, head: 23, headWidth: 13, neck: 0.6, taper: 0.42, wave: 0.42, sway: 0.055, rear: 0.42 },
+    palette: { body: '#c7a565', bodyDark: '#93773f', band: '#5b3b25', belly: '#f1e4c0', bellyDark: '#cdb98d',
+      eye: '#e0a92a', pupil: '#17110c', tongue: '#cf2f3d', mouth: '#ecaaa6', mouthDark: '#7a4a2c' },
+    pattern: { every: 0.08, width: 0.45, from: 0.14, depth: 0.6, head: true },
+  });
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+/* extras/puppets/classic-tiger.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// puppets/classic-tiger.js - a heavy striped big cat: burnt-orange coat, white cheek ruff and belly, amber eyes,
+// round dark-backed ears, a long ringed tail with a black tip.
+// Built on src/quad.js (CharQuad): body numbers + a drawn head. Format and states: docs/ANIMALS.md.
+//   puppet Tig = tiger at 300
+//   1.0 Tig: stalk(to=700)   +0 Tig: crouch(for=1.5)   +0 Tig: pounce(to=900)   Tig: chase(Doe)   Tig: roar()
+// States: stand walk trot gallop stalk crouch pounce chase flee startle sit lie getup sniff look roar shake stretch (and turn).
+(function (g) {
+  'use strict';
+  const Q = g.CharQuad;
+  if (!Q) return;   // needs src/quad.js loaded first
+  const C = { coat: '#e07b2c', coatDark: '#b05a1c', white: '#f5ede0', whiteDark: '#d2c5b0', stripe: '#2b1d17', stripeDark: '#1d130f',
+    nose: '#c86f6a', eye: '#f2b632', pupil: '#1b1412', mouth: '#6e2226', teeth: '#fbf6ec', earBack: '#2b1d17', inner: '#f5ede0',
+    belly: '#f5ede0', paw: '#e07b2c', pawDark: '#b05a1c', tailTip: '#2b1d17' };
+
+  function head(p, B, C, k) {
+    const s = B.head, r = k.r1;
+    let o = '';
+    // lower jaw, hinged below the eye; opens wide for a roar, showing the fangs
+    const ja = 46 * p.jaw, hinge = [0.36 * s, 0.12 * s];
+    o += `<g transform="rotate(${r(ja)} ${r(hinge[0])} ${r(hinge[1])})">` +
+      (p.jaw > 0.05 ? `<path d="M${r(0.36 * s)} ${r(0.06 * s)}L${r(0.9 * s)} ${r(0.06 * s)}L${r(0.86 * s)} ${r(0.18 * s)}L${r(0.4 * s)} ${r(0.22 * s)}Z" fill="${C.mouth}"/>` +
+        `<path d="M${r(0.8 * s)} ${r(0.08 * s)}L${r(0.84 * s)} ${r(-0.04 * s)}L${r(0.87 * s)} ${r(0.08 * s)}Z" fill="${C.teeth}"/>` : '') +
+      `<path d="M${r(0.32 * s)} ${r(0.1 * s)}C${r(0.55 * s)} ${r(0.15 * s)} ${r(0.78 * s)} ${r(0.13 * s)} ${r(0.88 * s)} ${r(0.12 * s)}C${r(0.86 * s)} ${r(0.22 * s)} ${r(0.62 * s)} ${r(0.3 * s)} ${r(0.38 * s)} ${r(0.27 * s)}Z" fill="${C.white}"/></g>`;
+    // far ear peeks over the skull
+    o += k.ear('round', [0.12 * s, -0.36 * s], 0.34 * s, -24 - p.earFar * 0.7, C.stripeDark);
+    // skull: broad, flat-topped, a short deep muzzle
+    o += k.blob([[-0.14 * s, 0.04 * s], [-0.06 * s, -0.32 * s], [0.26 * s, -0.48 * s], [0.6 * s, -0.4 * s], [0.84 * s, -0.22 * s],
+      [0.97 * s, -0.08 * s], [0.95 * s, 0.06 * s], [0.7 * s, 0.14 * s], [0.34 * s, 0.22 * s], [0.0, 0.26 * s]], C.coat);
+    // forehead and cheek stripes
+    const st = (pts, w) => `<path d="${pts}" stroke="${C.stripe}" stroke-width="${r(w * s)}" stroke-linecap="round" fill="none"/>`;
+    o += st(`M${r(0.34 * s)} ${r(-0.42 * s)}Q${r(0.4 * s)} ${r(-0.34 * s)} ${r(0.36 * s)} ${r(-0.27 * s)}M${r(0.48 * s)} ${r(-0.39 * s)}L${r(0.5 * s)} ${r(-0.31 * s)}M${r(0.2 * s)} ${r(-0.4 * s)}Q${r(0.25 * s)} ${r(-0.3 * s)} ${r(0.2 * s)} ${r(-0.22 * s)}`, 0.045);
+    // white cheek ruff with a jagged back edge, white muzzle pad and brow spot
+    o += k.blob([[0.62 * s, -0.08 * s], [0.9 * s, -0.04 * s], [0.95 * s, 0.06 * s], [0.7 * s, 0.13 * s], [0.4 * s, 0.17 * s], [0.18 * s, 0.24 * s],
+      [0.05 * s, 0.14 * s], [0.12 * s, 0.08 * s], [0.02 * s, 0.0], [0.18 * s, -0.02 * s], [0.3 * s, -0.08 * s], [0.48 * s, -0.04 * s]], C.white);
+    o += st(`M${r(0.06 * s)} ${r(0.1 * s)}L${r(0.24 * s)} ${r(0.06 * s)}M${r(0.1 * s)} ${r(0.18 * s)}L${r(0.28 * s)} ${r(0.13 * s)}`, 0.035);
+    o += k.ell([0.62 * s, -0.27 * s], 0.06 * s, 0.035 * s, -10, C.white);
+    // nose
+    o += `<path d="M${r(0.88 * s)} ${r(-0.12 * s)}L${r(0.99 * s)} ${r(-0.1 * s)}L${r(0.97 * s)} ${r(-0.02 * s)}Z" fill="${C.nose}"/>`;
+    // eye: amber, round pupil, a dark rim line; shut = a curve
+    const ex = 0.56 * s, ey = -0.2 * s, shut = Math.max(p.blink, p.squint || 0);
+    if (shut > 0.5) o += st(`M${r(ex - 0.08 * s)} ${r(ey)}Q${r(ex)} ${r(ey + 0.05 * s)} ${r(ex + 0.08 * s)} ${r(ey - 0.01 * s)}`, 0.03);
+    else o += `<path d="M${r(ex - 0.08 * s)} ${r(ey + 0.01 * s)}Q${r(ex)} ${r(ey - 0.08 * s)} ${r(ex + 0.09 * s)} ${r(ey - 0.01 * s)}Q${r(ex)} ${r(ey + 0.07 * s)} ${r(ex - 0.08 * s)} ${r(ey + 0.01 * s)}Z" fill="${C.eye}"/>` +
+      `<circle cx="${r(ex + 0.015 * s + (p.eye || 0) * 0.01 * s)}" cy="${r(ey - (p.eye || 0) * 0.015 * s)}" r="${r(0.028 * s)}" fill="${C.pupil}"/>` +
+      st(`M${r(ex - 0.1 * s)} ${r(ey + 0.01 * s)}L${r(ex - 0.18 * s)} ${r(ey + 0.05 * s)}`, 0.025);
+    // whiskers
+    o += `<path d="M${r(0.8 * s)} ${r(0.04 * s)}L${r(1.18 * s)} ${r(-0.02 * s)}M${r(0.8 * s)} ${r(0.06 * s)}L${r(1.16 * s)} ${r(0.1 * s)}" stroke="${C.white}" stroke-width="${r(0.014 * s)}" opacity="0.85"/>`;
+    // near ear: round, dark back with the white spot
+    o += k.ear('round', [0.26 * s, -0.38 * s], 0.36 * s, -12 - p.ear * 0.7, C.earBack, C.inner);
+    return o;
+  }
+
+  const tiger = Q.make({
+    name: 'classic-tiger', seed: 11, voice: 'roar', curl: false, wag: false, tailRun: 8,
+    body: { length: 150, chest: 62, leg: 66, head: 64, neck: 30, tail: 100, ear: 'round', tuck: 0.25, thick: 1.45, paw: 1.2,
+      tailWidth: [0.2, 0.15], tailCarry: -52, tailCurve: 9, neckAngle: 24, headAngle: -8, neckThick: 1.3,
+      mass: 200, gallop: 'rotary', trotAt: 3.6, gallopAt: 7, hunter: true,
+      pattern: { type: 'stripes', n: 12, width: 0.1, legs: true, neck: true, tail: true } },
+    palette: C, head,
+  });
+  (g.CharPuppets = g.CharPuppets || {})['classic-tiger'] = tiger;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+/* extras/puppets/classic-zebra.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// puppets/classic-zebra.js - a plains zebra: cream coat, black stripes, upright striped mane, black muzzle, tufted tail.
+// Built on src/quad.js (CharQuad): body numbers + a drawn head + stripes drawn as paths on the trunk.
+//   puppet Zed = zebra at 300
+//   1.0 Zed: walk(to=500)     +0 Zed: trot(to=900)     +0 Zed: stand()     Zed: look(at=down)
+(function (g) {
+  'use strict';
+  const Q = g.CharQuad;
+  if (!Q) return;   // needs src/quad.js loaded first
+  const C = { coat: '#f1ece0', coatDark: '#c9c2b2', stripe: '#26262c', stripeDark: '#18181c', muzzle: '#3a3236', nose: '#1c1618',
+    eye: '#1a1414', inner: '#d9b8b0', mouth: '#6a3a3a', tongue: '#d9707a', paw: '#26262c', pawDark: '#18181c', hoof: '#26262c', hoofDark: '#18181c', mane: '#26262c', maneDark: '#18181c', tailTip: '#26262c' };
+
+  function head(p, B, C, k) {
+    const s = B.head, r = k.r1;
+    let o = '';
+    // far ear behind
+    o += k.ear('prick', [0.0, -0.22 * s], 0.34 * s, -30 - p.earFar * 0.8, C.stripeDark);
+    const ja = 26 * p.jaw, hinge = [0.4 * s, 0.1 * s];
+    o += `<g transform="rotate(${r(ja)} ${r(hinge[0])} ${r(hinge[1])})">` +
+      (p.jaw > 0.05 ? `<path d="M${r(0.4 * s)} ${r(0.0)}L${r(1.0 * s)} ${r(0.0)}L${r(0.96 * s)} ${r(0.14 * s)}L${r(0.44 * s)} ${r(0.16 * s)}Z" fill="${C.mouth}"/>` : '') +
+      `<path d="M${r(0.36 * s)} ${r(0.0)}C${r(0.6 * s)} ${r(0.05 * s)} ${r(0.86 * s)} ${r(0.04 * s)} ${r(1.04 * s)} ${r(0.04 * s)}C${r(1.06 * s)} ${r(0.14 * s)} ${r(0.7 * s)} ${r(0.2 * s)} ${r(0.42 * s)} ${r(0.17 * s)}Z" fill="${C.muzzle}"/></g>`;
+    // long skull, deepening at the cheek, narrow at the nose
+    o += k.blob([[-0.14 * s, -0.04 * s], [0.0, -0.22 * s], [0.3 * s, -0.24 * s], [0.7 * s, -0.17 * s], [1.0 * s, -0.12 * s],
+      [1.08 * s, 0.0], [1.02 * s, 0.1 * s], [0.5 * s, 0.1 * s], [0.3 * s, 0.22 * s], [0.04 * s, 0.2 * s]], C.coat);
+    // black muzzle
+    o += k.blob([[0.76 * s, -0.16 * s], [1.0 * s, -0.12 * s], [1.09 * s, 0.0], [1.03 * s, 0.1 * s], [0.74 * s, 0.1 * s]], C.muzzle);
+    o += k.ell([1.0 * s, -0.04 * s], 0.035 * s, 0.025 * s, -20, C.nose);
+    // face stripes: slanted bars across the skull
+    o += `<path d="M${r(0.12 * s)} ${r(-0.22 * s)}L${r(0.2 * s)} ${r(0.18 * s)}M${r(0.34 * s)} ${r(-0.23 * s)}L${r(0.4 * s)} ${r(0.1 * s)}M${r(0.56 * s)} ${r(-0.2 * s)}L${r(0.6 * s)} ${r(0.09 * s)}" stroke="${C.stripe}" stroke-width="${r(0.07 * s)}" stroke-linecap="round" fill="none"/>`;
+    // eye
+    const ex = 0.46 * s, ey = -0.1 * s, shut = Math.max(p.blink, p.squint || 0);
+    if (shut > 0.5) o += `<path d="M${r(ex - 0.05 * s)} ${r(ey)}Q${r(ex)} ${r(ey + 0.04 * s)} ${r(ex + 0.05 * s)} ${r(ey)}" stroke="#fff" stroke-width="${r(0.025 * s)}" fill="none" stroke-linecap="round"/>`;
+    else o += `<circle cx="${r(ex)}" cy="${r(ey)}" r="${r(0.045 * s)}" fill="#f6f1e6"/><circle cx="${r(ex + 0.005 * s)}" cy="${r(ey + (p.eye || 0) * -0.02 * s)}" r="${r(0.032 * s)}" fill="${C.eye}"/>`;
+    // near ear: long, striped feel, cream with black rim
+    o += k.ear('prick', [0.1 * s, -0.22 * s], 0.36 * s, -12 - p.ear * 0.8, C.coat, C.stripe);
+    return o;
+  }
+  const zebra = Q.make({
+    name: 'classic-zebra', seed: 19, voice: 'bark',
+    body: { length: 136, chest: 68, leg: 76, head: 62, neck: 58, tail: 56, ear: 'none', tuck: 0.15, thick: 1.15, paw: 1, foot: 'hoof', mass: 330,
+      tailWidth: [0.1, 0.16], tailCarry: 12, neckAngle: 46, headAngle: -30, neckThick: 1.45, gallop: 'transverse', canterAt: 6.5, trotAt: 3.6, gallopAt: 10,
+      mane: { style: 'crest', size: 1 }, pattern: { type: 'stripes', n: 15, width: 0.075, neckN: 7, neckWidth: 0.11, full: true, legs: true, neck: true, tail: true } },
+    palette: C, head,
+  });
+  (g.CharPuppets = g.CharPuppets || {})['classic-zebra'] = zebra;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+/* extras/puppets/deer.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// puppets/deer.js - a slender russet stag with pale spots, a white throat and branching antlers.
+// The motion is src/quad.js (body numbers); the look is `v2`, drawn by src-human/8-beast.js. Format: docs/ANIMALS-V2.md.
+(function (g) {
+  'use strict';
+  const Q = g.CharQuad; if (!Q) return;
+  (g.CharPuppets = g.CharPuppets || {}).deer = Q.make({
+    name: 'deer', seed: 4,
+    body: { length: 108, chest: 46, leg: 88, head: 44, neck: 62, tail: 18, ear: 'leaf', tuck: 0.45, thick: 1.0, paw: 1,
+      tailWidth: [0.34, 0.2], tailCarry: -34, neckAngle: 60, headAngle: -10, neckThick: 0.92,
+      foot: 'hoof', mass: 70, trotAt: 4, canterAt: 8, gallopAt: 12, gallop: 'transverse', bound: true, flee: 'bound' },
+    look: 'v2',
+    v2: {
+      palette: { coat: '#c4713f', cream: '#fdeed8', mark: '#f7d8ab', inner: '#f2bfa4', horn: '#ecd4a8', hoof: '#45304a' },
+      tint: { shade: '#8a4048', rim: '#ffdf9e' }, R: 0.150, hoof: 0.036, cloven: 1, neck1: 0.70, legs: 1.06,
+      under: { w: 0.30 }, bib: { w: 0.34 }, pattern: { type: 'spots', size: 0.062, rows: [[20, 7], [46, 7], [70, 5]] },
+      tail: { r: [0.14, 0.15, 0.15, 0.14, 0.12, 0.08], under: '#fdeed8' },
+      head: {
+        yaw: 40, seat: [0.30, 0.30], skull: [[0, 0, 0, 0.94], [0.28, -0.26, -0.18, 0.66], [0.28, -0.26, 0.18, 0.66]],
+        ears: { type: 'leaf', lon: 84, lat: 30, len: 1.05, w: 0.34, dir: [-0.22, 0.42, 0.88], face: [0.85, 0.30, -0.2], fur: '#fdeed8' },
+        horns: { size: 1.05, points: 3 }, tuft: { n: 3, len: 0.18, w: 0.5 },
+        muzzle: { long: 1, len: 1.72, w0: 0.50, w1: 0.32, u0: -0.30, u1: -0.46, wide: 0.05, gape: 18, short: 0.5 }, chin: 1,
+        nose: { w: 0.20, h: 0.18, color: '#33202e' },
+        eyes: { lon: 40, lat: 12, w: 22, h: 26, c: ['#170c12', '#4a2016', '#b56a30'], iris: 1.3, pupil: 0.62, mark: '#fdeed8' },
+        patches: [{ color: 'cream', pts: [[-20, -46, 1.6], [-52, -30, 1.1], [-86, -50], [-60, -88], [60, -88], [86, -50], [52, -30, 1.1], [20, -46, 1.6]] }],
+        end: { color: 'cream' },
+      },
+    },
+  });
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+/* extras/puppets/dog.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// puppets/dog.js - a scruffy little terrier in the new look: one flop ear, one folded ear, a red spotted neckerchief.
+// The motion is src/quad.js (body numbers); the look is `v2`, drawn by src-human/8-beast.js. Format: docs/ANIMALS-V2.md.
+//   puppet Rex = dog at 300      0.0 Rex: trot(to=900)     +0 Rex: sit(wag=1)     Rex: bark(times=2)
+(function (g) {
+  'use strict';
+  const Q = g.CharQuad; if (!Q) return;
+  const dog = Q.make({
+    name: 'dog', seed: 3, voice: 'bark', pant: true,
+    body: { length: 88, chest: 46, leg: 56, head: 42, neck: 40, tail: 50, ear: 'drop', tuck: 0.5, thick: 1.12, paw: 1,
+      tailWidth: [0.26, 0.1], tailCarry: 34, tailCurve: 10, neckAngle: 56, headAngle: -4, gallop: true, trotAt: 4.6, gallopAt: 11, sitChord: 0.93 },
+    look: 'v2',
+    v2: {
+      palette: { coat: '#d99a5b', cream: '#f8e8cf', dark: '#7a4639', mark: '#7a4639', inner: '#c98a7a' },
+      tint: { shade: '#96594e' }, R: 0.27, paw: 0.074,
+      socks: { front: 0.30, hind: 0.26 }, under: { w: 0.30 }, bib: { w: 0.62 },
+      tail: { r: [0.13, 0.13, 0.13, 0.12, 0.10, 0.05], fluff: 0.20, tip: '#f8e8cf' },
+      scarf: { color: '#d8433f', at: 0.52 },
+      head: {
+        yaw: 34, seat: [0.16, 0.30], skull: [[0, 0, 0, 0.96], [0.12, -0.34, -0.34, 0.60], [0.12, -0.34, 0.34, 0.60]],
+        ears: { near: { type: 'flop', lon: 80, lat: 50, len: 0.98, w: 0.36, dir: [-0.12, -0.92, 0.34], face: [0.55, 0.15, 0.85], color: '#7a4639' },
+          far: { type: 'prick', lon: 52, lat: 52, len: 0.74, w: 0.36, dir: [-0.05, 0.86, 0.40], color: '#7a4639', fold: 0.58, shut: 1 } },
+        muzzle: { len: 1.42, w0: 0.50, w1: 0.33, u0: -0.30, u1: -0.30, wide: 0.12, color: '#fff4e2', gape: 44 },
+        nose: { w: 0.22, h: 0.20 }, freckles: '#a87868',
+        eyes: { lon: 28, lat: 6, w: 21, h: 25, c: ['#1c1118', '#4a2418', '#a8602c'], iris: 1.25, pupil: 0.62, brow: { fur: '#f3cf97', up: 25 } },
+        patches: [{ color: 'cream', pts: [[-9, 88], [9, 88], [12, 34], [24, 6], [60, -16], [80, -80], [-80, -80], [-62, -16], [-24, 6], [-11, 34]] }, { color: 'dark', pts: [[-12, 32], [-34, 40], [-60, 20], [-58, -14], [-30, -20], [-12, 0]] }],
+        cheek: { n: 3, r: 1.0, spike: 0.2, from: 6, to: -66, color: 'cream' }, tuft: { n: 3, len: 0.24 },
+      },
+    },
+  });
+  (g.CharPuppets = g.CharPuppets || {}).dog = dog;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+/* extras/puppets/dragon.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// puppets/dragon.js - a big teal dragon: amber wings, golden horns, a ridge of plates down its back and a spade on its tail.
+// The motion is src/quad.js and src/drake.js (wings); the look is `v2`, drawn by src-human/8-beast.js and 9-beings.js. Format: docs/ANIMALS-V2.md.
+(function (g) {
+  'use strict';
+  const K = g.CharDrake; if (!K || !g.CharQuad) return;
+  (g.CharPuppets = g.CharPuppets || {}).dragon = K.make({
+    name: 'dragon', seed: 21, voice: 'roar', wag: false, wings: { height: 190, beat: 1.7, flySpeed: 7 },
+    body: { settle: 1, length: 158, chest: 84, leg: 74, head: 70, neck: 88, neckBend: 24, neckAngle: 56, headAngle: -8, neckThick: 1.15, tail: 190, tailCarry: -34, tailCurve: 14, tailLie: [2, 2, 2, 4, 8], tuck: 0.12, thick: 1.45, paw: 1, mass: 420, gallop: 'rotary', trotAt: 3.8, gallopAt: 8 },
+    look: 'v2',
+    v2: {
+      palette: { coat: '#2f9c98', cream: '#ffe2a0', mark: '#1f6a78', spike: '#f5953c', wing: '#f7a63f', horn: '#ffe0a0', claw: '#fff0cc', inner: '#f7a63f' }, tint: { shade: '#235a80', shade2: '#2a7a90', rim: '#b8f2c4' }, tintFar: { shade: '#1d4a70' }, shadeOver: '#9aa6d6', shadeOver2: '#c6d0e8',
+      R: 0.225, paw: 0.088, claw: 1.3, toe: 1.02, ankle: 0.96, neck0: 1.1, neck1: 0.74, legs: 1.0, width: 1.08, under: { w: 0.54, up: 0.08 }, bib: { w: 0.62, round: 1 }, plates: { n: 7, neck: 5 },
+      tail: { r: [0.36, 0.27, 0.20, 0.145, 0.10, 0.055], spade: 0.30, spadeC: '#f5953c' }, spikes: { color: '#f5953c', h: 0.24, body: 5, neck: 4, tail: 6 }, wings: { size: 1.12, bone: '#2f9c98' },
+      head: {
+        yaw: 42, seat: [0.36, 0.20], skull: [[0, 0, 0, 0.94], [0.22, -0.26, -0.28, 0.70], [0.22, -0.26, 0.28, 0.70]],
+        ears: { type: 'fin', lon: 82, lat: 20, len: 0.86, w: 0.46, dir: [-0.62, 0.36, 0.62], face: [0.7, 0.1, 0.7], color: '#f5953c', inner: '#ffc873' },
+        horns: { type: 'sweep', lon: 40, lat: 58, size: 0.96 },
+        muzzle: { long: 1, len: 1.98, w0: 0.62, w1: 0.45, u0: -0.28, u1: -0.40, wide: 0.13, gape: 26, short: 0.5 }, chin: true, grin: { n: 6, size: 0.8 },
+        nose: { type: 'hoof' }, lip: { w: 5 }, smile: 1.6,
+        eyes: { lon: 40, lat: 12, w: 22, h: 25, c: ['#b0541a', '#f5b62c', '#fff39a'], iris: 1.08, pupil: 0.50, slit: 0.62, brow: { up: 21, tilt: 0.7, w: 11, color: '#1f6a78' } },
+      },
+    },
+  });
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+/* extras/puppets/duck.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// puppets/duck.js - a cheerful drake: bottle-green head, white collar, chestnut breast, a blue wing bar and two curled tail feathers.
+// The motion is src/biped.js (body numbers); the look is `v2`, drawn by src-human/9-beings.js. Format: docs/ANIMALS-V2.md.
+(function (g) {
+  'use strict';
+  const K = g.CharBiped; if (!K) return;
+  (g.CharPuppets = g.CharPuppets || {}).duck = K.make({
+    name: 'duck', seed: 33, voice: 'quack',
+    body: { feet: 'web', arms: 'wing', hip: 32, stance: [0.14, -0.08], gap: 7.5, cad: [0.80, 0.40], duty: [0.62, 0.50], run: 4, lift: [0.26, 0.42], waddle: 9, sway: 3.2, bob: 1.6, lean: [0, 5], neck: 24, neckAngle: 76, headAngle: 0, head: 30, tailCarry: 24, walk: 2.0, runSpeed: 4.6, ramp: 0.35, height: 96, belly: 21, sit: 0.90, dip: [26, 98, 0.12], quiet: 0 },
+    v2: {
+      palette: { coat: '#e8dcd2', head: '#2f8f62', breast: '#9a4f3a', belly: '#fff6ea', wing: '#b8968a', flight: '#6a5570', beak: '#ffb72e', collar: '#fffaf0' }, tint: { shade: '#a98a9c', rim: '#fffaf0' }, line: 0.66, sh: 0.20,
+      trunk: [[-30, 14, 8.5], [-17, 7, 17], [3, 4, 21], [19, 11, 17]], neck: { at: [20, 14], r: [14, 10.5, 10.5], bend: 0.14, thrust: 3 }, legs: { at: [2, -8], r: [4.4, 3.2], foot: '#ff9436', toe: 9.5, web: 0.60 },
+      patches: [{ color: 'belly', wrap: 30, pts: [[-40, -6], [-20, -7], [4, -11], [18, -8], [20, -30], [-40, -30]] }, { color: 'breast', wrap: 24, pts: [[15, 34], [9, 20], [9, 6], [16, -6], [30, -14], [50, 0], [46, 32], [34, 34]] }, { color: 'collar', wrap: 40, pts: [[4, 27, 0], [22, 23, 0], [42, 27, 0], [42, 33, 0], [23, 29.5, 0], [4, 33, 0]] }, { color: 'head', wrap: 40, pts: [[4, 33], [23, 29.5], [42, 33], [46, 70], [4, 70]] }],
+      fan: { at: [-30, 15], len: 17, w: 4.6, color: '#fff6ea', curl: 8, curlC: '#3a3a52', spread: 0.26 },
+      arms: { at: [6, 12], z: 15, len: 37, w: 8.8, rest: -4, color: '#cdb6aa', bar: '#3f8af0' },
+      head: { bird: 1, R: 0.52, yaw: 40, seat: [0.16, 0.42], bill: { len: 0.80, w: 0.34, u: -0.18 },
+        eyes: { lon: 36, lat: 19, w: 20, h: 24, c: ['#1c1420', '#4a2a22', '#c07a3a'], iris: 1.25, pupil: 0.62 } },
+    },
+  });
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+/* extras/puppets/eagle.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// puppets/eagle.js - the eagle in the new look: chocolate wings with golden bars, cream hood, hooked beak. The motion is src/wing.js.
+// The look is `v2`, drawn by src-human/9-wild.js. Format: docs/ANIMALS-V2.md.
+(function (g) {
+  'use strict';
+  const W = g.CharWing; if (!W) return;
+  (g.CharPuppets = g.CharPuppets || {}).eagle = W.make({
+    name: 'eagle', seed: 2,
+    body: { body: 66, depth: 34, head: 27, tail: 42, leg: 34, wing: [26, 34, 26], primary: 54, secondary: 34, cruise: 170 },
+    look: 'v2',
+    v2: { palette: { coat: '#8a4f30', flight: '#3f2a44', second: '#653a3a', band: '#e8a94a', head: '#fdf0dc', tail: '#fdf0dc', beak: '#f9b52e', browC: '#f1d9ba' },
+      head: { R: 0.60, yaw: 42, beak: { len: 0.78, w: 0.34, h: 0.40, u: -0.14, hook: 1 }, crest: { n: 3, len: 0.26, a0: 104, a1: 168 },
+        eyes: { lon: 36, lat: 8, w: 23, h: 24, min: 0.45, iris: 1.05, pupil: 0.5, brow: 12, c: ['#a8641c', '#f0b32c', '#fff08a'] } } },
+  });
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+/* extras/puppets/elephant.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// puppets/elephant.js - the elephant in the new look: dusk-blue hide, rose ears, ivory tusks. The motion is src/trunk.js.
+// The look is `v2`, drawn by src-human/9-wild.js. Format: docs/ANIMALS-V2.md.
+(function (g) {
+  'use strict';
+  const T = g.CharTrunk; if (!T || !g.CharQuad) return;
+  (g.CharPuppets = g.CharPuppets || {}).elephant = T.make({
+    name: 'elephant', seed: 5,
+    body: { length: 172, chest: 128, leg: 128, head: 128, neck: 18, tail: 80, trunk: 1.42, tusk: 0.55, ear: 1.15, walk: 105, charge: 240 },
+    look: 'v2',
+    v2: { palette: { coat: '#8f9cc0', inner: '#f0a9ac', tusk: '#fff3d8', nail: '#f3e2cf', tuft: '#3a3558', mouth: '#a8405c', eye: ['#3a2418', '#8a4d22', '#e9a24a'] },
+      tint: { rim: '#ffe6c0' }, freckle: '#f0a9ac', ear: 1.75, tusk: 1 },
+  });
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+/* extras/puppets/fox.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// puppets/fox.js - a small red fox: black socks, a great white-tipped brush and green-gold eyes.
+// The motion is src/quad.js (body numbers); the look is `v2`, drawn by src-human/8-beast.js. Format: docs/ANIMALS-V2.md.
+(function (g) {
+  'use strict';
+  const Q = g.CharQuad; if (!Q) return;
+  (g.CharPuppets = g.CharPuppets || {}).fox = Q.make({
+    name: 'fox', seed: 13, voice: 'bark',
+    body: { settle: 1, length: 86, chest: 36, leg: 48, head: 36, neck: 26, tail: 84, tailCarry: 4, tailCurve: 7, neckAngle: 50, headAngle: -4, mass: 7, gallop: 'rotary', hunter: true, tuck: 0.45 },
+    look: 'v2',
+    v2: {
+      palette: { coat: '#ea6f2d', cream: '#fff2e0', mark: '#43233a', inner: '#f6c4ae' }, tint: { shade: '#a83c44', rim: '#ffd48a' },
+      R: 0.31, paw: 0.072, neck1: 0.66,
+      socks: { front: 0.42, hind: 0.34, color: '#43233a' }, lineC: 'rgba(150,100,130,.8)', bib: { w: 0.78 }, under: { w: 0.28 },
+      tail: { r: [0.15, 0.25, 0.34, 0.36, 0.30, 0.10], tip: '#fff2e0' },
+      head: {
+        yaw: 34, seat: [0.20, 0.24], skull: [[0, 0, 0, 0.95], [0.10, -0.32, -0.36, 0.58], [0.10, -0.32, 0.36, 0.58]],
+        ears: { type: 'prick', lon: 56, lat: 54, len: 1.02, w: 0.43, dir: [-0.08, 0.92, 0.38], out: 0.82, fur: '#fff2e0', tip: 0.36, tipC: '#43233a' },
+        cheek: { n: 3, r: 1.04, spike: 0.34, from: 0, to: -44, color: 'cream' },
+        muzzle: { len: 1.50, w0: 0.31, w1: 0.20, u0: -0.36, u1: -0.38, wide: 0.08, color: '#fff2e0', bridge: '#ea6f2d', gape: 36 },
+        nose: { w: 0.15, h: 0.13 }, smile: 0.9, tuft: { n: 3, len: 0.18, w: 0.5 },
+        patches: [{ color: 'cream', pts: [[-16, -6], [-40, -18], [-62, -10], [-100, -26], [-100, -84], [100, -84], [100, -26], [62, -10], [40, -18], [16, -6], [0, -24]] }, { color: '#fff2e0', pts: [[-20, 27], [-28, 34], [-39, 30], [-29, 23]] }, { color: '#fff2e0', pts: [[20, 27], [28, 34], [39, 30], [29, 23]] }],
+        eyes: { lon: 30, lat: 6, w: 20, h: 23, c: ['#4a5a14', '#a8b02a', '#fff08a'], iris: 1.12, pupil: 0.52, slit: 0.72, liner: 'mark' },
+      },
+    },
+  });
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+/* extras/puppets/frog.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// puppets/frog.js - the frog in the new look: leaf green, gold eyes, round toe pads. The motion is src/hopper.js.
+// The look is `v2`, drawn by src-human/9-wild.js. Format: docs/ANIMALS-V2.md.
+(function (g) {
+  'use strict';
+  const H = g.CharHopper; if (!H) return;
+  (g.CharPuppets = g.CharPuppets || {}).frog = H.make({
+    name: 'frog',
+    body: { length: 50, thigh: 0.52, shin: 0.5, foot: 0.64, arm: 0.2, fore: 0.21, hand: 0.13, eye: 0.1, sitPitch: 24 },
+    look: 'v2',
+    v2: { palette: { coat: '#7cc243', mark: '#3f8f3c', belly: '#fff2cf', web: '#f79a4a', stripe: '#d8ee6a', tongue: '#f27a88', eye: ['#a8641c', '#f7b52c', '#fff08a'] } },
+  });
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+/* extras/puppets/lamb.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// puppets/lamb.js - a woolly lamb with a dark face, soft side ears and a bell on a red collar.
+// The motion is src/quad.js (body numbers); the look is `v2`, drawn by src-human/8-beast.js. Format: docs/ANIMALS-V2.md.
+(function (g) {
+  'use strict';
+  const Q = g.CharQuad; if (!Q) return;
+  (g.CharPuppets = g.CharPuppets || {}).lamb = Q.make({
+    name: 'lamb', seed: 11,
+    body: { length: 46, chest: 32, leg: 34, head: 26, neck: 14, tail: 14, ear: 'leaf', tuck: 0, thick: 1.0, paw: 1, foot: 'hoof', mass: 18,
+      tailWidth: [0.2, 0.15], tailCarry: -50, neckAngle: 52, headAngle: -6, neckThick: 0.9, gallop: false, trotAt: 4.4, bound: true, flee: 'bound', graze: true },
+    look: 'v2',
+    v2: {
+      palette: { coat: '#fbf1e4', cream: '#fbf1e4', mark: '#4b3a4e', inner: '#e79aa0', hoof: '#33263a', face: '#5a465c', legs: '#5a465c' },
+      tint: { shade: '#c9a8c0', shade2: '#ead2d8', rim: '#ffffff' }, tintFar: { shade: '#a88aa8', rim: '#fff3e0' }, shadeOver: '#c9a8c6', shadeOver2: '#ead6e0', R: 0.300, hoof: 0.062, cloven: 1, line: 0.78, legs: 0.98, neck1: 0.62,
+      wool: { n: 15, r: 0.205, neck: [0.30, 0.48] }, shaggy: 1, legColor: '#5a465c', tail: { r: [0.20, 0.21, 0.21, 0.20, 0.18, 0.15] }, collar: { color: '#d8433f', at: 0.66, bell: 0.22, w: 0.13, fit: 1.12 },
+      head: {
+        yaw: 32, seat: [0.24, 0.24], coat: '#5a465c', skull: [[0, 0, 0, 0.90], [0.20, -0.26, -0.18, 0.62], [0.20, -0.26, 0.18, 0.62]],
+        ears: { type: 'leaf', lon: 86, lat: 22, len: 0.76, w: 0.27, dir: [-0.20, -0.18, 0.95], face: [0.80, 0.55, -0.1], color: '#5a465c' },
+        crownWool: '#fbf1e4',
+        muzzle: { long: 1, len: 1.34, w0: 0.50, w1: 0.34, u0: -0.28, u1: -0.40, wide: 0.08, gape: 44, short: 0.6 }, chin: '#5a465c',
+        nose: { w: 0.13, h: 0.11, color: '#ef9aa0', rim: '#ffd9d4' }, lip: { w: 3.6, color: '#2a1c30' },
+        eyes: { lon: 36, lat: 4, w: 23, h: 27, c: ['#20120c', '#7a4a1c', '#f0c060'], iris: 1.2, pupil: 0.60, brow: null },
+      },
+    },
+  });
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+/* extras/puppets/lion.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// puppets/lion.js - a lion with a great two-tone mane, amber eyes and a tufted tail.
+// The motion is src/quad.js (body numbers); the look is `v2`, drawn by src-human/8-beast.js. Format: docs/ANIMALS-V2.md.
+(function (g) {
+  'use strict';
+  const Q = g.CharQuad; if (!Q) return;
+  (g.CharPuppets = g.CharPuppets || {}).lion = Q.make({
+    name: 'lion', seed: 6, voice: 'roar',
+    body: { length: 142, chest: 62, leg: 66, head: 50, neck: 34, tail: 100, ear: 'none', tuck: 0.3, thick: 1.32, paw: 1, mass: 190,
+      tailWidth: [0.18, 0.12], tailCarry: -14, tailCurve: 5, neckAngle: 34, headAngle: -4, gallop: 'rotary', trotAt: 4.2, gallopAt: 9.5, hunter: true },
+    look: 'v2',
+    v2: {
+      palette: { coat: '#e3a852', cream: '#fbe8c6', mark: '#5b2a22', mane: '#a8512a', inner: '#f3c6a0', claw: '#fff4dc', brush: '#7c3520' },
+      tint: { shade: '#a8603f', rim: '#ffe6a8' }, R: 0.225, paw: 0.090, claw: 1, neck1: 0.72, under: { w: 0.34 },
+      tail: { r: [0.10, 0.082, 0.072, 0.068, 0.066, 0.06], brush: 0.40 },
+      maneRings: [{ u: 0.40, r: 1.52, n: 13, long: 0.30, spike: 0.30, color: '#7c3520' }, { u: 0.62, r: 1.46, n: 13, long: 0.24, spike: 0.28, seed: 2, color: '#a8512a' }],
+      head: {
+        yaw: 34, seat: [0.26, 0.10], skull: [[0, 0, 0, 0.98], [0.12, -0.32, -0.32, 0.62], [0.12, -0.32, 0.32, 0.62]],
+        ears: { type: 'round', lon: 66, lat: 44, len: 0.46, w: 0.30, dir: [-0.12, 0.80, 0.56], fur: '#fff2de' },
+        ruff: [{ f: -0.30, r: 1.40, u: 0.0, n: 13, spike: 0.24, long: 0.10, seed: 1, color: '#a8512a' }, { f: 0.0, r: 1.16, u: 0.0, n: 12, spike: 0.26, long: 0.16, seed: 3, color: '#c9702f' }],
+        tuft: { n: 4, len: 0.30, w: 0.95, color: '#c9702f' },
+        muzzle: { len: 1.30, w0: 0.50, w1: 0.37, u0: -0.30, u1: -0.36, wide: 0.13, color: '#fff3dc', gape: 38, bridge: '#e3a852', chin: 1 },
+        nose: { w: 0.24, h: 0.21, color: '#8a4438', rim: '#e8a48c' }, freckles: '#8a5a48', whiskers: 1, teeth: 1,
+        eyes: { lon: 30, lat: 6, w: 20, h: 21, c: ['#7a3a14', '#d98a28', '#ffe07a'], iris: 1.05, pupil: 0.46, mark: '#fbe8c6', liner: 'mark', brow: { up: 20, tilt: 0.6, w: 9, color: '#7c3520' } },
+        patches: [{ color: 'cream', pts: [[-40, -24], [-64, -16], [-100, -30], [-100, -80], [100, -80], [100, -30], [64, -16], [40, -24], [18, -40], [-18, -40]] }],
+      },
+    },
+  });
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+/* extras/puppets/monkey.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// puppets/monkey.js - the monkey in the new look: chestnut fur, a heart-shaped face, grasping hands and feet. The motion is src/primate.js.
+// The look is `v2`, drawn by src-human/9-wild.js. Format: docs/ANIMALS-V2.md.
+(function (g) {
+  'use strict';
+  const P = g.CharPrimate; if (!P) return;
+  const F = '#f8cfa4';
+  (g.CharPuppets = g.CharPuppets || {}).monkey = P.make({
+    name: 'monkey', seed: 9,
+    body: { torso: 54, chest: 30, arm: [31, 31, 13], leg: [24, 24, 17], head: 30, neck: 6, tail: 115 },
+    look: 'v2',
+    v2: { palette: { coat: '#a4582f', belly: '#f3cf9f', skin: '#e2a274', face: F, cream: F, inner: '#f2a78e', mark: '#5a2a24', tip: '#5a2a24', vine: '#6f8f3a', fruit: '#f6a52c' },
+      head: { R: 0.70, yaw: 34, seat: [0.30, 0.56], skull: [[0, 0, 0, 1], [0.16, -0.30, -0.30, 0.62], [0.16, -0.30, 0.30, 0.62]],
+        ears: { type: 'round', lon: 82, lat: 4, len: 0.56, w: 0.40, dir: [-0.10, 0.22, 0.95], face: [0.95, 0.1, 0.3], out: 0.86, inner: F },
+        tuft: { n: 3, len: 0.30, w: 0.95, f: 0.10 },
+        muzzle: { len: 1.20, w0: 0.40, w1: 0.36, u0: -0.44, u1: -0.44, wide: 0.12, color: F, gape: 34, pads: 0 },
+        nose: { w: 0.15, h: 0.11, color: '#b8644c', up: 0.66 }, blush: 1,
+        eyes: { lon: 25, lat: 6, w: 20, h: 25, c: ['#3a1c14', '#8a4a20', '#f0a848'], brow: { up: 27, tilt: 0.0, w: 8, color: '#6e3420' } },
+        patches: [{ color: 'face', pts: [[0, 26], [-16, 38], [-38, 36], [-54, 14], [-54, -16], [-60, -50], [0, -88], [60, -50], [54, -16], [54, 14], [38, 36], [16, 38]] }] } },
+  });
+})(typeof globalThis !== 'undefined' ? globalThis : this);
