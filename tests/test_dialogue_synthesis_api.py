@@ -135,6 +135,7 @@ def test_dialogue_audio_preview_streams_only_saved_cue_audio(tmp_path, monkeypat
         assert preview.status_code == 200
         assert preview.headers["content-type"] == "audio/wav"
         assert preview.headers["cache-control"] == "private, no-store"
+        assert float(preview.headers["X-Audio-Duration"]) > 0
         assert preview.content.startswith(b"RIFF")
 
 

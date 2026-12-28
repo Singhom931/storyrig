@@ -16,6 +16,10 @@ Requires Python 3.10 or newer.
 
     python -m venv .venv
     python -m pip install -e ".[dev]"
+    cd frontend
+    npm install
+    npm run build
+    cd ..
     uvicorn storyrig.api.app:app --reload --port 4310
 
 API docs: http://localhost:4310/docs
