@@ -532,13 +532,15 @@ def test_auto_composition_splits_environment_into_parallax_depth_layers():
     scene = compose_story_scenes(draft)["market"]
     layers = {layer.id: layer for layer in scene.environment_layers}
 
-    assert set(layers) == {"auto-distant", "auto-world", "auto-atmosphere"}
+    assert set(layers) == {"auto-distant", "auto-world", "auto-atmosphere", "auto-foreground"}
     assert layers["auto-distant"].z_index < layers["auto-world"].z_index
     assert layers["auto-world"].z_index < layers["auto-atmosphere"].z_index
     assert layers["auto-distant"].parallax_factor == 0.18
     assert layers["auto-world"].parallax_factor == 0.52
     assert layers["auto-atmosphere"].parallax_factor == 1
     assert layers["auto-atmosphere"].opacity == 1
+    assert layers["auto-foreground"].z_index > layers["auto-world"].z_index
+    assert layers["auto-foreground"].parallax_factor == 1.12
 
 
 def test_auto_composition_omits_empty_world_or_atmosphere_layers():
