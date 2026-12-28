@@ -55,7 +55,7 @@ def _create_saved_cast_project(database, *, save_character: bool = True) -> None
                         actor_id="mara",
                         motion="clap",
                         start_seconds=2,
-                        duration_seconds=6,
+                        duration_seconds=1,
                     ),
                     SceneAction(actor_id="dog", motion="walk"),
                 ],
