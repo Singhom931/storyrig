@@ -378,21 +378,14 @@ def submit_render_job(submission: RenderJobSubmission) -> dict[str, object]:
 def submit_production_render_job(
     submission: ProductionRenderJobSubmission,
 ) -> dict[str, object]:
-    """Queue an approved-story production manifest for multi-scene MP4 export."""
+    """Queue a director story for multi-scene MP4 export without an approval lock."""
     try:
         project = _director_store().get(submission.story_id)
     except DirectorDraftNotFound as exc:
         raise HTTPException(status_code=404, detail="Director project not found.") from exc
-    if project.status != "approved":
-        raise HTTPException(
-            status_code=409,
-            detail="Only an approved director project can be rendered as a production.",
-        )
     try:
-        approved_draft = StoryDraft.model_validate(project.draft)
-        if approved_draft.approval_status.value != "approved":
-            raise ValueError("Stored director project approval state is inconsistent.")
-        manifest = compile_production_manifest(approved_draft)
+        draft = StoryDraft.model_validate(project.draft)
+        manifest = compile_production_manifest(draft, require_approval=False)
         scene_requests = submission.scene_requests
         if scene_requests is None:
             stored = _scene_composition_store().get(submission.story_id)

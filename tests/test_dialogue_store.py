@@ -85,7 +85,7 @@ def test_dialogue_store_saves_versions_restores_and_persists(tmp_path):
     assert restored["track"]["cues"][0]["text"] == "The lantern is fading."
 
 
-def test_dialogue_store_rejects_stale_updates_and_approved_projects(tmp_path):
+def test_dialogue_store_rejects_stale_updates_but_allows_approved_edits(tmp_path):
     database = tmp_path / "director.sqlite3"
     projects = DirectorDraftStore(database)
     make_project(projects)
@@ -98,13 +98,15 @@ def test_dialogue_store_rejects_stale_updates_and_approved_projects(tmp_path):
         )
 
     projects.approve("dialogue-story", expected_version=1, approved_by="reviewer")
-    with pytest.raises(DirectorDraftConflict, match="Approved story projects"):
-        store.save(
-            "dialogue-story",
-            make_track("Cannot edit after approval."),
-            expected_version=1,
-            actor="writer",
-        )
+    updated = store.save(
+        "dialogue-story",
+        make_track("Editable after approval."),
+        expected_version=1,
+        actor="writer",
+    )
+    assert updated["version"] == 2
+    assert updated["track"]["cues"][0]["text"] == "Editable after approval."
+    assert projects.get("dialogue-story").status == "approved"
 
 
 def test_dialogue_store_reports_missing_projects_and_invalid_actor(tmp_path):

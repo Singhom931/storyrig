@@ -392,8 +392,6 @@ class DirectorDraftStore:
             ).fetchone()
             if row is None:
                 raise DirectorDraftNotFound(f"Story '{story_id}' was not found.")
-            if row["status"] != "pending_approval":
-                raise DirectorDraftConflict("Approved story drafts are immutable.")
             if row["version"] != expected_version:
                 raise DirectorDraftConflict(
                     f"Stale draft version; current version is {row['version']}."
@@ -402,8 +400,9 @@ class DirectorDraftStore:
             result = connection.execute(
                 """
                 UPDATE director_drafts
-                SET brief_json = ?, draft_json = ?, version = ?, updated_at = ?
-                WHERE story_id = ? AND version = ? AND status = 'pending_approval'
+                SET brief_json = ?, draft_json = ?, status = 'pending_approval',
+                    version = ?, updated_at = ?, approved_by = NULL, approved_at = NULL
+                WHERE story_id = ? AND version = ?
                 """,
                 (
                     brief.model_dump_json(),
@@ -578,8 +577,6 @@ class DirectorDraftStore:
             ).fetchone()
             if current is None:
                 raise DirectorDraftNotFound(f"Story '{story_id}' was not found.")
-            if current["status"] != "pending_approval":
-                raise DirectorDraftConflict("Approved story drafts are immutable.")
             if current["version"] != expected_version:
                 raise DirectorDraftConflict(
                     f"Stale draft version; current version is {current['version']}."
@@ -592,8 +589,6 @@ class DirectorDraftStore:
                 raise DirectorDraftNotFound(
                     f"Revision {source_version} for story '{story_id}' was not found."
                 )
-            if source["status"] != "pending_approval":
-                raise DirectorDraftConflict("Only pending revisions can be restored.")
             restored_draft = StoryDraft.model_validate_json(
                 source["draft_json"]
             ).model_copy(update={"approval_status": "pending_approval"})
@@ -601,8 +596,9 @@ class DirectorDraftStore:
             result = connection.execute(
                 """
                 UPDATE director_drafts
-                SET brief_json = ?, draft_json = ?, version = ?, updated_at = ?
-                WHERE story_id = ? AND version = ? AND status = 'pending_approval'
+                SET brief_json = ?, draft_json = ?, status = 'pending_approval',
+                    version = ?, updated_at = ?, approved_by = NULL, approved_at = NULL
+                WHERE story_id = ? AND version = ?
                 """,
                 (
                     source["brief_json"],
@@ -1049,10 +1045,6 @@ class DirectorDraftStore:
             ).fetchone()
             if project is None:
                 raise DirectorDraftNotFound(f"Story '{story_id}' was not found.")
-            if project["status"] != "pending_approval":
-                raise DirectorDraftConflict(
-                    "Approved story projects cannot change their animation timeline."
-                )
             current = connection.execute(
                 "SELECT version FROM director_timelines WHERE story_id = ?", (story_id,)
             ).fetchone()
@@ -1132,10 +1124,6 @@ class DirectorDraftStore:
             ).fetchone()
             if project is None:
                 raise DirectorDraftNotFound(f"Story '{story_id}' was not found.")
-            if project["status"] != "pending_approval":
-                raise DirectorDraftConflict(
-                    "Approved story projects cannot change their animation timeline."
-                )
             current = connection.execute(
                 "SELECT version FROM director_timelines WHERE story_id = ?", (story_id,)
             ).fetchone()

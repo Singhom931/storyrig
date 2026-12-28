@@ -191,13 +191,15 @@ def extract_production_scene_timeline(
     )
 
 
-def compile_production_manifest(draft: StoryDraft) -> ProductionManifest:
-    """Compile an approved draft into ordered scene metadata and one global timeline."""
-    if draft.approval_status != DraftApprovalStatus.APPROVED:
+def compile_production_manifest(
+    draft: StoryDraft, *, require_approval: bool = True
+) -> ProductionManifest:
+    """Compile a story into ordered scene metadata and one global timeline."""
+    if require_approval and draft.approval_status != DraftApprovalStatus.APPROVED:
         raise ValueError("Story draft must be approved before production compilation.")
 
-    plans = compile_approved_scenes(draft)
-    timeline = compile_approved_timeline(draft)
+    plans = compile_approved_scenes(draft, require_approval=require_approval)
+    timeline = compile_approved_timeline(draft, require_approval=require_approval)
     scenes: list[ProductionScene] = []
     cursor = 0.0
     for index, (source, plan) in enumerate(zip(draft.scenes, plans, strict=True)):

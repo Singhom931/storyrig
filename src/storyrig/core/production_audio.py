@@ -101,10 +101,6 @@ class ProductionAudioMixStore:
             ).fetchone()
             if project is None:
                 raise DirectorDraftNotFound(f"Story '{story_id}' was not found.")
-            if project["status"] != "pending_approval":
-                raise DirectorDraftConflict(
-                    "Approved story projects cannot change production audio mixes."
-                )
             current = connection.execute(
                 "SELECT version FROM director_production_audio_mix WHERE story_id = ?",
                 (story_id,),

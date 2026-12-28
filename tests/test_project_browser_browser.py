@@ -223,6 +223,24 @@ def test_project_browser_renders_saved_scene_previews_safely() -> None:
                             projects: [{story_id: "demo", status: "pending_approval", version: 1}]
                         }), {status: 200, headers: {"Content-Type": "application/json"}});
                     }
+                    if (url.pathname.endsWith("/director/projects/demo")) {
+                        return new Response(JSON.stringify({project: {
+                            story_id: "demo",
+                            brief: {title: "Demo story"},
+                            draft: {scenes: [
+                                {scene_id: "intro", title: "Intro <script>unsafe()</script>"},
+                                {scene_id: "outro", title: "Outro"}
+                            ]},
+                            status: "approved", version: 1
+                        }}), {status: 200, headers: {"Content-Type": "application/json"}});
+                    }
+                    if (url.pathname.endsWith("/studio/scenes/starter")) {
+                        return new Response(JSON.stringify({scene: {
+                            id: "starter", title: "Starter scene",
+                            width: 1280, height: 720, characters: [], environment_layers: [],
+                            loose_props: [], camera_mode: "auto"
+                        }}), {status: 200, headers: {"Content-Type": "application/json"}});
+                    }
                     if (url.pathname.endsWith("/director/projects/demo/scenes")) {
                         return new Response(JSON.stringify({
                             version: 3,
@@ -262,20 +280,26 @@ def test_project_browser_renders_saved_scene_previews_safely() -> None:
             )
             page.get_by_role("button", name="Inspect scenes").click()
             page.wait_for_function(
-                "() => document.querySelector('#scene-status').textContent.includes('3 scenes') "
-                "|| document.querySelector('#scene-status').textContent.includes('1 scene')"
+                "() => document.querySelectorAll('#scene-list article').length === 2"
             )
             assert page.locator("#scene-inspector").is_visible()
-            assert page.locator("#scene-list h4").inner_text() == "Intro <script>unsafe()</script>"
+            assert (
+                page.locator("#scene-list h4").first.inner_text()
+                == "Intro <script>unsafe()</script>"
+            )
+            assert page.locator("#scene-list h4").nth(1).inner_text() == "Outro"
+            assert "starter previews for layouts not saved yet" in (
+                page.locator("#scene-status").inner_text()
+            )
             assert page.locator("#scene-list script").count() == 0
             assert "1280 × 720" in page.locator("#scene-list").inner_text()
 
-            page.get_by_role("button", name="Preview scene").click()
+            page.get_by_role("button", name="Preview scene").first.click()
             page.wait_for_function(
                 "() => document.querySelector('#scene-list img').complete && "
                 "document.querySelector('#scene-list img').naturalWidth === 1280"
             )
-            image = page.locator("#scene-list img")
+            image = page.locator("#scene-list img").first
             assert image.is_visible()
             assert image.get_attribute("alt") == "Preview of Intro <script>unsafe()</script>"
             assert image.evaluate("(node) => node.src.startsWith('blob:')")

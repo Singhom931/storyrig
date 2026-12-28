@@ -417,7 +417,7 @@ def test_production_render_job_rejects_missing_scene_compositions(
     assert "Missing scene compositions" in response.text
 
 
-def test_production_render_job_rejects_unapproved_director_project(
+def test_production_render_job_accepts_unapproved_director_project(
     tmp_path, monkeypatch
 ):
     monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(tmp_path / "jobs.sqlite3"))
@@ -453,6 +453,9 @@ def test_production_render_job_rejects_unapproved_director_project(
         id="opening", title="Opening", width=320, height=180
     )
 
+    from storyrig.api import render_jobs
+
+    monkeypatch.setattr(render_jobs, "_schedule_render_job", lambda job_id: True)
     with TestClient(app) as client:
         response = client.post(
             "/api/v1/render-jobs/production",
@@ -462,8 +465,9 @@ def test_production_render_job_rejects_unapproved_director_project(
             },
         )
 
-    assert response.status_code == 409
-    assert "Only an approved" in response.text
+    assert response.status_code == 202
+    assert response.json()["kind"] == "mp4"
+    assert response.json()["status"] == "queued"
 
 
 def test_production_render_job_uses_saved_scene_compositions(tmp_path, monkeypatch):

@@ -69,17 +69,18 @@ def test_scene_compositions_persist_with_optimistic_versions(tmp_path):
         )
 
 
-def test_scene_compositions_are_locked_after_project_approval(tmp_path):
+def test_scene_compositions_remain_editable_after_project_approval(tmp_path):
     database = tmp_path / "director.sqlite3"
     projects = DirectorDraftStore(database)
     _project(projects)
     projects.approve("scene-save", expected_version=1, approved_by="reviewer")
 
-    with pytest.raises(DirectorDraftConflict, match="cannot change scene compositions"):
-        SceneCompositionStore(database).save(
-            "scene-save", {"opening": _composition()},
-            expected_version=0, actor="studio",
-        )
+    saved = SceneCompositionStore(database).save(
+        "scene-save", {"opening": _composition()},
+        expected_version=0, actor="studio",
+    )
+    assert saved["version"] == 1
+    assert projects.get("scene-save").status == "approved"
 
 
 def test_scene_composition_api_saves_reads_and_rejects_stale_version(tmp_path, monkeypatch):

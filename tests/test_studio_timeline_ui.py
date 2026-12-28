@@ -83,7 +83,7 @@ def test_studio_timeline_exposes_revision_history_and_restore_controls():
     assert "/timeline/revisions" in html
     assert "/timeline/restore" in html
     assert "expected_version:studioTimelineVersion" in html
-    assert "Approved projects cannot restore timelines." in html
+    assert "Select a project before restoring a timeline." in html
 
 
 def test_studio_timeline_supports_bounded_undo_and_redo():
@@ -151,7 +151,7 @@ def test_studio_persists_scene_compositions_and_renders_approved_production():
     assert 'id="productionRender"' in html
     assert "async function loadProjectSceneCompositions(notify=true)" in html
     assert "async function saveProjectSceneCompositions()" in html
-    assert "async function renderApprovedProduction()" in html
+    assert "async function renderProductionVideo()" in html
     assert "expected_version:sceneCompositionVersion" in html
     assert "scene_requests:requests" in html
     assert "story_id:s.p.story_id" in html
@@ -229,7 +229,7 @@ def test_studio_multi_clip_editor_can_edit_placement_and_blend_without_flattenin
         "if(studioMultiClipTimeline){return {...JSON.parse("
         "JSON.stringify(studioMultiClipTimeline))"
     ) in html
-    assert "$('timelineSave').disabled=s.p.status==='approved'" in html
+    assert "$('timelineSave').disabled=false" in html
 
 
 def test_studio_multi_clip_edits_are_undoable_and_redoable():
@@ -1024,3 +1024,113 @@ def test_studio_timeline_can_render_a_bounded_contact_sheet():
     assert "scene:readScene(),timeline:timelinePayload()" in html
     assert "sample_count:8,columns:4,thumbnail_width:480" in html
     assert "Regenerate after scene or timeline edits." in html
+
+
+def test_story_frame_preview_refreshes_after_scene_and_timeline_edits():
+    html = studio_page().body.decode()
+    assert "activeStoryScene.scene_id===selectedProjectSceneId" in html
+    assert "await seekStoryTimeline(storyTime)" in html
+    assert "await loadStoryTimeline(false)" in html
+    assert "and refreshed the story preview." in html
+
+def test_studio_timeline_preview_ignores_stale_frame_responses():
+    html = studio_page().body.decode()
+    assert "timelineFrameRequest=0" in html
+    assert "const request=++timelineFrameRequest" in html
+    assert "if(request!==timelineFrameRequest)return" in html
+    assert "if(request===timelineFrameRequest)timelineBusy=false" in html
+
+
+def test_scene_element_pointer_drags_refresh_live_preview_without_stale_overwrites():
+    html = studio_page().body.decode()
+    assert "function queueSceneDragPreview()" in html
+    assert (
+        "setTimeout(()=>{sceneDragPreviewTimer=null;void renderSceneDragPreview()},120)"
+    ) in html
+    assert "function refreshScenePreviewAfterDrag()" in html
+    assert "return renderScenePreview(sequence)" in html
+    handles = html[
+        html.index("function drawSceneHandles") : html.index("function populateSceneControls")
+    ]
+    ik_handles = html[
+        html.index("function drawIKHandles") : html.index("function populateSceneControls")
+    ]
+    assert handles.count("queueSceneDragPreview()") >= 3
+    assert handles.count("refreshScenePreviewAfterDrag()") >= 3
+    assert "queueSceneDragPreview()" in ik_handles
+    assert "refreshScenePreviewAfterDrag()" in ik_handles
+
+
+def test_studio_loose_props_are_directly_draggable_and_keyboard_editable():
+    html = studio_page().body.decode()
+    handles = html[
+        html.index("function drawSceneHandles") : html.index("function populateSceneControls")
+    ]
+    assert "for(const prop of sceneState.loose_props||[])" in handles
+    assert "className='prop-handle'" in handles
+    assert "prop.position.x+direction[0]*step" in handles
+    assert "prop.position.y+direction[1]*step" in handles
+    assert "queueSceneDragPreview()" in handles
+    assert "refreshScenePreviewAfterDrag()" in handles
+    assert "Move prop '+(prop.definition.name||prop.definition.id)" in handles
+
+
+def test_live_drag_preview_updates_image_without_replacing_active_handles():
+    html = studio_page().body.decode()
+    assert "async function renderSceneDragPreview()" in html
+    assert "const request=++sceneDragPreviewRequest,scene=readScene()" in html
+    assert "let image=stage.querySelector('img')" in html
+    assert "stage.prepend(image)" in html
+    assert "image.src=scenePreviewUrl;drawCameraOverview(scene,data.camera_viewport)" in html
+    assert "void renderSceneDragPreview()" in html
+    assert "sceneDragPreviewRequest++" in html
+
+
+def test_studio_loose_prop_inspector_supports_exact_position_and_layer_order():
+    html = studio_page().body.decode()
+    assert 'id="loosePropEditor"' in html
+    assert 'id="loosePropSelect"' in html
+    assert 'id="loosePropX"' in html
+    assert 'id="loosePropY"' in html
+    assert 'id="loosePropZ"' in html
+    assert 'id="loosePropForward"' in html
+    assert 'id="loosePropBackward"' in html
+    assert "function selectedLooseProp()" in html
+    assert "function populateLoosePropControls()" in html
+    assert "function applyLoosePropPosition()" in html
+    assert "function moveLoosePropLayer(direction)" in html
+    assert "prop.z_index=Math.round(z)" in html
+    assert "current.prop.z_index=neighborZ;neighbor.prop.z_index=currentZ" in html
+    assert "Higher Z renders in front" in html
+    assert "$('loosePropForward').onclick=()=>moveLoosePropLayer(1)" in html
+    assert "$('loosePropBackward').onclick=()=>moveLoosePropLayer(-1)" in html
+
+
+def test_studio_loose_prop_inspector_tracks_drag_and_keyboard_positions():
+    html = studio_page().body.decode()
+    handles = html[
+        html.index("function drawSceneHandles") : html.index("function populateSceneControls")
+    ]
+    assert "populateLoosePropControls()" in handles
+    assert "$('loosePropX').value=prop.position.x" in handles
+    assert "$('loosePropY').value=prop.position.y" in handles
+    assert "populateLoosePropControls();const sequence=++sceneSelectionSequence" in handles
+    assert "populateLoosePropControls();drawSceneHandles()" in html
+
+
+def test_studio_loose_props_can_be_saved_and_reused_from_versioned_library():
+    html = studio_page().body.decode()
+    assert 'id="loosePropLibrarySearch"' in html
+    assert 'id="loosePropLibraryChoice"' in html
+    assert 'id="loosePropLibraryApply"' in html
+    assert 'id="loosePropLibrarySave"' in html
+    assert "async function loadLoosePropLibrary()" in html
+    assert "async function saveSelectedLoosePropDesign()" in html
+    assert "function applySavedLoosePropDesign()" in html
+    assert "'/api/v1/library/props'" in html
+    assert "method:'POST',body:JSON.stringify(definition)" in html
+    assert "id:'prop_'+randomId" in html
+    assert "const instanceId=prop.definition.id,instanceName=prop.definition.name" in html
+    assert "id:instanceId,name:instanceName" in html
+    assert "save project scenes to persist the design" in html
+    assert "loadLoosePropLibrary();loadSceneStarter()" in html

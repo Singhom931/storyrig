@@ -74,6 +74,18 @@ def test_production_manifest_rejects_unapproved_draft():
         compile_production_manifest(draft)
 
 
+def test_production_manifest_can_compile_pending_draft_for_automatic_render():
+    draft = approved_draft().model_copy(
+        update={"approval_status": "pending_approval"}
+    )
+
+    manifest = compile_production_manifest(draft, require_approval=False)
+
+    assert manifest.story_id == draft.story_id
+    assert manifest.scenes
+    assert manifest.timeline.duration_seconds == manifest.duration_seconds
+
+
 def test_production_manifest_rejects_gaps_between_scenes():
     manifest = compile_production_manifest(approved_draft())
     payload = manifest.model_dump(mode="json")
