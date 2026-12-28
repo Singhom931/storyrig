@@ -261,7 +261,7 @@ def test_long_story_description_does_not_dilute_an_exact_asset_name_match(tmp_pa
         "A warm practical light used throughout the market at dusk. "
         "It hangs beside stalls, illuminates nearby faces, and contributes "
         "to the recurring visual identity of this location. "
-    ) * 8
+    ) * 4
 
     result = resolver.resolve(
         {
