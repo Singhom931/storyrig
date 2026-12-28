@@ -1224,6 +1224,19 @@ def render_scene_frame(
             }
         )
     camera_x, camera_y, camera_zoom = resolve_camera_framing(frame_scene)
+    if charai_svg is None and frame_scene.charai_characters:
+        charai_svg = render_charai_svg_frames(
+            frame_scene.charai_characters,
+            [request.time_seconds],
+            duration_seconds=request.timeline.duration_seconds,
+            width=frame_scene.width,
+            ground_y=(
+                frame_scene.ground_y
+                if frame_scene.ground_y is not None
+                else 560.0
+            ),
+        )[0]
+
     result: dict[str, object] = {
         "scene_id": request.scene.id,
         "timeline_id": request.timeline.id,
