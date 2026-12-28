@@ -49,6 +49,7 @@ def test_charai_library_defaults_original_designs_to_user_created_license() -> N
     )
     assert definition.license_name == "User-created"
 
+
 def test_charai_studio_renders_human_and_animal_with_real_engine() -> None:
     from pathlib import Path
 
@@ -61,6 +62,10 @@ def test_charai_studio_renders_human_and_animal_with_real_engine() -> None:
     static_dir = Path(__file__).resolve().parents[1] / "src" / "storyrig" / "static"
     for asset in (
         "charai-engine.js",
+        "charai-human-renderer-1.js",
+        "charai-human-renderer-2.js",
+        "charai-human-renderer-3.js",
+        "charai-human-renderer-4.js",
         "charai-library-humans.js",
         "charai-library-puppets.js",
         "charai-actions.js",
@@ -88,6 +93,7 @@ def test_charai_studio_renders_human_and_animal_with_real_engine() -> None:
             assert page_errors == []
         finally:
             browser.close()
+
 
 def test_creator_exposes_saved_cast_selection_and_role_assignment() -> None:
     page = TestClient(app).get("/create")
