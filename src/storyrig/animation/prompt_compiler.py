@@ -102,6 +102,8 @@ def compile_prompt_animation(
         raise ValueError("Animation duration must be greater than zero and at most 120 seconds.")
     if not prompt or not prompt.strip():
         raise ValueError("Describe the animation you want to create.")
+    if re.search(r"(?:process\\.|globalThis|require\\s*\\(|eval\\s*\\(|;)", prompt):
+        raise ValueError("Describe the movement in plain language; code and script fragments are not accepted.")
     beats = _find_beats(prompt)
     if not beats:
         raise ValueError(
