@@ -918,7 +918,9 @@ def _execute_prepare(workflow_id: str) -> None:
                     )
                 default_voice = os.environ.get("STORYRIG_TTS_VOICE", "en").strip() or "en"
                 speaker_ids = sorted({line.speaker_id for _, _, _, line in scene_lines})
-                configured_provider = os.environ.get("STORYRIG_TTS_PROVIDER", "auto").strip().lower()
+                configured_provider = (
+                    os.environ.get("STORYRIG_TTS_PROVIDER", "auto").strip().lower()
+                )
                 use_kokoro = configured_provider in {"kokoro", "kokoro-onnx"} or (
                     configured_provider == "auto"
                     and (
