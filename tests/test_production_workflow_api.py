@@ -75,6 +75,21 @@ def _create_pending_project(
     DirectorDraftStore(database).create(brief, draft, actor="test")
 
 
+def test_generated_dialogue_assigns_distinct_stable_kokoro_voices():
+    from storyrig.api.production_workflows import _assign_dialogue_voice_ids
+
+    assigned = _assign_dialogue_voice_ids(
+        ["villain", "hero", "guide"],
+        default_voice="am_santa",
+        available_voice_ids=["af_sarah", "am_santa", "bf_emma", "ef_dora"],
+    )
+    assert assigned == {
+        "guide": "am_santa",
+        "hero": "af_sarah",
+        "villain": "bf_emma",
+    }
+
+
 def test_production_workflow_prepares_scenes_and_waits_for_approval(
     tmp_path, monkeypatch
 ):
