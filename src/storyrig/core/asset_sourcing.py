@@ -236,7 +236,7 @@ class AssetSourceResolver:
 
     def resolve(self, request: AssetSourceRequest | dict[str, object]) -> AssetSourceResult:
         value = AssetSourceRequest.model_validate(request)
-        if value.policy == "generate_new" and value.stable_id is None:
+        if value.policy in {"generate_new", "mixed"} and value.stable_id is None:
             value = value.model_copy(
                 update={"stable_id": _generated_stable_id(value)}
             )
