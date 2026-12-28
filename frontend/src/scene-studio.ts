@@ -736,6 +736,46 @@ export class SceneStudio {
       });
       this.handles.append(handle);
     });
+
+    const charaiList = charaiCharacters(this.scene);
+    const groundY = typeof this.scene.ground_y === "number"
+      ? this.scene.ground_y
+      : this.scene.height * 0.78;
+    charaiList.forEach((character, index) => {
+      const name = character.name || character.id;
+      const handle = document.createElement("button");
+      handle.type = "button";
+      handle.className = "character-handle charai-character-handle";
+      handle.dataset.charaiIndex = String(index);
+      handle.textContent = name;
+      handle.setAttribute("aria-label", `Move ${name} horizontally with arrow keys or drag`);
+      handle.setAttribute("aria-keyshortcuts", "ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight");
+      this.positionHandle(handle, character.x, groundY);
+      handle.addEventListener("pointerdown", (event) => {
+        this.beginCharAiDrag(event, handle, character, index, sceneId, groundY);
+      });
+      handle.addEventListener("keydown", (event) => {
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        event.preventDefault();
+        const step = event.shiftKey ? 50 : 10;
+        const delta = event.key === "ArrowLeft" ? -step : step;
+        character.x = Math.min(this.scene?.width ?? 7680, Math.max(0, character.x + delta));
+        this.positionHandle(handle, character.x, groundY);
+        const card = this.placements.querySelector<HTMLElement>(
+          `[data-charai-index="${index}"]`,
+        );
+        const xInput = card?.querySelector<HTMLInputElement>('input[data-axis="x"]');
+        if (xInput) xInput.value = String(character.x);
+        this.dirtySceneIds.add(sceneId);
+        this.previewRequest += 1;
+        this.saveButton.disabled = false;
+        this.say(`${name} moved to X=${character.x}. Release the arrow key to render the updated preview.`);
+      });
+      handle.addEventListener("keyup", (event) => {
+        if (event.key.startsWith("Arrow")) void this.render();
+      });
+      this.handles.append(handle);
+    });
   }
 
   private positionHandle(handle: HTMLButtonElement, x: number, y: number): void {
@@ -804,6 +844,10 @@ export class SceneStudio {
       focusedElement instanceof HTMLElement && this.handles.contains(focusedElement)
         ? focusedElement.dataset.characterIndex
         : undefined;
+    const focusedCharAiIndex =
+      focusedElement instanceof HTMLElement && this.handles.contains(focusedElement)
+        ? focusedElement.dataset.charaiIndex
+        : undefined;
     const previewRequest = ++this.previewRequest;
     const scene = copy(this.scene);
     this.say(`Rendering ${scene.title}…`);
@@ -827,8 +871,15 @@ export class SceneStudio {
             'button[data-character-index="' + focusedHandleIndex + '"]',
           )
           ?.focus();
+      } else if (focusedCharAiIndex !== undefined) {
+        this.handles
+          .querySelector<HTMLButtonElement>(
+            'button[data-charai-index="' + focusedCharAiIndex + '"]',
+          )
+          ?.focus();
       }
-      this.say(`${scene.title} preview ready · ${characters(scene).length} characters. Drag a marker to reposition a character.`, "success");
+      const totalCharacters = characters(scene).length + charaiCharacters(scene).length;
+      this.say(`${scene.title} preview ready · ${totalCharacters} characters. Drag a marker to reposition a character.`, "success");
     } catch (error) {
       if (request === this.sceneRequest && previewRequest === this.previewRequest) {
         this.say(`Preview failed: ${describeError(error)}`, "error");
