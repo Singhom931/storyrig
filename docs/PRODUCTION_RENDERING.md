@@ -49,3 +49,10 @@ Kokoro model weights and voice packs are not downloaded automatically. This keep
 ## CharAI draft-size coordinate handling
 
 CharAI's bundled stage renders a fixed 1280x720 logical frame. StoryRig maps that frame into lower-resolution scene exports without shrinking horizontal actor positions or leaving the ground/camera in the 720p coordinate space. A 640x360 render therefore retains the same logical actor placement while scaling the vertical stage to the output height.
+
+
+## Render throughput controls
+
+StoryRig rasterizes SVG frames in a bounded thread pool so multiple frames can be prepared while the NVENC encoder waits for input. The default worker count is automatic (up to 8 and never more than the detected CPU count); set `STORYRIG_FRAME_WORKERS=1` to disable parallel rasterization or choose a value from 1 to 16. SVG rasterization itself is still CPU-based in this renderer.
+
+For NVIDIA encoding, `STORYRIG_NVENC_PRESET=p1` selects the fastest NVENC preset; `p2` is the default speed-oriented compromise, and `p3` through `p7` trade speed for more compression efficiency/quality. This controls the encoding stage only; it does not turn the SVG renderer into a CUDA renderer.
