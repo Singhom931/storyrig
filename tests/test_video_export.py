@@ -81,6 +81,52 @@ def test_video_export_encodes_png_sequence_with_bounded_h264_settings(
     assert captured["kwargs"]["text"] is True
 
 
+
+def test_video_export_automatically_falls_back_when_nvenc_fails(tmp_path, monkeypatch):
+    commands = []
+
+    class FakeProcess:
+        def __init__(self, command, **kwargs):
+            commands.append(command)
+            self.returncode = 1 if len(commands) == 1 else 0
+            if self.returncode == 0:
+                Path(command[-1]).write_bytes(b"fake-mp4")
+
+        def poll(self):
+            return self.returncode
+
+        def wait(self, timeout=None):
+            return self.returncode
+
+        def kill(self):
+            self.returncode = -9
+
+        def terminate(self):
+            self.returncode = -15
+
+    monkeypatch.setenv("STORYRIG_VIDEO_ENCODER", "auto")
+    monkeypatch.setattr(
+        "storyrig.render.video._ffmpeg_encoders",
+        lambda _: " V..... h264_nvenc NVIDIA NVENC H.264 encoder",
+    )
+    monkeypatch.setattr("storyrig.render.video.subprocess.Popen", FakeProcess)
+    output = tmp_path / "nvenc-fallback.mp4"
+
+    result = export_scene_video(
+        make_request(),
+        output,
+        cache_root=tmp_path / "cache",
+        asset_root=tmp_path / "assets",
+        ffmpeg_path="ffmpeg-test",
+    )
+
+    assert result["path"] == output.resolve()
+    assert commands[0][commands[0].index("-c:v") + 1] == "h264_nvenc"
+    assert commands[1][commands[1].index("-c:v") + 1] == "libx264"
+
+
+
+
 def test_video_export_reports_missing_ffmpeg(tmp_path, monkeypatch):
     monkeypatch.setattr("storyrig.render.video.shutil.which", lambda _: None)
     with pytest.raises(RuntimeError, match="FFmpeg is not installed"):

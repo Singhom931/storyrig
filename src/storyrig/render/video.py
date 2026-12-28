@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import time
 from collections.abc import Callable
+from functools import lru_cache
 from pathlib import Path
 
 from storyrig.render.archive import _resolve_asset_urls
@@ -15,6 +16,82 @@ from storyrig.render.cancellation import raise_if_cancelled
 from storyrig.render.raster import rasterize_svg
 from storyrig.render.scene_svg import SceneRenderRequest, render_scene_sequence
 from storyrig.render.validation import validate_mp4_output
+
+
+@lru_cache(maxsize=8)
+def _ffmpeg_encoders(executable: str) -> str:
+    if not shutil.which(executable) and not Path(executable).is_file():
+        return ""
+    try:
+        result = subprocess.run(
+            [executable, "-hide_banner", "-encoders"],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return (result.stdout or "") + (result.stderr or "")
+
+
+def _video_encoder(executable: str) -> tuple[str, bool]:
+    preference = os.environ.get("STORYRIG_VIDEO_ENCODER", "auto").strip().lower()
+    if preference not in {"auto", "cpu", "nvenc"}:
+        raise ValueError("STORYRIG_VIDEO_ENCODER must be auto, cpu, or nvenc.")
+    if preference == "cpu":
+        return "libx264", False
+    if preference == "nvenc":
+        return "h264_nvenc", False
+    return (
+        ("h264_nvenc", True)
+        if "h264_nvenc" in _ffmpeg_encoders(executable)
+        else ("libx264", True)
+    )
+
+
+def _run_ffmpeg(
+    command: list[str],
+    *,
+    timeout_seconds: int,
+    started: float,
+    cancel_check: Callable[[], bool] | None,
+    workdir: Path,
+) -> None:
+    with tempfile.TemporaryFile(mode="w+t", encoding="utf-8") as error_log:
+        process = subprocess.Popen(
+            command,
+            stdout=subprocess.DEVNULL,
+            stderr=error_log,
+            text=True,
+            cwd=workdir,
+        )
+        try:
+            while process.poll() is None:
+                if cancel_check is not None and cancel_check():
+                    process.terminate()
+                    try:
+                        process.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        process.kill()
+                        process.wait()
+                    raise_if_cancelled(cancel_check)
+                if time.monotonic() - started >= timeout_seconds:
+                    process.kill()
+                    process.wait()
+                    raise RuntimeError(
+                        f"FFmpeg video export exceeded {timeout_seconds} seconds."
+                    )
+                time.sleep(0.05)
+            error_log.seek(0)
+            detail = error_log.read().strip()[-2000:]
+            if process.returncode != 0:
+                raise RuntimeError(detail or "FFmpeg video export failed.")
+            raise_if_cancelled(cancel_check)
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
 
 
 def export_scene_video(
@@ -51,10 +128,12 @@ def export_scene_video(
             )
         audio_paths.append(audio_path)
 
-    sequence = render_scene_sequence(request)
     destination = Path(output_path).resolve()
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary_output = destination.with_name(f".{destination.name}.tmp.mp4")
+    if progress_callback is not None:
+        progress_callback(0, len(request.video_frame_times) + 1)
+    sequence = render_scene_sequence(request)
     video_frames = [
         frame
         for frame in sequence["frames"]
@@ -118,10 +197,15 @@ def export_scene_video(
                 ])
             else:
                 command.append("-an")
+            encoder, allow_fallback = _video_encoder(str(executable))
             command.extend([
                 "-t", str(sequence["duration_seconds"]),
                 "-c:v",
-                "libx264",
+                encoder,
+            ])
+            if encoder == "h264_nvenc":
+                command.extend(["-preset", "p4", "-cq", "23", "-b:v", "0"])
+            command.extend([
                 "-pix_fmt",
                 "yuv420p",
                 "-movflags",
@@ -130,43 +214,41 @@ def export_scene_video(
                 str(max_bytes),
                 str(temporary_output),
             ])
+            actual_encoder = encoder
             started = time.monotonic()
-            with tempfile.TemporaryFile(mode="w+t", encoding="utf-8") as error_log:
-                process = subprocess.Popen(
+            try:
+                _run_ffmpeg(
                     command,
-                    stdout=subprocess.DEVNULL,
-                    stderr=error_log,
-                    text=True,
-                    cwd=workdir,
+                    timeout_seconds=timeout_seconds,
+                    started=started,
+                    cancel_check=cancel_check,
+                    workdir=workdir,
                 )
-                try:
-                    while process.poll() is None:
-                        if cancel_check is not None and cancel_check():
-                            process.terminate()
-                            try:
-                                process.wait(timeout=5)
-                            except subprocess.TimeoutExpired:
-                                process.kill()
-                                process.wait()
-                            raise_if_cancelled(cancel_check)
-                        if time.monotonic() - started >= timeout_seconds:
-                            process.kill()
-                            process.wait()
-                            raise RuntimeError(
-                                f"FFmpeg video export exceeded {timeout_seconds} seconds."
-                            )
-                        time.sleep(0.05)
-                    error_log.seek(0)
-                    detail = error_log.read().strip()[-2000:]
-                    if process.returncode != 0:
-                        raise RuntimeError(detail or "FFmpeg encoding failed.")
-                    raise_if_cancelled(cancel_check)
-                    if progress_callback is not None:
-                        progress_callback(total_units, total_units)
-                finally:
-                    if process.poll() is None:
-                        process.kill()
-                        process.wait()
+            except RuntimeError:
+                if (
+                    encoder != "h264_nvenc"
+                    or not allow_fallback
+                    or (cancel_check is not None and cancel_check())
+                    or time.monotonic() - started >= timeout_seconds
+                ):
+                    raise
+                temporary_output.unlink(missing_ok=True)
+                fallback_command = list(command)
+                fallback_command[fallback_command.index("-c:v") + 1] = "libx264"
+                for option in ("-preset", "-cq", "-b:v"):
+                    if option in fallback_command:
+                        option_index = fallback_command.index(option)
+                        del fallback_command[option_index : option_index + 2]
+                actual_encoder = "libx264"
+                _run_ffmpeg(
+                    fallback_command,
+                    timeout_seconds=timeout_seconds,
+                    started=started,
+                    cancel_check=cancel_check,
+                    workdir=workdir,
+                )
+            if progress_callback is not None:
+                progress_callback(total_units, total_units)
 
         if not temporary_output.is_file() or temporary_output.stat().st_size == 0:
             raise RuntimeError("FFmpeg completed without producing an MP4 file.")
@@ -197,4 +279,5 @@ def export_scene_video(
         "width": request.scene.width,
         "height": request.scene.height,
         "duration_seconds": sequence["duration_seconds"],
+        "video_encoder": actual_encoder,
     }

@@ -272,6 +272,10 @@ def _execute_render_job(job_id: str) -> None:
                 audio_tracks=audio_tracks,
                 audio_root=str(Path(os.environ.get("STORYRIG_AUDIO_ROOT", ".storyrig/audio"))),
                 fps=render_fps,
+                timeout_seconds=max(
+                    1,
+                    int(os.environ.get("STORYRIG_PRODUCTION_RENDER_TIMEOUT_SECONDS", "7200")),
+                ),
                 progress_callback=report_progress,
                 cancel_check=cancel_check,
             )
@@ -298,7 +302,7 @@ def _execute_render_job(job_id: str) -> None:
             key: result[key]
             for key in (
                 "scene_count", "frame_count", "fps", "width", "height",
-                "duration_seconds", "quality",
+                "duration_seconds", "video_encoders", "video_encoder", "quality",
             )
             if key in result
         }

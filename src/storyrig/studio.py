@@ -764,7 +764,8 @@ async function retryProductionPreparation(){
   if(current.status==='rendering'){
    for(let attempt=0;attempt<600;attempt++){
     const latest=await call(api+'/'+encodeURIComponent(storyId)+'/production-workflows/'+encodeURIComponent(workflowId));
-    $('productionStatus').textContent='Production retry · '+latest.status;
+    if(latest.status==='rendering')await renderProductionWorkflowProgress(latest,'Production retry');
+    else $('productionStatus').textContent='Production retry · '+latest.status;
     if(latest.status==='completed'){
      setProductionRetry(null);
      const link=document.createElement('a');link.href=latest.download_url;link.textContent='Download production MP4';link.style.display='inline-block';link.style.marginLeft='8px';$('productionStatus').append(link);say('Production MP4 is ready.','good');return;
@@ -782,6 +783,28 @@ async function retryProductionPreparation(){
  }catch(e){$('productionStatus').textContent=e.message;say(e.message,'error')}
  finally{button.disabled=false}
 }
+async function renderProductionWorkflowProgress(workflow,prefix){
+ const host=$('productionStatus'),label=prefix||'Autonomous production';
+ host.replaceChildren();
+ const heading=document.createElement('div');heading.className='muted';
+ const bar=document.createElement('progress');bar.max=100;bar.value=0;
+ bar.setAttribute('aria-label','Autonomous production MP4 render progress');
+ bar.style.display='block';bar.style.width='min(100%, 560px)';bar.style.height='18px';bar.style.margin='8px 0';
+ const detail=document.createElement('div');detail.className='muted';detail.setAttribute('aria-live','polite');
+ host.append(heading,bar,detail);
+ if(!workflow.render_job_id){heading.textContent=label+' · rendering · starting render job…';detail.textContent='Waiting for render job assignment.';return}
+ try{
+  const job=await call('/api/v1/render-jobs/'+encodeURIComponent(workflow.render_job_id));
+  const total=Number(job.total_units)||0,completed=Number(job.completed_units)||0;
+  const percent=total?Math.max(0,Math.min(100,Math.round((Number(job.progress)||0)*100))):0;
+  heading.textContent=label+' · rendering · '+percent+'%';
+  bar.value=percent;bar.setAttribute('aria-valuetext',percent+' percent');
+  detail.textContent=total?completed.toLocaleString()+' / '+total.toLocaleString()+' render units completed':'Waiting for render worker…';
+ }catch(error){
+  heading.textContent=label+' · rendering · connecting to render worker…';
+  detail.textContent='Progress will appear when the render job becomes available.';
+ }
+}
 async function watchAutonomousProduction(){
  if(!s.p)return;
  try{
@@ -789,7 +812,8 @@ async function watchAutonomousProduction(){
   const workflow=list.workflows?.[0];if(!workflow||!['rendering','completed','failed'].includes(workflow.status))return;
   for(let attempt=0;attempt<600;attempt++){
    const current=await call(api+'/'+encodeURIComponent(s.p.story_id)+'/production-workflows/'+encodeURIComponent(workflow.id));
-   $('productionStatus').textContent='Autonomous production · '+current.status;
+   if(current.status==='rendering')await renderProductionWorkflowProgress(current,'Autonomous production');
+   else $('productionStatus').textContent='Autonomous production · '+current.status;
    if(current.status==='completed'){
     setProductionRetry(null);
     const link=document.createElement('a');link.href=current.download_url;link.textContent='Download production MP4';link.style.display='inline-block';link.style.marginLeft='8px';$('productionStatus').append(link);say('Autonomous production MP4 is ready.','good');return;
