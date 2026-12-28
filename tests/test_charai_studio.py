@@ -13,6 +13,7 @@ def test_charai_studio_serves_pinned_engine_and_character_libraries() -> None:
     assert "/static/charai-library-humans.js" in page.text
     assert "/static/charai-library-puppets.js" in page.text
     assert "/static/charai-actions.js" in page.text
+    assert "Made with CharAI by riponcm: https://github.com/riponcm/CharAI" in page.text
 
     engine = client.get("/static/charai-engine.js")
     assert engine.status_code == 200
