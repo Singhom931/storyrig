@@ -7,7 +7,7 @@ import type {
   StoredSceneTemplate,
   StoredProp,
   StoredCharacter,
-  DirectorSceneSummary
+  DirectorSceneSummary,
 } from "./types.js";
 
 const one = <T extends Element>(selector: string): T => {
@@ -111,11 +111,13 @@ class SceneTemplateDesigner {
     this.propSearchButton.addEventListener("click", () => void this.loadProps());
     this.propSearch.addEventListener("keydown", (event) => {
       if (event.key === "Enter") { event.preventDefault(); void this.loadProps(); }
+    });
     this.propSelect.addEventListener("change", () => this.updatePropAddButton());
     this.propAddButton.addEventListener("click", () => this.addSelectedLibraryProp());
     this.characterSearchButton.addEventListener("click", () => void this.loadCharacters());
     this.characterSearch.addEventListener("keydown", (event) => {
       if (event.key === "Enter") { event.preventDefault(); void this.loadCharacters(); }
+    });
     this.characterSelect.addEventListener("change", () => this.updateCharacterAddButton());
     this.characterAddButton.addEventListener("click", () => void this.addSelectedLibraryCharacter());
     for (const field of Object.values(fields)) {
