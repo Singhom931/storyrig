@@ -654,3 +654,106 @@ def test_dialogue_visemes_survive_scene_local_production_timeline_slicing():
         track.channel.startswith("actor.hero.face.")
         for track in opening_clip.clip.tracks
     )
+
+
+
+def test_real_production_mp4_preserves_scene_cuts_on_exact_frame_boundaries(tmp_path):
+    """Decode MP4 frames around each cut and verify the manifest scene order."""
+    import math
+    import shutil
+    import subprocess
+
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        pytest.skip("FFmpeg is required for the production scene-cut integration test.")
+
+    from storyrig.render.production import export_production_video
+
+    scene_specs = [
+        ("first", "#D02030"),
+        ("second", "#20B050"),
+        ("third", "#2040D0"),
+    ]
+    draft = StoryDraft(
+        story_id="scene_cut_frame_sync",
+        title="Scene cut frame synchronization",
+        scenes=[
+            DirectorSceneDraft(
+                scene_id=scene_id,
+                title=scene_id.title(),
+                summary="A distinct color marks this scene.",
+                dramatic_purpose="Verify exact scene boundary timing.",
+                duration_seconds=2,
+                character_ids=[],
+            )
+            for scene_id, _ in scene_specs
+        ],
+    )
+    manifest = compile_production_manifest(
+        approve_story_draft(draft, approved_by="test-editor", confirmation=True)
+    )
+    scene_requests = {
+        scene_id: ScenePreviewRequest(
+            id=scene_id,
+            title=scene_id.title(),
+            width=320,
+            height=180,
+            background_color=color,
+        )
+        for scene_id, color in scene_specs
+    }
+    output = tmp_path / "scene-cuts.mp4"
+    result = export_production_video(
+        manifest,
+        scene_requests,
+        str(output),
+        cache_root=str(tmp_path / "cache"),
+        asset_root=str(tmp_path / "assets"),
+        ffmpeg_path=ffmpeg,
+        fps=6,
+        timeout_seconds=120,
+    )
+
+    # Each two-second scene contributes exactly 12 frames. Decode the final
+    # frame before and first frame after each cut from the finished MP4.
+    decoded = subprocess.run(
+        [
+            ffmpeg,
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-i",
+            str(output),
+            "-vf",
+            "select='eq(n,11)+eq(n,12)+eq(n,23)+eq(n,24)',"
+            "scale=1:1:flags=area,format=rgb24",
+            "-fps_mode",
+            "passthrough",
+            "-f",
+            "rawvideo",
+            "pipe:1",
+        ],
+        check=True,
+        capture_output=True,
+    ).stdout
+    assert len(decoded) == 4 * 3
+    actual = [tuple(decoded[offset:offset + 3]) for offset in range(0, len(decoded), 3)]
+
+    def expected_rgb(hex_color):
+        return tuple(int(hex_color[index:index + 2], 16) for index in (1, 3, 5))
+
+    expected = [
+        expected_rgb(scene_specs[0][1]),
+        expected_rgb(scene_specs[1][1]),
+        expected_rgb(scene_specs[1][1]),
+        expected_rgb(scene_specs[2][1]),
+    ]
+    for frame_index, (observed, wanted) in enumerate(zip(actual, expected, strict=True)):
+        distance = math.sqrt(sum((left - right) ** 2 for left, right in zip(observed, wanted, strict=True)))
+        assert distance < 28, (
+            f"Decoded MP4 frame at cut probe {frame_index} had RGB {observed}; "
+            f"expected scene color {wanted}. Scene boundaries may be shifted or reordered."
+        )
+
+    assert result["frame_count"] == 36
+    assert result["duration_seconds"] == 6
