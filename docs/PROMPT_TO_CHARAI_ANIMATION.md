@@ -5,7 +5,14 @@ validated CharAI actions for a saved human, animal, or creature character.
 
 ## API
 
-`POST /api/v1/animation/compile` compiles a timeline without rendering.\n\n`POST /api/v1/animation/preview` compiles and renders a bounded contact sheet using the vendored CharAI Node engine.
+- `POST /api/v1/animation/compile` compiles a timeline without rendering.
+- `POST /api/v1/animation/preview` compiles and renders a bounded contact sheet
+  using the vendored CharAI Node engine.
+- `POST /api/v1/animation/projects/{story_id}/scenes/{scene_id}/characters/{character_id}/attach`
+  appends the compiled actions to a saved CharAI actor already placed in a
+  project scene.
+
+Compile and preview request:
 
 ```json
 {
@@ -17,8 +24,7 @@ validated CharAI actions for a saved human, animal, or creature character.
 
 The compiler looks up the saved CharAI character and uses its skin/puppet form
 to constrain the action sequence. The response contains actor identity, the
-interpreted semantic beats, and timed CharAI action calls ready to preview or
-attach to a scene.
+interpreted semantic beats, and timed CharAI action calls.
 
 ## Current supported prompt vocabulary
 
@@ -27,21 +33,27 @@ celebrate, think, look around, cry, fight/block, reach, pick up, push, fall,
 shrug, and lie down/rest. Multiple beats are ordered by their appearance in
 the prompt. Timing is distributed across the requested duration.
 
+## Scene attachment
+
+The Animation Studio workspace at `/animation-studio` lets users select a
+saved CharAI actor, generate a preview, and optionally attach that performance
+to a project scene by entering its story ID and scene ID. The attachment
+request includes the current scene-composition version; stale writes are
+rejected rather than overwriting concurrent edits. The generated action times
+are offset by the requested scene start time and persisted in the existing
+scene composition, so normal scene rendering and production export can use
+them. The attachment endpoint currently starts the performance at scene time
+zero from the Studio UI.
+
 ## Safety and limitations
 
 - Prompts are data only. They are never evaluated as JavaScript or CharAI script.
 - Only actions in the renderer's validated CharAI action allowlist are emitted.
 - Animal and creature puppets receive puppet-compatible actions; human-only
   action modules are not sent to puppets.
-- The first compiler composes existing CharAI actions into a custom sequence.
-  It does not yet invent new joint curves, facial poses, or species-specific
-  gait mechanics. That requires a later prompt-to-pose layer and renderer
+- This compiler composes existing CharAI actions into a custom sequence. It
+  does not yet invent new joint curves, facial poses, or species-specific gait
+  mechanics. That requires a later prompt-to-pose layer and renderer
   integration.
-- The endpoint compiles a preview-ready sequence; it does not overwrite a
-  saved character or silently modify a production scene.
-
-## Next integration
-
-The next Studio layer should let users select a saved CharAI actor, enter a
-prompt, preview the compiled timeline through the CharAI renderer, adjust beat
-timing, and save the performance as a reusable animation asset.
+- The endpoints do not overwrite a saved character definition.
+- An actor must already be present in the selected scene's CharAI cast.
