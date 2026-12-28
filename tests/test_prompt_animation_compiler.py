@@ -13,7 +13,7 @@ def test_prompt_compiler_builds_timed_custom_human_sequence() -> None:
     )
     assert result.interpretation == ["Run", "Jump", "Wave"]
     assert [item.time_seconds for item in result.actions] == [0, 3, 6]
-    assert [item.action for item in result.actions] == ["run()", "jump()", "hi()"]
+    assert [item.action for item in result.actions] == ["run(to=800)", "jump()", "hi()"]
 
 
 def test_prompt_compiler_uses_puppet_compatible_actions_for_animals() -> None:
@@ -22,7 +22,12 @@ def test_prompt_compiler_uses_puppet_compatible_actions_for_animals() -> None:
         form="puppet",
         duration_seconds=6,
     )
-    assert [item.action for item in result.actions] == ["run()", "jump()", "dance()"]
+    assert [item.action for item in result.actions] == ["trot(to=800)", "jump()", "dance()"]
+
+
+def test_prompt_compiler_adds_destination_to_walk_action() -> None:
+    result = compile_prompt_animation("The hero walks forward.", form="skin")
+    assert [item.action for item in result.actions] == ["walk(to=800)"]
 
 
 def test_prompt_compiler_supports_custom_multi_beat_human_gestures() -> None:

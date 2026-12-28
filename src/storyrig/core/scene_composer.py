@@ -75,31 +75,31 @@ def _charai_action_for_scene(
     if action is None:
         return None
     motion = str(action.motion)
+    if motion in {"walk", "run", "sneak"}:
+        direction = -1 if facing == "left" else 1
+        target_x = (
+            action.target.x
+            if action.target is not None
+            else position_x + direction * 160
+        )
+        target_x = max(0, min(7680, target_x))
+        if form == "puppet":
+            return f"trot(to={target_x:g})"
+        travel_action = "walk" if motion == "sneak" else motion
+        return f"{travel_action}(to={target_x:g})"
+    if form == "puppet":
+        return {
+            "idle": "stand()",
+            "jump": "jump()",
+        }.get(motion)
     skin_actions = {
         "idle": "stand()",
-        "walk": "walk()",
-        "run": "run()",
         "jump": "jump()",
         "wave": "hi()",
         "clap": "clap()",
         "bow": "bow()",
         "celebrate": "dance()",
-        "sneak": "walk()",
     }
-    if form == "puppet":
-        if motion in {"walk", "run", "sneak"}:
-            direction = -1 if facing == "left" else 1
-            target_x = (
-                action.target.x
-                if action.target is not None
-                else position_x + direction * 160
-            )
-            target_x = max(0, min(7680, target_x))
-            return f"trot(to={target_x:g})"
-        return {
-            "idle": "stand()",
-            "jump": "jump()",
-        }.get(motion)
     return skin_actions.get(motion) or (
         f"{motion}()" if is_supported_charai_skin_action(motion) else None
     )

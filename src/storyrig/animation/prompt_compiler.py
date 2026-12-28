@@ -121,7 +121,15 @@ def compile_prompt_animation(
     interpretation: list[str] = []
     for index, (_, _, semantic_action) in enumerate(beats):
         start = round(index * duration_seconds / max(len(beats), 1), 3)
-        action = action_map[semantic_action]
+        if semantic_action in {"walk", "run"}:
+            target_x = min(7680, max(0, 640 + 160))
+            action = (
+                f"trot(to={target_x:g})"
+                if form == "puppet"
+                else f"{semantic_action}(to={target_x:g})"
+            )
+        else:
+            action = action_map[semantic_action]
         if actions and actions[-1].action == action:
             continue
         actions.append(CharAIActionKeyframe(time_seconds=start, action=action))
