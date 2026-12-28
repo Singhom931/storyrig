@@ -75,10 +75,10 @@ def test_charai_library_accepts_apache_mannequin_bases() -> None:
         definition={"name": "blank_mannequin", "look": "v2"},
     )
     assert mannequin.license_name == "Apache-2.0"
+    invalid = mannequin.model_dump()
+    invalid["license_name"] = "CC BY 4.0"
     with pytest.raises(ValueError, match="Apache-2.0"):
-        mannequin.model_copy(update={"license_name": "CC BY 4.0"}).model_validate(
-            mannequin.model_dump()
-        )
+        CharAICharacterDefinition.model_validate(invalid)
 
 
 def test_charai_library_api_accepts_apache_mannequin_base(tmp_path, monkeypatch) -> None:
