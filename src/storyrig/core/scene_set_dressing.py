@@ -95,3 +95,63 @@ def story_landmark_shapes(scene: object) -> list[EnvironmentShape]:
                              fill="#81745F"),
         ]
     return []
+
+
+def story_foreground_shapes(scene: object) -> list[EnvironmentShape]:
+    """Return sparse foreground details that give story environments a near depth plane.
+
+    Keep the center and lower-middle of the frame clear for actors; these shapes
+    sit near the side edges and are intended to frame, not obscure, the action.
+    """
+    from storyrig.core.environment_directives import infer_scene_environment
+
+    biome = infer_scene_environment(scene).biome
+    if biome in {"forest", "grassland"}:
+        shapes = []
+        for x, lean in ((24, 1), (118, -1), (1120, 1), (1245, -1)):
+            shapes.extend([
+                EnvironmentShape(
+                    kind="line", x=x, y=625, width=lean * 16, height=-78,
+                    stroke="#34533A", stroke_width=7,
+                ),
+                EnvironmentShape(
+                    kind="line", x=x + lean * 8, y=625,
+                    width=-lean * 20, height=-54,
+                    stroke="#527C4C", stroke_width=5,
+                ),
+            ])
+        return shapes
+    if biome == "desert":
+        return [
+            EnvironmentShape(
+                kind="ellipse", x=72, y=625, radius_x=58, radius_y=15,
+                fill="#A9783F",
+            ),
+            EnvironmentShape(
+                kind="ellipse", x=1190, y=628, radius_x=72, radius_y=18,
+                fill="#A9783F",
+            ),
+        ]
+    if biome == "coastal":
+        return [
+            EnvironmentShape(
+                kind="line", x=0, y=605, width=190, height=-12,
+                stroke="#D8F0EE", stroke_width=5,
+            ),
+            EnvironmentShape(
+                kind="line", x=1090, y=612, width=190, height=-9,
+                stroke="#D8F0EE", stroke_width=5,
+            ),
+        ]
+    if biome == "urban":
+        return [
+            EnvironmentShape(
+                kind="rect", x=0, y=610, width=150, height=10,
+                fill="#48535D",
+            ),
+            EnvironmentShape(
+                kind="rect", x=1130, y=610, width=150, height=10,
+                fill="#48535D",
+            ),
+        ]
+    return []
