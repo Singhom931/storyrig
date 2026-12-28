@@ -219,9 +219,9 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             assert page.locator("#scene-version").inner_text() == "Saved composition v2"
             assert page.locator("#character-placements legend").first.inner_text() == "Hero"
             assert page.locator('#character-placements [data-charai-index="0"] legend').inner_text() == "Mara"
-            assert page.locator('#character-placements [data-charai-index="0"] input[data-axis="x"]').input_value() == "900"
+            assert page.locator('#character-placements [data-charai-index="0"] input[data-charai-axis="x"]').input_value() == "900"
             assert page.locator('#character-placements [data-charai-index="0"] select').input_value() == "hi()"
-            charai_x = page.locator('#character-placements [data-charai-index="0"] input[data-axis="x"]')
+            charai_x = page.locator('#character-placements [data-charai-index="0"] input[data-charai-axis="x"]')
             charai_x.fill("910")
             charai_x.press("Tab")
             page.wait_for_function(
@@ -242,7 +242,7 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
                 "() => document.querySelector('#scene-template-status').textContent.includes('Applied') && " +
                 "document.querySelector('#scene-status').textContent.includes('preview ready')"
             )
-            assert page.locator('#character-placements input[data-axis="x"]').input_value() == "440"
+            assert page.locator('#character-placements input[data-charai-axis="x"]').input_value() == "440"
             assert page.locator('#character-placements input[data-axis="y"]').input_value() == "500"
             assert page.locator('#character-placements select[data-facing]').input_value() == "left"
             assert page.locator("#character-placements legend").first.inner_text() == "Hero"
@@ -291,7 +291,7 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             )
             page.mouse.up()
             page.wait_for_function(
-                "() => document.querySelector('#character-placements input[data-axis=x]').value === '320'"
+                "() => document.querySelector('#character-placements undefined').value === '320'"
             )
             assert page.locator('#character-placements input[data-axis="y"]').input_value() == "460"
             page.wait_for_function(
@@ -302,7 +302,7 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             handle.focus()
             page.keyboard.press("ArrowRight")
             page.wait_for_function(
-                "() => document.querySelector('#character-placements input[data-axis=x]').value === '330'"
+                "() => document.querySelector('#character-placements undefined').value === '330'"
             )
             page.wait_for_function(
                 "() => document.querySelector('#scene-status').textContent.includes('preview ready')"
@@ -329,31 +329,31 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             )
 
             # Keyboard movement must stay within the renderer's camera-world viewport.
-            x_input = page.locator('#character-placements input[data-axis="x"]')
+            x_input = page.locator('#character-placements input[data-charai-axis="x"]')
             x_input.fill("950")
             x_input.press("Tab")
             handle = page.locator("#scene-handles button").first
             handle.focus()
             page.keyboard.press("Shift+ArrowRight")
             page.wait_for_function(
-                "() => document.querySelector('#character-placements input[data-axis=x]').value === '960'"
+                "() => document.querySelector('#character-placements undefined').value === '960'"
             )
-            x_input = page.locator('#character-placements input[data-axis="x"]')
+            x_input = page.locator('#character-placements input[data-charai-axis="x"]')
             x_input.fill("-300")
             x_input.press("Tab")
             handle = page.locator("#scene-handles button").first
             handle.focus()
             page.keyboard.press("Shift+ArrowLeft")
             page.wait_for_function(
-                "() => document.querySelector('#character-placements input[data-axis=x]').value === '-320'"
+                "() => document.querySelector('#character-placements undefined').value === '-320'"
             )
 
             # Restore the earlier placement before checking scene-switch persistence.
-            x_input = page.locator('#character-placements input[data-axis="x"]')
+            x_input = page.locator('#character-placements input[data-charai-axis="x"]')
             x_input.fill("330")
             x_input.press("Tab")
             page.wait_for_function(
-                "() => document.querySelector('#character-placements input[data-axis=x]').value === '330'"
+                "() => document.querySelector('#character-placements undefined').value === '330'"
             )
 
             page.locator("#scene-choice").select_option("ending")
@@ -362,7 +362,7 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             )
             page.locator("#scene-choice").select_option("opening")
             page.wait_for_function(
-                "() => document.querySelector('#character-placements input[data-axis=x]').value === '330'"
+                "() => document.querySelector('#character-placements undefined').value === '330'"
             )
             assert page.locator('#character-placements input[data-axis="y"]').input_value() == "410"
             assert page.locator('#character-placements select[data-facing]').input_value() == "left"
@@ -383,13 +383,13 @@ def test_scene_studio_edits_previews_and_saves_character_placement() -> None:
             )
             page.mouse.up()
             page.wait_for_function(
-                "() => document.querySelector('#character-placements [data-charai-index=\"0\"] input[data-axis=x]').value === '640'"
+                "() => document.querySelector('#character-placements [data-charai-index=\"0\"] undefined').value === '640'"
             )
             charai_handle = page.locator('#scene-handles button[data-charai-index="0"]')
             charai_handle.focus()
             page.keyboard.press("ArrowRight")
             page.wait_for_function(
-                "() => document.querySelector('#character-placements [data-charai-index=\"0\"] input[data-axis=x]').value === '650'"
+                "() => document.querySelector('#character-placements [data-charai-index=\"0\"] undefined').value === '650'"
             )
             page.wait_for_function(
                 "() => document.querySelector('#scene-status').textContent.includes('preview ready')"
