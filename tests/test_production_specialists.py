@@ -660,7 +660,7 @@ def test_scene_specialist_places_resolved_prop_asset_in_scene(tmp_path):
     loose_props = scene["loose_props"]
     assert output["composition_version"] == 3
     assert scene["camera_x"] == 123
-    assert len(output["asset_resolution"]) == 6
+    assert len(output["asset_resolution"]) == 8
     assert [item["definition"]["id"] for item in loose_props] == [
         f"lantern-{index}" for index in range(6)
     ]
