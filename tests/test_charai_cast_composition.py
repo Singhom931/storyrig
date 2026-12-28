@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+import shutil
+
 from fastapi.testclient import TestClient
+
+from storyrig.animation.timeline import AnimationTimeline
 
 from storyrig.api.app import app
 from storyrig.core.charai_library import (
@@ -11,7 +15,11 @@ from storyrig.core.director import DirectorSceneDraft, StoryBrief, StoryDraft
 from storyrig.core.director_store import DirectorDraftStore
 from storyrig.core.scene_compositions import SceneCompositionStore
 from storyrig.core.models import SceneAction, Vec2
-from storyrig.render.scene_svg import ScenePreviewRequest
+from storyrig.render.scene_svg import (
+    ScenePreviewRequest,
+    SceneRenderRequest,
+    render_scene_sequence,
+)
 
 
 def _create_saved_cast_project(database, *, save_character: bool = True) -> None:
@@ -139,6 +147,23 @@ def test_auto_composition_uses_the_same_saved_charai_character_in_every_scene(
     assert forest["mara"].action == "hi()"
     assert forest["dog"].action == "trot()"
     assert castle["mara"].action == "walk()"
+
+    if shutil.which("node") is not None:
+        rendered = render_scene_sequence(
+            SceneRenderRequest(
+                scene=requests["forest"],
+                timeline=AnimationTimeline(
+                    id="saved-cast-render",
+                    duration_seconds=1,
+                ),
+                fps=1,
+            )
+        )
+        assert rendered["frame_count"] == 2
+        assert all(
+            frame["svg"].count('data-charai-layer="true"') == 1
+            for frame in rendered["frames"]
+        )
 
 
 def test_auto_composition_does_not_replace_a_missing_selected_charai_cast_member(
