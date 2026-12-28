@@ -116,6 +116,23 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 </div>
 <p id="scene-template-status" class="muted" role="status" aria-live="polite">Choose a story project and scene to apply a template.</p>
 </section>
+<section class="panel" id="scene-asset-props">
+<h2>Add an image asset as a loose prop</h2>
+<p class="muted">Use an image asset ID from Asset Library. The prop definition is stored in the reusable prop library; its scene position remains local until you save the scene layout.</p>
+<div class="library-controls">
+<label>Image asset ID<input id="scene-prop-asset-id" maxlength="80" pattern="[a-zA-Z0-9_-]+" placeholder="asset_lantern"></label>
+<label>Prop name<input id="scene-prop-name" maxlength="100" placeholder="Lantern"></label>
+<label>Width<input id="scene-prop-width" type="number" min="1" max="7680" value="96"></label>
+<label>Height<input id="scene-prop-height" type="number" min="1" max="4320" value="128"></label>
+<label>X position<input id="scene-prop-x" type="number" value="640"></label>
+<label>Y position<input id="scene-prop-y" type="number" value="520"></label>
+<label>Rotation (degrees)<input id="scene-prop-angle" type="number" value="0" step="any"></label>
+<label>Layer order<input id="scene-prop-z" type="number" value="5" step="1"></label>
+<label>Fallback tint<input id="scene-prop-color" type="color" value="#FFFFFF"></label>
+<button id="scene-prop-add" type="button">Add asset prop</button>
+</div>
+<p id="scene-prop-status" class="muted" role="status" aria-live="polite">Choose a scene and enter an image asset ID.</p>
+</section>
 <section class="panel">
 <h2>Character placement</h2>
 <p class="muted">Edit X/Y position, layer order, facing, and mouth expression. Changes stay local until saved; a version conflict requires reloading before retrying.</p>

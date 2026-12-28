@@ -3,6 +3,7 @@ import type {
   CameraViewport,
   CharAISceneCharacterComposition,
   CharacterDefinition,
+  PropDefinition,
   StoredCharacter,
   DirectorProject,
   DirectorSceneSummary,
@@ -60,6 +61,17 @@ export class SceneStudio {
   private readonly templateApply: HTMLButtonElement;
   private readonly templateStatus: HTMLElement;
   private readonly templateCount: HTMLElement;
+  private readonly propAssetId: HTMLInputElement;
+  private readonly propName: HTMLInputElement;
+  private readonly propWidth: HTMLInputElement;
+  private readonly propHeight: HTMLInputElement;
+  private readonly propX: HTMLInputElement;
+  private readonly propY: HTMLInputElement;
+  private readonly propAngle: HTMLInputElement;
+  private readonly propZ: HTMLInputElement;
+  private readonly propColor: HTMLInputElement;
+  private readonly propAdd: HTMLButtonElement;
+  private readonly propStatus: HTMLElement;
   private project: DirectorProject | null = null;
   private sceneList: DirectorSceneSummary[] = [];
   private version = 0;
@@ -99,6 +111,17 @@ export class SceneStudio {
     this.templateApply = one(root, "#scene-template-apply");
     this.templateStatus = one(root, "#scene-template-status");
     this.templateCount = one(root, "#scene-template-count");
+    this.propAssetId = one(root, "#scene-prop-asset-id");
+    this.propName = one(root, "#scene-prop-name");
+    this.propWidth = one(root, "#scene-prop-width");
+    this.propHeight = one(root, "#scene-prop-height");
+    this.propX = one(root, "#scene-prop-x");
+    this.propY = one(root, "#scene-prop-y");
+    this.propAngle = one(root, "#scene-prop-angle");
+    this.propZ = one(root, "#scene-prop-z");
+    this.propColor = one(root, "#scene-prop-color");
+    this.propAdd = one(root, "#scene-prop-add");
+    this.propStatus = one(root, "#scene-prop-status");
   }
 
   mount(): void {
@@ -147,6 +170,7 @@ export class SceneStudio {
     });
     this.templateChoice.addEventListener("change", () => this.updateSceneTemplateButtons());
     this.templateApply.addEventListener("click", () => this.applySceneTemplate());
+    this.propAdd.addEventListener("click", () => void this.addAssetProp());
     void this.loadLibraryCharacters();
     void this.loadSceneTemplates();
     void this.loadProjects();
@@ -403,6 +427,68 @@ export class SceneStudio {
       `Applied “${stored.definition.name}”. Character definitions and rigs were preserved. Save the scene layout to persist.`;
     this.renderPlacements();
     void this.render();
+  }
+
+  private async addAssetProp(): Promise<void> {
+    if (!this.scene) {
+      this.propStatus.textContent = "Choose a project scene first.";
+      return;
+    }
+    const assetId = this.propAssetId.value.trim();
+    const name = this.propName.value.trim();
+    const width = Number(this.propWidth.value);
+    const height = Number(this.propHeight.value);
+    const x = Number(this.propX.value);
+    const y = Number(this.propY.value);
+    const angle = Number(this.propAngle.value);
+    const zIndex = Number(this.propZ.value);
+    if (!/^[a-zA-Z0-9_-]{1,80}$/.test(assetId) || !name) {
+      this.propStatus.textContent = "Enter a valid image asset ID and prop name.";
+      return;
+    }
+    if (![width, height, x, y, angle, zIndex].every(Number.isFinite) ||
+        width <= 0 || height <= 0 || !Number.isInteger(zIndex)) {
+      this.propStatus.textContent = "Enter valid dimensions, position, angle, and integer layer order.";
+      return;
+    }
+    this.propAdd.disabled = true;
+    this.propStatus.textContent = "Registering the reusable prop…";
+    try {
+      const randomId = Array.from(
+        crypto.getRandomValues(new Uint8Array(12)),
+        (byte) => byte.toString(16).padStart(2, "0"),
+      ).join("");
+      const definition: PropDefinition = {
+        id: `asset_prop_${randomId}`,
+        name,
+        width,
+        height,
+        color: this.propColor.value,
+        material: "generic",
+        asset_id: assetId,
+      };
+      const saved = await this.api.createLibraryProp(definition);
+      const scene = this.scene;
+      const looseProps = Array.isArray(scene.loose_props) ? scene.loose_props : [];
+      looseProps.push({
+        definition: copy(saved.definition),
+        position: { x, y },
+        angle_degrees: angle,
+        z_index: zIndex,
+      });
+      scene.loose_props = looseProps;
+      this.markCharacterDirty(
+        scene.id,
+        `Added “${name}” as an independent scene prop. Render and save the scene layout to persist its placement.`,
+      );
+      this.propStatus.textContent =
+        `Added “${name}” to the scene. Its reusable definition is saved; its placement is local until you save the scene layout.`;
+      await this.render();
+    } catch (error) {
+      this.propStatus.textContent = `Could not add scene prop: ${describeError(error)}`;
+    } finally {
+      this.propAdd.disabled = false;
+    }
   }
 
   private async loadProjects(): Promise<void> {

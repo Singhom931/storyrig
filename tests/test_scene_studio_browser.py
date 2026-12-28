@@ -470,4 +470,7 @@ def test_scene_studio_route_is_available_and_keeps_full_studio_separate() -> Non
     assert 'id="character-library"' in html
     assert 'id="character-library-choice"' in html
     assert 'id="character-library-apply"' in html
+    assert 'id="scene-asset-props"' in html
+    assert 'id="scene-prop-asset-id"' in html
+    assert 'id="scene-prop-add"' in html
     assert 'src="/static/scene-studio.js"' in html
