@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+from PIL import Image
+
 from storyrig.core.asset_catalog import AssetCatalog, AssetSourcingPolicies
 from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_asset
-from PIL import Image
 from storyrig.core.character_library import CharacterLibraryStore
 from storyrig.core.models import CharacterDefinition
 from storyrig.core.prop_library import PropLibraryStore
@@ -79,7 +80,6 @@ def test_asset_sourcing_policies_are_independent_and_default_to_mixed():
         "props": "mixed",
         "objects": "mixed",
     }
-
 
 
 def test_catalog_exposes_image_provenance_license_and_integrity_metadata(tmp_path):
