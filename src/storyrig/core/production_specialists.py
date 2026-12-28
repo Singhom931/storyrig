@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from storyrig.core.asset_sourcing import AssetSourceResolver
 from storyrig.core.character_library import CharacterLibraryStore
+from storyrig.core.charai_library import CharAICharacterLibrary
 from storyrig.core.dialogue import (
     DialogueTrack,
     SpeechSynthesisProvider,
@@ -239,6 +240,7 @@ def create_core_specialist_registry(
     director_store = DirectorDraftStore(database)
     composition_store = SceneCompositionStore(database)
     character_store = CharacterLibraryStore(database)
+    charai_store = CharAICharacterLibrary(database)
     prop_store = PropLibraryStore(database)
     scene_template_store = SceneTemplateLibraryStore(database)
     registry = SpecialistRegistry()
@@ -317,6 +319,10 @@ def create_core_specialist_registry(
             asset_policies=value.asset_policies.model_dump(mode="json"),
             asset_resolution=asset_resolution,
             asset_generator=generate_asset,
+            charai_store=charai_store,
+            selected_charai_ids=set(
+                StoryBrief.model_validate(project.brief).cast_profiles
+            ),
         )
         for scene in draft.scenes:
             scene_assets = [
