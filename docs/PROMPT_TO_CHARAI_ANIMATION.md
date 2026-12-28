@@ -5,7 +5,7 @@ validated CharAI actions for a saved human, animal, or creature character.
 
 ## API
 
-`POST /api/v1/animation/compile`
+`POST /api/v1/animation/compile` compiles a timeline without rendering.\n\n`POST /api/v1/animation/preview` compiles and renders a bounded contact sheet using the vendored CharAI Node engine.
 
 ```json
 {
