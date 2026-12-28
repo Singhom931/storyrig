@@ -30,7 +30,7 @@ def _ffmpeg_encoders(executable: str) -> str:
         )
     except (OSError, subprocess.SubprocessError):
         return ""
-    return result.stdout or ""
+    return (result.stdout or "") + (result.stderr or "")
 
 
 def _video_encoder(executable: str) -> tuple[str, bool]:
@@ -200,6 +200,10 @@ def export_scene_video(
                 "-t", str(sequence["duration_seconds"]),
                 "-c:v",
                 encoder,
+            ])
+            if encoder == "h264_nvenc":
+                command.extend(["-preset", "p4", "-cq", "23", "-b:v", "0"])
+            command.extend([
                 "-pix_fmt",
                 "yuv420p",
                 "-movflags",
@@ -208,6 +212,7 @@ def export_scene_video(
                 str(max_bytes),
                 str(temporary_output),
             ])
+            actual_encoder = encoder
             started = time.monotonic()
             try:
                 _run_ffmpeg(
@@ -218,11 +223,21 @@ def export_scene_video(
                     workdir=workdir,
                 )
             except RuntimeError:
-                if encoder != "h264_nvenc" or not allow_fallback:
+                if (
+                    encoder != "h264_nvenc"
+                    or not allow_fallback
+                    or (cancel_check is not None and cancel_check())
+                    or time.monotonic() - started >= timeout_seconds
+                ):
                     raise
                 temporary_output.unlink(missing_ok=True)
                 fallback_command = list(command)
                 fallback_command[fallback_command.index("-c:v") + 1] = "libx264"
+                for option in ("-preset", "-cq", "-b:v"):
+                    if option in fallback_command:
+                        option_index = fallback_command.index(option)
+                        del fallback_command[option_index : option_index + 2]
+                actual_encoder = "libx264"
                 _run_ffmpeg(
                     fallback_command,
                     timeout_seconds=timeout_seconds,
@@ -262,4 +277,5 @@ def export_scene_video(
         "width": request.scene.width,
         "height": request.scene.height,
         "duration_seconds": sequence["duration_seconds"],
+        "video_encoder": actual_encoder,
     }
