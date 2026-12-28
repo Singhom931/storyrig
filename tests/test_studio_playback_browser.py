@@ -543,3 +543,58 @@ def test_story_audio_stays_synchronized_at_late_full_story_offsets(
             )
         finally:
             browser.close()
+
+
+def test_studio_page_initializes_and_displays_saved_projects() -> None:
+    playwright_api = pytest.importorskip("playwright.sync_api")
+    html = studio_page().body.decode()
+
+    with playwright_api.sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        try:
+            page = browser.new_page()
+            page_errors: list[str] = []
+            page.on("pageerror", lambda error: page_errors.append(str(error)))
+            page.add_init_script(
+                """
+                window.fetch = async (input) => {
+                    const url = String(input);
+                    if (url.startsWith("/api/v1/director/projects?")) {
+                        return new Response(JSON.stringify({
+                            count: 1,
+                            projects: [{
+                                story_id: "studio-smoke-story",
+                                brief: {title: "Studio smoke test project"},
+                                version: 3,
+                                status: "pending_approval"
+                            }]
+                        }), {status: 200, headers: {"Content-Type": "application/json"}});
+                    }
+                    if (url === "/api/v1/library/props") {
+                        return new Response(JSON.stringify({count: 0, props: []}), {
+                            status: 200,
+                            headers: {"Content-Type": "application/json"}
+                        });
+                    }
+                    if (url === "/api/v1/studio/scenes/starter") {
+                        return new Response(JSON.stringify({detail: "No starter fixture"}), {
+                            status: 404,
+                            headers: {"Content-Type": "application/json"}
+                        });
+                    }
+                    return new Response(JSON.stringify({detail: "Unexpected fixture URL: " + url}), {
+                        status: 404,
+                        headers: {"Content-Type": "application/json"}
+                    });
+                };
+                """
+            )
+            page.set_content(html)
+            project = page.locator("#list .project")
+            project.wait_for(state="visible")
+            assert project.count() == 1
+            assert "Studio smoke test project" in project.inner_text()
+            assert "studio-smoke-story" in project.inner_text()
+            assert page_errors == []
+        finally:
+            browser.close()
