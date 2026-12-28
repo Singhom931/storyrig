@@ -28,8 +28,18 @@ class CharAIActionKeyframe(BaseModel):
     @classmethod
     def validate_action(cls, value: str) -> str:
         allowed = {
-            "hi()", "stand()", "walk()", "run()", "jump()", "trot()",
-            "slither()", "fly()", "dance()", "clap()", "bow()", "hug()",
+            "hi()",
+            "stand()",
+            "walk()",
+            "run()",
+            "jump()",
+            "trot()",
+            "slither()",
+            "fly()",
+            "dance()",
+            "clap()",
+            "bow()",
+            "hug()",
             "handshake()",
         }
         if value in allowed:
@@ -105,7 +115,9 @@ def _build_film_script(
         else:
             lines.append(f"puppet {actor} = {character.id} at {x}")
             action = character.action or "stand()"
-        scheduled = character.actions or [CharAIActionKeyframe(time_seconds=0, action=action)]
+        scheduled = character.actions or [
+            CharAIActionKeyframe(time_seconds=0, action=action)
+        ]
         for keyframe in sorted(scheduled, key=lambda item: item.time_seconds):
             lines.append(f"{keyframe.time_seconds:g} {actor}: {keyframe.action}")
     return "\n".join(lines) + "\n"

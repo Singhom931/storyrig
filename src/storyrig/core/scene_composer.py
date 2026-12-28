@@ -99,7 +99,9 @@ def _charai_action_for_scene(
     return skin_actions.get(motion)
 
 
-def _charai_actions_for_scene(scene, character_id: str, form: str, position_x: float, facing: str) -> list[CharAIActionKeyframe]:
+def _charai_actions_for_scene(
+    scene, character_id: str, form: str, position_x: float, facing: str
+) -> list[CharAIActionKeyframe]:
     """Translate every timed director action for one saved CharAI actor."""
     result = []
     for scene_action in scene.actions:
@@ -109,7 +111,12 @@ def _charai_actions_for_scene(scene, character_id: str, form: str, position_x: f
             scene, character_id, form, position_x, facing, scene_action=scene_action
         )
         if translated is not None:
-            result.append(CharAIActionKeyframe(time_seconds=scene_action.start_seconds, action=translated))
+            result.append(
+                CharAIActionKeyframe(
+                    time_seconds=scene_action.start_seconds,
+                    action=translated,
+                )
+            )
     return sorted(result, key=lambda item: item.time_seconds)
 
 
@@ -522,7 +529,9 @@ def compose_story_scenes(
                 saved_charai = charai_by_id.get(character_id)
                 if saved_charai is not None:
                     definition = saved_charai.definition
-                    performance = _charai_actions_for_scene(scene, character_id, definition.form, position.x, facing)
+                    performance = _charai_actions_for_scene(
+                        scene, character_id, definition.form, position.x, facing
+                    )
                     charai_characters.append(
                         CharAIRenderCharacter(
                             id=definition.id,
