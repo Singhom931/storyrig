@@ -1401,3 +1401,93 @@ def test_auto_camera_contains_cast_during_rapid_multi_character_crossings():
 
         previous_camera = camera
         previous_time = sample_time
+
+def test_auto_camera_zoom_out_is_immediate_and_zoom_in_is_smoothed():
+    scene = ScenePreviewRequest(
+        id="adaptive_camera_zoom",
+        title="Adaptive camera zoom",
+        width=800,
+        height=450,
+        characters=[make_character("left", x=400), make_character("right", x=600)],
+    )
+    timeline = AnimationTimeline(
+        id="adaptive_camera_zoom_timeline",
+        duration_seconds=2,
+        clips=[
+            TimelineClip(
+                id="adaptive_camera_zoom_clip",
+                clip=MotionClip(
+                    id="adaptive_camera_zoom_motion",
+                    duration_seconds=2,
+                    tracks=[
+                        AnimationTrack(
+                            channel="actor.left.position.x",
+                            keyframes=[
+                                MotionKeyframe(time_seconds=0, value=400),
+                                MotionKeyframe(time_seconds=1, value=100),
+                                MotionKeyframe(time_seconds=2, value=450),
+                            ],
+                        ),
+                        AnimationTrack(
+                            channel="actor.right.position.x",
+                            keyframes=[
+                                MotionKeyframe(time_seconds=0, value=600),
+                                MotionKeyframe(time_seconds=1, value=1100),
+                                MotionKeyframe(time_seconds=2, value=650),
+                            ],
+                        ),
+                    ],
+                ),
+                start_seconds=0,
+            )
+        ],
+    )
+
+    initial = render_scene_frame(
+        SceneFrameRequest(scene=scene, timeline=timeline, time_seconds=0)
+    )
+    spread = render_scene_frame(
+        SceneFrameRequest(
+            scene=scene,
+            timeline=timeline,
+            time_seconds=1,
+            previous_time_seconds=0,
+            previous_camera=initial["camera_state"],
+            camera_smoothing_seconds=1,
+            camera_dead_zone=0,
+        )
+    )
+    regrouped = render_scene_frame(
+        SceneFrameRequest(
+            scene=scene,
+            timeline=timeline,
+            time_seconds=2,
+            previous_time_seconds=1,
+            previous_camera=spread["camera_state"],
+            camera_smoothing_seconds=1,
+            camera_dead_zone=0,
+        )
+    )
+
+    initial_zoom = initial["camera_state"]["zoom"]
+    spread_zoom = spread["camera_state"]["zoom"]
+    regrouped_zoom = regrouped["camera_state"]["zoom"]
+
+    assert spread_zoom < initial_zoom
+    assert spread_zoom == pytest.approx(
+        resolve_camera_framing(
+            scene.model_copy(
+                update={
+                    "characters": [
+                        scene.characters[0].model_copy(
+                            update={"position": Vec2(x=100, y=180)}
+                        ),
+                        scene.characters[1].model_copy(
+                            update={"position": Vec2(x=1100, y=180)}
+                        ),
+                    ]
+                }
+            )
+        )[2]
+    )
+    assert spread_zoom < regrouped_zoom < initial_zoom
