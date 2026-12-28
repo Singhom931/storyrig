@@ -485,8 +485,27 @@ def test_director_runs_prompt_to_render_dependency_chain_with_generated_audio(
 ):
     from storyrig.core.director_orchestrator import DirectorOrchestrator
 
+    import json
+    import shutil
+    import subprocess
+    import time
+
+    import pytest
+
+    from storyrig.core.render_jobs import RenderJobStore
+
+    ffprobe = shutil.which("ffprobe")
+    if not ffprobe or not shutil.which("ffmpeg"):
+        pytest.skip("FFmpeg and ffprobe are required for the real prompt-to-render test.")
+
     database = tmp_path / "director.sqlite3"
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
     monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(tmp_path / "audio"))
+    monkeypatch.setenv("STORYRIG_ASSET_ROOT", str(tmp_path / "assets"))
+    monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(tmp_path / "render-jobs.sqlite3"))
+    monkeypatch.setenv("STORYRIG_RENDER_OUTPUT_ROOT", str(tmp_path / "render-output"))
+    monkeypatch.setenv("STORYRIG_RENDER_CACHE_ROOT", str(tmp_path / "render-cache"))
+    monkeypatch.setenv("STORYRIG_RENDER_RETENTION_SECONDS", "3600")
     provider = FakeDirectorProvider()
     provider.dialogue_result = {
         "id": "prompt-to-render-fox",
@@ -500,15 +519,10 @@ def test_director_runs_prompt_to_render_dependency_chain_with_generated_audio(
             "end_seconds": 3,
         }],
     }
-    submissions = []
     registry = create_core_specialist_registry(
         provider,
         database_path=database,
         speech_provider=FakeSpeechProvider(),
-        render_submitter=lambda story_id, profile: (
-            submissions.append((story_id, profile))
-            or {"id": "render-job-e2e", "status": "queued"}
-        ),
     )
     task_store = ProductionTaskGraphStore(database)
     prompt = "A fox discovers a lantern in a snowy forest."
@@ -606,7 +620,6 @@ def test_director_runs_prompt_to_render_dependency_chain_with_generated_audio(
     assert len(results) == 7
     assert all(result.status == "succeeded" for result in results)
     assert director.progress(submitted.workflow_id).completed_ratio == 1.0
-    assert submissions == [("prompt-to-render-fox", "draft")]
 
     from storyrig.core.dialogue_store import DialogueTrackStore
 
@@ -624,11 +637,53 @@ def test_director_runs_prompt_to_render_dependency_chain_with_generated_audio(
         for item in composition["scene_requests"]["opening"]["characters"]
     )
     render_task = task_store.get(submitted.workflow_id, "render")
-    assert render_task.output == {
-        "story_id": "prompt-to-render-fox",
-        "render_job_id": "render-job-e2e",
-        "status": "queued",
-    }
+    assert render_task.output["story_id"] == "prompt-to-render-fox"
+    assert render_task.output["status"] == "queued"
+    render_job_id = render_task.output["render_job_id"]
+
+    render_store = RenderJobStore(tmp_path / "render-jobs.sqlite3")
+    deadline = time.monotonic() + 90
+    while time.monotonic() < deadline:
+        render_job = render_store.get(render_job_id)
+        if render_job.status in {"completed", "failed", "cancelled"}:
+            break
+        time.sleep(0.1)
+    else:
+        pytest.fail("Real MP4 render did not finish within 90 seconds.")
+
+    assert render_job.status == "completed", render_job.error
+    assert render_job.result_path
+    video_path = tmp_path / "autonomous-prompt-to-render.mp4"
+    video_path.write_bytes(__import__("pathlib").Path(render_job.result_path).read_bytes())
+    assert video_path.stat().st_size > 0
+    probe = subprocess.run(
+        [
+            ffprobe,
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration:stream=codec_type,codec_name,width,height",
+            "-of",
+            "json",
+            str(video_path),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    metadata = json.loads(probe.stdout)
+    video_streams = [
+        stream for stream in metadata["streams"] if stream["codec_type"] == "video"
+    ]
+    audio_streams = [
+        stream for stream in metadata["streams"] if stream["codec_type"] == "audio"
+    ]
+    assert len(video_streams) == 1
+    assert video_streams[0]["codec_name"] == "h264"
+    assert len(audio_streams) == 1
+    assert audio_streams[0]["codec_name"] == "aac"
+    assert float(metadata["format"]["duration"]) > 0
+
 
 def test_video_render_specialist_submits_a_render_job(tmp_path):
     submissions = []
