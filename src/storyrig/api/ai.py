@@ -18,7 +18,6 @@ from storyrig.core.director import StoryBrief, StoryDraft
 from storyrig.core.director_provider import (
     ChatGPTWebDirectorProvider,
     _parse_json_response,
-    _strict_json_schema,
     create_director_provider_from_env,
 )
 from storyrig.core.director_store import DirectorDraftConflict, DirectorDraftNotFound
@@ -29,6 +28,7 @@ from storyrig.core.scene_visual_briefs import build_scene_visual_brief
 from storyrig.render.scene_svg import EnvironmentLayer, EnvironmentShape, ScenePreviewRequest
 
 router = APIRouter(prefix="/api/v1/ai", tags=["ai"])
+
 
 def _prompt_json_schema(schema: dict[str, Any]) -> dict[str, Any]:
     """Normalize a prompt schema while preserving explicitly open data objects.
