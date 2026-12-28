@@ -5,6 +5,7 @@ import os
 import tempfile
 import uuid
 import wave
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
@@ -19,12 +20,13 @@ from storyrig.core.dialogue import (
 )
 from storyrig.core.dialogue_store import DialogueTrackStore
 from storyrig.core.director import StoryBrief, StoryDraft, generate_story_draft
+from storyrig.core.director_orchestrator import AssetSourcingPolicies
 from storyrig.core.director_store import (
     DirectorDraftConflict,
     DirectorDraftNotFound,
     DirectorDraftStore,
 )
-from storyrig.core.models import CharacterDefinition
+from storyrig.core.models import CharacterDefinition, Vec2
 from storyrig.core.prop_library import PropLibraryStore
 from storyrig.core.props import PropDefinition
 from storyrig.core.scene_composer import compose_story_scenes
@@ -37,7 +39,7 @@ from storyrig.core.specialist_dispatcher import (
     SpecialistCapability,
     SpecialistRegistry,
 )
-from storyrig.render.scene_svg import ScenePreviewRequest
+from storyrig.render.scene_svg import ScenePreviewProp, ScenePreviewRequest
 
 
 class ProductionDirectorProvider(Protocol):
@@ -62,6 +64,7 @@ class StoryGenerateInput(BaseModel):
 
     prompt: str = Field(min_length=1, max_length=10_000)
     story_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    scene_ids: list[str] = Field(default_factory=list, min_length=0, max_length=20)
 
 
 class StoryGenerateOutput(BaseModel):
@@ -76,6 +79,8 @@ class SceneComposeInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     story_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    asset_policies: AssetSourcingPolicies = Field(default_factory=AssetSourcingPolicies)
+    resolved_assets: list[dict[str, object]] = Field(default_factory=list, max_length=100)
 
 
 class SceneComposeOutput(BaseModel):
@@ -84,6 +89,7 @@ class SceneComposeOutput(BaseModel):
     story_id: str
     scene_ids: list[str]
     composition_version: int = Field(ge=1)
+    asset_resolution: list[dict[str, object]] = Field(default_factory=list)
 
 
 class DialogueGenerateInput(BaseModel):
@@ -145,6 +151,21 @@ class DialogueSynthesizeOutput(BaseModel):
     total_cues: int = Field(ge=0)
 
 
+class VideoRenderInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    story_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    render_profile: Literal["source", "draft", "standard", "high"] = "draft"
+
+
+class VideoRenderOutput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    story_id: str
+    render_job_id: str
+    status: str
+
+
 class VoiceCatalogProvider(SpeechSynthesisProvider, Protocol):
     def list_voices(self) -> list[dict[str, str | int]]:
         """Return the configured provider's available voice inventory."""
@@ -161,6 +182,7 @@ class AssetResolveInput(BaseModel):
     stable_id: str | None = Field(
         default=None, min_length=1, max_length=80, pattern=r"^[a-zA-Z0-9_-]+$"
     )
+    scene_id: str | None = Field(default=None, min_length=1, max_length=64)
 
 
 class AssetResolveOutput(BaseModel):
@@ -172,6 +194,7 @@ class AssetResolveOutput(BaseModel):
     version: int = Field(ge=1)
     reused: bool
     payload: dict[str, object]
+    scene_id: str | None = None
 
 
 def _story_brief(
@@ -204,6 +227,7 @@ def create_core_specialist_registry(
     *,
     database_path: str | Path,
     speech_provider: VoiceCatalogProvider | None = None,
+    render_submitter: Callable[[str, str], dict[str, Any]] | None = None,
 ) -> SpecialistRegistry:
     """Register real StoryRig story and scene services behind typed task contracts.
 
@@ -214,6 +238,9 @@ def create_core_specialist_registry(
     database = str(database_path)
     director_store = DirectorDraftStore(database)
     composition_store = SceneCompositionStore(database)
+    character_store = CharacterLibraryStore(database)
+    prop_store = PropLibraryStore(database)
+    scene_template_store = SceneTemplateLibraryStore(database)
     registry = SpecialistRegistry()
 
     def generate_story(request: BaseModel) -> dict[str, Any]:
@@ -231,7 +258,39 @@ def create_core_specialist_registry(
             }
 
         brief = _story_brief(provider, value)
+        if value.scene_ids:
+            if (
+                len(set(value.scene_ids)) != len(value.scene_ids)
+                or any(
+                    not scene_id
+                    or len(scene_id) > 64
+                    or not scene_id.isascii()
+                    or not all(char.isalnum() or char in "_-" for char in scene_id)
+                    for scene_id in value.scene_ids
+                )
+            ):
+                raise ValueError(
+                    "Planned scene IDs must be unique stable identifiers using ASCII characters."
+                )
+            brief = brief.model_copy(
+                update={"desired_scene_count": len(value.scene_ids)}
+            )
         draft = generate_story_draft(brief, provider)
+        if value.scene_ids:
+            if len(draft.scenes) != len(value.scene_ids):
+                raise ValueError(
+                    "Generated scene count does not match the Director-planned scene IDs."
+                )
+            draft = draft.model_copy(
+                update={
+                    "scenes": [
+                        scene.model_copy(update={"scene_id": scene_id})
+                        for scene, scene_id in zip(
+                            draft.scenes, value.scene_ids, strict=True
+                        )
+                    ]
+                }
+            )
         try:
             stored = director_store.create(brief, draft, actor="autonomous-director")
         except DirectorDraftConflict:
@@ -249,23 +308,74 @@ def create_core_specialist_registry(
         value = SceneComposeInput.model_validate(request.model_dump())
         project = director_store.get(value.story_id)
         draft = StoryDraft.model_validate(project.draft)
-        generated = compose_story_scenes(draft)
+        asset_resolution: list[dict[str, object]] = []
+        generated = compose_story_scenes(
+            draft,
+            character_store=character_store,
+            prop_store=prop_store,
+            scene_template_store=scene_template_store,
+            asset_policies=value.asset_policies.model_dump(mode="json"),
+            asset_resolution=asset_resolution,
+            asset_generator=generate_asset,
+        )
+        for scene in draft.scenes:
+            scene_assets = [
+                item for item in value.resolved_assets
+                if item.get("scene_id") in (None, scene.scene_id)
+                and item.get("kind") in {"prop", "object"}
+            ]
+            if not scene_assets:
+                continue
+            request = generated[scene.scene_id]
+            props = list(request.loose_props)
+            existing_ids = {item.definition.id for item in props}
+            for index, item in enumerate(scene_assets):
+                definition = PropDefinition.model_validate(item["payload"])
+                if definition.id in existing_ids:
+                    continue
+                props.append(
+                    ScenePreviewProp(
+                        definition=definition,
+                        position=Vec2(x=180 + (index % 5) * 220, y=555 - (index // 5) * 70),
+                        z_index=5 + index,
+                    )
+                )
+                existing_ids.add(definition.id)
+                asset_resolution.append({
+                    "kind": str(item["kind"]),
+                    "asset_id": str(item["asset_id"]),
+                    "name": str(item["name"]),
+                    "version": int(item["version"]),
+                    "reused": bool(item["reused"]),
+                })
+            generated[scene.scene_id] = request.model_copy(
+                update={"loose_props": props}
+            )
         current = composition_store.get(value.story_id)
         existing = current["scene_requests"]
         scene_ids = [scene.scene_id for scene in draft.scenes]
-        merged = {
-            scene_id: (
-                ScenePreviewRequest.model_validate(existing[scene_id])
-                if scene_id in existing
-                else generated[scene_id]
+        merged: dict[str, ScenePreviewRequest] = {}
+        for scene_id in scene_ids:
+            generated_request = generated[scene_id]
+            if scene_id not in existing:
+                merged[scene_id] = generated_request
+                continue
+            existing_request = ScenePreviewRequest.model_validate(existing[scene_id])
+            existing_props = list(existing_request.loose_props)
+            existing_prop_ids = {item.definition.id for item in existing_props}
+            additions = [
+                item
+                for item in generated_request.loose_props
+                if item.definition.id not in existing_prop_ids
+            ]
+            merged[scene_id] = existing_request.model_copy(
+                update={"loose_props": existing_props + additions}
             )
-            for scene_id in scene_ids
-        }
         serialized = {
             scene_id: scene.model_dump(mode="json")
             for scene_id, scene in merged.items()
         }
-        if set(existing) != set(scene_ids):
+        if serialized != existing:
             saved = composition_store.save(
                 value.story_id,
                 serialized,
@@ -278,6 +388,7 @@ def create_core_specialist_registry(
             "story_id": value.story_id,
             "scene_ids": scene_ids,
             "composition_version": saved["version"],
+            "asset_resolution": asset_resolution,
         }
 
     def generate_asset(
@@ -315,10 +426,12 @@ def create_core_specialist_registry(
         return definition
 
     character_store = CharacterLibraryStore(database)
+    prop_store = PropLibraryStore(database)
+    scene_template_store = SceneTemplateLibraryStore(database)
     asset_resolver = AssetSourceResolver(
         character_store=character_store,
-        prop_store=PropLibraryStore(database),
-        scene_store=SceneTemplateLibraryStore(database),
+        prop_store=prop_store,
+        scene_store=scene_template_store,
         generator=generate_asset,
     )
 
@@ -334,7 +447,9 @@ def create_core_specialist_registry(
                 "stable_id": value.stable_id,
             }
         )
-        return result.model_dump(mode="json")
+        output = result.model_dump(mode="json")
+        output["scene_id"] = value.scene_id
+        return output
 
     dialogue_store = DialogueTrackStore(database)
 
@@ -737,6 +852,38 @@ def create_core_specialist_registry(
             handler=synthesize_dialogue,
         )
     )
+
+    def render_video(request: BaseModel) -> dict[str, Any]:
+        value = VideoRenderInput.model_validate(request.model_dump())
+        if render_submitter is not None:
+            result = render_submitter(value.story_id, value.render_profile)
+        else:
+            from storyrig.api.render_jobs import (
+                ProductionRenderJobSubmission,
+                submit_production_render_job,
+            )
+
+            result = submit_production_render_job(
+                ProductionRenderJobSubmission(
+                    story_id=value.story_id,
+                    render_profile=value.render_profile,
+                )
+            )
+        return {
+            "story_id": value.story_id,
+            "render_job_id": str(result["id"]),
+            "status": str(result["status"]),
+        }
+
+    registry.register(
+        SpecialistCapability(
+            kind="video.render",
+            input_model=VideoRenderInput,
+            output_model=VideoRenderOutput,
+            handler=render_video,
+        )
+    )
+
 
     registry.register(
         SpecialistCapability(

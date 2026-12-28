@@ -5,6 +5,16 @@ import hashlib
 # isort: skip_file
 
 from storyrig.core.director import StoryDraft
+from storyrig.core.asset_sourcing import (
+    AssetGenerator,
+    AssetGenerationUnavailable,
+    AssetSourceRequest,
+    AssetSourceResolver,
+    SavedAssetNotFound,
+)
+from storyrig.core.character_library import CharacterLibraryStore
+from storyrig.core.prop_library import PropLibraryStore
+from storyrig.core.scene_library import SceneTemplateDefinition, SceneTemplateLibraryStore
 from storyrig.core.environment_directives import infer_scene_environment
 from storyrig.core.models import CharacterDefinition, Vec2
 from storyrig.core.rig import build_default_rig
@@ -358,7 +368,16 @@ def _weather_shapes(scene) -> list[EnvironmentShape]:
     return []
 
 
-def compose_story_scenes(draft: StoryDraft) -> dict[str, ScenePreviewRequest]:
+def compose_story_scenes(
+    draft: StoryDraft,
+    *,
+    character_store: CharacterLibraryStore | None = None,
+    prop_store: PropLibraryStore | None = None,
+    scene_template_store: SceneTemplateLibraryStore | None = None,
+    asset_policies: dict[str, str] | None = None,
+    asset_resolution: list[dict[str, object]] | None = None,
+    asset_generator: AssetGenerator | None = None,
+) -> dict[str, ScenePreviewRequest]:
     """Build deterministic, editable starter compositions for every drafted scene.
 
     This is the first autonomous visual pass: it creates a complete renderable
@@ -366,6 +385,46 @@ def compose_story_scenes(draft: StoryDraft) -> dict[str, ScenePreviewRequest]:
     any generated layout before approving the story.
     """
     compositions: dict[str, ScenePreviewRequest] = {}
+    policies = asset_policies or {}
+    resolver = None
+    if character_store is not None and prop_store is not None and scene_template_store is not None:
+        resolver = AssetSourceResolver(
+            character_store=character_store,
+            prop_store=prop_store,
+            scene_store=scene_template_store,
+            generator=asset_generator,
+        )
+
+    def resolve_saved(
+        kind: str, name: str, description: str, stable_id: str
+    ) -> dict[str, object] | None:
+        if resolver is None:
+            return None
+        policy = policies.get("scenes" if kind == "scene" else "characters", "mixed")
+        try:
+            result = resolver.resolve(
+                AssetSourceRequest(
+                    kind=kind,
+                    policy=policy,
+                    name=name,
+                    description=description,
+                    stable_id=stable_id,
+                )
+            )
+        except (AssetGenerationUnavailable, SavedAssetNotFound):
+            if policy == "mixed":
+                return None
+            raise
+        if asset_resolution is not None:
+            asset_resolution.append({
+                "kind": kind,
+                "asset_id": result.asset_id,
+                "name": result.name,
+                "version": result.version,
+                "reused": result.reused,
+            })
+        return result.payload
+
     for scene in draft.scenes:
         background, ground, hills, sun = _scene_palette(scene)
         count = len(scene.character_ids)
@@ -384,10 +443,19 @@ def compose_story_scenes(draft: StoryDraft) -> dict[str, ScenePreviewRequest]:
             )
             facing = scene.starting_facings.get(character_id, default_facing)
             name = character_id.replace("_", " ").replace("-", " ").title()
-            definition = CharacterDefinition(
-                id=character_id,
-                name=name,
-                skin_color=_character_skin_color(character_id),
+            saved_character = resolve_saved(
+                "character", name, "", character_id
+            )
+            definition = (
+                CharacterDefinition.model_validate(saved_character).model_copy(
+                    update={"id": character_id}
+                )
+                if saved_character is not None
+                else CharacterDefinition(
+                    id=character_id,
+                    name=name,
+                    skin_color=_character_skin_color(character_id),
+                )
             )
             characters.append(
                 ScenePreviewCharacter(
@@ -442,15 +510,35 @@ def compose_story_scenes(draft: StoryDraft) -> dict[str, ScenePreviewRequest]:
                 *_weather_shapes(scene),
             ],
         )
-        compositions[scene.scene_id] = ScenePreviewRequest(
-            id=scene.scene_id,
-            title=scene.title,
-            width=1280,
-            height=720,
-            background_color=background,
-            ground_y=620,
-            ground_color=ground,
-            environment_layers=[scenery],
-            characters=characters,
+        saved_template = resolve_saved(
+            "scene", scene.title, "", scene.scene_id
         )
+        template_scene = (
+            SceneTemplateDefinition.model_validate(saved_template).scene
+            if saved_template is not None
+            else None
+        )
+        if template_scene is not None:
+            # A saved scene is a reusable composition, not just a background
+            # preset. Preserve its camera, dimensions, props, and renderer settings
+            # while replacing the scene identity and current story cast.
+            compositions[scene.scene_id] = template_scene.model_copy(
+                update={
+                    "id": scene.scene_id,
+                    "title": scene.title,
+                    "characters": characters,
+                }
+            )
+        else:
+            compositions[scene.scene_id] = ScenePreviewRequest(
+                id=scene.scene_id,
+                title=scene.title,
+                width=1280,
+                height=720,
+                background_color=background,
+                ground_y=620,
+                ground_color=ground,
+                environment_layers=[scenery],
+                characters=characters,
+            )
     return compositions
