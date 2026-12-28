@@ -4,6 +4,7 @@
 - Pinned commit: c9d07f2164db328e68bba929c2d8cb22748a74f3
 - Engine release: 2.2.0
 - Vendored engine bundle: src/storyrig/static/charai-engine.js
-- Starter catalogue: 10 human/creature skins, 10 animal/creature puppets, and 10 action modules.
+- Full pinned catalogue: 224 skin definitions, 46 animal/creature puppet definitions, and 70 action modules.
+- Catalogue assets are bundled locally; Studio does not fetch character definitions from upstream at runtime.
 
-The full upstream catalogue is larger and can be expanded in subsequent catalogue-sync changes. Keep the upstream license files and per-file source headers intact. The engine and ready-made character assets have separate license terms; see LICENSE, LICENSE-CHARACTERS, and NOTICE.
+The snapshot preserves each upstream source file's header and its original file boundary. The engine and actions are covered by Apache License 2.0. Ready-made character definitions in skins/ (except mannequin.js and classic-mannequin.js) and extras/puppets/ are CC BY 4.0. The two mannequin base definitions are Apache-2.0. See LICENSE, LICENSE-CHARACTERS, and NOTICE. Do not flatten these distinctions when saving, adapting, or exporting a character.
