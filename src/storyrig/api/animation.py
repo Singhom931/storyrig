@@ -240,3 +240,101 @@ def attach_prompt_animation_to_scene(
         "total_actor_actions": len(combined),
         "status": "attached",
     }
+
+
+class SavePromptPerformanceRequest(PromptAnimationRequest):
+    performance_id: str = Field(
+        min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$"
+    )
+    name: str = Field(min_length=1, max_length=120)
+
+
+class DeletePerformanceRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    expected_version: int = Field(ge=1)
+
+
+def _performance_store():
+    from storyrig.core.charai_performance_library import CharAIPerformanceLibrary
+
+    return CharAIPerformanceLibrary(_director_database_path())
+
+
+def _stored_performance_payload(stored) -> dict[str, object]:
+    return {
+        "definition": stored.definition.model_dump(mode="json"),
+        "version": stored.version,
+        "updated_at": stored.updated_at,
+    }
+
+
+@router.get("/library")
+def list_saved_charai_performances(q: str | None = None) -> dict[str, object]:
+    """List reusable CharAI performances, optionally filtered by name or prompt."""
+    items = _performance_store().list(q)
+    return {
+        "count": len(items),
+        "performances": [_stored_performance_payload(item) for item in items],
+    }
+
+
+@router.post("/library", status_code=201)
+def save_prompt_charai_performance(
+    request: SavePromptPerformanceRequest,
+) -> dict[str, object]:
+    """Compile a prompt and persist it as a reusable CharAI performance."""
+    from storyrig.core.charai_performance_library import (
+        CharAIPerformanceConflict,
+        CharAIPerformanceDefinition,
+    )
+
+    character = _library().get(request.character_id)
+    if character is None:
+        raise HTTPException(status_code=404, detail="Saved CharAI character not found.")
+    try:
+        compiled = compile_prompt_animation(
+            request.prompt,
+            form=character.definition.form,
+            duration_seconds=request.duration_seconds,
+        )
+        definition = CharAIPerformanceDefinition(
+            id=request.performance_id,
+            name=request.name,
+            form=character.definition.form,
+            prompt=compiled.prompt,
+            duration_seconds=compiled.duration_seconds,
+            interpretation=compiled.interpretation,
+            actions=compiled.actions,
+        )
+        stored = _performance_store().save(definition)
+    except CharAIPerformanceConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return _stored_performance_payload(stored)
+
+
+@router.get("/library/{performance_id}")
+def get_saved_charai_performance(performance_id: str) -> dict[str, object]:
+    stored = _performance_store().get(performance_id)
+    if stored is None:
+        raise HTTPException(status_code=404, detail="CharAI performance not found.")
+    return _stored_performance_payload(stored)
+
+
+@router.delete("/library/{performance_id}", status_code=204)
+def delete_saved_charai_performance(
+    performance_id: str, request: DeletePerformanceRequest
+):
+    from fastapi import Response
+    from storyrig.core.charai_performance_library import CharAIPerformanceConflict
+
+    try:
+        deleted = _performance_store().delete(
+            performance_id, expected_version=request.expected_version
+        )
+    except CharAIPerformanceConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if not deleted:
+        raise HTTPException(status_code=404, detail="CharAI performance not found.")
+    return Response(status_code=204)
