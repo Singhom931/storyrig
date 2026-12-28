@@ -68,7 +68,7 @@ attach.disabled=true;status.textContent="Attaching performance to project sceneâ
 try{const current=await fetch("/api/v1/director/projects/"+encodeURIComponent(story.value.trim())+"/scenes");const snapshot=await current.json();if(!current.ok)throw new Error(snapshot.detail||"Could not load scene compositions.");
 const response=await fetch("/api/v1/animation/projects/"+encodeURIComponent(story.value.trim())+"/scenes/"+encodeURIComponent(scene.value.trim())+"/characters/"+encodeURIComponent(actor.value)+"/attach",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({character_id:actor.value,prompt:lastPrompt,duration_seconds:Number(duration.value),start_seconds:Number(start.value),expected_version:snapshot.version,updated_by:"animation-studio"})});const data=await response.json();if(!response.ok)throw new Error(data.detail||"Could not attach performance.");status.textContent="Attached "+data.attached_actions.length+" actions to "+data.character_name+". Scene composition version "+data.scene_composition_version+".";lastPrompt="";
 }catch(error){status.textContent=error.message}finally{attach.disabled=false}});
-void loadActors();
+for(const control of [actor,prompt,duration])control.addEventListener("input",()=>{lastPrompt="";attach.disabled=true});\nvoid loadActors();
 </script>
 </body></html>"""
     )
