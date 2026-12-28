@@ -5,7 +5,6 @@ import shutil
 from fastapi.testclient import TestClient
 
 from storyrig.animation.timeline import AnimationTimeline
-
 from storyrig.api.app import app
 from storyrig.core.charai_library import (
     CharAICharacterDefinition,
