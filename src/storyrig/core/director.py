@@ -100,11 +100,6 @@ class DirectorSceneDraft(BaseModel):
 
     @model_validator(mode="after")
     def validate_dialogue(self) -> DirectorSceneDraft:
-        for action in self.actions:
-            if action.actor_id not in self.character_ids:
-                raise ValueError("Action actor must be present in the scene cast.")
-            if action.start_seconds + action.duration_seconds > self.duration_seconds:
-                raise ValueError("Action exceeds its scene duration.")
         for line in self.dialogue:
             if line.speaker_id not in self.character_ids:
                 raise ValueError(
@@ -326,7 +321,7 @@ def validate_story_draft(brief: StoryBrief, draft: StoryDraft) -> list[str]:
                     f"Scene {index} action {action_index} references interaction target "
                     f"'{action.target_actor_id}' who is not assigned to the scene."
                 )
-            if action.duration_seconds > scene.duration_seconds:
+            if action.start_seconds + action.duration_seconds > scene.duration_seconds:
                 errors.append(
                     f"Scene {index} action {action_index} exceeds the scene duration."
                 )
