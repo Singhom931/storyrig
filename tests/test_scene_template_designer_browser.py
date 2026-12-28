@@ -19,6 +19,8 @@ def test_scene_template_designer_route_and_browser_asset_are_registered() -> Non
     assert response.status_code == 200
     assert 'id="template-form"' in response.text
     assert 'id="preview-image"' in response.text
+    assert 'id="apply-project"' in response.text
+    assert 'id="apply-template-button"' in response.text
     assert 'src="/static/scene-template-designer.js"' in response.text
     assert 'href="/prop-designer"' in response.text
     directory = client.get("/").text
@@ -75,6 +77,41 @@ def test_scene_template_designer_previews_creates_updates_and_deletes_templates(
                     const method = init.method || "GET";
                     const body = init.body ? JSON.parse(init.body) : null;
                     window.templateRequests.push({path: url.pathname, method, body});
+                    if (url.pathname === "/api/v1/director/projects" && method === "GET") {
+                        return new Response(JSON.stringify({
+                            count: 1, projects: [{
+                                story_id: "story_one",
+                                brief: {},
+                                draft: {scenes: [{scene_id: "scene_one", title: "Story scene"}]},
+                                status: "pending_approval", version: 1,
+                                created_at: "2026-12-27T14:00:00+00:00",
+                                updated_at: "2026-12-27T14:00:00+00:00",
+                                approved_by: null, approved_at: null
+                            }]
+                        }), {status: 200, headers: {"Content-Type": "application/json"}});
+                    }
+                    if (url.pathname === "/api/v1/director/projects/story_one/scenes" && method === "GET") {
+                        return new Response(JSON.stringify({
+                            version: 2,
+                            scene_requests: {
+                                scene_one: {
+                                    id: "scene_one", title: "Story scene", width: 1280, height: 720,
+                                    characters: [{
+                                        definition: {id: "maya", name: "Maya"},
+                                        position: {x: 100, y: 500}, z_index: 1
+                                    }]
+                                }
+                            }
+                        }), {status: 200, headers: {"Content-Type": "application/json"}});
+                    }
+                    if (url.pathname === "/api/v1/director/projects/story_one/scenes/apply-template" && method === "POST") {
+                        return new Response(JSON.stringify({
+                            story_id: "story_one", scene_id: "scene_one",
+                            template_id: body.template_id, version: 3,
+                            preserved_character_count: 1,
+                            approval_status: "pending_approval"
+                        }), {status: 200, headers: {"Content-Type": "application/json"}});
+                    }
                     if (url.pathname === "/api/v1/library/scene-templates" && method === "GET") {
                         const q = (url.searchParams.get("q") || "").toLowerCase();
                         const matches = window.templateRecords.filter((item) =>
@@ -157,6 +194,25 @@ def test_scene_template_designer_previews_creates_updates_and_deletes_templates(
                 "window.templateRecords[0].definition.scene.environment_layers[0].id"
             ) == "backdrop"
 
+            page.locator("#apply-project").select_option("story_one")
+            page.wait_for_function(
+                "() => document.querySelector('#apply-scene option[value=scene_one]') !== null"
+            )
+            page.locator("#apply-scene").select_option("scene_one")
+            page.on("dialog", lambda dialog: dialog.accept())
+            page.get_by_role("button", name="Apply selected template").click()
+            page.wait_for_function(
+                "() => document.querySelector('#apply-status').textContent.includes('Preserved 1 story character')"
+            )
+            application_request = page.evaluate(
+                "window.templateRequests.find((item) => item.path.endsWith('/scenes/apply-template'))"
+            )
+            assert application_request["body"]["template_id"] == "market"
+            assert application_request["body"]["expected_template_version"] == 2
+            assert application_request["body"]["scene_id"] == "scene_one"
+            assert application_request["body"]["expected_version"] == 2
+            assert application_request["body"]["expected_project_version"] == 1
+
             page.get_by_role("button", name="New template").click()
             page.locator("#template-id").fill("new_market")
             page.locator("#template-name").fill("New market")
@@ -178,7 +234,6 @@ def test_scene_template_designer_previews_creates_updates_and_deletes_templates(
                 "window.templateRecords.some((item) => item.definition.id === 'new_market' && item.definition.scene.environment_layers[0].id === 'sky')"
             )
 
-            page.on("dialog", lambda dialog: dialog.accept())
             page.get_by_role("button", name="Delete template").click()
             page.wait_for_function(
                 "() => document.querySelector('#status').textContent.includes('Deleted')"

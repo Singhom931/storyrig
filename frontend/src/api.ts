@@ -258,6 +258,35 @@ export class StoryRigApi {
     );
   }
 
+  async applySceneTemplate(
+    storyId: string,
+    request: {
+      template_id: string;
+      expected_template_version: number;
+      scene_id: string;
+      expected_version: number;
+      expected_project_version: number;
+      updated_by: string;
+    },
+  ): Promise<{ version: number; preserved_character_count: number }> {
+    const payload = await this.request<unknown>(
+      `/director/projects/${encodeURIComponent(storyId)}/scenes/apply-template`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(request),
+      },
+    );
+    if (
+      !isRecord(payload) ||
+      typeof payload.version !== "number" ||
+      typeof payload.preserved_character_count !== "number"
+    ) {
+      throw new TypeError("Unexpected scene-template application response.");
+    }
+    return payload as { version: number; preserved_character_count: number };
+  }
+
   async listProjects(options: ProjectListOptions = {}): Promise<ProjectList> {
     const query = new URLSearchParams();
     if (options.limit !== undefined) query.set("limit", String(options.limit));

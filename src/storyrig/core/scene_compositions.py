@@ -86,6 +86,7 @@ class SceneCompositionStore:
         *,
         expected_version: int,
         actor: str,
+        expected_project_version: int | None = None,
     ) -> dict[str, Any]:
         actor = actor.strip()
         if not actor:
@@ -102,13 +103,21 @@ class SceneCompositionStore:
         with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             project = connection.execute(
-                "SELECT status FROM director_drafts WHERE story_id = ?", (story_id,)
+                "SELECT status, version FROM director_drafts WHERE story_id = ?", (story_id,)
             ).fetchone()
             if project is None:
                 raise DirectorDraftNotFound(f"Story '{story_id}' was not found.")
             if project["status"] != "pending_approval":
                 raise DirectorDraftConflict(
                     "Approved story projects cannot change scene compositions."
+                )
+            if (
+                expected_project_version is not None
+                and project["version"] != expected_project_version
+            ):
+                raise DirectorDraftConflict(
+                    "Stale story project version; reload the project before "
+                    "saving scene compositions."
                 )
             current = connection.execute(
                 "SELECT version FROM director_scene_compositions WHERE story_id = ?",
