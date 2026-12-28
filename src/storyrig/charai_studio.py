@@ -149,12 +149,12 @@ $("generate-character").addEventListener("click",async()=>{
  if(!prompt){status("Describe the character before asking AI to generate it.","error");return}
  let base;try{base=JSON.parse($("definition").value)}catch(error){status("Base character JSON is invalid: "+error.message,"error");return}
  if(!base||typeof base!=="object"||Array.isArray(base)||!Object.keys(base).length){status("The selected starter has no editable CharAI definition.","error");return}
- const baseId=selected,kind=currentKind(),name=$("design-id").value.trim()||baseId+"_original";
+ const baseId=customBase||selected,kind=currentKind(),name=$("design-id").value.trim()||selected+"_original";
  const button=$("generate-character");button.disabled=true;status("Generating a distinct "+kind+" design from your brief…");
  try{
-  const response=await fetch("/api/v1/ai/generate",{method:"POST",headers:{"Content-Type":"application/json"},
+  const schema=schemaFrom(base);\n  if(JSON.stringify(schema).length>28000)throw Error("This starter definition is too complex for one prompt remix. Choose a simpler base design.");\n  const response=await fetch("/api/v1/ai/generate",{method:"POST",headers:{"Content-Type":"application/json"},
    body:JSON.stringify({
-    response_format:"json",output_schema:schemaFrom(base),
+    response_format:"json",output_schema:schema,
     system_prompt:"You are CharAI's character designer. Return a complete data-only character definition matching the supplied schema exactly. Preserve every key and value type. Do not output JavaScript, functions, imports, or extra fields. Make the result visually distinctive and coherent: vary proportions, face/eyes, hair or fur, markings, palette, clothing or accessories, and silhouette. For animals and creatures, respect their anatomy and species-specific body structure. Keep all colors as six-digit hex values and numeric dimensions within plausible positive ranges.",
     prompt:"Redesign this existing CharAI "+kind+" as a new original character. New StoryRig ID: "+name+". User's design brief: "+prompt+"\n\nBase definition to remix:\n"+JSON.stringify(base)
    })
