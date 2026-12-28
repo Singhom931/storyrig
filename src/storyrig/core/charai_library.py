@@ -31,7 +31,7 @@ class CharAICharacterDefinition(BaseModel):
     definition: dict[str, Any] = Field(default_factory=dict)
     source: Literal["custom", "charai_library"] = "custom"
     source_reference: str | None = Field(default=None, max_length=500)
-    license_name: str = Field(default="CC BY 4.0", max_length=80)
+    license_name: str = Field(default="User-created", max_length=80)
     attribution: str = Field(default="", max_length=500)
 
     @field_validator("name")
@@ -54,6 +54,12 @@ class CharAICharacterDefinition(BaseModel):
             raise ValueError("Humanoid characters must use the skin form.")
         if self.form == "skin" and self.kind == "animal":
             raise ValueError("Animal characters must use the puppet form.")
+        if self.source == "charai_library" and (
+            self.license_name != "CC BY 4.0" or not self.attribution.strip()
+        ):
+            raise ValueError(
+                "Ready-made CharAI characters require CC BY 4.0 and an attribution notice."
+            )
         try:
             payload = json.dumps(self.definition, ensure_ascii=False, allow_nan=False)
         except (TypeError, ValueError) as exc:
