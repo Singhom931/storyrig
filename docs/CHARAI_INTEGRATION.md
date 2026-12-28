@@ -10,7 +10,7 @@ CharAI separates anatomy instead of forcing every subject through a humanoid ske
 - Animal puppets: dedicated quadruped, bird, snake, amphibian, and other animal rigs.
 - Creature designs: humanoid fantasy skins and dedicated creature puppets, including dragons and other non-human bodies.
 
-The pinned upstream snapshot contains 224 skin definitions, 46 animal/creature puppet definitions, and 70 action modules. This includes modern and classic designs, humanoid fantasy/monster forms, quadrupeds, birds, snakes, amphibians, dragons, and other non-human bodies. The bundled catalogue is local and records the exact upstream commit.
+The pinned upstream snapshot contains 224 skin definitions (204 modern v2 skins and 20 classic skins), 46 animal/creature puppet definitions, and 70 action modules. Character Studio lists modern v2 designs first and marks classic designs explicitly. Prompt generation follows the selected family's documented schema rather than mixing classic and v2 fields. This includes modern and classic designs, humanoid fantasy/monster forms, quadrupeds, birds, snakes, amphibians, dragons, and other non-human bodies. The bundled catalogue is local and records the exact upstream commit.
 
 ## Integration boundaries
 
