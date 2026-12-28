@@ -163,7 +163,6 @@ export class SceneStudio {
       if (event.key === "Enter") {
         event.preventDefault();
         void this.loadLibraryCharacters();
-    void this.loadImageAssets();
       }
     });
     this.libraryTarget.addEventListener("change", () => this.updateLibraryButtons());
@@ -193,6 +192,7 @@ export class SceneStudio {
     this.propAssetChoice.addEventListener("change", () => this.selectImageAsset());
     void this.loadLibraryCharacters();
     void this.loadSceneTemplates();
+    void this.loadImageAssets();
     void this.loadProjects();
   }
 
