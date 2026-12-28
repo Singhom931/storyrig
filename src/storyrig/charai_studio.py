@@ -195,7 +195,7 @@ $("save").addEventListener("click",async()=>{
  definition.name=id;
  if(form==="skin")skins[id]=definition;else puppets[id]=window.CharQuad.make(definition);
  selected=id;custom=modified;
- const body={id,name,kind,form,prompt:$("prompt").value,base_character:source==="charai_library"?baseId:null,
+ const body={id,name,kind,form,prompt:$("prompt").value,base_character:source==="charai_library"?baseId:null,is_modified:modified,
   definition:source==="charai_library"&&form==="puppet"&&!modified?{}:definition,source,
   source_reference:source==="charai_library"?"https://github.com/riponcm/CharAI/tree/c9d07f2164db328e68bba929c2d8cb22748a74f3/"+(form==="skin"?"skins/":"extras/puppets/")+baseId+".js":null,
   license_name:source==="charai_library"?"CC BY 4.0":"User-created",
@@ -231,7 +231,7 @@ async function loadSaved(){
 function loadStored(item){
  const d=item.definition;form=d.form;selected=d.id;
  document.querySelectorAll("[data-form]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.form===form)));
- fillCatalog();selected=d.id;custom=d.source==="custom"||Boolean(d.base_character);customBase=d.base_character;selectedKindOverride=d.kind;
+ fillCatalog();selected=d.id;custom=d.is_modified;customBase=d.base_character;selectedKindOverride=d.kind;
  if(!Array.from($("catalog").options).some(option=>option.value===selected)){const option=document.createElement("option");option.value=selected;option.textContent=selected;$("catalog").append(option)}
  $("catalog").value=selected;$("display-name").value=d.name;$("design-id").value=d.id;$("prompt").value=d.prompt;$("definition").value=JSON.stringify(d.definition,null,2);
  if(d.form==="skin"&&d.definition)skins[selected]=d.definition;
