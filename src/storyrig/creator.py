@@ -28,7 +28,7 @@ textarea{min-height:250px;resize:vertical;line-height:1.6}input,select{min-heigh
 .controls{display:grid;grid-template-columns:1fr 1fr;gap:12px}.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:18px}
 button{border:1px solid #405675;border-radius:9px;padding:11px 16px;background:#1a2a3d;color:#f4f8ff;font:inherit;font-weight:650;cursor:pointer}
 button.primary{background:#80b8ff;color:#0b1420;border-color:#80b8ff}button:disabled{opacity:.45;cursor:wait}
-.hint,.muted{font-size:12px;color:#91a2ba;line-height:1.6}.side-list{display:grid;gap:12px}.step{display:grid;grid-template-columns:30px 1fr;gap:10px;align-items:start}.num{width:28px;height:28px;border:1px solid #425a78;border-radius:50%;display:grid;place-items:center;color:#a9ceff;font-size:12px}.step strong{display:block;font-size:13px;margin:2px 0 4px}.step p{margin:0;color:#96a8c0;font-size:12px;line-height:1.5}
+.hint,.muted{font-size:12px;color:#91a2ba;line-height:1.6}.cast-list{display:grid;gap:8px;max-height:240px;overflow:auto}.cast-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,.75fr);gap:10px;align-items:center;padding:9px;border:1px solid #304158;border-radius:9px;background:#0d1623}.cast-choice{display:flex;gap:8px;align-items:center;min-width:0}.cast-choice input{width:16px;min-height:16px;flex:0 0 auto}.cast-choice span{min-width:0;overflow-wrap:anywhere}.cast-row small{display:block;color:#91a2ba;font-size:10px}.cast-row .cast-role{min-height:36px;padding:7px;font-size:12px}.cast-row .cast-role:disabled{opacity:.4}.side-list{display:grid;gap:12px}.step{display:grid;grid-template-columns:30px 1fr;gap:10px;align-items:start}.num{width:28px;height:28px;border:1px solid #425a78;border-radius:50%;display:grid;place-items:center;color:#a9ceff;font-size:12px}.step strong{display:block;font-size:13px;margin:2px 0 4px}.step p{margin:0;color:#96a8c0;font-size:12px;line-height:1.5}
 #status{margin-top:14px;padding:11px 13px;border-radius:9px;background:#0d1724;color:#b7c8df;white-space:pre-wrap;line-height:1.5;min-height:42px}
 #result{margin-top:18px}#result pre{max-height:440px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1420;border:1px solid #2b3a50;border-radius:10px;padding:14px;color:#d8e5f7;font:12px/1.6 ui-monospace,monospace}
 .result-head{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.pill{font-size:11px;border:1px solid #3c5878;border-radius:99px;padding:4px 9px;color:#a9ceff}
@@ -55,6 +55,14 @@ footer{margin-top:22px;color:#7f91aa;font-size:11px;line-height:1.6}
 </div>
 <div class="field"><label for="prompt">Describe what you want</label><textarea id="prompt" maxlength="30000" placeholder="A retired star-cartographer discovers that the constellations are disappearing one by one. She travels with a nervous apprentice to find the source before the last star goes dark. Make it atmospheric, emotional, and full of strange celestial imagery."></textarea><div class="hint"><span id="count">0</span> / 30,000 characters · Be as detailed as you like.</div></div>
 <div id="videoOptions">
+<div class="field"><label>Saved characters for this movie</label>
+<div id="savedCastList" class="cast-list"><p class="hint">Loading your reusable characters…</p></div>
+<div class="actions" style="margin-top:6px"><button id="refreshCast" type="button">Refresh cast</button><a href="/charai-studio">Create or edit characters ↗</a></div>
+</div>
+<div class="field"><label for="castPolicy">Cast policy</label>
+<select id="castPolicy"><option value="selected_only">Use selected saved characters only</option><option value="include_generated">Use selected characters and allow additional generated cast</option></select>
+<div class="hint">Select characters and assign their story roles before generation. Their saved visual profiles are passed to the story director.</div>
+</div>
 <div class="controls">
 <div class="field"><label for="duration">Target video length</label><select id="duration"><option value="30">30 seconds</option><option value="60" selected>1 minute</option><option value="90">90 seconds</option><option value="120">2 minutes</option><option value="180">3 minutes</option><option value="300">5 minutes</option></select></div>
 <div class="field"><label for="scenes">Number of scenes</label><select id="scenes"><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>8</option></select></div>
@@ -110,6 +118,43 @@ async function post(path,body){
  return data;
 }
 let latestResult=null;
+let savedCast=[];
+async function loadSavedCast(){
+ const host=$("savedCastList");
+ host.textContent="Loading reusable characters…";
+ try{
+  const response=await fetch("/api/v1/library/charai-characters");
+  const data=await response.json();
+  if(!response.ok)throw Error(data.detail||"Could not load the character library.");
+  savedCast=data.characters||[];
+  host.replaceChildren();
+  if(!savedCast.length){
+   const empty=document.createElement("p");empty.className="hint";
+   empty.textContent="No saved CharAI characters yet. Create people, animals, or creatures in Character Studio.";
+   host.append(empty);return;
+  }
+  savedCast.forEach(item=>{
+   const definition=item.definition,row=document.createElement("div");row.className="cast-row";
+   const label=document.createElement("label");label.className="cast-choice";
+   const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.className="saved-cast-check";checkbox.value=definition.id;
+   const text=document.createElement("span");text.textContent=definition.name;
+   const meta=document.createElement("small");meta.textContent=definition.kind+" · "+definition.id;
+   text.append(meta);label.append(checkbox,text);
+   const role=document.createElement("input");role.className="cast-role";role.value="supporting character";role.placeholder="Story role";role.maxLength=100;role.disabled=true;role.setAttribute("aria-label","Story role for "+definition.name);
+   checkbox.addEventListener("change",()=>{role.disabled=!checkbox.checked});
+   row.append(label,role);host.append(row);
+  });
+ }catch(error){
+  savedCast=[];host.textContent="Could not load saved characters: "+error.message;
+ }
+}
+function selectedSavedCast(){
+ return [...document.querySelectorAll(".saved-cast-check:checked")].map(checkbox=>{
+  const item=savedCast.find(entry=>entry.definition.id===checkbox.value);
+  const row=checkbox.closest(".cast-row");
+  return item?{item,role:row.querySelector(".cast-role").value.trim()||"supporting character"}:null;
+ }).filter(Boolean);
+}
 function showResult(title,type,value,actions){
  latestResult={title,type,value};
  $("result").hidden=false;$("resultTitle").textContent=title;$("resultType").textContent=type;
@@ -144,6 +189,22 @@ async function createVideo(prompt){
  if(!brief||typeof brief!=="object"||typeof brief.title!=="string"||!brief.title.trim()||brief.title.length>160||typeof brief.premise!=="string"||brief.premise.trim().length<20||typeof brief.genre!=="string"||!brief.genre.trim()||brief.genre.length>60||typeof brief.tone!=="string"||!brief.tone.trim()||brief.tone.length>60||!validIds(brief.cast_ids)||!validIds(brief.location_ids)){
   throw new Error("The story brief was incomplete or inconsistent. Please try generating it again.");
  }
+ const selectedCast=selectedSavedCast();
+ if(selectedCast.length>20)throw new Error("Select no more than 20 saved characters for one movie.");
+ if(selectedCast.length){
+  const savedIds=selectedCast.map(entry=>entry.item.definition.id);
+  const generatedIds=brief.cast_ids||[];
+  brief.cast_ids=$("castPolicy").value==="include_generated"
+   ? [...new Set([...savedIds,...generatedIds])].slice(0,20)
+   : savedIds;
+  brief.cast_roles=Object.fromEntries(selectedCast.map(entry=>[entry.item.definition.id,entry.role]));
+  brief.cast_profiles=Object.fromEntries(selectedCast.map(entry=>{
+   const d=entry.item.definition;
+   const visual=JSON.stringify(d.definition||{}).slice(0,1000);
+   const profile=[d.name+" is a saved "+d.kind+" character ("+d.form+").",d.prompt?"Design brief: "+d.prompt:"",d.base_character?"Based on CharAI design: "+d.base_character:"",visual!=="{}"?"Visual definition: "+visual:""].filter(Boolean).join(" ");
+   return [d.id,profile.slice(0,2500)];
+  }));
+ }
  brief.story_id="story_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
  brief.target_duration_seconds=Number($("duration").value);
  brief.desired_scene_count=Number($("scenes").value);
@@ -167,6 +228,8 @@ async function createOther(prompt){
  showResult(modeNames[mode]+" ready","Generated text",response.text,[]);
  $("status").textContent=modeNames[mode]+" generated successfully.";
 }
+$("refreshCast").addEventListener("click",()=>void loadSavedCast());
+void loadSavedCast();
 $("generate").addEventListener("click",async()=>{
  const prompt=$("prompt").value.trim();
  if(!prompt){$("status").textContent="Enter a prompt first.";return;}
