@@ -96,7 +96,7 @@ def test_dialogue_synthesis_rejects_stale_versions_and_missing_voice(
         assert missing_voice.status_code == 422
 
 
-def test_dialogue_synthesis_rejects_audio_longer_than_cue_window(
+def test_dialogue_synthesis_accepts_audio_longer_than_cue_window(
     tmp_path, monkeypatch
 ):
     class LongSpeechProvider:
@@ -105,16 +105,23 @@ def test_dialogue_synthesis_rejects_audio_longer_than_cue_window(
 
     monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "director.sqlite3"))
     monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(tmp_path / "audio"))
-    monkeypatch.setattr("storyrig.api.routes.create_speech_provider_from_env",
-                        lambda: LongSpeechProvider())
+    monkeypatch.setattr(
+        "storyrig.api.routes.create_speech_provider_from_env",
+        lambda: LongSpeechProvider(),
+    )
     with TestClient(app) as client:
         save_track(client, end_seconds=2)
         response = client.post(
             "/api/v1/director/projects/dialogue-synthesis-story/dialogue/cues/line-1/synthesize",
             json={"expected_version": 1, "synthesized_by": "editor"},
         )
-        assert response.status_code == 422
-        assert not (tmp_path / "audio").exists()
+        assert response.status_code == 200, response.text
+        payload = response.json()
+        assert payload["audio_duration_seconds"] == 4
+        cue = payload["track"]["cues"][0]
+        assert cue["end_seconds"] == 2
+        assert cue["audio_duration_seconds"] == 4
+        assert (tmp_path / "audio" / payload["audio_file"]).is_file()
 
 
 
