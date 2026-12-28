@@ -86,14 +86,20 @@ const $ = id => document.getElementById(id);
 const skins = window.CharSkins || {};
 const puppets = window.CharPuppets || {};
 let form = "skin", selected = "", mount = null, timer = null, custom = false, customBase = null, selectedKindOverride = null;
-const creatureSkins = new Set(["ghost","goblin","ogre","skeleton","mummy","werewolf","medusa"]);
-const creaturePuppets = new Set(["dragon","trex"]);
+const creatureSkins = new Set(["ghost","goblin","ogre","skeleton","mummy","werewolf","medusa","alien","bigfoot","demonhunter","fairy","genie","greenalien","greyalien","headlesshorseman","littledevil","mermaid","mothman","narasimha","orcwarrior","pumpkinhead","reaper","vampire","zombie"]);
+const creaturePuppets = new Set(["babydragon","dragon","phoenix","trex","unicorn"]);
 const skinNames = Object.keys(skins).sort();
 const puppetNames = Object.keys(puppets).sort();
 function assertSafeId(value){if(!/^[a-zA-Z0-9_-]{1,64}$/.test(value))throw Error("Character IDs may contain only letters, numbers, underscores, and hyphens.");return value}
 function status(message, kind=""){$("status").textContent=message;$("status").dataset.kind=kind}
 function stop(){if(timer)clearInterval(timer);timer=null;if(mount){mount.destroy();mount=null}}
-function currentKind(){return selectedKindOverride||(form==="puppet"?(creaturePuppets.has(selected)?"creature":"animal"):(creatureSkins.has(selected)?"creature":"human"))}
+function currentKind(){
+ if(selectedKindOverride)return selectedKindOverride;
+ if(form==="puppet")return creaturePuppets.has(selected)?"creature":"animal";
+ const definition=skins[selected]||{},faceKind=definition.face&&definition.face.kind;
+ const nonHuman=creatureSkins.has(selected)||["skull","pumpkin","robot","sack","alien","mummy","ghost"].includes(faceKind)||["fish","smoke","ghost"].includes(definition.lower)||Boolean(definition.machine||definition.scales||definition.horns||definition.wings);
+ return nonHuman?"creature":"human";
+}
 function cleanDefinition(value){
  if(Array.isArray(value))return value.filter(item=>item!==null).map(cleanDefinition);
  if(value&&typeof value==="object")return Object.fromEntries(Object.entries(value).filter(([,item])=>item!==null).map(([key,item])=>[key,cleanDefinition(item)]));
@@ -198,8 +204,8 @@ $("save").addEventListener("click",async()=>{
  const body={id,name,kind,form,prompt:$("prompt").value,base_character:source==="charai_library"?baseId:null,is_modified:modified,
   definition:source==="charai_library"&&form==="puppet"&&!modified?{}:definition,source,
   source_reference:source==="charai_library"?"https://github.com/riponcm/CharAI/tree/c9d07f2164db328e68bba929c2d8cb22748a74f3/"+(form==="skin"?"skins/":"extras/puppets/")+baseId+".js":null,
-  license_name:source==="charai_library"?"CC BY 4.0":"User-created",
-  attribution:source==="charai_library"?"Characters: CharAI by riponcm, https://github.com/riponcm/CharAI (CC BY 4.0)":""};
+  license_name:source==="charai_library"?(form==="skin"&&["mannequin","classic-mannequin"].includes(baseId)?"Apache-2.0":"CC BY 4.0"):"User-created",
+  attribution:source==="charai_library"&&!(form==="skin"&&["mannequin","classic-mannequin"].includes(baseId))?"Characters: CharAI by riponcm, https://github.com/riponcm/CharAI (CC BY 4.0)":""};
  $("definition").value=JSON.stringify(definition,null,2);
  if(!Array.from($("catalog").options).some(option=>option.value===id)){const option=document.createElement("option");option.value=id;option.textContent=id;$("catalog").append(option)}
  $("catalog").value=id;
