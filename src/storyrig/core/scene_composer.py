@@ -459,6 +459,19 @@ def compose_story_scenes(
             })
         return result.payload
 
+    charai_by_id = (
+        {
+            character_id: charai_store.get(character_id)
+            for character_id in {
+                character_id
+                for scene in draft.scenes
+                for character_id in scene.character_ids
+            }
+        }
+        if charai_store is not None
+        else {}
+    )
+
     for scene in draft.scenes:
         background, ground, hills, sun = _scene_palette(scene)
         count = len(scene.character_ids)
@@ -478,7 +491,7 @@ def compose_story_scenes(
             )
             facing = scene.starting_facings.get(character_id, default_facing)
             if charai_store is not None:
-                saved_charai = charai_store.get(character_id)
+                saved_charai = charai_by_id.get(character_id)
                 if saved_charai is not None:
                     definition = saved_charai.definition
                     charai_characters.append(
