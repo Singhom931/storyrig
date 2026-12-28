@@ -42,10 +42,10 @@ def is_supported_charai_skin_action(name: str) -> bool:
 
 
 def _validate_action_call(value: str) -> str:
-    match = re.fullmatch(r"([a-z][a-z0-9_]*)\\(\\)", value)
+    match = re.fullmatch(r"([a-z][a-z0-9_]*)\(\)", value)
     if match and match.group(1) in _CHARAI_HUMAN_ACTIONS:
         return value
-    match = re.fullmatch(r"trot\\(to=(-?\\d+(?:\\.\\d+)?)\\)", value)
+    match = re.fullmatch(r"trot\(to=(-?\d+(?:\.\d+)?)\)", value)
     if match and -7680 <= float(match.group(1)) <= 7680:
         return value
     raise ValueError("CharAI action is not in the supported safe action library")
