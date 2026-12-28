@@ -45,7 +45,7 @@ class CharAIRenderCharacter(BaseModel):
         }
         if value is None or value in allowed:
             return value
-        match = re.fullmatch(r"trot\\(to=(-?\\d+(?:\\.\\d+)?)\\)", value)
+        match = re.fullmatch(r"trot\(to=(-?\d+(?:\.\d+)?)\)", value)
         if match and -7680 <= float(match.group(1)) <= 7680:
             return value
         raise ValueError("CharAI action is not in the supported safe action list")
