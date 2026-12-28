@@ -13,8 +13,8 @@ from storyrig.core.charai_library import (
 )
 from storyrig.core.director import DirectorSceneDraft, StoryBrief, StoryDraft
 from storyrig.core.director_store import DirectorDraftStore
-from storyrig.core.scene_compositions import SceneCompositionStore
 from storyrig.core.models import SceneAction, Vec2
+from storyrig.core.scene_compositions import SceneCompositionStore
 from storyrig.render.scene_svg import (
     ScenePreviewRequest,
     SceneRenderRequest,
