@@ -60,7 +60,7 @@ def test_charai_studio_renders_human_and_animal_with_real_engine() -> None:
         source = (static_dir / asset).read_text(encoding="utf-8")
         html = html.replace(
             f'<script src="/static/{asset}"></script>',
-            "<script>\\n" + source + "\\n</script>",
+            "<script>\n" + source + "\n</script>",
         )
 
     with playwright_api.sync_playwright() as playwright:
