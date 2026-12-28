@@ -1,6 +1,7 @@
 import { StoryRigApi, StoryRigApiError } from "./api.js";
 import type {
   CameraViewport,
+  CharAISceneCharacterComposition,
   CharacterDefinition,
   StoredCharacter,
   DirectorProject,
@@ -20,6 +21,10 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const copy = <T>(value: T): T => structuredClone(value);
 const characters = (scene: SceneCompositionDocument): SceneCharacterComposition[] =>
   Array.isArray(scene.characters) ? scene.characters : [];
+const charaiCharacters = (
+  scene: SceneCompositionDocument,
+): CharAISceneCharacterComposition[] =>
+  Array.isArray(scene.charai_characters) ? scene.charai_characters : [];
 const scenesOf = (project: DirectorProject): DirectorSceneSummary[] =>
   (project.draft.scenes || []).filter(
     (scene): scene is DirectorSceneSummary =>
@@ -341,6 +346,7 @@ export class SceneStudio {
       `${unchangedStoryCharacters} unmatched story character(s) keep their current placement.`,
       `${skippedTemplateCharacters} template character(s) without a matching story ID are skipped.`,
       "Story character definitions, rigs, authored dialogue, and project approval status are not changed.",
+      "Saved CharAI identities, horizontal placements, and selected performances are preserved.",
     ].join("\n\n");
     if (!window.confirm(message)) return;
 
@@ -496,9 +502,10 @@ export class SceneStudio {
     this.placements.replaceChildren();
     const sceneId = this.scene.id;
     const list = characters(this.scene);
+    const charaiList = charaiCharacters(this.scene);
     this.renderLibraryTargets();
     this.updateSceneTemplateButtons();
-    if (!list.length) {
+    if (!list.length && !charaiList.length) {
       const empty = document.createElement("p");
       empty.textContent = "No characters in this composition.";
       this.placements.append(empty);
@@ -583,6 +590,88 @@ export class SceneStudio {
       fieldset.append(legend, grid, expressionGrid);
       this.placements.append(fieldset);
     });
+
+    charaiList.forEach((character, index) => {
+      const fieldset = document.createElement("fieldset");
+      fieldset.className = "character-card charai-character-card";
+      fieldset.dataset.charaiIndex = String(index);
+      const legend = document.createElement("legend");
+      legend.textContent = character.name || character.id;
+      const grid = document.createElement("div");
+      grid.className = "placement-grid";
+      const xLabel = document.createElement("label");
+      xLabel.textContent = "X position";
+      const xInput = document.createElement("input");
+      xInput.type = "number";
+      xInput.step = "1";
+      xInput.dataset.charaiAxis = "x";
+      xInput.value = String(character.x);
+      xInput.addEventListener("change", () => {
+        const value = Number(xInput.value);
+        if (!Number.isFinite(value)) return;
+        character.x = Math.min(this.scene?.width ?? 7680, Math.max(0, value));
+        xInput.value = String(character.x);
+        this.markCharacterDirty(sceneId, `${legend.textContent} moved to X=${character.x}.`);
+        this.renderHandles();
+        void this.render();
+      });
+      xLabel.append(xInput);
+      grid.append(xLabel);
+
+      const actionLabel = document.createElement("label");
+      actionLabel.textContent = "Performance";
+      const actionSelect = document.createElement("select");
+      if (character.form === "puppet") {
+        actionSelect.append(
+          new Option("Default / stand", ""),
+          new Option("Trot left", "trot-left"),
+          new Option("Trot right", "trot-right"),
+          new Option("Jump", "jump()"),
+        );
+        const match = character.action?.match(/^trot\(to=(-?\d+(?:\.\d+)?)\)$/);
+        actionSelect.value = match
+          ? Number(match[1]) < character.x ? "trot-left" : "trot-right"
+          : character.action || "";
+      } else {
+        actionSelect.append(
+          new Option("Default / stand", ""),
+          new Option("Wave", "hi()"),
+          new Option("Walk", "walk()"),
+          new Option("Run", "run()"),
+          new Option("Jump", "jump()"),
+          new Option("Clap", "clap()"),
+          new Option("Bow", "bow()"),
+          new Option("Dance", "dance()"),
+        );
+        actionSelect.value = character.action || "";
+      }
+      actionSelect.addEventListener("change", () => {
+        if (character.form === "puppet" && actionSelect.value.startsWith("trot-")) {
+          const direction = actionSelect.value === "trot-left" ? -1 : 1;
+          const target = Math.min(
+            7680,
+            Math.max(0, character.x + direction * 160),
+          );
+          character.action = `trot(to=${target})`;
+        } else {
+          character.action = actionSelect.value || null;
+        }
+        this.markCharacterDirty(
+          sceneId,
+          `${legend.textContent} performance updated.`,
+        );
+        void this.render();
+      });
+      actionLabel.append(actionSelect);
+      grid.append(actionLabel);
+      const note = document.createElement("p");
+      note.className = "subtle";
+      note.textContent = character.form === "puppet"
+        ? "Quadruped placement uses the scene ground line; choose a gait direction."
+        : "CharAI skin placement uses the scene ground line.";
+      fieldset.append(legend, grid, note);
+      this.placements.append(fieldset);
+    });
   }
 
   private renderHandles(): void {
@@ -642,6 +731,46 @@ export class SceneStudio {
         this.say(
           `${name} moved to ${character.position.x}, ${character.position.y}. Release the arrow key to render the updated preview.`,
         );
+      });
+      handle.addEventListener("keyup", (event) => {
+        if (event.key.startsWith("Arrow")) void this.render();
+      });
+      this.handles.append(handle);
+    });
+
+    const charaiList = charaiCharacters(this.scene);
+    const groundY = typeof this.scene.ground_y === "number"
+      ? this.scene.ground_y
+      : this.scene.height * 0.78;
+    charaiList.forEach((character, index) => {
+      const name = character.name || character.id;
+      const handle = document.createElement("button");
+      handle.type = "button";
+      handle.className = "character-handle charai-character-handle";
+      handle.dataset.charaiIndex = String(index);
+      handle.textContent = name;
+      handle.setAttribute("aria-label", `Move ${name} horizontally with arrow keys or drag`);
+      handle.setAttribute("aria-keyshortcuts", "ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight");
+      this.positionHandle(handle, character.x, groundY);
+      handle.addEventListener("pointerdown", (event) => {
+        this.beginCharAiDrag(event, handle, character, index, sceneId, groundY);
+      });
+      handle.addEventListener("keydown", (event) => {
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        event.preventDefault();
+        const step = event.shiftKey ? 50 : 10;
+        const delta = event.key === "ArrowLeft" ? -step : step;
+        character.x = Math.min(this.scene?.width ?? 7680, Math.max(0, character.x + delta));
+        this.positionHandle(handle, character.x, groundY);
+        const card = this.placements.querySelector<HTMLElement>(
+          `[data-charai-index="${index}"]`,
+        );
+        const xInput = card?.querySelector<HTMLInputElement>('input[data-charai-axis="x"]');
+        if (xInput) xInput.value = String(character.x);
+        this.dirtySceneIds.add(sceneId);
+        this.previewRequest += 1;
+        this.saveButton.disabled = false;
+        this.say(`${name} moved to X=${character.x}. Release the arrow key to render the updated preview.`);
       });
       handle.addEventListener("keyup", (event) => {
         if (event.key.startsWith("Arrow")) void this.render();
@@ -709,12 +838,69 @@ export class SceneStudio {
     window.addEventListener("pointercancel", onEnd);
   }
 
+  private beginCharAiDrag(
+    event: PointerEvent,
+    handle: HTMLButtonElement,
+    character: CharAISceneCharacterComposition,
+    index: number,
+    sceneId: string,
+    groundY: number,
+  ): void {
+    if (event.button !== 0 || !this.viewport || !this.scene || this.scene.id !== sceneId) return;
+    event.preventDefault();
+    const pointerId = event.pointerId;
+    const bounds = this.stage.getBoundingClientRect();
+    const viewport = { ...this.viewport };
+    const onMove = (moveEvent: PointerEvent): void => {
+      if (
+        moveEvent.pointerId !== pointerId ||
+        !this.scene ||
+        this.scene.id !== sceneId ||
+        bounds.width <= 0
+      ) return;
+      const horizontal = Math.min(
+        1,
+        Math.max(0, (moveEvent.clientX - bounds.left) / bounds.width),
+      );
+      character.x = Math.min(
+        this.scene.width,
+        Math.max(0, Math.round(viewport.x + horizontal * viewport.width)),
+      );
+      this.positionHandle(handle, character.x, groundY);
+      const card = this.placements.querySelector<HTMLElement>(
+        `[data-charai-index="${index}"]`,
+      );
+      const xInput = card?.querySelector<HTMLInputElement>('input[data-charai-axis="x"]');
+      if (xInput) xInput.value = String(character.x);
+      this.dirtySceneIds.add(sceneId);
+      this.previewRequest += 1;
+      this.saveButton.disabled = false;
+      this.say(`Moving ${character.name || character.id} · X=${character.x}. Release to render the updated preview.`);
+    };
+
+    const onEnd = (endEvent: PointerEvent): void => {
+      if (endEvent.pointerId !== pointerId) return;
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onEnd);
+      window.removeEventListener("pointercancel", onEnd);
+      if (this.scene?.id === sceneId) void this.render();
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onEnd);
+    window.addEventListener("pointercancel", onEnd);
+  }
+
   private async render(request = this.sceneRequest): Promise<void> {
     if (!this.scene) return;
     const focusedElement = document.activeElement;
     const focusedHandleIndex =
       focusedElement instanceof HTMLElement && this.handles.contains(focusedElement)
         ? focusedElement.dataset.characterIndex
+        : undefined;
+    const focusedCharAiIndex =
+      focusedElement instanceof HTMLElement && this.handles.contains(focusedElement)
+        ? focusedElement.dataset.charaiIndex
         : undefined;
     const previewRequest = ++this.previewRequest;
     const scene = copy(this.scene);
@@ -739,8 +925,15 @@ export class SceneStudio {
             'button[data-character-index="' + focusedHandleIndex + '"]',
           )
           ?.focus();
+      } else if (focusedCharAiIndex !== undefined) {
+        this.handles
+          .querySelector<HTMLButtonElement>(
+            'button[data-charai-index="' + focusedCharAiIndex + '"]',
+          )
+          ?.focus();
       }
-      this.say(`${scene.title} preview ready · ${characters(scene).length} characters. Drag a marker to reposition a character.`, "success");
+      const totalCharacters = characters(scene).length + charaiCharacters(scene).length;
+      this.say(`${scene.title} preview ready · ${totalCharacters} characters. Drag a marker to reposition a character.`, "success");
     } catch (error) {
       if (request === this.sceneRequest && previewRequest === this.previewRequest) {
         this.say(`Preview failed: ${describeError(error)}`, "error");

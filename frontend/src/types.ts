@@ -119,6 +119,16 @@ export interface SceneCharacterComposition {
   [key: string]: unknown;
 }
 
+export interface CharAISceneCharacterComposition {
+  id: string;
+  name?: string | null;
+  form: "skin" | "puppet";
+  base_character?: string | null;
+  definition: Record<string, unknown>;
+  x: number;
+  action?: string | null;
+}
+
 export interface SceneCompositionDocument {
   id: string;
   title: string;
@@ -129,6 +139,7 @@ export interface SceneCompositionDocument {
   camera_y?: number;
   camera_zoom?: number;
   characters?: SceneCharacterComposition[];
+  charai_characters?: CharAISceneCharacterComposition[];
   environment_layers?: Record<string, unknown>[];
   loose_props?: Record<string, unknown>[];
   [key: string]: unknown;

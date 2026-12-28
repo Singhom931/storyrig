@@ -248,7 +248,7 @@ export class ProjectBrowser {
     const metadata = document.createElement("p");
     metadata.className = "subtle";
     metadata.textContent =
-      `${scene.width} × ${scene.height} · ${scene.characters?.length ?? 0} characters · ${scene.environment_layers?.length ?? 0} environment layers`;
+      `${scene.width} × ${scene.height} · ${(scene.characters?.length ?? 0) + (scene.charai_characters?.length ?? 0)} characters · ${scene.environment_layers?.length ?? 0} environment layers`;
     const preview = document.createElement("img");
     preview.className = "scene-preview";
     preview.alt = `Preview of ${scene.title || sceneId}`;
