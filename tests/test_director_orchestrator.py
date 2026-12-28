@@ -564,54 +564,60 @@ def test_scene_compose_must_depend_on_every_resolved_asset(tmp_path):
 
 
 @pytest.mark.parametrize(
-    ("predecessor_kind", "task_kind", "predecessor_input", "task_input"),
+    "tasks",
     [
-        (
-            "story.generate",
-            "dialogue.generate",
-            {"prompt": "A fox story"},
-            {"prompt": "A fox story"},
-        ),
-        (
-            "dialogue.generate",
-            "voice.assign",
-            {"prompt": "A fox story"},
-            {"prompt": "A fox story"},
-        ),
-        (
-            "voice.assign",
-            "dialogue.synthesize",
-            {"prompt": "A fox story"},
-            {"prompt": "A fox story"},
-        ),
-        ("scene.compose", "video.render", {"scene_prompt": "Forest"}, {"prompt": "A fox story"}),
+        [
+            {"id": "story", "kind": "story.generate", "input": {"prompt": "A fox story"}},
+            {"id": "dialogue", "kind": "dialogue.generate", "input": {"prompt": "A fox story"}},
+        ],
+        [
+            {"id": "story", "kind": "story.generate", "input": {"prompt": "A fox story"}},
+            {
+                "id": "dialogue",
+                "kind": "dialogue.generate",
+                "input": {"prompt": "A fox story"},
+                "dependencies": ["story"],
+            },
+            {"id": "voice", "kind": "voice.assign", "input": {"prompt": "A fox story"}},
+        ],
+        [
+            {"id": "story", "kind": "story.generate", "input": {"prompt": "A fox story"}},
+            {
+                "id": "dialogue",
+                "kind": "dialogue.generate",
+                "input": {"prompt": "A fox story"},
+                "dependencies": ["story"],
+            },
+            {
+                "id": "voice",
+                "kind": "voice.assign",
+                "input": {"prompt": "A fox story"},
+                "dependencies": ["dialogue"],
+            },
+            {
+                "id": "audio",
+                "kind": "dialogue.synthesize",
+                "input": {"prompt": "A fox story"},
+            },
+        ],
+        [
+            {"id": "scene", "kind": "scene.compose", "input": {"scene_prompt": "Forest"}},
+            {"id": "render", "kind": "video.render", "input": {"prompt": "A fox story"}},
+        ],
     ],
 )
-def test_director_rejects_missing_required_production_stage_dependency(
-    tmp_path, predecessor_kind, task_kind, predecessor_input, task_input
-):
+def test_director_rejects_missing_required_production_stage_dependency(tmp_path, tasks):
     prompt = "A fox story"
     director, store = make_orchestrator(
         tmp_path,
         lambda value: {
             "title": "Fox Story",
             "source_prompt": value,
-            "tasks": [
-                {
-                    "id": "upstream",
-                    "kind": predecessor_kind,
-                    "input": predecessor_input,
-                },
-                {
-                    "id": "downstream",
-                    "kind": task_kind,
-                    "input": task_input,
-                },
-            ],
+            "tasks": tasks,
         },
     )
 
-    with pytest.raises(DirectorPlanningError, match="requires|must depend on every"):
+    with pytest.raises(DirectorPlanningError, match="must depend on every"):
         director.submit_prompt(prompt, workflow_id="missing-stage-edge")
     assert store.list("missing-stage-edge") == []
 
