@@ -24,6 +24,7 @@ from storyrig.api.scene_template_application import (
 )
 from storyrig.asset_library import asset_library_page
 from storyrig.character_designer import character_designer_page
+from storyrig.charai_studio import charai_studio_page
 from storyrig.creator import creator_page
 from storyrig.project_browser import project_browser_page
 from storyrig.prop_designer import prop_designer_page
@@ -79,6 +80,11 @@ def route_directory() -> HTMLResponse:
             "/character-designer",
             "Character Designer",
             "Create and version reusable character designs independently of a story.",
+        ),
+        (
+            "/charai-studio",
+            "CharAI Character Studio",
+            "Create and preview expressive people, animals, and creatures with CharAI.",
         ),
         (
             "/prop-designer",
@@ -225,6 +231,10 @@ def frontend_asset(asset_name: str) -> FileResponse:
         "character-designer.js",
         "prop-designer.js",
         "scene-template-designer.js",
+        "charai-engine.js",
+        "charai-library-humans.js",
+        "charai-library-puppets.js",
+        "charai-actions.js",
     }:
         raise HTTPException(status_code=404, detail="Frontend asset not found.")
     asset_path = Path(__file__).resolve().parent.parent / "static" / asset_name
@@ -249,6 +259,12 @@ def scene_studio_workspace():
 def character_designer_workspace():
     """Serve the standalone reusable character authoring workspace."""
     return character_designer_page()
+
+
+@app.get("/charai-studio", response_class=HTMLResponse, include_in_schema=False)
+def charai_studio_workspace():
+    """Serve the CharAI-backed reusable character authoring workspace."""
+    return charai_studio_page()
 
 
 @app.get("/prop-designer", response_class=HTMLResponse, include_in_schema=False)
