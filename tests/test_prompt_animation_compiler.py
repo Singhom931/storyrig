@@ -36,7 +36,7 @@ def test_prompt_compiler_supports_custom_multi_beat_human_gestures() -> None:
 
 
 def test_prompt_compiler_rejects_prompts_without_supported_actions() -> None:
-    with pytest.raises(ValueError, match="could not identify"):
+    with pytest.raises(ValueError, match="plain language"):
         compile_prompt_animation("The character stands in the rain.")
 
 
