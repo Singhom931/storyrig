@@ -42,6 +42,7 @@ from storyrig.core.asset_registry import get_image_asset, list_image_assets
 from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_asset
 from storyrig.core.catalog import motion_catalog
 from storyrig.core.character_library import CharacterLibraryConflict, CharacterLibraryStore
+from storyrig.core.charai_library import CharAICharacterLibrary
 from storyrig.core.dialogue import DialogueTrack, SpeechSynthesisRequest
 from storyrig.core.dialogue_store import DialogueTrackStore
 from storyrig.core.director import (
@@ -125,6 +126,31 @@ from storyrig.render.video import export_scene_video
 router = APIRouter(prefix="/api/v1")
 
 
+def _merge_saved_charai_cast(
+    existing: ScenePreviewRequest, generated: ScenePreviewRequest
+) -> ScenePreviewRequest:
+    """Add newly selected saved CharAI cast while preserving manual scene work."""
+    generated_by_id = {
+        character.id: character for character in generated.charai_characters
+    }
+    existing_charai = {
+        character.id: character for character in existing.charai_characters
+    }
+    existing_charai.update(generated_by_id)
+    selected_ids = set(generated_by_id)
+    legacy_characters = [
+        character
+        for character in existing.characters
+        if character.definition.id not in selected_ids
+    ]
+    return existing.model_copy(
+        update={
+            "characters": legacy_characters,
+            "charai_characters": list(existing_charai.values()),
+        }
+    )
+
+
 def _scene_composition_store() -> SceneCompositionStore:
     database_path = os.environ.get(
         "STORYRIG_DIRECTOR_DB", ".storyrig/director.sqlite3"
@@ -144,6 +170,13 @@ def _character_library_store() -> CharacterLibraryStore:
         "STORYRIG_DIRECTOR_DB", ".storyrig/director.sqlite3"
     )
     return CharacterLibraryStore(database_path)
+
+
+def _charai_character_library_store() -> CharAICharacterLibrary:
+    database_path = os.environ.get(
+        "STORYRIG_DIRECTOR_DB", ".storyrig/director.sqlite3"
+    )
+    return CharAICharacterLibrary(database_path)
 
 
 def _prop_library_store() -> PropLibraryStore:
@@ -1070,6 +1103,8 @@ def auto_compose_director_project_scenes(
             scene_template_store=_scene_template_library_store(),
             asset_policies=request.asset_policies.model_dump(),
             asset_resolution=asset_resolution,
+            charai_store=_charai_character_library_store(),
+            selected_charai_ids=set(brief.cast_profiles),
         )
         scene_ids = [scene.scene_id for scene in draft.scenes]
         existing = current["scene_requests"]
@@ -1087,7 +1122,10 @@ def auto_compose_director_project_scenes(
             generated
             if request.overwrite_existing
             else {
-                scene_id: ScenePreviewRequest.model_validate(existing[scene_id])
+                scene_id: _merge_saved_charai_cast(
+                    ScenePreviewRequest.model_validate(existing[scene_id]),
+                    generated[scene_id],
+                )
                 if scene_id in existing
                 else generated[scene_id]
                 for scene_id in scene_ids

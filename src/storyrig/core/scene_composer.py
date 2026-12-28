@@ -13,11 +13,13 @@ from storyrig.core.asset_sourcing import (
     SavedAssetNotFound,
 )
 from storyrig.core.character_library import CharacterLibraryStore
+from storyrig.core.charai_library import CharAICharacterLibrary
 from storyrig.core.prop_library import PropLibraryStore
 from storyrig.core.scene_library import SceneTemplateDefinition, SceneTemplateLibraryStore
 from storyrig.core.environment_directives import infer_scene_environment
 from storyrig.core.models import CharacterDefinition, Vec2
 from storyrig.core.rig import build_default_rig
+from storyrig.render.charai_renderer import CharAIRenderCharacter
 from storyrig.render.scene_svg import (
     EnvironmentLayer,
     EnvironmentShape,
@@ -51,6 +53,49 @@ def _character_skin_color(character_id: str) -> str:
     digest = hashlib.sha256(character_id.encode("utf-8")).digest()
     palette_index = int.from_bytes(digest[:4], "big") % len(_SKIN_COLORS)
     return _SKIN_COLORS[palette_index]
+
+
+def _charai_action_for_scene(
+    scene,
+    character_id: str,
+    form: str,
+    position_x: float,
+    facing: str,
+) -> str | None:
+    """Translate the director's primary motion into a safe CharAI action."""
+    action = next(
+        (item for item in scene.actions if item.actor_id == character_id),
+        None,
+    )
+    if action is None:
+        return None
+    motion = str(action.motion)
+    skin_actions = {
+        "idle": "stand()",
+        "walk": "walk()",
+        "run": "run()",
+        "jump": "jump()",
+        "wave": "hi()",
+        "clap": "clap()",
+        "bow": "bow()",
+        "celebrate": "dance()",
+        "sneak": "walk()",
+    }
+    if form == "puppet":
+        if motion in {"walk", "run", "sneak"}:
+            direction = -1 if facing == "left" else 1
+            target_x = (
+                action.target.x
+                if action.target is not None
+                else position_x + direction * 160
+            )
+            target_x = max(0, min(7680, target_x))
+            return f"trot(to={target_x:g})"
+        return {
+            "idle": "stand()",
+            "jump": "jump()",
+        }.get(motion)
+    return skin_actions.get(motion)
 
 
 def _scene_palette(scene) -> tuple[str, str, str, str]:
@@ -377,6 +422,8 @@ def compose_story_scenes(
     asset_policies: dict[str, str] | None = None,
     asset_resolution: list[dict[str, object]] | None = None,
     asset_generator: AssetGenerator | None = None,
+    charai_store: CharAICharacterLibrary | None = None,
+    selected_charai_ids: set[str] | None = None,
 ) -> dict[str, ScenePreviewRequest]:
     """Build deterministic, editable starter compositions for every drafted scene.
 
@@ -425,10 +472,24 @@ def compose_story_scenes(
             })
         return result.payload
 
+    charai_by_id = (
+        {
+            character_id: charai_store.get(character_id)
+            for character_id in {
+                character_id
+                for scene in draft.scenes
+                for character_id in scene.character_ids
+            }
+        }
+        if charai_store is not None
+        else {}
+    )
+
     for scene in draft.scenes:
         background, ground, hills, sun = _scene_palette(scene)
         count = len(scene.character_ids)
         characters: list[ScenePreviewCharacter] = []
+        charai_characters: list[CharAIRenderCharacter] = []
         for index, character_id in enumerate(scene.character_ids):
             default_x = (
                 640.0 if count == 1 else 80.0 + index * (1120.0 / (count - 1))
@@ -442,6 +503,32 @@ def compose_story_scenes(
                 else "left"
             )
             facing = scene.starting_facings.get(character_id, default_facing)
+            if charai_store is not None:
+                saved_charai = charai_by_id.get(character_id)
+                if saved_charai is not None:
+                    definition = saved_charai.definition
+                    charai_characters.append(
+                        CharAIRenderCharacter(
+                            id=definition.id,
+                            form=definition.form,
+                            base_character=definition.base_character,
+                            definition=definition.definition,
+                            x=position.x,
+                            action=_charai_action_for_scene(
+                                scene,
+                                character_id,
+                                definition.form,
+                                position.x,
+                                facing,
+                            ),
+                        )
+                    )
+                    continue
+                if selected_charai_ids and character_id in selected_charai_ids:
+                    raise ValueError(
+                        f"Selected saved CharAI character '{character_id}' "
+                        "no longer exists in the character library."
+                    )
             name = character_id.replace("_", " ").replace("-", " ").title()
             saved_character = resolve_saved(
                 "character", name, "", character_id
@@ -527,6 +614,7 @@ def compose_story_scenes(
                     "id": scene.scene_id,
                     "title": scene.title,
                     "characters": characters,
+                    "charai_characters": charai_characters,
                 }
             )
         else:
@@ -540,5 +628,6 @@ def compose_story_scenes(
                 ground_color=ground,
                 environment_layers=[scenery],
                 characters=characters,
+                charai_characters=charai_characters,
             )
     return compositions

@@ -392,7 +392,9 @@ def _execute_prepare(workflow_id: str) -> None:
             stage_updates={"validate": {"status": "running"}},
         )
         from storyrig.api.routes import (
+            _charai_character_library_store,
             _director_store,
+            _merge_saved_charai_cast,
             _scene_composition_store,
             _validate_scene_assets,
         )
@@ -437,11 +439,18 @@ def _execute_prepare(workflow_id: str) -> None:
         current = composition_store.get(workflow.story_id)
         expected_version = current["version"]
         existing = current["scene_requests"]
-        generated = compose_story_scenes(draft)
+        generated = compose_story_scenes(
+            draft,
+            charai_store=_charai_character_library_store(),
+            selected_charai_ids=set(brief.cast_profiles),
+        )
         scene_ids = [scene.scene_id for scene in draft.scenes]
         merged = {
             scene_id: (
-                ScenePreviewRequest.model_validate(existing[scene_id])
+                _merge_saved_charai_cast(
+                    ScenePreviewRequest.model_validate(existing[scene_id]),
+                    generated[scene_id],
+                )
                 if scene_id in existing else generated[scene_id]
             )
             for scene_id in scene_ids

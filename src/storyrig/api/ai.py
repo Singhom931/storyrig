@@ -14,7 +14,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from storyrig.core.assets import AssetLicense, AssetProvenance, import_image_asset
-from storyrig.core.director import StoryDraft
+from storyrig.core.director import StoryBrief, StoryDraft
 from storyrig.core.director_provider import (
     ChatGPTWebDirectorProvider,
     _parse_json_response,
@@ -212,7 +212,11 @@ def generate_ai_scene_image(
     request: AISceneImageGenerationRequest,
 ) -> dict[str, object]:
     """Generate one background only after an explicit, version-checked request."""
-    from storyrig.api.routes import _director_store
+    from storyrig.api.routes import (
+        _charai_character_library_store,
+        _director_store,
+        _merge_saved_charai_cast,
+    )
 
     try:
         project = _director_store().get(request.story_id)
@@ -245,10 +249,18 @@ def generate_ai_scene_image(
             detail=f"Stale scene composition version; current version is {current['version']}.",
         )
 
-    generated = compose_story_scenes(draft)
+    brief = StoryBrief.model_validate(project.brief)
+    generated = compose_story_scenes(
+        draft,
+        charai_store=_charai_character_library_store(),
+        selected_charai_ids=set(brief.cast_profiles),
+    )
     raw_scene = current["scene_requests"].get(request.scene_id)
     composition = (
-        ScenePreviewRequest.model_validate(raw_scene)
+        _merge_saved_charai_cast(
+            ScenePreviewRequest.model_validate(raw_scene),
+            generated[request.scene_id],
+        )
         if raw_scene is not None
         else generated[request.scene_id]
     )
