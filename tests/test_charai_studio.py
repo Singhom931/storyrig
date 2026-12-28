@@ -56,6 +56,12 @@ def test_charai_studio_renders_human_and_animal_with_real_engine() -> None:
     <script>
     window.fetch = async (input, options) => {
         const url = String(input);
+        if (url === "/api/v1/library/charai-characters" && options?.method === "POST") {
+            window.__savedCharaiPayload = JSON.parse(options.body);
+            return new Response(JSON.stringify({version: 1}), {
+                status: 200, headers: {"Content-Type": "application/json"}
+            });
+        }
         if (url === "/api/v1/library/charai-characters") {
             return new Response(JSON.stringify({count: 0, characters: []}), {
                 status: 200, headers: {"Content-Type": "application/json"}
@@ -110,6 +116,12 @@ def test_charai_studio_renders_human_and_animal_with_real_engine() -> None:
             page.set_content(html)
             page.locator("#stage svg").wait_for(state="visible", timeout=15000)
             assert page.locator("#stage svg").count() == 1
+            catalogue = page.evaluate("""() => ({
+                skins: Object.keys(window.CharSkins || {}).length,
+                puppets: Object.keys(window.CharPuppets || {}).length,
+                actions: Object.keys(window.CharActions || {}).length,
+            })""")
+            assert catalogue == {"skins": 224, "puppets": 46, "actions": 70}
 
             page.locator("#prompt").fill(
                 "A mysterious ghost explorer with asymmetrical eyes and layered violet robes."
@@ -129,11 +141,23 @@ def test_charai_studio_renders_human_and_animal_with_real_engine() -> None:
             assert '"style": "braid"' in generated
 
             page.locator('[data-form="puppet"]').click()
-            page.locator("#catalog").select_option("dog")
-            page.locator("#stage svg").wait_for(state="visible", timeout=15000)
-            assert page.locator("#stage svg").count() == 1
+            for puppet_name in ("dog", "axolotl", "bird", "snake", "dragon", "phoenix", "trex", "unicorn"):
+                page.locator("#catalog").select_option(puppet_name)
+                assert puppet_name in page.locator("#preview-meta").inner_text()
+                assert page.locator("#stage svg").count() == 1
+                assert page.locator("#status").get_attribute("data-kind") == "success"
             puppet_definition = page.locator("#definition").input_value()
             assert "body" in puppet_definition
+
+            page.locator('[data-form="skin"]').click()
+            page.locator("#catalog").select_option("mannequin")
+            page.locator("#save").click()
+            page.get_by_text("Saved Mannequin to the reusable StoryRig character library", exact=False).wait_for(
+                state="visible", timeout=15000
+            )
+            saved_payload = page.evaluate("window.__savedCharaiPayload")
+            assert saved_payload["license_name"] == "Apache-2.0"
+            assert saved_payload["attribution"] == ""
             assert page_errors == []
         finally:
             browser.close()
