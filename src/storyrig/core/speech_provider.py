@@ -215,7 +215,14 @@ class KokoroONNXProvider:
         if request.output_format != SpeechAudioFormat.WAV:
             raise ValueError("The Kokoro ONNX adapter currently supports WAV output only.")
         if request.voice_id not in self._voice_ids:
-            raise ValueError(f"Kokoro voice '{request.voice_id}' is not installed.")
+            available = ", ".join(self._voice_ids[:20])
+            suffix = " …" if len(self._voice_ids) > 20 else ""
+            raise ValueError(
+                f"Kokoro voice '{request.voice_id}' is not installed. "
+                f"Available voice IDs: {available}{suffix}. "
+                "Choose an ID from GET /api/v1/dialogue/voices; "
+                "language codes such as 'en' or 'en-us' are not voice IDs."
+            )
         try:
             samples, sample_rate = self.engine.create(
                 request.text,
