@@ -141,7 +141,10 @@ def test_charai_studio_renders_human_and_animal_with_real_engine() -> None:
             assert '"style": "braid"' in generated
 
             page.locator('[data-form="puppet"]').click()
-            puppet_names = ("dog", "axolotl", "bird", "snake", "dragon", "phoenix", "trex", "unicorn")
+            puppet_names = (
+                "dog", "axolotl", "bird", "snake",
+                "dragon", "phoenix", "trex", "unicorn",
+            )
             for puppet_name in puppet_names:
                 page.locator("#catalog").select_option(puppet_name)
                 assert puppet_name in page.locator("#preview-meta").inner_text()
