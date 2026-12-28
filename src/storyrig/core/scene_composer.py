@@ -515,10 +515,22 @@ def compose_story_scenes(
 
         resolved: list[ScenePreviewProp] = []
         for index, (prop_id, action) in enumerate(actions_by_prop.items()):
-            stored = prop_store.get(prop_id) if prop_store is not None else None
+            policy = policies.get("props", "mixed")
+            stored = (
+                prop_store.get(prop_id)
+                if prop_store is not None and policy != "generate_new"
+                else None
+            )
             definition = stored.definition if stored is not None else None
+            if stored is not None and asset_resolution is not None:
+                asset_resolution.append({
+                    "kind": "prop",
+                    "asset_id": f"prop:{prop_id}",
+                    "name": stored.definition.name,
+                    "version": stored.version,
+                    "reused": True,
+                })
             if definition is None and resolver is not None:
-                policy = policies.get("props", "mixed")
                 name = prop_id.replace("_", " ").replace("-", " ").title()
                 try:
                     result = resolver.resolve(
@@ -546,9 +558,13 @@ def compose_story_scenes(
                         })
 
             if definition is None:
-                if policies.get("props", "mixed") == "saved_only":
+                if policy == "saved_only":
                     raise SavedAssetNotFound(
                         f"No saved prop sufficiently matches {prop_id!r}."
+                    )
+                if policy == "generate_new":
+                    raise AssetGenerationUnavailable(
+                        f"No prop generator is configured for {prop_id!r}."
                     )
                 name = prop_id.replace("_", " ").replace("-", " ").title()
                 definition = PropDefinition(id=prop_id, name=name)
