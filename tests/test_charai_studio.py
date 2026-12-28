@@ -136,7 +136,14 @@ def test_charai_studio_renders_human_and_animal_with_real_engine() -> None:
             })""")
             assert catalogue == {"skins": 224, "puppets": 46, "actions": 70}
 
+            for skin_name in ("angel", "medusa", "mermaid", "ogre", "vampire", "zombie"):
+                page.locator("#catalog").select_option(skin_name)
+                assert skin_name in page.locator("#preview-meta").inner_text()
+                assert page.locator("#stage svg").count() == 1
+                assert page.locator("#status").get_attribute("data-kind") == "success"
+
             page.locator("#catalog").select_option("ghost")
+            starter_svg = page.locator("#stage svg").evaluate("(svg) => svg.outerHTML")
             page.locator("#prompt").fill(
                 "A mysterious ghost explorer with asymmetrical eyes and layered violet robes."
             )
@@ -146,6 +153,9 @@ def test_charai_studio_renders_human_and_animal_with_real_engine() -> None:
                 state="visible", timeout=15000
             )
             assert page.locator("#stage svg").count() == 1
+            generated_svg = page.locator("#stage svg").evaluate("(svg) => svg.outerHTML")
+            assert generated_svg != starter_svg
+            assert "#34204f" in generated_svg.lower()
             schema = page.evaluate("window.__charaiGenerationSchema")
             assert schema["additionalProperties"] is True
             assert schema["properties"]["face"]["additionalProperties"] is True
