@@ -30,6 +30,30 @@ def make_request() -> SceneRenderRequest:
     )
 
 
+def test_frame_render_workers_are_bounded_and_configurable(monkeypatch):
+    from storyrig.render.video import _frame_render_workers
+
+    monkeypatch.setenv("STORYRIG_FRAME_WORKERS", "auto")
+    assert 1 <= _frame_render_workers(100) <= 8
+    monkeypatch.setenv("STORYRIG_FRAME_WORKERS", "3")
+    assert _frame_render_workers(2) == 2
+    with pytest.raises(ValueError, match="1 and 16"):
+        monkeypatch.setenv("STORYRIG_FRAME_WORKERS", "17")
+        _frame_render_workers(100)
+
+
+def test_nvenc_preset_defaults_to_speed_and_accepts_override(monkeypatch):
+    from storyrig.render.video import _nvenc_preset
+
+    monkeypatch.delenv("STORYRIG_NVENC_PRESET", raising=False)
+    assert _nvenc_preset() == "p2"
+    monkeypatch.setenv("STORYRIG_NVENC_PRESET", "p1")
+    assert _nvenc_preset() == "p1"
+    monkeypatch.setenv("STORYRIG_NVENC_PRESET", "fastest")
+    with pytest.raises(ValueError, match="p1 through p7"):
+        _nvenc_preset()
+
+
 def test_video_export_encodes_png_sequence_with_bounded_h264_settings(
     tmp_path, monkeypatch
 ):
