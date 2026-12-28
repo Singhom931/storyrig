@@ -30,6 +30,35 @@ from storyrig.render.scene_svg import EnvironmentLayer, EnvironmentShape, SceneP
 
 router = APIRouter(prefix="/api/v1/ai", tags=["ai"])
 
+def _prompt_json_schema(schema: dict[str, Any]) -> dict[str, Any]:
+    """Normalize a prompt schema while preserving explicitly open data objects.
+
+    The web-session generator consumes this schema as instructions rather than as
+    a provider-enforced structured-output contract. This lets data-only editors
+    describe extensible third-party formats such as CharAI character definitions.
+    """
+    def normalize(value: Any) -> Any:
+        if isinstance(value, list):
+            return [normalize(item) for item in value]
+        if not isinstance(value, dict):
+            return value
+        result = {
+            key: normalize(item)
+            for key, item in value.items()
+            if key != "default"
+        }
+        properties = result.get("properties")
+        if isinstance(properties, dict):
+            result["required"] = list(properties)
+            result.setdefault("additionalProperties", False)
+        return result
+
+    normalized = normalize(schema)
+    if not isinstance(normalized, dict):
+        raise ValueError("Generation output schema must be an object.")
+    return normalized
+
+
 
 class AIGenerationRequest(BaseModel):
     """Bounded prompt contract for non-director StoryRig AI features."""
@@ -79,7 +108,7 @@ def generate_ai_content(request: AIGenerationRequest) -> dict[str, object]:
     ]
     if request.response_format == "json":
         try:
-            schema = _strict_json_schema(request.output_schema or {})
+            schema = _prompt_json_schema(request.output_schema or {})
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         schema_text = json.dumps(schema, ensure_ascii=False)
