@@ -9,7 +9,6 @@ from fastapi.responses import FileResponse, HTMLResponse
 from storyrig import __version__
 from storyrig.api.ai import router as ai_router
 from storyrig.api.animation import router as animation_router
-from storyrig.api.animation import router as animation_router
 from storyrig.api.charai import router as charai_router
 from storyrig.api.dialogue_jobs import recover_and_schedule_dialogue_jobs
 from storyrig.api.dialogue_jobs import router as dialogue_jobs_router
@@ -62,7 +61,6 @@ app.include_router(render_jobs_router)
 app.include_router(dialogue_jobs_router)
 app.include_router(production_workflows_router)
 app.include_router(ai_router)
-app.include_router(animation_router)
 app.include_router(animation_router)
 app.include_router(charai_router)
 app.include_router(scene_template_application_router)
