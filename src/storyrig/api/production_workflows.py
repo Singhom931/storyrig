@@ -1201,15 +1201,20 @@ def _execute_prepare(workflow_id: str) -> None:
             # Resolve saved legacy language aliases (for example "en") against
             # the live provider catalog before attempting synthesis. Preserve valid
             # editorial voice choices.
-            speech_provider = create_speech_provider_from_env()
-            installed_voice_ids = {
-                str(voice["id"]) for voice in speech_provider.list_voices()
-                if voice.get("id")
-            }
+            configured_provider = os.environ.get("STORYRIG_TTS_PROVIDER", "auto").strip().lower()
+            use_kokoro = configured_provider in {"kokoro", "kokoro-onnx"} or (
+                configured_provider == "auto"
+                and bool(os.environ.get("STORYRIG_KOKORO_MODEL", "").strip()
+                         or os.environ.get("STORYRIG_KOKORO_VOICES", "").strip())
+            )
+            installed_voice_ids = set(configured_kokoro_voice_ids()) if use_kokoro else set()
             default_voice = _resolve_dialogue_default_voice(sorted(installed_voice_ids))
             speaker_voices = {
                 speaker.id: (
-                    speaker.voice_id if speaker.voice_id in installed_voice_ids
+                    speaker.voice_id
+                    if speaker.voice_id and (
+                        not installed_voice_ids or speaker.voice_id in installed_voice_ids
+                    )
                     else default_voice
                 )
                 for speaker in track.speakers
@@ -1222,8 +1227,9 @@ def _execute_prepare(workflow_id: str) -> None:
                 cue.model_copy(
                     update={
                         "voice_id": (
-                            cue.voice_id if cue.voice_id in installed_voice_ids
-                            else speaker_voices.get(cue.speaker_id, default_voice)
+                            cue.voice_id if cue.voice_id and (
+                                not installed_voice_ids or cue.voice_id in installed_voice_ids
+                            ) else speaker_voices.get(cue.speaker_id, default_voice)
                         )
                     }
                 )
