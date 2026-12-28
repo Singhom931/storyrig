@@ -506,7 +506,35 @@ def test_director_runs_prompt_to_render_dependency_chain_with_generated_audio(
     monkeypatch.setenv("STORYRIG_RENDER_OUTPUT_ROOT", str(tmp_path / "render-output"))
     monkeypatch.setenv("STORYRIG_RENDER_CACHE_ROOT", str(tmp_path / "render-cache"))
     monkeypatch.setenv("STORYRIG_RENDER_RETENTION_SECONDS", "3600")
-    provider = FakeDirectorProvider()
+    class MultiSceneDirectorProvider(FakeDirectorProvider):
+        def generate(self, brief, *, output_schema):
+            self.draft_calls += 1
+            return StoryDraft(
+                story_id=brief.story_id,
+                title="The Lantern Fox",
+                scenes=[
+                    DirectorSceneDraft(
+                        scene_id="opening",
+                        title="The lantern path",
+                        summary="A fox discovers a lantern in a snowy forest.",
+                        dramatic_purpose="Introduce the fox and its goal.",
+                        duration_seconds=4,
+                        character_ids=["fox"],
+                        location_id="forest",
+                    ),
+                    DirectorSceneDraft(
+                        scene_id="closing",
+                        title="The warm clearing",
+                        summary="The fox carries the lantern into a sheltered clearing.",
+                        dramatic_purpose="Resolve the fox's journey.",
+                        duration_seconds=4,
+                        character_ids=["fox"],
+                        location_id="forest",
+                    ),
+                ],
+            )
+
+    provider = MultiSceneDirectorProvider()
     provider.dialogue_result = {
         "id": "prompt-to-render-fox",
         "duration_seconds": 8,
@@ -542,7 +570,7 @@ def test_director_runs_prompt_to_render_dependency_chain_with_generated_audio(
                 "input": {
                     "prompt": prompt,
                     "story_id": "prompt-to-render-fox",
-                    "scene_ids": ["opening"],
+                    "scene_ids": ["opening", "closing"],
                 },
             },
             {
@@ -556,6 +584,16 @@ def test_director_runs_prompt_to_render_dependency_chain_with_generated_audio(
                 "dependencies": ["story"],
             },
             {
+                "id": "closing-template",
+                "kind": "asset.resolve",
+                "input": {
+                    "kind": "scene",
+                    "name": "The warm clearing",
+                    "stable_id": "closing",
+                },
+                "dependencies": ["story"],
+            },
+            {
                 "id": "compose",
                 "kind": "scene.compose",
                 "input": {
@@ -563,7 +601,7 @@ def test_director_runs_prompt_to_render_dependency_chain_with_generated_audio(
                         "$task_output": {"task_id": "story", "path": "story_id"}
                     },
                 },
-                "dependencies": ["story", "opening-template"],
+                "dependencies": ["story", "opening-template", "closing-template"],
             },
             {
                 "id": "dialogue",
@@ -617,7 +655,7 @@ def test_director_runs_prompt_to_render_dependency_chain_with_generated_audio(
     submitted = director.submit_prompt(prompt, workflow_id="prompt-to-render")
     results = director.run_until_quiescent(submitted.workflow_id)
 
-    assert len(results) == 7
+    assert len(results) == 8
     assert all(result.status == "succeeded" for result in results)
     assert director.progress(submitted.workflow_id).completed_ratio == 1.0
 
@@ -631,10 +669,13 @@ def test_director_runs_prompt_to_render_dependency_chain_with_generated_audio(
     assert (tmp_path / "audio" / track.cues[0].audio_file).is_file()
 
     composition = SceneCompositionStore(database).get("prompt-to-render-fox")
-    assert list(composition["scene_requests"]) == ["opening"]
-    assert any(
-        item["definition"]["id"] == "fox"
-        for item in composition["scene_requests"]["opening"]["characters"]
+    assert list(composition["scene_requests"]) == ["opening", "closing"]
+    assert all(
+        any(
+            item["definition"]["id"] == "fox"
+            for item in composition["scene_requests"][scene_id]["characters"]
+        )
+        for scene_id in ("opening", "closing")
     )
     render_task = task_store.get(submitted.workflow_id, "render")
     assert render_task.output["story_id"] == "prompt-to-render-fox"
