@@ -104,7 +104,26 @@ class KokoroONNXProvider:
         self.voices_path = str(voices.resolve())
         self.default_language = language
         self.max_output_bytes = max_output_bytes
+        session = getattr(self.engine, "sess", None)
+        get_providers = getattr(session, "get_providers", None)
+        self.execution_providers = (
+            list(get_providers()) if callable(get_providers) else []
+        )
         self._voice_ids = self._read_voice_ids()
+
+    def runtime_info(self) -> dict[str, object]:
+        """Report the ONNX providers configured for this Kokoro model session."""
+        gpu_providers = [
+            provider
+            for provider in self.execution_providers
+            if provider not in {"CPUExecutionProvider", "AzureExecutionProvider"}
+        ]
+        return {
+            "execution_providers": list(self.execution_providers),
+            "gpu_execution_enabled": bool(gpu_providers),
+            "gpu_providers": gpu_providers,
+            "device": "gpu" if gpu_providers else "cpu",
+        }
 
     def _read_voice_ids(self) -> list[str]:
         voice_data = getattr(self.engine, "voices", None)
@@ -431,7 +450,20 @@ def create_speech_provider_from_env() -> (
     EspeakNGProvider | PiperProvider | MultiVoicePiperProvider | KokoroONNXProvider
 ):
     """Build the explicitly selected local provider without adding a Python TTS dependency."""
-    provider = os.environ.get("STORYRIG_TTS_PROVIDER", "espeak-ng").strip().lower()
+    provider = os.environ.get("STORYRIG_TTS_PROVIDER", "auto").strip().lower()
+    if provider == "auto":
+        if (
+            os.environ.get("STORYRIG_KOKORO_MODEL", "").strip()
+            and os.environ.get("STORYRIG_KOKORO_VOICES", "").strip()
+        ):
+            provider = "kokoro-onnx"
+        elif (
+            os.environ.get("STORYRIG_PIPER_VOICES", "").strip()
+            or os.environ.get("STORYRIG_PIPER_MODEL", "").strip()
+        ):
+            provider = "piper"
+        else:
+            provider = "espeak-ng"
     if provider in {"kokoro", "kokoro-onnx"}:
         model_path = os.environ.get("STORYRIG_KOKORO_MODEL", "").strip()
         voices_path = os.environ.get("STORYRIG_KOKORO_VOICES", "").strip()
