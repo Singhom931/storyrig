@@ -61,6 +61,43 @@ def test_charai_schema_rejects_executable_source_and_invalid_anatomy() -> None:
         CharAICharacterDefinition(id="dog", name="Dog", kind="animal", form="skin")
 
 
+
+
+def test_charai_library_accepts_apache_mannequin_bases() -> None:
+    mannequin = CharAICharacterDefinition(
+        id="blank_mannequin",
+        name="Blank Mannequin",
+        kind="human",
+        form="skin",
+        base_character="mannequin",
+        source="charai_library",
+        license_name="Apache-2.0",
+        definition={"name": "blank_mannequin", "look": "v2"},
+    )
+    assert mannequin.license_name == "Apache-2.0"
+    invalid = mannequin.model_dump()
+    invalid["license_name"] = "CC BY 4.0"
+    with pytest.raises(ValueError, match="Apache-2.0"):
+        CharAICharacterDefinition.model_validate(invalid)
+
+
+def test_charai_library_api_accepts_apache_mannequin_base(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "mannequin.sqlite3"))
+    payload = {
+        "id": "blank_mannequin",
+        "name": "Blank Mannequin",
+        "kind": "human",
+        "form": "skin",
+        "base_character": "classic-mannequin",
+        "source": "charai_library",
+        "license_name": "Apache-2.0",
+        "definition": {"name": "blank_mannequin", "look": "classic"},
+    }
+    response = TestClient(app).post("/api/v1/library/charai-characters", json=payload)
+    assert response.status_code == 201, response.text
+    assert response.json()["definition"]["license_name"] == "Apache-2.0"
+
+
 def test_charai_library_api_round_trip_and_conflict(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(tmp_path / "api.sqlite3"))
     client = TestClient(app)
