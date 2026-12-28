@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import shutil
+
+import pytest
 from fastapi.testclient import TestClient
 
 from storyrig.animation.timeline import AnimationTimeline
@@ -13,6 +16,11 @@ from storyrig.render.scene_svg import (
 
 
 client = TestClient(app)
+
+
+def require_node() -> None:
+    if shutil.which("node") is None:
+        pytest.skip("Node.js is required for CharAI scene composition tests.")
 
 
 def make_charai_scene_request() -> SceneRenderRequest:
@@ -44,6 +52,7 @@ def make_charai_scene_request() -> SceneRenderRequest:
 
 
 def test_scene_sequence_composites_charai_human_and_animal_layers() -> None:
+    require_node()
     result = render_scene_sequence(make_charai_scene_request())
 
     assert result["frame_count"] == 3
@@ -54,6 +63,7 @@ def test_scene_sequence_composites_charai_human_and_animal_layers() -> None:
 
 
 def test_scene_sequence_api_accepts_saved_charai_render_definitions() -> None:
+    require_node()
     response = client.post(
         "/api/v1/scenes/render",
         json=make_charai_scene_request().model_dump(mode="json"),
