@@ -94,7 +94,7 @@ def test_auto_compose_creates_all_scene_layouts_and_preserves_manual_work(
     assert castle.background_color != forest.background_color
     assert castle.characters[0].definition.id == "hero"
     assert castle.characters[0].rig.character_id == "hero"
-    assert castle.environment_layers[0].id == "auto-scenery"
+    assert castle.environment_layers[0].id == "auto-distant"
 
 
 def test_auto_compose_is_idempotent_and_checks_optimistic_version(
@@ -510,3 +510,52 @@ def test_auto_composition_requires_saved_story_props_under_saved_only_policy(tmp
             scene_template_store=SceneTemplateLibraryStore(database),
             asset_policies={"props": "saved_only"},
         )
+
+
+def test_auto_composition_splits_environment_into_parallax_depth_layers():
+    draft = StoryDraft(
+        story_id="layered-environment",
+        title="The Market at Night",
+        scenes=[
+            DirectorSceneDraft(
+                scene_id="market",
+                title="The night market",
+                summary="Lanterns glow between market stalls as rain falls.",
+                dramatic_purpose="Establish the crowded market.",
+                duration_seconds=6,
+                character_ids=["hero"],
+                location_id="market",
+            )
+        ],
+    )
+
+    scene = compose_story_scenes(draft)["market"]
+    layers = {layer.id: layer for layer in scene.environment_layers}
+
+    assert set(layers) == {"auto-distant", "auto-world", "auto-atmosphere"}
+    assert layers["auto-distant"].z_index < layers["auto-world"].z_index
+    assert layers["auto-world"].z_index < layers["auto-atmosphere"].z_index
+    assert layers["auto-distant"].parallax_factor == 0.18
+    assert layers["auto-world"].parallax_factor == 0.52
+    assert layers["auto-atmosphere"].parallax_factor == 1
+    assert layers["auto-atmosphere"].opacity == 1
+
+
+def test_auto_composition_omits_empty_world_or_atmosphere_layers():
+    draft = StoryDraft(
+        story_id="minimal-layered-environment",
+        title="A quiet meeting",
+        scenes=[
+            DirectorSceneDraft(
+                scene_id="meeting",
+                title="A quiet meeting",
+                summary="Two friends talk.",
+                dramatic_purpose="A calm exchange.",
+                duration_seconds=4,
+                character_ids=["hero"],
+            )
+        ],
+    )
+
+    scene = compose_story_scenes(draft)["meeting"]
+    assert [layer.id for layer in scene.environment_layers] == ["auto-distant"]

@@ -448,6 +448,67 @@ def _weather_shapes(scene) -> list[EnvironmentShape]:
     return []
 
 
+def _auto_environment_layers(
+    scene, *, hills: str, sun: str
+) -> list[EnvironmentLayer]:
+    """Build a layered environment whose depth responds independently to camera motion."""
+    night = infer_scene_environment(scene).time_of_day == "night"
+    distant_shapes = [
+        EnvironmentShape(
+            kind="polygon",
+            points=[
+                Vec2(x=0, y=500),
+                Vec2(x=230, y=350),
+                Vec2(x=480, y=505),
+                Vec2(x=760, y=325),
+                Vec2(x=1030, y=500),
+                Vec2(x=1180, y=380),
+                Vec2(x=1280, y=470),
+                Vec2(x=1280, y=620),
+                Vec2(x=0, y=620),
+            ],
+            fill=hills,
+        ),
+        EnvironmentShape(
+            kind="circle", x=1050, y=150, radius=44,
+            fill="#E9E0B3" if night else sun,
+        ),
+        *(
+            [
+                EnvironmentShape(kind="circle", x=x, y=y, radius=2, fill="#F7F1D5")
+                for x, y in ((180, 105), (350, 185), (780, 95), (920, 245), (1120, 310))
+            ]
+            if night else []
+        ),
+    ]
+    world_shapes = [*_biome_shapes(scene), *story_landmark_shapes(scene)]
+    layers = [
+        EnvironmentLayer(
+            id="auto-distant",
+            z_index=-300,
+            parallax_factor=0.18,
+            shapes=distant_shapes,
+        ),
+    ]
+    if world_shapes:
+        layers.append(EnvironmentLayer(
+            id="auto-world",
+            z_index=-200,
+            parallax_factor=0.52,
+            shapes=world_shapes,
+        ))
+    weather_shapes = _weather_shapes(scene)
+    if weather_shapes:
+        layers.append(EnvironmentLayer(
+            id="auto-atmosphere",
+            z_index=30,
+            parallax_factor=1,
+            opacity=0.72 if infer_scene_environment(scene).weather == "fog" else 1,
+            shapes=weather_shapes,
+        ))
+    return layers
+
+
 def compose_story_scenes(
     draft: StoryDraft,
     *,
@@ -673,50 +734,7 @@ def compose_story_scenes(
                 )
             )
 
-        scenery = EnvironmentLayer(
-            id="auto-scenery",
-            z_index=-100,
-            parallax_factor=0.5,
-            shapes=[
-                EnvironmentShape(
-                    kind="polygon",
-                    points=[
-                        Vec2(x=0, y=500),
-                        Vec2(x=230, y=350),
-                        Vec2(x=480, y=505),
-                        Vec2(x=760, y=325),
-                        Vec2(x=1030, y=500),
-                        Vec2(x=1180, y=380),
-                        Vec2(x=1280, y=470),
-                        Vec2(x=1280, y=620),
-                        Vec2(x=0, y=620),
-                    ],
-                    fill=hills,
-                ),
-                *_biome_shapes(scene),
-                *story_landmark_shapes(scene),
-                EnvironmentShape(
-                    kind="circle",
-                    x=1050,
-                    y=150,
-                    radius=44,
-                    fill=(
-                        "#E9E0B3"
-                        if infer_scene_environment(scene).time_of_day == "night"
-                        else sun
-                    ),
-                ),
-                *(
-                    [
-                        EnvironmentShape(kind="circle", x=x, y=y, radius=2, fill="#F7F1D5")
-                        for x, y in ((180, 105), (350, 185), (780, 95), (920, 245), (1120, 310))
-                    ]
-                    if infer_scene_environment(scene).time_of_day == "night"
-                    else []
-                ),
-                *_weather_shapes(scene),
-            ],
-        )
+        environment_layers = _auto_environment_layers(scene, hills=hills, sun=sun)
         saved_template = resolve_saved(
             "scene", scene.title, "", scene.scene_id
         )
@@ -755,7 +773,7 @@ def compose_story_scenes(
                 background_color=background,
                 ground_y=620,
                 ground_color=ground,
-                environment_layers=[scenery],
+                environment_layers=environment_layers,
                 characters=characters,
                 charai_characters=charai_characters,
                 loose_props=scene_props,
