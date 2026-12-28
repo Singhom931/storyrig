@@ -4997,3 +4997,349 @@
     skin: '#ffffff', stick: { body: 'line', eyeStyle: 'big' }, face: { smile: 0.7 }, hair: { style: 'quiff', color: '#23304f' },
     wear: { top: { color: '#2f9e6e', sleeves: 1.85, length: 0.02, mark: { type: 'star', color: '#ffd24a' } }, legs: { type: 'trousers', color: '#2f9e6e' }, belt: '#ffd24a', cape: '#ef7a2f' }, shoes: { style: 'boot', color: '#ef7a2f' } };
 });
+
+/* skins/stickman.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+(function (root, factory) { const s = factory(); if (typeof module === 'object' && module.exports) module.exports = s; else (root.CharSkins = root.CharSkins || {})[s.name] = s; })(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return { name: 'stickman', look: 'v2', body: { height: 1.6, head: 1.34, legs: 0.86, neck: 0.8 }, motion: { weight: 0.3, energy: 0.6, age: 'adult' },
+    skin: '#ffffff', stick: { body: 'line', eyeStyle: 'big' }, face: { smile: 0.8 }, hair: { style: 'strands' },
+    wear: {} };
+});
+
+/* skins/stickmuscle.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+(function (root, factory) { const s = factory(); if (typeof module === 'object' && module.exports) module.exports = s; else (root.CharSkins = root.CharSkins || {})[s.name] = s; })(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return { name: 'stickmuscle', look: 'v2', body: { height: 1.9, head: 0.98, legs: 0.86, neck: 0.8, muscle: 1 }, motion: { weight: 0.8, energy: 0.5, age: 'adult' },
+    skin: '#ffffff', stick: { body: 'line', eyeStyle: 'big' }, face: { smile: 0.1, brow: { tilt: -0.8 } }, hair: { style: 'mohawk', color: '#d8433a' },
+    wear: { legs: { type: 'shorts', color: '#3a63c8' } } };
+});
+
+/* skins/stickninja.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+(function (root, factory) { const s = factory(); if (typeof module === 'object' && module.exports) module.exports = s; else (root.CharSkins = root.CharSkins || {})[s.name] = s; })(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return { name: 'stickninja', look: 'v2', body: { height: 1.62, head: 1.26, legs: 0.9, neck: 0.8 }, motion: { weight: 0.3, energy: 0.8, age: 'adult' },
+    skin: '#1d1b26', stick: { body: 'solid', eyeStyle: 'big', ink: '#1d1b26' }, face: { smile: 0.2 }, hair: { style: 'bald' }, hat: { type: 'headband', color: '#19a6a0' },
+    wear: { belt: '#19a6a0' } };
+});
+
+/* skins/stickqueen.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+(function (root, factory) { const s = factory(); if (typeof module === 'object' && module.exports) module.exports = s; else (root.CharSkins = root.CharSkins || {})[s.name] = s; })(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return { name: 'stickqueen', look: 'v2', body: { height: 1.56, head: 1.32, legs: 0.86, neck: 0.8 }, motion: { weight: 0.35, energy: 0.4, age: 'adult' },
+    skin: '#ffffff', stick: { body: 'line', eyeStyle: 'big', eyeSize: 0.92, lips: '#b8325a' }, face: { smile: 0.7, lashes: true, blush: 0.9 }, hair: { style: 'curly', color: '#7a3b1e' }, hat: { type: 'crown', color: '#f6c23a', gem: '#c8346a' },
+    wear: { top: { color: '#8a3aa8', sleeves: 1.2 }, legs: { type: 'skirt', color: '#8a3aa8', length: 1.6, wide: 1.6, trim: '#f6c23a' }, cape: '#c8346a' } };
+});
+
+/* skins/stickrocker.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+(function (root, factory) { const s = factory(); if (typeof module === 'object' && module.exports) module.exports = s; else (root.CharSkins = root.CharSkins || {})[s.name] = s; })(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return { name: 'stickrocker', look: 'v2', body: { height: 1.56, head: 1.32, legs: 0.86, neck: 0.8 }, motion: { weight: 0.3, energy: 0.9, age: 'adult' },
+    skin: '#ffffff', stick: { body: 'line', eyeStyle: 'big', lips: '#7a2a6a' }, face: { smile: 0.6, lashes: true }, hair: { style: 'spiky', color: '#c83a8a' },
+    wear: { top: { color: '#2a2634', sleeves: 0.4, mark: { type: 'bolt', color: '#ffd24a' } }, legs: { type: 'skirt', color: '#d8433a', length: 0.6, wide: 0.9 }, hold: { type: 'guitar', color: '#ef8a2f' } }, shoes: { style: 'boot', color: '#2a2634' } };
+});
+
+/* skins/stickshadow.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+(function (root, factory) { const s = factory(); if (typeof module === 'object' && module.exports) module.exports = s; else (root.CharSkins = root.CharSkins || {})[s.name] = s; })(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return { name: 'stickshadow', look: 'v2', body: { height: 1.66, head: 1.34, legs: 0.9, neck: 0.8 }, motion: { weight: 0.2, energy: 0.7, age: 'adult' },
+    skin: '#17151d', stick: { body: 'solid', eyeStyle: 'glow', eyeColor: '#5ff0d0', ink: '#17151d', grin: true, hands: 'glove' }, face: { smile: 0.8 }, hair: { style: 'bald' }, hat: { type: 'beanie', color: '#7a4fd0', pom: '#5ff0d0' },
+    wear: {}, shoes: { style: 'sneaker', color: '#ffffff' } };
+});
+
+/* skins/stickskater.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+(function (root, factory) { const s = factory(); if (typeof module === 'object' && module.exports) module.exports = s; else (root.CharSkins = root.CharSkins || {})[s.name] = s; })(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return { name: 'stickskater', look: 'v2', body: { height: 1.48, head: 1.36, legs: 0.86, neck: 0.8 }, motion: { weight: 0.25, energy: 0.9, age: 'teen' },
+    skin: '#ffffff', stick: { body: 'line', eyeStyle: 'dots', nose: true }, face: { smile: 0.7, blush: 0.8 }, hair: { style: 'bob', color: '#d8642f' }, hat: { type: 'beanie', color: '#3b6fd0', trim: '#ffd24a' },
+    wear: { top: { color: '#ffd24a', sleeves: 0.6, loose: 1.4, length: 0.2, mark: { type: 'bolt', color: '#3b6fd0' } }, legs: { type: 'shorts', color: '#39415c', length: 0.85, wide: 1 }, hold: { type: 'skateboard', color: '#e8503a' } }, shoes: { style: 'sneaker', color: '#e8503a' } };
+});
+
+/* skins/stickwoman.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+(function (root, factory) { const s = factory(); if (typeof module === 'object' && module.exports) module.exports = s; else (root.CharSkins = root.CharSkins || {})[s.name] = s; })(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return { name: 'stickwoman', look: 'v2', body: { height: 1.56, head: 1.34, legs: 0.86, neck: 0.8 }, motion: { weight: 0.25, energy: 0.6, age: 'adult' },
+    skin: '#ffffff', stick: { body: 'line', eyeStyle: 'big', eyeSize: 0.94, lips: '#d8405a' }, face: { smile: 0.8, lashes: true, blush: 1 }, hair: { style: 'long', color: '#5a3020' },
+    wear: { top: { color: '#f2a03a', sleeves: 0.35 }, legs: { type: 'skirt', color: '#f2a03a', length: 0.9, wide: 1 } } };
+});
+
+/* skins/superhero.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// A big cheerful superhero in a teal suit with a sun emblem, a long marigold cape and a domino mask.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'superhero', look: 'v2',
+    body: { height: 1.88, weight: 0.3, muscle: 0.9, belly: 0, shoulders: 1.15, hips: 0.92 },
+    motion: { weight: 0.6, energy: 0.6, age: 'adult' },
+    skin: '#b3714a',
+    face: {
+      eyes: { color: 'brown', w: 0.2, h: 0.245 }, nose: 18, jaw: 0.68, chin: 1.04, smile: 0.85,
+      brow: { t: 11, c: '#24150f' }, mask: { type: 'domino', color: '#123f4a' },
+    },
+    hair: { style: 'quiff', color: '#2a1a14' },
+    wear: {
+      top: { color: '#14888c', sleeves: 1.8, collar: 'round', trim: '#f4ecd8', emblem: { type: 'sun', color: '#f2a922', back: 'disc' } },
+      legs: { color: '#14888c', length: 1.95 },
+      belt: '#f2a922', gloves: '#f4ecd8',
+      cape: { color: '#f2a922', length: 1.1 },
+    },
+    shoes: { style: 'tall', color: '#f4ecd8', sole: '#8a6a3c' },
+  };
+});
+
+/* skins/superheroine.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// A confident superheroine in a violet suit with a bolt emblem, gold bracers, a short coral cape and a gem circlet.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'superheroine', look: 'v2',
+    body: { height: 1.74, weight: 0.2, muscle: 0.55, bust: 0.4, shoulders: 1.04, legs: 1.06 },
+    motion: { weight: 0.35, energy: 0.75, age: 'adult' },
+    skin: '#7a4a32',
+    face: {
+      eyes: { color: 'amber', w: 0.215, h: 0.26 }, nose: 14, jaw: 0.52, smile: 0.55,
+      brow: { t: 8, c: '#1c100c' }, lashes: true, lips: '#a8404a', earrings: '#f2bc3c',
+    },
+    hair: { style: 'afro', color: '#2b1a16' },
+    hat: { type: 'circlet', color: '#f2bc3c', gem: '#ff6f61' },
+    wear: {
+      top: { color: '#6a3fb0', sleeves: 1.8, collar: 'round', trim: '#f2bc3c', emblem: { type: 'bolt', color: '#ffd23f' } },
+      legs: { color: '#54308f', length: 1.95 },
+      armor: { color: '#f2bc3c', trim: '#d8962a', style: 'gold', parts: ['bracers', 'belt'] },
+      cape: { color: '#ff6f61', length: 0.6 },
+    },
+    shoes: { style: 'tall', color: '#f2bc3c', sole: '#8a5a20' },
+  };
+});
+
+/* skins/surya.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// Surya, the sun: golden-red skin, a crown and a disc of rays, yellow and red cloth, a lotus in each upper hand.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'surya', look: 'v2',
+    body: { height: 1.82, weight: 0.2, muscle: 0.6, shoulders: 1.1 },
+    motion: { weight: 0.45, energy: 0.55, age: 'adult' },
+    skin: '#e9824a',
+    face: { eyes: { color: 'amber', w: 0.215, h: 0.26 }, nose: 0, jaw: 0.57, smile: 0.55, brow: { t: 8, c: '#6a2414' }, earrings: '#ffd23c', aura: { color: '#ffc93c', rays: true }, paint: { type: 'tilak', color: '#c8242f', dot: '#c8242f' } },
+    hair: { style: 'long', color: '#4a1c14', fringe: 'none', length: 1.4 },
+    hat: { type: 'mukut', color: '#ffbe2c', gem: '#d8243c', trim: '#d8243c', tall: 0.95, rays: true },
+    wear: {
+      arms: { back: [{ hold: { type: 'lotus', color: '#f0587a' }, side: 'near' }, { hold: { type: 'lotus', color: '#f0587a' }, side: 'far' }] },
+      legs: { type: 'dhoti', color: '#ffc928', length: 1.8, wide: 1 },
+      drape: '#d42c24',
+      waistcloth: { color: '#d42c24', trim: '#ffd85a' },
+      necklace: '#ffd23c',
+      beads: { color: '#ffd23c' },
+      bangles: { color: '#ffd23c', trim: '#d42c24' },
+      anklets: { color: '#ffd23c' },
+    },
+    shoes: 'bare',
+  };
+});
+
+/* skins/swordhero.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// A brave young adventurer with tousled hair, a sunny red tunic, sword and round shield.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'swordhero', look: 'v2',
+    body: { height: 1.66, weight: 0.15, head: 1.05 },
+    motion: { weight: 0.35, energy: 0.8, age: 'adult' },
+    skin: '#c98a5c',
+    face: {
+      eyes: { color: 'brown', w: 0.23, h: 0.28 }, nose: 12, jaw: 0.52, chin: 0.95, smile: 0.5,
+      brow: { t: 9, c: '#241a26' },
+    },
+    hair: { style: 'short', color: '#2f2430', cowlick: true },
+    wear: {
+      top: { color: '#c8442f', sleeves: 1.35, length: 0.6, flare: 1, collar: 'round', trim: '#ffd978', hem: '#ffd978', cuff: '#ffd978' },
+      legs: { color: '#efe2c2', length: 1.85 },
+      belt: '#6a3f22', strap: { color: '#6a3f22', bag: '#a8682f' },
+      back: { type: 'shield', color: '#2f8f7a', gem: '#ffd978' },
+      hold: { type: 'sword', gem: '#f2bc3c', blade: '#e4ebf2' },
+    },
+    shoes: { style: 'boot', color: '#7a4724', cuff: '#a8682f' },
+  };
+});
+
+/* skins/tallwoman.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// skins/tallwoman.js - Very tall, slim and dreamy: long auburn waves, wide purple dress, a very long turquoise scarf.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'tallwoman', look: 'v2',
+    body: { height: 1.95, weight: 0.02, bust: 0.2, neck: 1.1, legs: 1.1, arms: 1.08, head: 0.96, shoulders: 0.9, feet: 1.08 },
+    motion: { weight: 0.2, energy: 0.45, age: 'adult' },
+    skin: '#f5cbae',
+    face: {
+      eyes: { color: 'green', w: 0.235, h: 0.28 },
+      nose: 13, jaw: 0.47, chin: 0.93, cheek: 0.93, smile: 0.45,
+      brow: { t: 6, c: '#8d3a22' },
+      lips: '#d2647a', lashes: true, freckles: true,
+    },
+    hair: { style: 'wavy', color: '#b04a26', length: 2.1, fringe: 'side' },
+    wear: {
+      top: { color: '#7b4bb3', sleeves: 1.8, length: 1.45, flare: 2.8, collar: 'round', trim: '#3fd0c0', hem: '#3fd0c0' },
+      legs: { color: '#7b4bb3', length: 0.4 },
+      belt: '#3fd0c0', necklace: '#3fd0c0',
+    },
+    shoes: { style: 'shoe', color: '#3fd0c0' },
+  };
+});
+
+/* skins/teacher.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// A warm teacher with a silver-streaked bun, round glasses, a grey cardigan, plaid skirt, lanyard and book.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'teacher', look: 'v2',
+    body: { height: 1.66, weight: 0.35, belly: 0.1, bust: 0.4, hips: 1.06 },
+    motion: { weight: 0.45, energy: 0.4, age: 'adult' },
+    skin: '#eab892',
+    face: {
+      eyes: { color: 'green', w: 0.2, h: 0.245 },
+      nose: 14, jaw: 0.54, cheek: 0.98, smile: 0.7,
+      lashes: true, lips: '#b04a58', glasses: '#c23a40', earrings: '#f2c14e', cheekLines: true,
+      brow: { t: 7, c: '#6e5a54' },
+    },
+    hair: { style: 'chignon', color: '#8a6a5e', fringe: 'side' },
+    wear: {
+      top: { color: '#8e93a2', sleeves: 1.8, length: 0.55, loose: 1, collar: 'none', lapel: true, under: '#fbf4e6', buttons: 3, pockets: true, cuff: '#7a7f8e' },
+      lanyard: '#f2a91e',
+      legs: { type: 'skirt', color: '#2f6a5a', length: 1.25, pattern: 'check', trim: '#f2d27a' },
+      hold: { type: 'book', color: '#c23a40', gem: '#f2d27a' },
+    },
+    shoes: { style: 'shoe', color: '#6b3424' },
+  };
+});
+
+/* skins/teen.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// skins/teen.js - a lanky boy of about fifteen: dark quiff, loose green hoodie, dark trousers, big orange trainers.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'teen', look: 'v2',
+    body: { height: 1.74, weight: 0, belly: 0, legs: 1.1, arms: 1.06, shoulders: 0.94, hips: 0.9, neck: 1.1, head: 0.98, feet: 1.15, hunch: 0.22 },
+    motion: { weight: 0.35, energy: 0.6, age: 'adult' },
+    skin: '#dba278',
+    face: {
+      eyes: { color: 'amber', w: 0.19, h: 0.22 },
+      nose: 19, jaw: 0.52, chin: 1.07, cheek: 0.85, smile: 0.15,
+      brow: { t: 10.5, c: '#211a26' },
+    },
+    hair: { style: 'quiff', color: '#241d2b' },
+    wear: {
+      top: { color: '#4c9a58', sleeves: 1.8, length: 0.52, loose: 1.6, collar: 'hood', trim: '#f4872a', number: '7' },
+      legs: { color: '#2c3044', length: 1.82, wide: 0.15 },
+      socks: { color: '#f4872a', length: 0.5 },
+    },
+    shoes: { style: 'sneaker', color: '#f4872a', sole: '#f7f2e6' },
+  };
+});
+
+/* skins/tess.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// skins/tess.js - Tess, a small girl of about seven: chestnut pigtails, yellow tunic, red scarf and trainers.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'tess', look: 'v2',
+    body: { height: 1.17, weight: 0.14, head: 1.03 },
+    motion: { weight: 0.15, energy: 0.85, age: 'child' },
+    skin: '#f7c8a6',
+    face: {
+      eyes: { color: 'brown', w: 0.24, h: 0.295 },
+      nose: 0, jaw: 0.52, chin: 0.93, cheek: 1.02, smile: 0.6, cheekLines: true, lashes: true,
+      brow: { t: 6.5, c: '#6a2f22' },
+    },
+    hair: { style: 'pigtails', color: '#8a3b25', fringe: 'full', tie: '#e2453a' },
+    wear: {
+      top: { color: '#f6bd35', sleeves: 1.8, length: 0.65, flare: 0.9, collar: 'round', trim: '#d99a1f' },
+      legs: { color: '#34406b', length: 1.85, wide: 0.1 },
+      scarf: '#e2453a',
+    },
+    shoes: { style: 'sneaker', color: '#e2453a', sole: '#fbf1dc' },
+  };
+});
+
+/* skins/thor.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// Thor as in the old stories, a huge red-haired, red-bearded thunder god with a fur collar, iron belt and short hammer.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'thor', look: 'v2',
+    body: { height: 1.92, weight: 0.45, belly: 0, muscle: 1, shoulders: 1.15, hands: 1.1, head: 1.02 },
+    motion: { weight: 0.9, energy: 0.6, age: 'adult' },
+    skin: '#e3a37c',
+    face: {
+      eyes: { color: 'blue', w: 0.19, h: 0.22 },
+      nose: 22, jaw: 0.7, cheek: 0.94, smile: 0.35,
+      beard: 'long', moustache: 'big', beardColor: '#d4501e',
+      brow: { t: 12, c: '#b33c12' },
+    },
+    hair: { style: 'wavy', color: '#d4501e', fringe: 'side', length: 1.5 },
+    wear: {
+      top: { color: '#7a4a2c', sleeves: 0.6, length: 0.8, flare: 1, collar: 'none', trim: '#e2b04a', hem: '#e2b04a' },
+      furcollar: '#e8dcc4',
+      belt: '#8d97a6',
+      armor: { color: '#8d97a6', trim: '#4a5262', style: 'plate', parts: ['bracers', 'belt'] },
+      cape: { color: '#2d5f8f', length: 0.9 },
+      gloves: '#4a3226',
+      legs: { color: '#3c4a5e', length: 1.85, wide: 0.5 },
+      hold: { type: 'hammer', color: '#aab4c2', gem: '#6b3f26', blade: '#aab4c2' },
+    },
+    shoes: { style: 'tall', color: '#3a2a22', cuff: '#e8dcc4' },
+  };
+});
