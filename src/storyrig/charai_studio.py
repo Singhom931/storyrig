@@ -211,7 +211,7 @@ $("save").addEventListener("click",async()=>{
 });
 $("play").addEventListener("click",()=>{
  if(!mount)return;stop();
- try{mount=window.Char.mount($("stage"),{script:scriptFor(),width:"100%",height:"380px"});const started=performance.now();
+ try{mount=window.Char.mount($("stage"),{script:scriptFor(),skins:window.CharSkins,width:"100%",height:"380px"});const started=performance.now();
   timer=setInterval(()=>{if(mount)mount.seek(((performance.now()-started)/1000)%(mount.duration||5))},40);
  }catch(error){status(error.message,"error")}
 });
