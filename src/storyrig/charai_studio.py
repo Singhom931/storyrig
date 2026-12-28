@@ -161,6 +161,7 @@ $("generate-character").addEventListener("click",async()=>{
   });
   const data=await response.json();if(!response.ok)throw Error(data.detail||"Character generation failed.");
   const definition=data.output;if(!definition||typeof definition!=="object"||Array.isArray(definition))throw Error("AI returned no valid character definition.");
+  for(const key of ["look","type","species","engine","version"])if(base[key]!==undefined)definition[key]=base[key];
   definition.name=name;
   customBase=baseId;selectedKindOverride=kind;custom=true;selected=name;
   if(form==="skin")skins[name]=definition;else puppets[name]=window.CharQuad.make(definition);
