@@ -684,7 +684,7 @@ def test_real_production_mp4_preserves_scene_cuts_on_exact_frame_boundaries(tmp_
                 summary="A distinct color marks this scene.",
                 dramatic_purpose="Verify exact scene boundary timing.",
                 duration_seconds=2,
-                character_ids=[],
+                character_ids=["hero"],
             )
             for scene_id, _ in scene_specs
         ],
