@@ -42,8 +42,6 @@ def test_charai_node_renderer_outputs_human_and_animal_svg_frames() -> None:
     assert all('viewBox="0 0 1280 720"' in frame for frame in frames)
 
 
-
-
 def test_charai_renderer_accepts_every_bundled_action_module_for_skins() -> None:
     asset_path = (
         Path(__file__).resolve().parents[1]
@@ -54,7 +52,7 @@ def test_charai_renderer_accepts_every_bundled_action_module_for_skins() -> None
     )
     source = asset_path.read_text(encoding="utf-8")
     names = re.findall(
-        r"CharActions\\s*=\\s*g\\.CharActions\\s*\\|\\|\\s*\\{\\}\\)\\.([A-Za-z0-9_]+)",
+        r"CharActions\s*=\s*g\.CharActions\s*\|\|\s*\{\}\)\.([A-Za-z0-9_]+)",
         source,
     )
     assert len(names) == 70
