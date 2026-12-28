@@ -54,3 +54,17 @@ def test_creator_video_flow_checks_brief_and_reports_api_connectivity_errors():
     assert "View full generated JSON" in response.text
     assert "saved_in" in response.text
     assert ".storyrig/director.sqlite3" in response.text
+
+
+def test_creator_can_generate_and_persist_original_charai_cast() -> None:
+    page = TestClient(app).get("/create")
+    assert page.status_code == 200
+    assert '/static/charai-library-humans.js' in page.text
+    assert (
+        'value="include_generated">Use selected characters and generate the remaining cast'
+        in page.text
+    )
+    assert "generateAndSaveOriginalCast" in page.text
+    assert "/api/v1/library/charai-characters" in page.text
+    assert "brief.cast_profiles={...brief.cast_profiles,...generatedProfiles}" in page.text
+    assert "Select at least one saved CharAI character" in page.text
