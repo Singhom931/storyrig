@@ -70,6 +70,48 @@ def test_ai_generate_supports_schema_guided_json(monkeypatch):
     assert response.json()["output"] == {"title": "A small adventure"}
     assert "JSON Schema:" in client.calls[0]["prompt"]
 
+
+
+def test_ai_generate_preserves_open_nested_schema_for_extensible_character_data(monkeypatch):
+    import json
+
+    client = FakeClient('{"face":{"eyes":{"shape":"almond","color":"amber"}}}')
+    install_provider(monkeypatch, client)
+    response = TestClient(app).post(
+        "/api/v1/ai/generate",
+        json={
+            "prompt": "Create a distinctive character face.",
+            "response_format": "json",
+            "output_schema": {
+                "type": "object",
+                "properties": {
+                    "face": {
+                        "type": "object",
+                        "properties": {
+                            "eyes": {
+                                "type": "object",
+                                "properties": {"shape": {"type": "string"}},
+                                "additionalProperties": True,
+                            }
+                        },
+                        "additionalProperties": True,
+                    }
+                },
+                "additionalProperties": True,
+            },
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["output"]["face"]["eyes"]["shape"] == "almond"
+    schema_text = client.calls[0]["prompt"].split("JSON Schema:\n", 1)[1].split(
+        "\n\nUser request:", 1
+    )[0]
+    schema = json.loads(schema_text)
+    assert schema["additionalProperties"] is True
+    assert schema["properties"]["face"]["additionalProperties"] is True
+    assert schema["properties"]["face"]["properties"]["eyes"]["additionalProperties"] is True
+
 def test_ai_generate_requires_schema_for_json_mode():
     response = TestClient(app).post(
         "/api/v1/ai/generate",

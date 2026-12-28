@@ -133,10 +133,10 @@ document.querySelectorAll("[data-form]").forEach(button=>button.addEventListener
 $("catalog").addEventListener("change",()=>{selected=$("catalog").value;updateFields();render()});
 $("reset-definition").addEventListener("click",()=>{updateFields();render()});
 function schemaFrom(value){
- if(Array.isArray(value))return {type:"array",items:value.length?schemaFrom(value[0]):{type:"string"}};
+ if(Array.isArray(value))return {type:"array",items:value.length?schemaFrom(value[0]):{}};
  if(value&&typeof value==="object"){
   const properties={};for(const [key,item] of Object.entries(value))properties[key]=schemaFrom(item);
-  return {type:"object",properties,required:Object.keys(properties),additionalProperties:false};
+  return {type:"object",properties,required:Object.keys(properties),additionalProperties:true};
  }
  if(typeof value==="number")return {type:Number.isInteger(value)?"integer":"number"};
  if(typeof value==="boolean")return {type:"boolean"};
@@ -155,7 +155,7 @@ $("generate-character").addEventListener("click",async()=>{
   const response=await fetch("/api/v1/ai/generate",{method:"POST",headers:{"Content-Type":"application/json"},
    body:JSON.stringify({
     response_format:"json",output_schema:schema,
-    system_prompt:"You are CharAI's character designer. Return a complete data-only character definition matching the supplied schema exactly. Preserve every key and value type. Do not output JavaScript, functions, imports, or extra fields. Make the result visually distinctive and coherent: vary proportions, face/eyes, hair or fur, markings, palette, clothing or accessories, and silhouette. For animals and creatures, respect their anatomy and species-specific body structure. Keep all colors as six-digit hex values and numeric dimensions within plausible positive ranges.",
+    system_prompt:"You are CharAI's character designer. Return one complete JSON character definition using the selected CharAI base format. Preserve the base character's required keys and value types, but you MAY add supported optional properties inside nested objects; the schema intentionally permits these. Do not output JavaScript, functions, imports, comments, or markdown. Make the result unmistakably different from the base: deliberately change body proportions and silhouette; choose a distinct face with eye color, eye width/height, jaw, chin, cheek, nose, brow, and at least one fitting facial detail; choose a hairstyle and hair color that suit the head; design coordinated clothing, footwear, and accessories; use a coherent palette. For v2 human skins, use CharAI fields such as body, motion, skin, face, hair, hat, wear, and shoes. Supported face details include beard, moustache, freckles, scars, wrinkles, ears, horns, fangs, tusks, masks, and eye effects. Supported hair styles include bald, short, spiky, curly, bob, long, ponytail, bun, afro, pigtails, braid, wavy, locs, buzz, quiff, mohawk, and more. Supported clothing includes tops, trousers, skirts, coats, robes, armour, sari, dhoti, kimono, capes, scarves, jewellery, handheld props, wings, and tails where anatomically appropriate. For animals and creatures, preserve their species-specific body and puppet schema while varying body dimensions, head, muzzle, ears, eyes, markings, fur/scales/feathers, tail, and accessories. Use valid six-digit hex colors and plausible positive dimensions. Never force an animal into a humanoid body.",
     prompt:"Redesign this existing CharAI "+kind+" as a new original character. New StoryRig ID: "+name+". User's design brief: "+prompt+"\n\nBase definition to remix:\n"+JSON.stringify(base)
    })
   });
