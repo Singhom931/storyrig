@@ -199,7 +199,7 @@ $("save").addEventListener("click",async()=>{
   definition:source==="charai_library"&&form==="puppet"&&!modified?{}:definition,source,
   source_reference:source==="charai_library"?"https://github.com/riponcm/CharAI/tree/c9d07f2164db328e68bba929c2d8cb22748a74f3/"+(form==="skin"?"skins/":"extras/puppets/")+baseId+".js":null,
   license_name:source==="charai_library"?"CC BY 4.0":"User-created",
-  attribution:source==="charai_library"?(modified?"Characters (changed): CharAI by riponcm, https://github.com/riponcm/CharAI (CC BY 4.0)":"Characters: CharAI by riponcm, https://github.com/riponcm/CharAI (CC BY 4.0)"):""};
+  attribution:source==="charai_library"?"Characters: CharAI by riponcm, https://github.com/riponcm/CharAI (CC BY 4.0)":""};
  $("definition").value=JSON.stringify(definition,null,2);
  if(!Array.from($("catalog").options).some(option=>option.value===id)){const option=document.createElement("option");option.value=id;option.textContent=id;$("catalog").append(option)}
  $("catalog").value=id;
