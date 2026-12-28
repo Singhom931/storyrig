@@ -59,6 +59,29 @@ def test_charai_studio_renders_human_and_animal_with_real_engine() -> None:
     from storyrig.charai_studio import charai_studio_page
 
     html = charai_studio_page().body.decode()
+    fixture = """
+    <script>
+    window.fetch = async (input, options) => {
+        const url = String(input);
+        if (url === "/api/v1/library/charai-characters") {
+            return new Response(JSON.stringify({count: 0, characters: []}), {
+                status: 200, headers: {"Content-Type": "application/json"}
+            });
+        }
+        if (url === "/api/v1/ai/generate") {
+            const key = Object.keys(window.CharSkins).sort()[0];
+            const output = JSON.parse(JSON.stringify(window.CharSkins[key]));
+            return new Response(JSON.stringify({output}), {
+                status: 200, headers: {"Content-Type": "application/json"}
+            });
+        }
+        return new Response(JSON.stringify({detail: "Unexpected URL: " + url}), {
+            status: 404, headers: {"Content-Type": "application/json"}
+        });
+    };
+    </script>
+    """
+    html = html.replace("<script>\\n(() => {", fixture + "<script>\\n(() => {")
     static_dir = Path(__file__).resolve().parents[1] / "src" / "storyrig" / "static"
     for asset in (
         "charai-engine.js",
@@ -86,10 +109,22 @@ def test_charai_studio_renders_human_and_animal_with_real_engine() -> None:
             page.locator("#stage svg").wait_for(state="visible", timeout=15000)
             assert page.locator("#stage svg").count() == 1
 
+            page.locator("#prompt").fill(
+                "A mysterious ghost explorer with asymmetrical eyes and layered violet robes."
+            )
+            page.locator("#design-id").fill("generated_ghost")
+            page.locator("#generate-character").click()
+            page.get_by_text("Generated a new creature design.", exact=False).wait_for(
+                state="visible", timeout=15000
+            )
+            assert page.locator("#stage svg").count() == 1
+
             page.locator('[data-form="puppet"]').click()
             page.locator("#catalog").select_option("dog")
             page.locator("#stage svg").wait_for(state="visible", timeout=15000)
             assert page.locator("#stage svg").count() == 1
+            puppet_definition = page.locator("#definition").input_value()
+            assert "body" in puppet_definition
             assert page_errors == []
         finally:
             browser.close()
