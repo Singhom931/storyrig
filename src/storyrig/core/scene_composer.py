@@ -18,7 +18,7 @@ from storyrig.core.prop_library import PropLibraryStore
 from storyrig.core.props import PropDefinition
 from storyrig.core.scene_library import SceneTemplateDefinition, SceneTemplateLibraryStore
 from storyrig.core.environment_directives import infer_scene_environment
-from storyrig.core.scene_set_dressing import story_landmark_shapes
+from storyrig.core.scene_set_dressing import story_foreground_shapes, story_landmark_shapes
 from storyrig.core.models import CharacterDefinition, SceneAction, Vec2
 from storyrig.core.rig import build_default_rig
 from storyrig.render.charai_renderer import (
@@ -496,6 +496,14 @@ def _auto_environment_layers(
             z_index=-200,
             parallax_factor=0.52,
             shapes=world_shapes,
+        ))
+    foreground_shapes = story_foreground_shapes(scene)
+    if foreground_shapes:
+        layers.append(EnvironmentLayer(
+            id="auto-foreground",
+            z_index=20,
+            parallax_factor=1.12,
+            shapes=foreground_shapes,
         ))
     weather_shapes = _weather_shapes(scene)
     if weather_shapes:
