@@ -12,6 +12,9 @@ def test_animation_studio_exposes_saved_character_prompt_and_preview_controls() 
     assert 'id="duration"' in html
     assert 'id="preview"' in html
     assert 'id="attach"' in html
+    assert 'id="savePerformance"' in html
+    assert 'id="savedPerformance"' in html
+    assert 'id="applySaved"' in html
     assert 'id="story"' in html
     assert 'id="scene"' in html
     assert 'id="start"' in html
