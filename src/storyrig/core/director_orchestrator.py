@@ -1,0 +1,179 @@
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any, Literal
+from uuid import uuid4
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from storyrig.core.production_tasks import (
+    ProductionTask,
+    ProductionTaskGraphStore,
+    ProductionTaskSpec,
+)
+from storyrig.core.specialist_dispatcher import (
+    DispatchResult,
+    ProductionTaskDispatcher,
+)
+
+
+class AssetSourcingPolicies(BaseModel):
+    """Independent asset reuse/generation choice for each visual category."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    scenes: Literal["saved_only", "generate_new", "mixed"] = "mixed"
+    characters: Literal["saved_only", "generate_new", "mixed"] = "mixed"
+    props: Literal["saved_only", "generate_new", "mixed"] = "mixed"
+    objects: Literal["saved_only", "generate_new", "mixed"] = "mixed"
+
+
+class PlannedProductionTask(BaseModel):
+    """One typed node in the Director's validated production task graph."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(min_length=1, max_length=80, pattern=r"^[a-zA-Z0-9_-]+$")
+    kind: str = Field(min_length=1, max_length=100)
+    input: dict[str, Any] = Field(default_factory=dict)
+    dependencies: list[str] = Field(default_factory=list)
+    max_attempts: int = Field(default=3, ge=1, le=8)
+
+
+class DirectorProductionPlan(BaseModel):
+    """Structured output contract returned by a prompt planner."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(min_length=1, max_length=160)
+    source_prompt: str = Field(min_length=1, max_length=10_000)
+    asset_policies: AssetSourcingPolicies = Field(default_factory=AssetSourcingPolicies)
+    tasks: list[PlannedProductionTask] = Field(min_length=1, max_length=100)
+
+
+@dataclass(frozen=True, slots=True)
+class SubmittedProduction:
+    workflow_id: str
+    plan: DirectorProductionPlan
+    tasks: tuple[ProductionTask, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class ProductionProgress:
+    workflow_id: str
+    total: int
+    queued: int
+    running: int
+    succeeded: int
+    failed: int
+    blocked: int
+    cancelled: int
+
+    @property
+    def completed_ratio(self) -> float:
+        if self.total == 0:
+            return 0.0
+        return self.succeeded / self.total
+
+
+class DirectorPlanningError(ValueError):
+    """Raised when a planner returns an unsupported or invalid production plan."""
+
+
+class DirectorOrchestrator:
+    """Turn a prompt into a validated task graph and coordinate registered specialists.
+
+    The planner is a replaceable boundary: it may be a model-backed Director or a
+    deterministic planner in tests. Its output is treated as untrusted structured
+    data and must pass the plan schema and capability checks before persistence.
+    """
+
+    def __init__(
+        self,
+        *,
+        planner: Callable[[str], DirectorProductionPlan | dict[str, Any]],
+        task_store: ProductionTaskGraphStore,
+        dispatcher: ProductionTaskDispatcher,
+    ) -> None:
+        self.planner = planner
+        self.task_store = task_store
+        self.dispatcher = dispatcher
+
+    def submit_prompt(
+        self, prompt: str, *, workflow_id: str | None = None
+    ) -> SubmittedProduction:
+        normalized_prompt = prompt.strip()
+        if not normalized_prompt or len(normalized_prompt) > 10_000:
+            raise DirectorPlanningError("Prompt must contain 1 to 10000 characters.")
+        try:
+            plan = DirectorProductionPlan.model_validate(self.planner(normalized_prompt))
+        except Exception as exc:
+            raise DirectorPlanningError(f"Director could not produce a valid plan: {exc}") from exc
+        if plan.source_prompt.strip() != normalized_prompt:
+            raise DirectorPlanningError(
+                "Director plan source_prompt must match the submitted prompt."
+            )
+
+        missing = sorted({
+            task.kind
+            for task in plan.tasks
+            if self.dispatcher.specialists.get(task.kind) is None
+        })
+        if missing:
+            raise DirectorPlanningError(
+                "No registered specialist supports: " + ", ".join(missing)
+            )
+
+        identifier = workflow_id or uuid4().hex
+        specs = [
+            ProductionTaskSpec(
+                id=task.id,
+                kind=task.kind,
+                input=task.input,
+                dependencies=tuple(task.dependencies),
+                max_attempts=task.max_attempts,
+                idempotency_key=f"{identifier}:{task.id}",
+            )
+            for task in plan.tasks
+        ]
+        try:
+            tasks = self.task_store.create_graph(identifier, specs)
+        except ValueError as exc:
+            raise DirectorPlanningError(f"Director task graph was rejected: {exc}") from exc
+        return SubmittedProduction(identifier, plan, tuple(tasks))
+
+    def dispatch_ready(
+        self, workflow_id: str, *, limit: int = 1
+    ) -> list[DispatchResult]:
+        return self.dispatcher.dispatch_ready(workflow_id, limit=limit)
+
+
+    def run_until_quiescent(
+        self, workflow_id: str, *, max_dispatches: int = 100
+    ) -> list[DispatchResult]:
+        """Dispatch dependency-ready work until no task is runnable or the bound is hit.
+
+        Each dispatch claims one task so newly completed dependencies can unlock the
+        next task immediately. The hard bound prevents a malformed specialist graph
+        or repeatedly failing handler from creating an unbounded worker loop.
+        """
+        if not 1 <= max_dispatches <= 1000:
+            raise ValueError("max_dispatches must be between 1 and 1000.")
+        results: list[DispatchResult] = []
+        for _ in range(max_dispatches):
+            batch = self.dispatch_ready(workflow_id, limit=1)
+            if not batch:
+                break
+            results.extend(batch)
+        return results
+
+    def progress(self, workflow_id: str) -> ProductionProgress:
+        tasks = self.task_store.list(workflow_id)
+        counts = {
+            status: sum(task.status == status for task in tasks)
+            for status in (
+                "queued", "running", "succeeded", "failed", "blocked", "cancelled"
+            )
+        }
+        return ProductionProgress(workflow_id=workflow_id, total=len(tasks), **counts)
