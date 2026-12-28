@@ -157,7 +157,10 @@ def test_generation_without_planner_id_uses_deterministic_retry_safe_id(tmp_path
     assert first.reused is False
     assert retry.reused is True
     assert changed_design.asset_id != first.asset_id
-    assert generated_ids == [first.asset_id.removeprefix("prop:"), changed_design.asset_id.removeprefix("prop:")]
+    assert generated_ids == [
+        first.asset_id.removeprefix("prop:"),
+        changed_design.asset_id.removeprefix("prop:"),
+    ]
 
 
 def test_generation_policy_requires_a_configured_generator(tmp_path):
