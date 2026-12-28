@@ -10,6 +10,10 @@ def test_charai_studio_serves_pinned_engine_and_character_libraries() -> None:
     page = client.get("/charai-studio")
     assert page.status_code == 200
     assert "/static/charai-engine.js" in page.text
+    assert "/static/charai-human-renderer-1.js" in page.text
+    assert "/static/charai-human-renderer-2.js" in page.text
+    assert "/static/charai-human-renderer-3.js" in page.text
+    assert "/static/charai-human-renderer-4.js" in page.text
     assert "/static/charai-library-humans.js" in page.text
     assert "/static/charai-library-puppets.js" in page.text
     assert "/static/charai-actions.js" in page.text
@@ -20,6 +24,10 @@ def test_charai_studio_serves_pinned_engine_and_character_libraries() -> None:
     assert "Char.mount" in engine.text
 
     for asset in (
+        "charai-human-renderer-1.js",
+        "charai-human-renderer-2.js",
+        "charai-human-renderer-3.js",
+        "charai-human-renderer-4.js",
         "charai-library-humans.js",
         "charai-library-puppets.js",
         "charai-actions.js",
