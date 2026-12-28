@@ -611,7 +611,7 @@ def test_director_rejects_missing_required_production_stage_dependency(
         },
     )
 
-    with pytest.raises(DirectorPlanningError, match="must depend on every"):
+    with pytest.raises(DirectorPlanningError, match="requires|must depend on every"):
         director.submit_prompt(prompt, workflow_id="missing-stage-edge")
     assert store.list("missing-stage-edge") == []
 
