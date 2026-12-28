@@ -32,6 +32,5 @@ def test_animation_api_registers_compile_and_preview_routes() -> None:
         "/api/v1/animation/projects/{story_id}/scenes/{scene_id}/characters/{character_id}/attach",
         "/api/v1/animation/library",
         "/api/v1/animation/library/{performance_id}",
-        "/api/v1/animation/library/{performance_id}",
         "/api/v1/animation/projects/{story_id}/scenes/{scene_id}/characters/{character_id}/attach-saved/{performance_id}",
     }
