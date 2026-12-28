@@ -175,7 +175,7 @@ $("apply-definition").addEventListener("click",()=>{
  try{
   const definition=JSON.parse($("definition").value);
   if(!definition||typeof definition!=="object"||Array.isArray(definition))throw Error("Definition must be a JSON object.");
-  const name=$("design-id").value.trim()||selected;
+  const name=assertSafeId($("design-id").value.trim()||selected);
   const kind=currentKind();if(!customBase)customBase=selected;selectedKindOverride=kind;
   if(form==="skin"){definition.name=name;skins[name]=definition}
   else{definition.name=name;puppets[name]=window.CharQuad.make(definition)}
