@@ -141,7 +141,8 @@ def test_charai_studio_renders_human_and_animal_with_real_engine() -> None:
             assert '"style": "braid"' in generated
 
             page.locator('[data-form="puppet"]').click()
-            for puppet_name in ("dog", "axolotl", "bird", "snake", "dragon", "phoenix", "trex", "unicorn"):
+            puppet_names = ("dog", "axolotl", "bird", "snake", "dragon", "phoenix", "trex", "unicorn")
+            for puppet_name in puppet_names:
                 page.locator("#catalog").select_option(puppet_name)
                 assert puppet_name in page.locator("#preview-meta").inner_text()
                 assert page.locator("#stage svg").count() == 1
@@ -152,7 +153,9 @@ def test_charai_studio_renders_human_and_animal_with_real_engine() -> None:
             page.locator('[data-form="skin"]').click()
             page.locator("#catalog").select_option("mannequin")
             page.locator("#save").click()
-            page.get_by_text("Saved Mannequin to the reusable StoryRig character library", exact=False).wait_for(
+            page.get_by_text(
+                "Saved Mannequin to the reusable StoryRig character library", exact=False
+            ).wait_for(
                 state="visible", timeout=15000
             )
             saved_payload = page.evaluate("window.__savedCharaiPayload")
