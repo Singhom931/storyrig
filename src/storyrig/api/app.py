@@ -84,6 +84,11 @@ def route_directory() -> HTMLResponse:
             "Create detailed reusable humans, animals, and creatures with the CharAI engine.",
         ),
         (
+            "/animation-studio",
+            "Animation Studio",
+            "Create prompt-driven CharAI performances and preview timed action beats.",
+        ),
+        (
             "/prop-designer",
             "Prop Designer",
             "Create and version reusable prop definitions independently of a scene.",
