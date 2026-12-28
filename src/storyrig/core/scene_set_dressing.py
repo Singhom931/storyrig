@@ -111,12 +111,12 @@ def story_foreground_shapes(scene: object) -> list[EnvironmentShape]:
         for x, lean in ((24, 1), (118, -1), (1120, 1), (1245, -1)):
             shapes.extend([
                 EnvironmentShape(
-                    kind="line", x=x, y=625, width=lean * 16, height=-78,
+                    kind="line", x=x + min(lean * 16, 0), y=547, width=16, height=78,
                     stroke="#34533A", stroke_width=7,
                 ),
                 EnvironmentShape(
-                    kind="line", x=x + lean * 8, y=625,
-                    width=-lean * 20, height=-54,
+                    kind="line", x=x + min(lean * 8, -lean * 12), y=571,
+                    width=20, height=54,
                     stroke="#527C4C", stroke_width=5,
                 ),
             ])
@@ -135,11 +135,11 @@ def story_foreground_shapes(scene: object) -> list[EnvironmentShape]:
     if biome == "coastal":
         return [
             EnvironmentShape(
-                kind="line", x=0, y=605, width=190, height=-12,
+                kind="line", x=0, y=593, width=190, height=12,
                 stroke="#D8F0EE", stroke_width=5,
             ),
             EnvironmentShape(
-                kind="line", x=1090, y=612, width=190, height=-9,
+                kind="line", x=1090, y=603, width=190, height=9,
                 stroke="#D8F0EE", stroke_width=5,
             ),
         ]
