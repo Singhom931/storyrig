@@ -44,3 +44,8 @@ $env:STORYRIG_TTS_PROVIDER = "auto"
 With `STORYRIG_TTS_PROVIDER=auto`, StoryRig selects Kokoro when both model files are configured, Piper when a Piper model/registry is configured, and eSpeak NG otherwise. Set `STORYRIG_TTS_PROVIDER=espeak-ng` to force the lightweight fallback. The Kokoro GPU extra supplies ONNX Runtime's GPU build; if CUDA is unavailable or its runtime DLLs do not match, the catalog will report CPU execution. The voice catalog reports configured execution providers, not a guarantee that every individual ONNX operator runs on CUDA.
 
 Kokoro model weights and voice packs are not downloaded automatically. This keeps model downloads explicit and avoids unexpected large downloads on startup.
+
+
+## CharAI draft-size coordinate handling
+
+CharAI's bundled stage renders a fixed 1280x720 logical frame. StoryRig maps that frame into lower-resolution scene exports without shrinking horizontal actor positions or leaving the ground/camera in the 720p coordinate space. A 640x360 render therefore retains the same logical actor placement while scaling the vertical stage to the output height.
