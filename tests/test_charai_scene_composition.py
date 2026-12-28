@@ -7,7 +7,11 @@ from fastapi.testclient import TestClient
 from storyrig.animation.timeline import AnimationTimeline
 from storyrig.api.app import app
 from storyrig.render.charai_renderer import CharAIRenderCharacter
-from storyrig.render.scene_svg import ScenePreviewRequest, SceneRenderRequest, render_scene_sequence
+from storyrig.render.scene_svg import (
+    ScenePreviewRequest,
+    SceneRenderRequest,
+    render_scene_sequence,
+)
 
 
 client = TestClient(app)
