@@ -259,6 +259,16 @@ class DeletePerformanceRequest(BaseModel):
     expected_version: int = Field(ge=1)
 
 
+class UpdatePerformanceRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    expected_version: int = Field(ge=1)
+    name: str = Field(min_length=1, max_length=120)
+    prompt: str = Field(min_length=3, max_length=2000)
+    duration_seconds: float = Field(gt=0, le=120)
+    interpretation: list[str] = Field(min_length=1, max_length=20)
+    actions: list[dict[str, object]] = Field(min_length=1, max_length=40)
+
+
 def _performance_store():
     return CharAIPerformanceLibrary(_director_database_path())
 
@@ -305,6 +315,33 @@ def save_prompt_charai_performance(
             actions=compiled.actions,
         )
         stored = _performance_store().save(definition)
+    except CharAIPerformanceConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return _stored_performance_payload(stored)
+
+
+@router.put("/library/{performance_id}")
+def update_saved_charai_performance(
+    performance_id: str, request: UpdatePerformanceRequest
+) -> dict[str, object]:
+    """Replace editable performance timing/actions with optimistic version checks."""
+    store = _performance_store()
+    current = store.get(performance_id)
+    if current is None:
+        raise HTTPException(status_code=404, detail="CharAI performance not found.")
+    try:
+        definition = CharAIPerformanceDefinition(
+            id=performance_id,
+            name=request.name,
+            form=current.definition.form,
+            prompt=request.prompt,
+            duration_seconds=request.duration_seconds,
+            interpretation=request.interpretation,
+            actions=request.actions,
+        )
+        stored = store.save(definition, expected_version=request.expected_version)
     except CharAIPerformanceConflict as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except ValueError as exc:
