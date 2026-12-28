@@ -489,6 +489,7 @@ def test_director_runs_prompt_to_render_dependency_chain_with_generated_audio(
     import shutil
     import subprocess
     import time
+    from pathlib import Path
 
     import pytest
 
@@ -654,7 +655,7 @@ def test_director_runs_prompt_to_render_dependency_chain_with_generated_audio(
     assert render_job.status == "completed", render_job.error
     assert render_job.result_path
     video_path = tmp_path / "autonomous-prompt-to-render.mp4"
-    video_path.write_bytes(__import__("pathlib").Path(render_job.result_path).read_bytes())
+    video_path.write_bytes(Path(render_job.result_path).read_bytes())
     assert video_path.stat().st_size > 0
     probe = subprocess.run(
         [
