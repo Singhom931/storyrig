@@ -62,6 +62,7 @@ button.primary{background:#80b8ff;color:#0b1420;border-color:#80b8ff}button:disa
 <div class="field"><label for="prompt">Design brief / notes</label><textarea id="prompt" placeholder="Describe identity, personality, face, body, hair, clothing, palette, and distinctive details."></textarea></div>
 <div class="field"><label for="definition">Character definition JSON (advanced editing)</label><textarea id="definition" spellcheck="false"></textarea></div>
 <div class="toolbar">
+<button id="generate-character" type="button">Generate from prompt</button>
 <button id="reset-definition" type="button">Reset to selected design</button>
 <button id="apply-definition" type="button">Apply JSON to preview</button>
 <button id="save" class="primary" type="button">Save to StoryRig library</button>
@@ -88,19 +89,19 @@ button.primary{background:#80b8ff;color:#0b1420;border-color:#80b8ff}button:disa
 const $ = id => document.getElementById(id);
 const skins = window.CharSkins || {};
 const puppets = window.CharPuppets || {};
-let form = "skin", selected = "", mount = null, timer = null, custom = false;
+let form = "skin", selected = "", mount = null, timer = null, custom = false, customBase = null, selectedKindOverride = null;
 const creatureSkins = new Set(["ghost","goblin","ogre","skeleton","mummy","werewolf","medusa"]);
 const creaturePuppets = new Set(["dragon","trex"]);
 const skinNames = Object.keys(skins).sort();
 const puppetNames = Object.keys(puppets).sort();
 function status(message, kind=""){$("status").textContent=message;$("status").dataset.kind=kind}
 function stop(){if(timer)clearInterval(timer);timer=null;if(mount){mount.destroy();mount=null}}
-function currentKind(){return form==="puppet"?(creaturePuppets.has(selected)?"creature":"animal"):(creatureSkins.has(selected)?"creature":"human")}
+function currentKind(){return selectedKindOverride||(form==="puppet"?(creaturePuppets.has(selected)?"creature":"animal"):(creatureSkins.has(selected)?"creature":"human"))}
 function baseDefinition(){return form==="skin"?JSON.parse(JSON.stringify(skins[selected]||{})):{}}
 function updateFields(){
  $("display-name").value=selected?selected.replace(/[-_]/g," ").replace(/\b\w/g,c=>c.toUpperCase()):"";
  $("design-id").value=selected?selected.replace(/[^a-zA-Z0-9_-]/g,"_"):"";
- $("definition").value=JSON.stringify(baseDefinition(),null,2);custom=false;
+ $("definition").value=JSON.stringify(baseDefinition(),null,2);custom=false;customBase=null;selectedKindOverride=null;
 }
 function scriptFor(){
  const actor="Preview";
@@ -124,11 +125,49 @@ document.querySelectorAll("[data-form]").forEach(button=>button.addEventListener
 }));
 $("catalog").addEventListener("change",()=>{selected=$("catalog").value;updateFields();render()});
 $("reset-definition").addEventListener("click",()=>{updateFields();render()});
+function schemaFrom(value){
+ if(Array.isArray(value))return {type:"array",items:value.length?schemaFrom(value[0]):{type:"string"}};
+ if(value&&typeof value==="object"){
+  const properties={};for(const [key,item] of Object.entries(value))properties[key]=schemaFrom(item);
+  return {type:"object",properties,required:Object.keys(properties),additionalProperties:false};
+ }
+ if(typeof value==="number")return {type:Number.isInteger(value)?"integer":"number"};
+ if(typeof value==="boolean")return {type:"boolean"};
+ return {type:"string"};
+}
+$("generate-character").addEventListener("click",async()=>{
+ const prompt=$("prompt").value.trim();
+ if(!prompt){status("Describe the character before asking AI to generate it.","error");return}
+ let base;try{base=JSON.parse($("definition").value)}catch(error){status("Base character JSON is invalid: "+error.message,"error");return}
+ if(!base||typeof base!=="object"||Array.isArray(base)||!Object.keys(base).length){status("The selected starter has no editable CharAI definition.","error");return}
+ const baseId=selected,kind=currentKind(),name=$("design-id").value.trim()||baseId+"_original";
+ const button=$("generate-character");button.disabled=true;status("Generating a distinct "+kind+" design from your brief…");
+ try{
+  const response=await fetch("/api/v1/ai/generate",{method:"POST",headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({
+    response_format:"json",output_schema:schemaFrom(base),
+    system_prompt:"You are CharAI's character designer. Return a complete data-only character definition matching the supplied schema exactly. Preserve every key and value type. Do not output JavaScript, functions, imports, or extra fields. Make the result visually distinctive and coherent: vary proportions, face/eyes, hair or fur, markings, palette, clothing or accessories, and silhouette. For animals and creatures, respect their anatomy and species-specific body structure. Keep all colors as six-digit hex values and numeric dimensions within plausible positive ranges.",
+    prompt:"Redesign this existing CharAI "+kind+" as a new original character. New StoryRig ID: "+name+". User's design brief: "+prompt+"\n\nBase definition to remix:\n"+JSON.stringify(base)
+   })
+  });
+  const data=await response.json();if(!response.ok)throw Error(data.detail||"Character generation failed.");
+  const definition=data.output;if(!definition||typeof definition!=="object"||Array.isArray(definition))throw Error("AI returned no valid character definition.");
+  definition.name=name;
+  customBase=baseId;selectedKindOverride=kind;custom=true;selected=name;
+  if(form==="skin")skins[name]=definition;else puppets[name]=window.CharQuad.make(definition);
+  if(!Array.from($("catalog").options).some(option=>option.value===name)){const option=document.createElement("option");option.value=name;option.textContent=name;$("catalog").append(option)}
+  $("catalog").value=name;$("display-name").value=name.replace(/[-_]/g," ").replace(/\\b\\w/g,ch=>ch.toUpperCase());
+  $("design-id").value=name;$("definition").value=JSON.stringify(definition,null,2);
+  render();status("Generated a new "+kind+" design. Review the preview and save it to your library.","success");
+ }catch(error){status("Character generation failed: "+error.message,"error")}
+ finally{button.disabled=false}
+});
 $("apply-definition").addEventListener("click",()=>{
  try{
   const definition=JSON.parse($("definition").value);
   if(!definition||typeof definition!=="object"||Array.isArray(definition))throw Error("Definition must be a JSON object.");
   const name=$("design-id").value.trim()||selected;
+  const kind=currentKind();if(!customBase)customBase=selected;selectedKindOverride=kind;
   if(form==="skin"){definition.name=name;skins[name]=definition}
   else{definition.name=name;puppets[name]=window.CharQuad.make(definition)}
   selected=name;custom=true;render();status("Custom JSON applied to the preview.","success");
@@ -138,10 +177,11 @@ $("save").addEventListener("click",async()=>{
  const id=$("design-id").value.trim(),name=$("display-name").value.trim();
  if(!id||!name){status("Enter a character ID and display name before saving.","error");return}
  let definition;try{definition=JSON.parse($("definition").value)}catch(error){status("Definition JSON is invalid: "+error.message,"error");return}
- const kind=currentKind(),source=custom?"custom":"charai_library";
- const body={id,name,kind,form,prompt:$("prompt").value,base_character:source==="charai_library"?selected:null,
-  definition:source==="charai_library"&&form==="puppet"?{}:definition,source,
-  source_reference:source==="charai_library"?"https://github.com/riponcm/CharAI/tree/c9d07f2164db328e68bba929c2d8cb22748a74f3/"+(form==="skin"?"skins/":"extras/puppets/")+selected+".js":null,
+ const kind=currentKind(),source=custom?(customBase?"charai_library":"custom"):"charai_library";
+ const baseId=custom?customBase:selected;
+ const body={id,name,kind,form,prompt:$("prompt").value,base_character:source==="charai_library"?baseId:null,
+  definition:source==="charai_library"&&form==="puppet"&&!custom?{}:definition,source,
+  source_reference:source==="charai_library"?"https://github.com/riponcm/CharAI/tree/c9d07f2164db328e68bba929c2d8cb22748a74f3/"+(form==="skin"?"skins/":"extras/puppets/")+baseId+".js":null,
   license_name:source==="charai_library"?"CC BY 4.0":"User-created",
   attribution:source==="charai_library"?"Characters: CharAI by riponcm, https://github.com/riponcm/CharAI (CC BY 4.0)":""};
  try{
@@ -172,7 +212,7 @@ async function loadSaved(){
 function loadStored(item){
  const d=item.definition;form=d.form;selected=d.id;
  document.querySelectorAll("[data-form]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.form===form)));
- fillCatalog();selected=d.id;custom=d.source==="custom";
+ fillCatalog();selected=d.id;custom=d.source==="custom"||Boolean(d.base_character);customBase=d.base_character;selectedKindOverride=d.kind;
  if(!Array.from($("catalog").options).some(option=>option.value===selected)){const option=document.createElement("option");option.value=selected;option.textContent=selected;$("catalog").append(option)}
  $("catalog").value=selected;$("display-name").value=d.name;$("design-id").value=d.id;$("prompt").value=d.prompt;$("definition").value=JSON.stringify(d.definition,null,2);
  if(d.form==="skin"&&d.definition)skins[selected]=d.definition;
