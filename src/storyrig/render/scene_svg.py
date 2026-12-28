@@ -526,13 +526,9 @@ def render_scene_svg(
         charai_root.set("y", "0")
         charai_root.set("width", str(request.width))
         charai_root.set("height", str(request.height))
-        # CharAI's bundled stage emits a fixed 1280x720 frame even when its
-        # film script is authored for a smaller scene width. Crop the unused
-        # horizontal stage area and scale only the logical 720px height to the
-        # requested output height; otherwise x positions are halved at 640px
-        # output and the camera/ground no longer match the visible actor.
-        charai_root.set("viewBox", f"0 0 {request.width} 720")
-        charai_root.set("preserveAspectRatio", "none")
+        # Keep CharAI's native 1280x720 viewBox. Its film script scales
+        # scene-space X positions and actor size into this logical frame so
+        # the nested SVG's output scaling preserves scene coordinates.
         drawables.append(
             (0, 1, ElementTree.tostring(charai_root, encoding="unicode"))
         )
