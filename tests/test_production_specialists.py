@@ -17,6 +17,8 @@ from storyrig.core.production_specialists import (
 from storyrig.core.production_tasks import ProductionTaskGraphStore, ProductionTaskSpec
 from storyrig.core.props import PropDefinition
 from storyrig.core.scene_compositions import SceneCompositionStore
+from storyrig.core.scene_library import SceneTemplateDefinition
+from storyrig.render.scene_svg import ScenePreviewRequest
 from storyrig.core.specialist_dispatcher import ProductionTaskDispatcher
 
 
@@ -29,6 +31,29 @@ class FakeDirectorProvider:
         self.dialogue_result = None
 
     def generate_structured(self, *, user_prompt, schema_name="story_brief", **_kwargs):
+        if schema_name.startswith("storyrig_") and schema_name.endswith("_asset"):
+            fields = {
+                line.split(":", 1)[0].strip(): line.split(":", 1)[1].strip()
+                for line in user_prompt.splitlines()
+                if ":" in line
+            }
+            stable_id = fields["stable id"]
+            name = fields["name"]
+            kind = schema_name.removeprefix("storyrig_").removesuffix("_asset")
+            if kind == "character":
+                return CharacterDefinition(
+                    id=stable_id, name=name, hair_style="curly", clothing_style="coat"
+                ).model_dump(mode="json")
+            if kind == "scene":
+                return SceneTemplateDefinition(
+                    id=stable_id,
+                    name=name,
+                    scene=ScenePreviewRequest(id=stable_id, title=name),
+                ).model_dump(mode="json")
+            if kind in {"prop", "object"}:
+                return PropDefinition(
+                    id=stable_id, name=name, material="metal"
+                ).model_dump(mode="json")
         if schema_name == "storyrig_voice_casting_plan":
             self.voice_casting_calls += 1
             return {
@@ -133,7 +158,22 @@ def test_builtin_story_and_scene_specialists_run_as_a_dependency_chain(tmp_path)
         "story_id": "lantern-fox",
         "scene_ids": ["opening"],
         "composition_version": 1,
-        "asset_resolution": [],
+        "asset_resolution": [
+            {
+                "kind": "character",
+                "asset_id": "character:fox",
+                "name": "Fox",
+                "version": 1,
+                "reused": False,
+            },
+            {
+                "kind": "scene",
+                "asset_id": "scene:opening",
+                "name": "The lantern path",
+                "version": 1,
+                "reused": False,
+            },
+        ],
     }
     assert provider.brief_calls == 1
     assert provider.draft_calls == 1
@@ -648,8 +688,8 @@ def test_scene_composition_generates_and_persists_new_character_and_scene_assets
                 return CharacterDefinition(
                     id="fox",
                     name="Fox",
-                    hair_style="braided",
-                    clothing_style="winter traveler",
+                    hair_style="curly",
+                    clothing_style="coat",
                 ).model_dump(mode="json")
             if schema_name == "storyrig_scene_asset":
                 assert "stable id: opening" in user_prompt
@@ -697,10 +737,10 @@ def test_scene_composition_generates_and_persists_new_character_and_scene_assets
     character = composition["characters"][0]["definition"]
 
     assert saved_character is not None
-    assert saved_character.definition.hair_style == "braided"
-    assert saved_character.definition.clothing_style == "winter traveler"
+    assert saved_character.definition.hair_style == "curly"
+    assert saved_character.definition.clothing_style == "coat"
     assert character["id"] == "fox"
-    assert character["hair_style"] == "braided"
+    assert character["hair_style"] == "curly"
     assert saved_template is not None
     assert saved_template.definition.scene.background_color == "#123456"
     assert composition["background_color"] == "#123456"
