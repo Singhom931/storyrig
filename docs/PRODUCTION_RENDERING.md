@@ -39,9 +39,11 @@ Download the Kokoro ONNX model and voice pack separately, then configure:
 $env:STORYRIG_KOKORO_MODEL = "C:\\StoryRig\\models\\kokoro-v1.0.onnx"
 $env:STORYRIG_KOKORO_VOICES = "C:\\StoryRig\\models\\voices-v1.0.bin"
 $env:STORYRIG_TTS_PROVIDER = "auto"
+# Optional: require CUDA rather than letting ONNX Runtime choose a fallback.
+$env:ONNX_PROVIDER = "CUDAExecutionProvider"
 ```
 
-With `STORYRIG_TTS_PROVIDER=auto`, StoryRig selects Kokoro when both model files are configured, Piper when a Piper model/registry is configured, and eSpeak NG otherwise. Set `STORYRIG_TTS_PROVIDER=espeak-ng` to force the lightweight fallback. The Kokoro GPU extra supplies ONNX Runtime's GPU build; if CUDA is unavailable or its runtime DLLs do not match, the catalog will report CPU execution. The voice catalog reports configured execution providers, not a guarantee that every individual ONNX operator runs on CUDA.
+With `STORYRIG_TTS_PROVIDER=auto`, StoryRig selects Kokoro when both model files are configured, Piper when a Piper model/registry is configured, and eSpeak NG otherwise. Set `STORYRIG_TTS_PROVIDER=espeak-ng` to force the lightweight fallback. The Kokoro GPU extra supplies ONNX Runtime's GPU build. On Python 3.10, StoryRig constrains ONNX Runtime GPU below 1.24 to match the supported Python/runtime combination; if CUDA is unavailable or its runtime DLLs do not match, the catalog will report CPU execution. Set `ONNX_PROVIDER=CUDAExecutionProvider` to require CUDA explicitly instead of allowing provider auto-selection. The voice catalog reports configured execution providers, not a guarantee that every individual ONNX operator runs on CUDA.
 
 Kokoro model weights and voice packs are not downloaded automatically. This keeps model downloads explicit and avoids unexpected large downloads on startup.
 
