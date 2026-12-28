@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import xml.etree.ElementTree as ET
+from xml.etree import ElementTree as ET
 
 from fastapi.testclient import TestClient
 
