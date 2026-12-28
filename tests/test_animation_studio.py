@@ -14,6 +14,7 @@ def test_animation_studio_exposes_saved_character_prompt_and_preview_controls() 
     assert 'id="attach"' in html
     assert 'id="story"' in html
     assert 'id="scene"' in html
+    assert 'id="start"' in html
     assert "/api/v1/animation/preview" in html
 
 
