@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import tempfile
 import wave
+from functools import lru_cache
 from pathlib import Path
 
 from storyrig.core.dialogue import SpeechAudioFormat, SpeechSynthesisRequest
@@ -77,6 +78,38 @@ def configured_kokoro_voice_ids() -> list[str]:
     return voice_ids
 
 
+@lru_cache(maxsize=2)
+def _load_kokoro_engine(
+    model_path: str,
+    voices_path: str,
+    model_mtime_ns: int,
+    voices_mtime_ns: int,
+):
+    """Reuse the loaded ONNX session across voice auditions and cue synthesis."""
+    try:
+        import onnxruntime
+        from kokoro_onnx import Kokoro
+    except ImportError as exc:
+        raise RuntimeError(
+            "Kokoro support requires the optional dependency; install StoryRig with "
+            "the [kokoro] or [kokoro-gpu] extra."
+        ) from exc
+    # ONNX Runtime can preload CUDA/cuDNN DLLs from installed Python packages
+    # (including PyTorch wheels) before constructing its inference session.
+    preload_dlls = getattr(onnxruntime, "preload_dlls", None)
+    if callable(preload_dlls):
+        try:
+            preload_dlls()
+        except Exception:
+            # Provider discovery below remains authoritative; CPU fallback is
+            # reported in the voice catalog if CUDA cannot be initialized.
+            pass
+    try:
+        return Kokoro(model_path, voices_path)
+    except Exception as exc:
+        raise RuntimeError(f"Kokoro could not load its model and voices: {exc}") from exc
+
+
 class KokoroONNXProvider:
     """Natural multi-voice WAV synthesis backed by the Kokoro ONNX runtime."""
 
@@ -110,28 +143,12 @@ class KokoroONNXProvider:
             raise RuntimeError(f"Kokoro voices file '{voices_path}' was not found.")
         if not language or len(language) > 32 or max_output_bytes < 44:
             raise ValueError("Kokoro language and output limit are invalid.")
-        try:
-            import onnxruntime
-            from kokoro_onnx import Kokoro
-        except ImportError as exc:
-            raise RuntimeError(
-                "Kokoro support requires the optional dependency; install StoryRig with "
-                "the [kokoro] or [kokoro-gpu] extra."
-            ) from exc
-        # ONNX Runtime can preload CUDA/cuDNN DLLs from installed Python packages
-        # (including PyTorch wheels) before constructing its inference session.
-        preload_dlls = getattr(onnxruntime, "preload_dlls", None)
-        if callable(preload_dlls):
-            try:
-                preload_dlls()
-            except Exception:
-                # Provider discovery below remains authoritative; CPU fallback is
-                # reported in the voice catalog if CUDA cannot be initialized.
-                pass
-        try:
-            self.engine = Kokoro(str(model.resolve()), str(voices.resolve()))
-        except Exception as exc:
-            raise RuntimeError(f"Kokoro could not load its model and voices: {exc}") from exc
+        self.engine = _load_kokoro_engine(
+            str(model.resolve()),
+            str(voices.resolve()),
+            model.stat().st_mtime_ns,
+            voices.stat().st_mtime_ns,
+        )
         self.model_path = str(model.resolve())
         self.voices_path = str(voices.resolve())
         self.default_language = language
