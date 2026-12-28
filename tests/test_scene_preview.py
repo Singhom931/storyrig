@@ -1402,6 +1402,7 @@ def test_auto_camera_contains_cast_during_rapid_multi_character_crossings():
         previous_camera = camera
         previous_time = sample_time
 
+
 def test_auto_camera_zoom_out_is_immediate_and_zoom_in_is_smoothed():
     scene = ScenePreviewRequest(
         id="adaptive_camera_zoom",
