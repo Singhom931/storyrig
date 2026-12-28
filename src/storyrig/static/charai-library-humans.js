@@ -2890,3 +2890,474 @@
     shoes: 'bare',
   };
 });
+
+/* skins/kartikeya.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// Kartikeya: the young warrior, golden skin, peacock-feather crown, red dhoti, green waist cloth and a tall spear.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'kartikeya', look: 'v2',
+    body: { height: 1.77, weight: 0.14, belly: 0, muscle: 0.55, shoulders: 1.06, head: 1.03 },
+    motion: { weight: 0.35, energy: 0.75, age: 'adult' },
+    skin: '#e8b05e',
+    face: { eyes: { color: 'amber', w: 0.21, h: 0.24 }, nose: 0, jaw: 0.58, chin: 1.0, blush: 0.4, smile: 0.5, brow: { t: 11, c: '#2a1812', tilt: -0.3 }, earrings: '#f0b42a', bindi: '#c8302c' },
+    hair: { style: 'curls', length: 1.1, color: '#2a1812' },
+    hat: { type: 'mukut', color: '#f0b42a', gem: '#1f8a55', trim: '#d8332c', tall: 0.85, feather: true },
+    wear: {
+      legs: { type: 'dhoti', color: '#cf2f28', length: 1.7, wide: 0.5 },
+      waistcloth: { color: '#1f8a55', trim: '#f6cf5a' },
+      sash: '#1f8a55',
+      beads: { color: '#f0b42a' },
+      anklets: { color: '#f0b42a' },
+      hold: { type: 'spear', hand: 'far', color: '#8a4a22' },
+    },
+    shoes: 'bare',
+  };
+});
+
+/* skins/kingarthur.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// A noble king with a short beard, gold crown, steel plate armour, royal blue cape and sword.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'kingarthur', look: 'v2',
+    body: { height: 1.84, weight: 0.3, belly: 0, muscle: 0.6, shoulders: 1.12 },
+    motion: { weight: 0.75, energy: 0.4, age: 'adult' },
+    skin: '#e0a47c',
+    face: { eyes: { color: 'blue', w: 0.2, h: 0.245 }, nose: 18, jaw: 0.64, smile: 0.4, brow: { t: 11, c: '#6b3f1e' }, beard: 'full', moustache: true, beardColor: '#8a5428' },
+    hair: { style: 'wavy', color: '#8a5428', fringe: 'none', length: 1.2 },
+    hat: { type: 'crown', color: '#f5c02c', gem: '#e23b4e', trim: '#3f8fe0' },
+    wear: {
+      top: { color: '#2b4fb8', sleeves: 1.8, length: 0.7, collar: 'none', trim: '#f5c02c', hem: '#f5c02c' },
+      legs: { color: '#59627a', length: 1.85 },
+      armor: { color: '#c3cddc', trim: '#f5c02c', style: 'plate' },
+      cape: { color: '#2b4fb8', length: 1.05 },
+      furcollar: '#f6f2e8',
+      hold: { type: 'sword', color: '#6b3b22', blade: '#e6eef8', gem: '#f5c02c' },
+    },
+    shoes: { style: 'plated', color: '#aab5c8', sole: '#59627a' },
+  };
+});
+
+/* skins/kisan.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// A village farmer: bright red turban, white moustache, plain shirt and dhoti, and a long bamboo stick.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'kisan', look: 'v2',
+    body: { height: 1.76, weight: 0.14, shoulders: 1.05 },
+    motion: { weight: 0.5, energy: 0.45, age: 'adult' },
+    skin: '#96603c',
+    face: { eyes: { color: 'brown', w: 0.185, h: 0.225 }, nose: 22, jaw: 0.58, cheek: 0.88, smile: 0.5, brow: { t: 11, c: '#e4e0dc' }, moustache: 'big', beardColor: '#e4e0dc', wrinkles: true },
+    hair: { style: 'short', color: '#d6d2cf' },
+    hat: { type: 'turban', color: '#d8283a', band: '#f2b63c', plain: true },
+    wear: {
+      top: { color: '#fbf4e0', sleeves: 1.5, length: 0.7, flare: 0.3, buttons: 2, collar: 'round' },
+      legs: { type: 'dhoti', color: '#f1e4c6', length: 1.6, wide: 2 },
+      hold: { type: 'pole', color: '#c9964a' },
+    },
+    shoes: { style: 'curl', color: '#8a4a2b', bell: '#8a4a2b' },
+  };
+});
+
+/* skins/knight.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// A noble knight in steel plate over a blue tunic, with an ember plume, a sword and a shield.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'knight', look: 'v2',
+    body: { height: 1.84, weight: 0.3, belly: 0, muscle: 0.6, shoulders: 1.12 },
+    motion: { weight: 0.8, energy: 0.45, age: 'adult' },
+    skin: '#eab691',
+    face: {
+      eyes: { color: 'green', w: 0.2, h: 0.245 }, nose: 20, jaw: 0.68, chin: 1.03, smile: 0.4,
+      brow: { t: 10, c: '#8a5a24' },
+    },
+    hair: { style: 'short', color: '#c08a3e' },
+    hat: { type: 'knight', color: '#b9c3d0', plume: '#f0672c' },
+    wear: {
+      top: { color: '#2b5cb0', sleeves: 1.8, length: 0.6, collar: 'round', trim: '#f2bc3c', emblem: { type: 'star', color: '#f2bc3c', back: 'shield' } },
+      legs: { color: '#6d7789', length: 1.95 },
+      armor: { color: '#b9c3d0', trim: '#f2bc3c', style: 'plate', parts: ['shoulders', 'bracers', 'belt', 'greaves'] },
+      back: { type: 'shield', color: '#2b5cb0', gem: '#f2bc3c' },
+      hold: { type: 'sword', gem: '#f2bc3c', blade: '#e4ebf2' },
+    },
+    shoes: { style: 'plated', color: '#8f9aab' },
+  };
+});
+
+/* skins/krishna.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// Krishna, the flute player: blue skin, dark curls, a peacock-feather crown, yellow dhoti, red shoulder cloth and a white garland.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'krishna', look: 'v2',
+    body: {"height": 1.74, "weight": 0.14, "muscle": 0.25},
+    motion: {"weight": 0.3, "energy": 0.6, "age": "adult"},
+    skin: "#78b4ea",
+    face: {"eyes": {"color": "brown", "w": 0.23, "h": 0.275}, "nose": 0, "jaw": 0.5, "smile": 0.75, "brow": {"t": 7, "c": "#1c1830"}, "lashes": true, "lips": "#c4566a", "earrings": "#f0b42a", "paint": {"type": "naam", "color": "#fff3e0", "dot": "#d8332c"}},
+    hair: {"style": "curls", "color": "#1f1a33", "length": 1.15},
+    hat: {"type": "mukut", "color": "#f0b42a", "gem": "#d8332c", "tall": 0.65, "feather": true},
+    wear: {"legs": {"type": "dhoti", "color": "#f7c531", "length": 1.75, "wide": 0.7}, "stole": {"color": "#d8332c", "trim": "#f6cf5a"}, "garland": {"color": "#fff6e6", "second": "#f4a9b8", "length": 1.7}, "hold": {"type": "flute", "hand": "near"}, "bangles": {"color": "#f0b42a", "trim": "#b5761a"}, "anklets": {"color": "#f0b42a"}},
+    shoes: "bare",
+  };
+});
+
+/* skins/kubera.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// Kubera, keeper of treasure: very round and jolly, warm gold skin, moustache, green dhoti, many necklaces and a pot of coins.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'kubera', look: 'v2',
+    body: { height: 1.52, weight: 1, belly: 1, shoulders: 1.08, head: 1.1, neck: 0.85, legs: 0.9 },
+    motion: { weight: 0.85, energy: 0.35, age: 'adult' },
+    skin: '#e8a74c',
+    face: { eyes: { color: 'brown', w: 0.19, h: 0.22 }, nose: 22, jaw: 0.7, cheek: 1.03, chin: 0.92, smile: 0.8, brow: { t: 10, c: '#3a2014' }, moustache: 'curl', beardColor: '#2c1a14', earrings: '#ffd23c', paint: { type: 'tilak', color: '#c8242f', dot: '#c8242f' } },
+    hair: { style: 'long', color: '#2c1a14', fringe: 'none', length: 1.1 },
+    hat: { type: 'mukut', color: '#f0b42a', gem: '#1f9d6a', trim: '#d8243c', tall: 0.7 },
+    wear: {
+      legs: { type: 'dhoti', color: '#17804f', length: 1.78, wide: 1.4 },
+      waistcloth: { color: '#c8322f', trim: '#ffd23c' },
+      stole: { color: '#c8322f', trim: '#ffd23c' },
+      necklace: '#ffd23c',
+      beads: { color: '#f6e3b0' },
+      garland: { color: '#ffd23c', second: '#1f9d6a', length: 0.7 },
+      bangles: { color: '#ffd23c', trim: '#17804f' },
+      anklets: { color: '#ffd23c' },
+      hold: { type: 'goldpot', hand: 'far' },
+    },
+    shoes: 'bare',
+  };
+});
+
+/* skins/ladyliberty.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// Lady Liberty come alive: copper green all over, rayed diadem, pleated long gown with a drape, torch and tablet.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'ladyliberty', look: 'v2',
+    body: { height: 2.05, weight: 0.2, bust: 0.35, neck: 1.05 },
+    motion: { weight: 0.9, energy: 0.3, age: 'adult' },
+    skin: '#8fd0b8',
+    face: { eyes: { color: 'green' }, nose: 16, jaw: 0.54, smile: 0.25, lashes: true, blush: 0.15, blushColor: '#4a9a88', lips: '#4f9c86', brow: { t: 8, c: '#3f8a78' } },
+    hair: { style: 'wavy', color: '#5fa890', length: 1.1, fringe: 'none' },
+    hat: { type: 'liberty', color: '#6fb9a0' },
+    wear: {
+      top: { color: '#72bda4', sleeves: 0.7, length: 1.8, flare: 1.3, trim: '#4f9c86', collar: 'round' },
+      legs: { type: 'skirt', color: '#72bda4', length: 1.7 },
+      toga: { color: '#94d4bd', trim: '#4f9c86' },
+      belt: '#4f9c86',
+      hold: { type: 'torch', color: '#4f9c86', gem: '#f2c14e', hand: 'far', raise: true },
+      hold2: { type: 'tablet', color: '#a6dcc8', hand: 'near' },
+    },
+    shoes: { style: 'sandal', color: '#4f9c86' },
+  };
+});
+
+/* skins/lakshman.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// Lakshman, the younger brother of Rama: fair, slim and alert, in orange-red, with bow and quiver.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'lakshman', look: 'v2',
+    body: {"height": 1.76, "weight": 0.08, "belly": 0, "muscle": 0.45},
+    motion: {"weight": 0.4, "energy": 0.7, "age": "adult"},
+    skin: "#eab48a",
+    face: {"eyes": {"color": "brown", "w": 0.215, "h": 0.255}, "nose": 0, "jaw": 0.52, "smile": 0.2, "brow": {"t": 9, "c": "#2a1a14", "tilt": -0.2}, "earrings": "#f0b42a", "paint": {"type": "naam", "color": "#d8332c", "dot": "#fff3e0"}},
+    hair: {"style": "bun", "color": "#2e1d16", "tie": "#d8332c", "fringe": "none"},
+    wear: {"legs": {"type": "dhoti", "color": "#d9442a", "length": 1.75, "wide": 0.5}, "stole": {"color": "#e8622a", "trim": "#f6cf5a"}, "necklace": "#f0b42a", "bangles": {"color": "#f0b42a", "trim": "#b5761a"}, "hold": {"type": "bow", "hand": "far", "color": "#b9702a"}, "back": {"type": "quiver", "color": "#3f6a3a", "gem": "#f6cf5a"}},
+    shoes: "bare",
+  };
+});
+
+/* skins/lakshmi.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// Lakshmi: red and gold sari, crown and golden aura, four arms with two lotuses, a pot of gold and blessing.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'lakshmi', look: 'v2',
+    body: { height: 1.68, weight: 0.2, bust: 0.35, hips: 1.08 },
+    motion: { weight: 0.35, energy: 0.4, age: 'adult' },
+    skin: '#eab58a',
+    face: { eyes: { color: 'brown', w: 0.225, h: 0.27 }, nose: 0, jaw: 0.48, smile: 0.6, brow: { t: 6, c: '#2a1614' }, lashes: true, lips: '#c8202e', earrings: '#f6c23a', bindi: '#c8242f', nosering: '#ffcf5a', aura: { color: '#f8cc52', rays: true } },
+    hair: { style: 'wavy', length: 1.7, color: '#2a1614', fringe: 'none' },
+    hat: { type: 'mukut', color: '#f6b92c', gem: '#d81f36', trim: '#1f8a6a', tall: 0.95 },
+    wear: {
+      arms: { back: [{ hold: { type: 'lotus', color: '#f58cb0' }, side: 'far' }, { hold: { type: 'lotus', color: '#f58cb0' }, side: 'near' }] },
+      top: { color: '#c4162c', sleeves: 0.6, length: 0.1, collar: 'round', trim: '#f6b92c' },
+      legs: { type: 'skirt', color: '#d01c30', length: 1.9, wide: 0.6, hem: '#f6b92c' },
+      sari: { color: '#d01c30', trim: '#f6b92c' },
+      necklace: '#f6c23a',
+      bangles: { color: '#f6b92c', trim: '#c4162c' },
+      hold: { type: 'goldpot', hand: 'far' },
+    },
+    shoes: 'bare',
+  };
+});
+
+/* skins/lavagiant.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// The Lava Giant: a huge angry man of dark stone with glowing cracks, hair of flame and torn rust-red shorts.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'lavagiant', look: 'v2',
+    body: { height: 2.2, weight: 0.75, belly: 0.05, muscle: 1, shoulders: 1.3, hands: 1.2, head: 0.98 },
+    motion: { weight: 1, energy: 0.9, age: 'adult' },
+    skin: '#5d5462',
+    face: { eyes: { color: 'amber', w: 0.19, h: 0.2, glow: '#ffb03a' }, nose: 22, jaw: 0.74, smile: -0.7, blush: 0, tusks: true, brow: { t: 14, c: '#2f2a3a', tilt: -0.9 } },
+    hair: { style: 'flame', color: '#f0642a', tie: '#ffd257' },
+    wear: {
+      cracks: '#ff9a2e',
+      legs: { color: '#9a4030', length: 0.92, wide: 0.5, waist: true },
+      belt: '#2f2a3a',
+    },
+    shoes: 'bare',
+  };
+});
+
+/* skins/lincoln.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// Abraham Lincoln: very tall and thin, tall black top hat, chin beard without moustache, black tailcoat, waistcoat, bow tie.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'lincoln', look: 'v2',
+    body: { height: 2.04, weight: 0.05, belly: 0, muscle: 0.15, shoulders: 1.02, legs: 1.06, neck: 1.08 },
+    motion: { weight: 0.6, energy: 0.35, age: 'adult' },
+    skin: '#e2ab86',
+    face: { eyes: { color: 'grey', w: 0.19, h: 0.225 }, nose: { bridge: true }, jaw: 0.56, chin: 1.08, cheek: 0.84, smile: 0.2, wrinkles: true, blush: 0.3, brow: { t: 12, c: '#2c2024', tilt: 0.35 }, beard: 'chin', beardColor: '#2c2024' },
+    hair: { style: 'short', color: '#2c2024', fringe: 'side' },
+    hat: { type: 'tophat', color: '#2c2a3a', band: '#55506a', tall: 1.4 },
+    wear: {
+      top: { color: '#fbf6ea' },
+      tailcoat: { color: '#34323f', under: '#5a5466', buttons: '#c9a24a' },
+      bowtie: '#1c1a24',
+      watchchain: '#f0b42a',
+      legs: { color: '#4a4756', length: 1.88, waist: true },
+    },
+    shoes: { style: 'shoe', color: '#241f2a' },
+  };
+});
+
+/* skins/littledevil.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// A tiny mischievous red devil child with little horns, fangs, a pointed tail and a trident.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'littledevil', look: 'v2',
+    body: { height: 1.05, weight: 0.3 },
+    motion: { weight: 0.15, energy: 0.95, age: 'child' },
+    skin: '#e4544a',
+    face: {
+      eyes: { color: 'amber', w: 0.235, h: 0.28 }, nose: 12, jaw: 0.5, chin: 0.93, smile: 0.9,
+      brow: { t: 9, c: '#2a1620' }, fangs: true, ears: 'elf', horns: 'small', hornColor: '#f6e3b0',
+    },
+    hair: { style: 'spiky', color: '#33202e', fringe: 'short' },
+    wear: {
+      top: { color: '#2e2a3c', sleeves: 0, length: 0.2, collar: 'none', trim: '#f2b63c', emblem: { type: 'flame', color: '#ffc53d' } },
+      legs: { color: '#2e2a3c', length: 0.7, wide: 0.7, cuff: '#f2b63c' },
+      belt: '#f2b63c',
+      tail: { type: 'devil', color: '#b8323a', tip: '#7a1f30' },
+      hold: { type: 'trident', color: '#4a3550', blade: '#f2b63c' },
+    },
+    shoes: 'bare',
+  };
+});
+
+/* skins/littlekrishna.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// Krishna as a small boy: pale blue, curls with a peacock feather and a gold band, an orange-yellow dhoti and a big cheeky smile.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'littlekrishna', look: 'v2',
+    body: {"height": 1.04, "weight": 0.35, "belly": 0.3, "head": 1.06},
+    motion: {"weight": 0.2, "energy": 0.95, "age": "child"},
+    skin: "#90c6f2",
+    face: {"eyes": {"color": "brown", "w": 0.24, "h": 0.29}, "nose": 0, "jaw": 0.55, "cheek": 1.03, "chin": 0.92, "smile": 1, "brow": {"t": 6, "c": "#241c36"}, "lashes": true, "blush": 1, "earrings": "#f0b42a", "paint": {"type": "naam", "color": "#fff3e0", "dot": "#d8332c"}},
+    hair: {"style": "curls", "color": "#241c36", "length": 1.1, "feather": true},
+    hat: {"type": "circlet", "color": "#f0b42a", "gem": "#d8332c"},
+    wear: {"legs": {"type": "dhoti", "color": "#f9a21f", "length": 1.4, "wide": 0.8}, "beads": "#d8332c", "waistcloth": {"color": "#d8332c", "trim": "#f6cf5a"}, "bangles": {"color": "#f0b42a", "trim": "#b5761a"}, "anklets": {"color": "#f0b42a"}},
+    shoes: "bare",
+  };
+});
+
+/* skins/madscientist.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// A wild-haired old scientist with goggles, a white lab coat, green gloves and a bubbling flask.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'madscientist', look: 'v2',
+    body: { height: 1.72, weight: 0.08, hunch: 0.3, head: 1.08 },
+    motion: { weight: 0.3, energy: 0.95, age: 'adult' },
+    skin: '#eab592',
+    face: {
+      eyes: { color: 'green', w: 0.22, h: 0.27 }, nose: 24, jaw: 0.48, chin: 1.04, cheek: 0.86, smile: 0.9,
+      brow: { t: 12, c: '#eef0f4' }, wrinkles: true,
+    },
+    hair: { style: 'heroic', color: '#eef0f4', fringe: 'none' },
+    hat: { type: 'goggles', color: '#7a4a2c', lens: '#8fe3f0', band: '#4a3326', trim: '#e0a63a' },
+    wear: {
+      top: { color: '#7b55a8', sleeves: 1.8, length: 0.1, collar: 'round' },
+      legs: { color: '#4a4f63', length: 1.85 },
+      robe: { color: '#f4f6f8', trim: '#c4cfdc', open: true, length: 1 },
+      bowtie: '#e8703a',
+      gloves: '#46b060',
+      hold: { type: 'flask', color: '#ff5fa8', hand: 'near' },
+    },
+    shoes: { style: 'shoe', color: '#2b2430' },
+  };
+});
+
+/* skins/magicalgirl.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// A sparkling magical girl with pink twintails, a tiara, a cream and pink bow dress, tall boots and a star wand.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'magicalgirl', look: 'v2',
+    body: { height: 1.55, weight: 0.12, head: 1.08, legs: 1.02 },
+    motion: { weight: 0.1, energy: 0.95, age: 'child' },
+    skin: '#f6c6a6',
+    face: {
+      eyes: { color: 'violet', w: 0.24, h: 0.3 }, nose: 0, jaw: 0.48, chin: 0.93, cheek: 0.98, smile: 0.9, lashes: true, blush: 1,
+      cheekLines: true, brow: { t: 6, c: '#c2477c' }, earrings: '#ffd23f',
+    },
+    hair: { style: 'twintails', color: '#ff74ae', length: 2.0, tie: '#ffd23f' },
+    hat: { type: 'tiara', color: '#ffd23f', gem: '#42c8e8' },
+    wear: {
+      top: { color: '#fff3e2', sleeves: 0.5, length: 0.75, flare: 3, collar: 'flat', trim: '#ff5f9e', hem: '#ff5f9e' },
+      legs: { color: '#fff3e2', length: 0.4 },
+      bowtie: '#ff3f88', belt: '#ff5f9e', gloves: '#ff9cc4',
+      hold: { type: 'wand', color: '#ff5f9e', gem: '#ffd23f' },
+    },
+    shoes: { style: 'tall', color: '#ff5f9e', sole: '#fff3e2' },
+  };
+});
+
+/* skins/maharaja.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// A proud king: jewelled turban with a plume, long embroidered coat, pearls and a curled moustache.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'maharaja', look: 'v2',
+    body: { height: 1.80, weight: 0.34, belly: 0.1, shoulders: 1.08 },
+    motion: { weight: 0.6, energy: 0.45, age: 'adult' },
+    skin: '#b87a50',
+    face: { eyes: { color: 'brown', w: 0.195, h: 0.235 }, nose: 19, jaw: 0.60, smile: 0.4, brow: { t: 11, c: '#241a20', tilt: -0.3 }, moustache: 'curl', beard: 'full', beardColor: '#241a20', earrings: '#f2c14e', paint: { type: 'naam', color: '#f2c14e', dot: '#c8242f' } },
+    hair: { style: 'short', color: '#241a20' },
+    hat: { type: 'turban', color: '#c8283f', trim: '#f2c14e', gem: '#2fae7a', feather: '#fbf4e0' },
+    wear: {
+      top: { color: '#1f4a8c', sleeves: 1.8, length: 1.05, flare: 0.8, collar: 'turtle', trim: '#f2c14e', hem: '#f2c14e', pattern: 'flowers' },
+      legs: { color: '#fbf4e0', length: 1.9 },
+      necklace: '#fbf6ea',
+      pendant: { color: '#2fae7a', chain: '#f2c14e' },
+      sash: '#c8283f',
+    },
+    shoes: { style: 'curl', color: '#c8283f', bell: '#f2c14e' },
+  };
+});
+
+/* skins/maharani.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// A queen in a red and gold sari, with a jewel in her parting, a nose ring and stacks of bangles.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'maharani', look: 'v2',
+    body: { height: 1.68, weight: 0.2, bust: 0.35, hips: 1.08 },
+    motion: { weight: 0.4, energy: 0.45, age: 'adult' },
+    skin: '#c98a5c',
+    face: { eyes: { color: 'brown', w: 0.215, h: 0.26 }, nose: 0, jaw: 0.49, smile: 0.5, brow: { t: 7, c: '#1e1620' }, lashes: true, lips: '#b8283a', earrings: '#f2c14e', bindi: '#c8242f', tikka: '#2fae7a', nosering: '#ffcf5a' },
+    hair: { style: 'chignon', color: '#1e1620', tie: '#fbf6ea' },
+    wear: {
+      top: { color: '#1f7a5c', sleeves: 0.6, length: 0.1, collar: 'round', trim: '#f2b63c' },
+      legs: { type: 'skirt', color: '#c8243c', length: 1.9, wide: 0.5, hem: '#f2b63c' },
+      sari: { color: '#c8243c', trim: '#f2b63c' },
+      necklace: '#f2c14e',
+      bangles: { color: '#f2b63c', trim: '#c8243c' },
+    },
+    shoes: { style: 'slipper', color: '#f2b63c' },
+  };
+});
