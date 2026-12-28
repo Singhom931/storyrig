@@ -604,7 +604,7 @@ export class SceneStudio {
       const xInput = document.createElement("input");
       xInput.type = "number";
       xInput.step = "1";
-      xInput.dataset.axis = "x";
+      xInput.dataset.charaiAxis = "x";
       xInput.value = String(character.x);
       xInput.addEventListener("change", () => {
         const value = Number(xInput.value);
@@ -721,7 +721,7 @@ export class SceneStudio {
         const card = this.placements.querySelector<HTMLElement>(
           `[data-character-index="${index}"]`,
         );
-        const xInput = card?.querySelector<HTMLInputElement>('input[data-axis="x"]');
+        const xInput = card?.querySelector<HTMLInputElement>('input[data-charai-axis="x"]');
         const yInput = card?.querySelector<HTMLInputElement>('input[data-axis="y"]');
         if (xInput) xInput.value = String(character.position.x);
         if (yInput) yInput.value = String(character.position.y);
