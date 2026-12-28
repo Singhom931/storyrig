@@ -188,13 +188,19 @@ $("save").addEventListener("click",async()=>{
  const id=$("design-id").value.trim(),name=$("display-name").value.trim();
  if(!id||!name){status("Enter a character ID and display name before saving.","error");return}
  let definition;try{definition=JSON.parse($("definition").value)}catch(error){status("Definition JSON is invalid: "+error.message,"error");return}
- const kind=currentKind(),source=custom?(customBase?"charai_library":"custom"):"charai_library";
- const baseId=custom?customBase:selected;
+ const baseline=baseDefinition(),modified=custom||JSON.stringify(definition)!==JSON.stringify(baseline);
+ if(modified&&!customBase)customBase=selected;
+ const kind=currentKind(),source=modified?(customBase?"charai_library":"custom"):"charai_library";
+ const baseId=modified?customBase:selected;
+ definition.name=id;
+ if(form==="skin")skins[id]=definition;else puppets[id]=window.CharQuad.make(definition);
+ selected=id;custom=modified;
  const body={id,name,kind,form,prompt:$("prompt").value,base_character:source==="charai_library"?baseId:null,
-  definition:source==="charai_library"&&form==="puppet"&&!custom?{}:definition,source,
+  definition:source==="charai_library"&&form==="puppet"&&!modified?{}:definition,source,
   source_reference:source==="charai_library"?"https://github.com/riponcm/CharAI/tree/c9d07f2164db328e68bba929c2d8cb22748a74f3/"+(form==="skin"?"skins/":"extras/puppets/")+baseId+".js":null,
   license_name:source==="charai_library"?"CC BY 4.0":"User-created",
-  attribution:source==="charai_library"?(custom?"Characters (changed): CharAI by riponcm, https://github.com/riponcm/CharAI (CC BY 4.0)":"Characters: CharAI by riponcm, https://github.com/riponcm/CharAI (CC BY 4.0)"):""};
+  attribution:source==="charai_library"?(modified?"Characters (changed): CharAI by riponcm, https://github.com/riponcm/CharAI (CC BY 4.0)":"Characters: CharAI by riponcm, https://github.com/riponcm/CharAI (CC BY 4.0)"):""};
+ $("definition").value=JSON.stringify(definition,null,2);
  try{
   const response=await fetch("/api/v1/library/charai-characters",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
   const data=await response.json();if(!response.ok)throw Error(data.detail||"Save failed");
