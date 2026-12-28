@@ -66,6 +66,23 @@ def _assign_dialogue_voice_ids(
     }
 
 
+def _resolve_dialogue_default_voice(available_voice_ids: list[str]) -> str:
+    """Resolve language-style legacy defaults to an installed provider voice ID."""
+    available = sorted(set(available_voice_ids))
+    preferred = os.environ.get("STORYRIG_TTS_VOICE", "").strip()
+    if preferred and preferred in available:
+        return preferred
+    if available:
+        # Prefer a familiar US English voice when Kokoro is installed.
+        for candidate in ("af_heart", "af_alloy", "af_sarah"):
+            if candidate in available:
+                return candidate
+        english = [voice_id for voice_id in available if voice_id[:1].lower() in {"a", "b"}]
+        return (english or available)[0]
+    # Non-Kokoro providers may expose their own IDs; retain an explicit setting.
+    return preferred or "en"
+
+
 def _dialogue_scene_coverage(scenes, track) -> dict[str, object]:
     """Summarize scene dialogue coverage and cues outside every scene interval."""
     scene_details = []
@@ -916,7 +933,7 @@ def _execute_prepare(workflow_id: str) -> None:
                     raise ValueError(
                         "Automatically authored dialogue cannot exceed 3600 seconds."
                     )
-                default_voice = os.environ.get("STORYRIG_TTS_VOICE", "en").strip() or "en"
+                default_voice = _resolve_dialogue_default_voice(available_voice_ids)
                 speaker_ids = sorted({line.speaker_id for _, _, _, line in scene_lines})
                 configured_provider = (
                     os.environ.get("STORYRIG_TTS_PROVIDER", "auto").strip().lower()
@@ -1014,7 +1031,14 @@ def _execute_prepare(workflow_id: str) -> None:
                     },
                 )
         else:
-            default_voice = os.environ.get("STORYRIG_TTS_VOICE", "en").strip() or "en"
+            configured_provider = os.environ.get("STORYRIG_TTS_PROVIDER", "auto").strip().lower()
+            use_kokoro = configured_provider in {"kokoro", "kokoro-onnx"} or (
+                configured_provider == "auto"
+                and bool(os.environ.get("STORYRIG_KOKORO_MODEL", "").strip()
+                         or os.environ.get("STORYRIG_KOKORO_VOICES", "").strip())
+            )
+            available_voice_ids = configured_kokoro_voice_ids() if use_kokoro else []
+            default_voice = _resolve_dialogue_default_voice(available_voice_ids)
             scene_offsets: list[tuple[float, float]] = []
             scene_cursor = 0.0
             for scene in draft.scenes:
@@ -1174,10 +1198,20 @@ def _execute_prepare(workflow_id: str) -> None:
         )
         synthesized_count = 0
         if track is not None and track.cues:
-            # Fill only missing voice assignments; existing editorial choices win.
-            default_voice = os.environ.get("STORYRIG_TTS_VOICE", "en").strip() or "en"
+            # Resolve saved legacy language aliases (for example "en") against
+            # the live provider catalog before attempting synthesis. Preserve valid
+            # editorial voice choices.
+            speech_provider = create_speech_provider_from_env()
+            installed_voice_ids = {
+                str(voice["id"]) for voice in speech_provider.list_voices()
+                if voice.get("id")
+            }
+            default_voice = _resolve_dialogue_default_voice(sorted(installed_voice_ids))
             speaker_voices = {
-                speaker.id: speaker.voice_id or default_voice
+                speaker.id: (
+                    speaker.voice_id if speaker.voice_id in installed_voice_ids
+                    else default_voice
+                )
                 for speaker in track.speakers
             }
             updated_speakers = [
@@ -1187,8 +1221,10 @@ def _execute_prepare(workflow_id: str) -> None:
             updated_cues = [
                 cue.model_copy(
                     update={
-                        "voice_id": cue.voice_id
-                        or speaker_voices.get(cue.speaker_id, default_voice)
+                        "voice_id": (
+                            cue.voice_id if cue.voice_id in installed_voice_ids
+                            else speaker_voices.get(cue.speaker_id, default_voice)
+                        )
                     }
                 )
                 for cue in track.cues
