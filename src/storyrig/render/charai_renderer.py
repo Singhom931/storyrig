@@ -1,0 +1,190 @@
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any, Literal, Sequence
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+
+class CharAIRenderError(RuntimeError):
+    """Raised when the vendored CharAI engine cannot produce an SVG frame."""
+
+
+class CharAIRenderCharacter(BaseModel):
+    """A saved CharAI character placed on a transparent render layer."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    form: Literal["skin", "puppet"]
+    base_character: str | None = Field(default=None, max_length=80)
+    definition: dict[str, Any] = Field(default_factory=dict)
+    x: float = Field(default=640, ge=0, le=1280)
+    action: str | None = Field(default=None, max_length=80)
+
+    @field_validator("base_character")
+    @classmethod
+    def validate_base_character(cls, value: str | None) -> str | None:
+        if value is not None and not re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", value):
+            raise ValueError("base_character must be a safe CharAI library identifier")
+        return value
+
+    @field_validator("action")
+    @classmethod
+    def validate_action(cls, value: str | None) -> str | None:
+        allowed = {
+            "hi()", "stand()", "walk()", "run()", "jump()", "trot()",
+            "slither()", "fly()", "dance()", "clap()", "bow()", "hug()",
+            "handshake()",
+        }
+        if value is not None and value not in allowed:
+            raise ValueError("CharAI action is not in the supported safe action list")
+        return value
+
+    @model_validator(mode="after")
+    def validate_definition_source(self) -> CharAIRenderCharacter:
+        if not self.definition and not self.base_character:
+            raise ValueError(
+                "A CharAI character needs a saved definition or a base library character."
+            )
+        return self
+
+
+def _build_film_script(
+    characters: Sequence[CharAIRenderCharacter],
+    *,
+    duration_seconds: float,
+    width: int,
+    height: int,
+    ground_y: float,
+) -> str:
+    lines = [
+        f'film "StoryRig CharAI render" {duration_seconds:.3f}s',
+        f"stage width={width} height={height} ground={ground_y:.3f}",
+    ]
+    for index, character in enumerate(characters):
+        actor = f"Actor{index}"
+        x = round(character.x, 3)
+        if character.form == "skin":
+            lines.append(f"actor {actor} = skin {character.id} at {x}")
+            action = character.action or "hi()"
+        else:
+            lines.append(f"puppet {actor} = {character.id} at {x}")
+            action = character.action or "stand()"
+        if action:
+            lines.append(f"0 {actor}: {action}")
+    return "\n".join(lines) + "\n"
+
+
+def render_charai_svg_frames(
+    characters: Sequence[CharAIRenderCharacter],
+    times: Sequence[float],
+    *,
+    duration_seconds: float,
+    width: int = 1280,
+    height: int = 720,
+    ground_y: float = 560,
+    node_binary: str | None = None,
+    timeout_seconds: float = 90,
+) -> list[str]:
+    """Render deterministic transparent SVG frames using CharAI's compiled Node engine.
+
+    The engine and library definitions are loaded once per request; all requested
+    timestamps are sampled from the same compiled film for consistent motion.
+    """
+    if not characters:
+        return []
+    if not times:
+        return []
+    if len({character.id for character in characters}) != len(characters):
+        raise ValueError("CharAI render character IDs must be unique.")
+    if not 0 < duration_seconds <= 120:
+        raise ValueError("CharAI render duration must be between 0 and 120 seconds.")
+    if width < 320 or width > 7680 or height < 180 or height > 4320:
+        raise ValueError("CharAI render dimensions are outside supported bounds.")
+    if any(time < 0 or time > duration_seconds for time in times):
+        raise ValueError("CharAI frame times must fall within the film duration.")
+
+    root = Path(__file__).resolve().parents[1]
+    asset_root = root / "static"
+    renderer_script = Path(__file__).with_name("charai_node_renderer.cjs")
+    if not renderer_script.is_file() or not (asset_root / "charai-engine.js").is_file():
+        raise CharAIRenderError("The vendored CharAI engine assets are unavailable.")
+
+    binary = node_binary or os.environ.get("STORYRIG_NODE_BINARY", "node")
+    if shutil.which(binary) is None:
+        raise CharAIRenderError(
+            "Node.js is required for CharAI production rendering. "
+            "Install Node 22+ or set STORYRIG_NODE_BINARY."
+        )
+
+    film_script = _build_film_script(
+        characters,
+        duration_seconds=duration_seconds,
+        width=width,
+        height=height,
+        ground_y=ground_y,
+    )
+    payload = {
+        "script": film_script,
+        "times": list(times),
+        "characters": [
+            character.model_dump(mode="json") for character in characters
+        ],
+    }
+    try:
+        result = subprocess.run(
+            [binary, str(renderer_script), str(asset_root)],
+            input=json.dumps(payload, separators=(",", ":")),
+            capture_output=True,
+            text=True,
+            timeout=timeout_seconds,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise CharAIRenderError(
+            f"CharAI frame rendering exceeded {timeout_seconds:.0f} seconds."
+        ) from exc
+    except OSError as exc:
+        raise CharAIRenderError(f"Could not start the CharAI Node renderer: {exc}") from exc
+
+    if result.returncode != 0:
+        detail = result.stderr.strip() or result.stdout.strip() or "Unknown renderer error."
+        raise CharAIRenderError(f"CharAI rendering failed: {detail[:4000]}")
+    try:
+        output = json.loads(result.stdout)
+        frames = output["frames"]
+    except (json.JSONDecodeError, KeyError, TypeError) as exc:
+        raise CharAIRenderError("CharAI renderer returned an invalid frame response.") from exc
+    if not isinstance(frames, list) or len(frames) != len(times):
+        raise CharAIRenderError("CharAI renderer returned an unexpected frame count.")
+    if not all(isinstance(frame, str) and "<svg" in frame for frame in frames):
+        raise CharAIRenderError("CharAI renderer returned a non-SVG frame.")
+    return frames
+
+
+def render_charai_svg_frame(
+    character: CharAIRenderCharacter,
+    *,
+    time_seconds: float = 0,
+    duration_seconds: float = 4,
+    width: int = 1280,
+    height: int = 720,
+    ground_y: float = 560,
+    node_binary: str | None = None,
+) -> str:
+    """Render one CharAI character as a transparent SVG frame."""
+    return render_charai_svg_frames(
+        [character],
+        [time_seconds],
+        duration_seconds=duration_seconds,
+        width=width,
+        height=height,
+        ground_y=ground_y,
+        node_binary=node_binary,
+    )[0]
