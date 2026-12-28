@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+# isort: skip_file
+
 import re
 
 from storyrig.render.scene_svg import EnvironmentShape
