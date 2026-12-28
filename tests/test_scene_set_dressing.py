@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from storyrig.core.scene_set_dressing import story_landmark_shapes
+from storyrig.core.scene_set_dressing import story_foreground_shapes, story_landmark_shapes
 
 
 def test_market_scene_gets_stalls_and_canopies():
@@ -47,3 +47,13 @@ def test_landmark_matching_is_deterministic_and_uses_location_id():
         shape.model_dump(mode="json") for shape in second
     ]
     assert first
+
+
+def test_biome_foreground_details_are_sparse_and_leave_action_center_clear():
+    forest = story_foreground_shapes(SimpleNamespace(title="The forest trail"))
+    desert = story_foreground_shapes(SimpleNamespace(title="Across the desert"))
+    unknown = story_foreground_shapes(SimpleNamespace(title="A quiet conversation"))
+
+    assert len(forest) == 8
+    assert len(desert) == 2
+    assert unknown == []
