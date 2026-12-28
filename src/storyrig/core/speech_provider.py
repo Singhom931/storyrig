@@ -56,6 +56,27 @@ def measure_wav_duration(audio: bytes) -> float:
         return frames / sample_rate
 
 
+def configured_kokoro_voice_ids() -> list[str]:
+    """Read the voice names from a local Kokoro NPZ voice pack without loading the model."""
+    voices_path = os.environ.get("STORYRIG_KOKORO_VOICES", "").strip()
+    if not voices_path:
+        raise RuntimeError("STORYRIG_KOKORO_VOICES is required for Kokoro voice assignment.")
+    try:
+        import numpy as np
+
+        with np.load(Path(voices_path).expanduser(), allow_pickle=False) as voice_pack:
+            names = list(getattr(voice_pack, "files", []))
+    except Exception as exc:
+        raise RuntimeError(f"Could not read Kokoro voice pack '{voices_path}': {exc}") from exc
+    voice_ids = sorted({
+        name for name in names
+        if isinstance(name, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", name)
+    })
+    if not voice_ids:
+        raise RuntimeError("Kokoro voice pack contains no usable voice IDs.")
+    return voice_ids
+
+
 class KokoroONNXProvider:
     """Natural multi-voice WAV synthesis backed by the Kokoro ONNX runtime."""
 
