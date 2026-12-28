@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 from html import escape
-from xml.etree import ElementTree
 from math import cos, exp, radians, sin
 from pathlib import PurePosixPath
 from typing import Annotated, Literal
+from xml.etree import ElementTree
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
