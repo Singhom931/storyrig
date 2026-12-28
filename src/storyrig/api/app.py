@@ -1,3 +1,9 @@
+from dotenv import load_dotenv
+
+# Load project-root .env before importing modules that read environment settings.
+# Existing process environment variables take precedence over values in .env.
+load_dotenv(override=False)
+
 import asyncio
 from contextlib import asynccontextmanager
 from html import escape
