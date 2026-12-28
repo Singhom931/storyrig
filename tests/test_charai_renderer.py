@@ -40,17 +40,9 @@ def test_charai_node_renderer_outputs_human_and_animal_svg_frames() -> None:
     assert all('viewBox="0 0 1280 720"' in frame for frame in frames)
 
 
-def test_charai_node_renderer_can_render_one_custom_skin_definition() -> None:
-    if shutil.which("node") is None:
-        pytest.skip("Node.js is required for the CharAI renderer integration test.")
-
-    character = CharAIRenderCharacter(
-        id="custom_kai",
-        form="skin",
-        definition={"name": "custom_kai"},
-    )
-    with pytest.raises(CharAIRenderError, match="rendering failed"):
-        render_charai_svg_frame(character)
+def test_charai_renderer_requires_a_definition_or_library_base() -> None:
+    with pytest.raises(ValueError, match="needs a saved definition"):
+        CharAIRenderCharacter(id="missing_base", form="skin")
 
 
 def test_charai_renderer_rejects_untrusted_action_script_text() -> None:
