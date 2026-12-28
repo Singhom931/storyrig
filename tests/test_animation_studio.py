@@ -19,4 +19,8 @@ def test_animation_studio_exposes_saved_character_prompt_and_preview_controls() 
 
 def test_animation_api_registers_compile_and_preview_routes() -> None:
     paths = {route.path for route in router.routes}
-    assert paths == {\n        "/api/v1/animation/compile",\n        "/api/v1/animation/preview",\n        "/api/v1/animation/projects/{story_id}/scenes/{scene_id}/characters/{character_id}/attach",\n    }
+    assert paths == {
+        "/api/v1/animation/compile",
+        "/api/v1/animation/preview",
+        "/api/v1/animation/projects/{story_id}/scenes/{scene_id}/characters/{character_id}/attach",
+    }
