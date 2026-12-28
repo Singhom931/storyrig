@@ -164,3 +164,100 @@ def test_specialist_registry_rejects_surrounding_whitespace_in_kind():
         assert "surrounding whitespace" in str(exc)
     else:
         raise AssertionError("whitespace task kind should fail")
+
+
+def test_dispatcher_resolves_direct_dependency_outputs_before_input_validation(tmp_path):
+    store = ProductionTaskGraphStore(tmp_path / "tasks.sqlite3")
+    store.create_graph(
+        "story-1",
+        [
+            ProductionTaskSpec("story", "story.generate", {"prompt": "A fox story"}),
+            ProductionTaskSpec(
+                "scene",
+                "scene.compose",
+                {
+                    "story_id": {
+                        "$task_output": {"task_id": "story", "path": "story_id"}
+                    },
+                    "scene_ids": {
+                        "$task_output": {
+                            "task_id": "story",
+                            "path": "scene_ids",
+                        }
+                    },
+                },
+                dependencies=("story",),
+            ),
+        ],
+    )
+    # Use an explicit output model for the upstream task's structured result.
+    class StoryOutput(BaseModel):
+        story_id: str
+        scene_ids: list[str]
+
+    registry = SpecialistRegistry()
+    registry.register(
+        SpecialistCapability(
+            kind="story.generate",
+            input_model=SceneInput,
+            output_model=StoryOutput,
+            handler=lambda _value: {"story_id": "fox-story", "scene_ids": ["forest"]},
+        )
+    )
+    received = {}
+
+    class SceneTaskInput(BaseModel):
+        story_id: str
+        scene_ids: list[str]
+
+    registry.register(
+        SpecialistCapability(
+            kind="scene.compose",
+            input_model=SceneTaskInput,
+            output_model=SceneOutput,
+            handler=lambda value: received.update(
+                {"story_id": value.story_id, "scene_ids": value.scene_ids}
+            ) or {"scene_id": value.scene_ids[0], "title": value.story_id},
+        )
+    )
+    dispatcher = ProductionTaskDispatcher(store, registry)
+
+    first = dispatcher.dispatch_ready("story-1")[0]
+    second = dispatcher.dispatch_ready("story-1")[0]
+
+    assert first.status == "succeeded"
+    assert second.status == "succeeded", second.error
+    assert received == {"story_id": "fox-story", "scene_ids": ["forest"]}
+
+
+def test_dispatcher_rejects_dependency_output_reference_to_non_dependency(tmp_path):
+    store = ProductionTaskGraphStore(tmp_path / "tasks.sqlite3")
+    store.create_graph(
+        "story-1",
+        [
+            ProductionTaskSpec("story", "story.generate", {"prompt": "A fox"}),
+            ProductionTaskSpec(
+                "scene",
+                "scene.compose",
+                {
+                    "prompt": {
+                        "$task_output": {"task_id": "story", "path": "story_id"}
+                    }
+                },
+            ),
+        ],
+    )
+    registry = SpecialistRegistry()
+    registry.register(
+        SpecialistCapability(
+            kind="scene.compose",
+            input_model=SceneInput,
+            output_model=SceneOutput,
+            handler=lambda value: {"scene_id": "forest", "title": value.prompt},
+        )
+    )
+
+    result = ProductionTaskDispatcher(store, registry).dispatch_ready("story-1")[0]
+
+    assert result.status == "failed"
+    assert "direct dependency" in result.error

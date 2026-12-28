@@ -33,6 +33,7 @@ class ModelBackedDirectorPlanner:
         provider: StructuredGenerationProvider,
         *,
         specialist_kinds: tuple[str, ...] | list[str],
+        specialist_contracts: dict[str, dict[str, object]] | None = None,
     ) -> None:
         normalized = tuple(sorted({kind.strip() for kind in specialist_kinds if kind.strip()}))
         if not normalized:
@@ -41,6 +42,11 @@ class ModelBackedDirectorPlanner:
             raise ValueError("Specialist kinds cannot contain surrounding whitespace.")
         self.provider = provider
         self.specialist_kinds = normalized
+        self.specialist_contracts = {
+            kind: contract
+            for kind, contract in (specialist_contracts or {}).items()
+            if kind in normalized
+        }
 
     def __call__(self, prompt: str) -> DirectorProductionPlan | dict[str, Any]:
         normalized_prompt = prompt.strip()
@@ -66,13 +72,19 @@ class ModelBackedDirectorPlanner:
             "props, and objects. Use saved_only only when the prompt or supplied settings "
             "explicitly require existing assets; use generate_new when the user asks for "
             "new designs; otherwise prefer mixed. A plan is a dependency graph, not a rigid "
-            "sequence. Task IDs must be unique and stable within this workflow. Do not "
-            "include code, shell commands, URLs, credentials, or arbitrary tool arguments."
+            "sequence. When a task needs a value produced by a direct dependency, use "
+            "an explicit input reference object with exactly this shape: "
+            '{"$task_output":{"task_id":"upstream_task_id","path":"output_field"}}. '
+            "The runtime resolves these references before specialist input validation. "
+            "Use only direct dependencies and output fields documented by the supplied "
+            "specialist contracts. Task IDs must be unique and stable within this workflow. "
+            "Do not include code, shell commands, URLs, credentials, or arbitrary tool arguments."
         )
         user_prompt = json.dumps(
             {
                 "creative_prompt": normalized_prompt,
                 "available_specialists": list(self.specialist_kinds),
+                "specialist_contracts": self.specialist_contracts,
             },
             ensure_ascii=False,
         )
