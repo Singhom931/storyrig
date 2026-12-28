@@ -57,7 +57,7 @@ footer{margin-top:22px;color:#7f91aa;font-size:11px;line-height:1.6}
 <div id="videoOptions">
 <div class="field"><label>Saved characters for this movie</label>
 <div id="savedCastList" class="cast-list"><p class="hint">Loading your reusable characters…</p></div>
-<div class="actions" style="margin-top:6px"><button id="refreshCast" type="button">Refresh cast</button><a href="/charai-studio">Create or edit characters ↗</a></div>
+<div class="actions" style="margin-top:6px"><button id="refreshCast" type="button">Refresh cast</button><a href="/character-designer">Create or edit characters ↗</a></div>
 </div>
 <div class="field"><label for="castPolicy">Cast policy</label>
 <select id="castPolicy"><option value="selected_only">Use selected saved characters only</option><option value="include_generated">Use selected characters and allow additional generated cast</option></select>

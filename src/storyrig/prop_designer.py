@@ -45,7 +45,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 </style>
 </head>
 <body><main id="prop-designer">
-<header><div><h1>Prop Designer</h1><p>Create and edit reusable prop definitions independently of story scenes.</p></div><nav><a href="/character-designer">Character Designer</a> · <a href="/scene-studio">Scene Studio</a></nav></header>
+<header><div><h1>Prop Designer</h1><p>Create and edit reusable prop definitions independently of story scenes.</p></div><nav><a href="/character-designer">Character Studio</a> · <a href="/scene-studio">Scene Studio</a></nav></header>
 <section class="panel">
 <h2>Prop library</h2>
 <div class="toolbar">
