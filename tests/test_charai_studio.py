@@ -119,7 +119,8 @@ def test_charai_studio_renders_human_and_animal_with_real_engine() -> None:
             assert page.locator("#stage svg").count() == 1
             assert page.locator("#catalog").input_value() == "alice"
             has_classic_options = page.evaluate(
-                "() => Array.from(document.querySelectorAll('#catalog option')).some(option => option.textContent.includes('(classic)'))"
+                "() => Array.from(document.querySelectorAll('#catalog option'))"
+                ".some(option => option.textContent.includes('(classic)'))"
             )
             assert has_classic_options
             catalogue = page.evaluate("""() => ({
