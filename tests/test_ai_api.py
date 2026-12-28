@@ -104,8 +104,8 @@ def test_ai_generate_preserves_open_nested_schema_for_extensible_character_data(
 
     assert response.status_code == 200
     assert response.json()["output"]["face"]["eyes"]["shape"] == "almond"
-    schema_text = client.calls[0]["prompt"].split("JSON Schema:\\n", 1)[1].split(
-        "\\n\\nUser request:", 1
+    schema_text = client.calls[0]["prompt"].split("JSON Schema:\n", 1)[1].split(
+        "\n\nUser request:", 1
     )[0]
     schema = json.loads(schema_text)
     assert schema["additionalProperties"] is True
