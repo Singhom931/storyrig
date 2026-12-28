@@ -6,6 +6,7 @@ import wave
 from storyrig.core.character_library import CharacterLibraryStore
 from storyrig.core.dialogue import DialogueTrack
 from storyrig.core.director import DirectorSceneDraft, StoryBrief, StoryDraft
+from storyrig.core.director_orchestrator import AssetSourcingPolicies
 from storyrig.core.models import CharacterDefinition
 from storyrig.core.production_runtime import create_production_runtime_from_env
 from storyrig.core.production_specialists import (
@@ -628,3 +629,59 @@ def test_scene_specialist_places_resolved_prop_asset_in_scene(tmp_path):
     assert loose_props[5]["position"]["x"] == 180
     assert loose_props[5]["position"]["y"] == loose_props[0]["position"]["y"] - 70
     assert loose_props[0]["definition"]["color"] == "#E9B44C"
+
+def test_scene_composition_generates_and_persists_new_character_designs(tmp_path):
+    class CharacterAssetProvider(FakeDirectorProvider):
+        def generate_structured(
+            self, *, user_prompt, schema_name="story_brief", **kwargs
+        ):
+            if schema_name == "storyrig_character_asset":
+                assert "stable id: fox" in user_prompt
+                return CharacterDefinition(
+                    id="fox",
+                    name="Fox",
+                    hair_style="braided",
+                    clothing_style="winter traveler",
+                ).model_dump(mode="json")
+            return super().generate_structured(
+                user_prompt=user_prompt, schema_name=schema_name, **kwargs
+            )
+
+    database = tmp_path / "director.sqlite3"
+    provider = CharacterAssetProvider()
+    registry = create_core_specialist_registry(provider, database_path=database)
+    story = registry.get("story.generate")
+    compose = registry.get("scene.compose")
+    assert story is not None and compose is not None
+
+    story.handler(
+        StoryGenerateInput(
+            prompt="A fox follows lanterns through a winter forest.",
+            story_id="generated-fox",
+        )
+    )
+    result = compose.handler(
+        SceneComposeInput(
+            story_id="generated-fox",
+            asset_policies=AssetSourcingPolicies(characters="generate_new"),
+        )
+    )
+
+    saved_character = CharacterLibraryStore(database).get("fox")
+    saved_scene = SceneCompositionStore(database).get("generated-fox")
+    character = saved_scene["scene_requests"]["opening"]["characters"][0]["definition"]
+
+    assert saved_character is not None
+    assert saved_character.definition.hair_style == "braided"
+    assert saved_character.definition.clothing_style == "winter traveler"
+    assert character["id"] == "fox"
+    assert character["hair_style"] == "braided"
+    assert result["asset_resolution"] == [
+        {
+            "kind": "character",
+            "asset_id": "character:fox",
+            "name": "Fox",
+            "version": 1,
+            "reused": False,
+        }
+    ]
