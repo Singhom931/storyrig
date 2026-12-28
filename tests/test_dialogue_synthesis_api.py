@@ -431,3 +431,65 @@ def test_dialogue_synthesis_job_stream_is_scoped_to_story(
         )
 
     assert response.status_code == 404
+
+def test_dialogue_voice_preview_synthesizes_without_saving_project_audio(monkeypatch):
+    class PreviewProvider:
+        def __init__(self):
+            self.requests = []
+
+        def synthesize(self, request):
+            self.requests.append(request)
+            return make_wav(0.75)
+
+    provider = PreviewProvider()
+    monkeypatch.setattr(
+        "storyrig.api.routes.create_speech_provider_from_env", lambda: provider
+    )
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/dialogue/voices/preview",
+            json={
+                "text": "Let us test this character voice.",
+                "voice_id": "en-us",
+                "speaking_rate": 1.15,
+            },
+        )
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "audio/wav"
+    assert response.headers["cache-control"] == "private, no-store"
+    assert response.content.startswith(b"RIFF")
+    assert len(provider.requests) == 1
+    assert provider.requests[0].voice_id == "en-us"
+    assert provider.requests[0].speaking_rate == 1.15
+    assert provider.requests[0].text == "Let us test this character voice."
+
+
+def test_dialogue_voice_preview_reports_provider_unavailable(monkeypatch):
+    def unavailable():
+        raise RuntimeError("TTS provider is not configured.")
+
+    monkeypatch.setattr("storyrig.api.routes.create_speech_provider_from_env", unavailable)
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/dialogue/voices/preview",
+            json={"text": "Preview.", "voice_id": "en"},
+        )
+    assert response.status_code == 503
+    assert "not configured" in response.json()["detail"]
+
+
+def test_dialogue_voice_preview_rejects_empty_audio(monkeypatch):
+    class EmptyProvider:
+        def synthesize(self, request):
+            return b""
+
+    monkeypatch.setattr(
+        "storyrig.api.routes.create_speech_provider_from_env", lambda: EmptyProvider()
+    )
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/dialogue/voices/preview",
+            json={"text": "Preview.", "voice_id": "en"},
+        )
+    assert response.status_code == 422
+
