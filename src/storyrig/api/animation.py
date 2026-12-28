@@ -1,0 +1,242 @@
+from __future__ import annotations
+
+import os
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+
+from storyrig.animation.prompt_compiler import compile_prompt_animation
+from storyrig.core.charai_library import CharAICharacterLibrary
+from storyrig.core.director_store import (
+    DirectorDraftConflict,
+    DirectorDraftNotFound,
+    DirectorDraftStore,
+)
+from storyrig.core.scene_compositions import SceneCompositionStore
+from storyrig.render.charai_renderer import (
+    CharAIRenderCharacter,
+    render_charai_svg_frames,
+)
+from storyrig.render.scene_svg import ScenePreviewRequest
+
+router = APIRouter(prefix="/api/v1/animation", tags=["animation"])
+
+
+class PromptAnimationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    character_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    prompt: str = Field(min_length=3, max_length=2000)
+    duration_seconds: float = Field(default=6, gt=0, le=120)
+
+
+def _library() -> CharAICharacterLibrary:
+    return CharAICharacterLibrary(
+        os.environ.get("STORYRIG_DIRECTOR_DB", ".storyrig/director.sqlite3")
+    )
+
+
+@router.post("/compile")
+def compile_animation_prompt(request: PromptAnimationRequest) -> dict[str, object]:
+    """Compile a prompt against the saved actor's CharAI species and form."""
+    character = _library().get(request.character_id)
+    if character is None:
+        raise HTTPException(status_code=404, detail="Saved CharAI character not found.")
+    try:
+        result = compile_prompt_animation(
+            request.prompt,
+            form=character.definition.form,
+            duration_seconds=request.duration_seconds,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {
+        "character_id": character.definition.id,
+        "character_name": character.definition.name,
+        "character_kind": character.definition.kind,
+        "duration_seconds": result.duration_seconds,
+        "prompt": result.prompt,
+        "interpretation": result.interpretation,
+        "actions": [item.model_dump(mode="json") for item in result.actions],
+        "engine": "CharAI",
+        "mode": "composed_charai_actions",
+    }
+
+
+@router.post("/preview")
+def preview_animation_prompt(request: PromptAnimationRequest) -> dict[str, object]:
+    """Compile and render a small contact sheet of the requested CharAI performance."""
+    character = _library().get(request.character_id)
+    if character is None:
+        raise HTTPException(status_code=404, detail="Saved CharAI character not found.")
+    try:
+        result = compile_prompt_animation(
+            request.prompt,
+            form=character.definition.form,
+            duration_seconds=request.duration_seconds,
+        )
+        render_character = CharAIRenderCharacter(
+            id=character.definition.id,
+            form=character.definition.form,
+            name=character.definition.name,
+            base_character=character.definition.base_character,
+            definition=character.definition.definition,
+            actions=result.actions,
+        )
+        sample_count = min(8, max(2, int(request.duration_seconds * 2) + 1))
+        times = [
+            round(index * request.duration_seconds / (sample_count - 1), 3)
+            for index in range(sample_count)
+        ]
+        frames = render_charai_svg_frames(
+            [render_character],
+            times,
+            duration_seconds=request.duration_seconds,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {
+        "character_id": character.definition.id,
+        "character_name": character.definition.name,
+        "interpretation": result.interpretation,
+        "times": times,
+        "frames": frames,
+        "engine": "CharAI",
+    }
+
+
+
+class AttachPromptAnimationRequest(PromptAnimationRequest):
+    expected_version: int = Field(ge=0)
+    start_seconds: float = Field(default=0, ge=0)
+    updated_by: str = Field(default="animation-studio", min_length=1, max_length=120)
+
+
+def _director_database_path() -> str:
+    return os.environ.get("STORYRIG_DIRECTOR_DB", ".storyrig/director.sqlite3")
+
+
+@router.post("/projects/{story_id}/scenes/{scene_id}/characters/{character_id}/attach")
+def attach_prompt_animation_to_scene(
+    story_id: str,
+    scene_id: str,
+    character_id: str,
+    request: AttachPromptAnimationRequest,
+) -> dict[str, object]:
+    """Append a compiled CharAI performance to a saved actor in a project scene."""
+    if request.character_id != character_id:
+        raise HTTPException(
+            status_code=422,
+            detail="The path character_id must match the request character_id.",
+        )
+    database_path = _director_database_path()
+    try:
+        project = DirectorDraftStore(database_path).get(story_id)
+        scene_draft = next(
+            (
+                item for item in project.draft.get("scenes", [])
+                if item.get("scene_id") == scene_id
+            ),
+            None,
+        )
+        if scene_draft is None:
+            raise HTTPException(status_code=404, detail="Story scene not found.")
+        scene_duration = float(scene_draft.get("duration_seconds", 0))
+        if request.start_seconds + request.duration_seconds > scene_duration:
+            raise HTTPException(
+                status_code=422,
+                detail="Animation interval must fit inside the selected scene duration.",
+            )
+        library_character = _library().get(character_id)
+        if library_character is None:
+            raise HTTPException(status_code=404, detail="Saved CharAI character not found.")
+        result = compile_prompt_animation(
+            request.prompt,
+            form=library_character.definition.form,
+            duration_seconds=request.duration_seconds,
+        )
+        store = SceneCompositionStore(database_path)
+        current = store.get(story_id)
+        if current["version"] != request.expected_version:
+            raise DirectorDraftConflict(
+                f"Stale scene composition version; current version is {current['version']}."
+            )
+        scene_payload = current["scene_requests"].get(scene_id)
+        if scene_payload is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Scene composition not found. Create the scene composition first.",
+            )
+        scene = ScenePreviewRequest.model_validate(scene_payload)
+        actor_index = next(
+            (
+                index for index, actor in enumerate(scene.charai_characters)
+                if actor.id == character_id
+            ),
+            None,
+        )
+        if actor_index is None:
+            raise HTTPException(
+                status_code=404,
+                detail="The selected saved CharAI character is not placed in this scene.",
+            )
+        actor = scene.charai_characters[actor_index]
+        if actor.form != library_character.definition.form:
+            raise HTTPException(
+                status_code=409,
+                detail="The scene actor form no longer matches the saved CharAI character.",
+            )
+        appended = [
+            item.model_copy(
+                update={
+                    "time_seconds": round(
+                        item.time_seconds + request.start_seconds, 3
+                    )
+                }
+            )
+            for item in result.actions
+        ]
+        combined = sorted([*actor.actions, *appended], key=lambda item: item.time_seconds)
+        if len(combined) > 40:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    "CharAI actor already has 40 action keyframes; "
+                    "remove or consolidate actions first."
+                ),
+            )
+        updated_actor = actor.model_copy(
+            update={
+                "actions": combined,
+                "action": combined[0].action if combined else actor.action,
+            }
+        )
+        actors = list(scene.charai_characters)
+        actors[actor_index] = updated_actor
+        updated_scene = scene.model_copy(update={"charai_characters": actors})
+        scene_requests = dict(current["scene_requests"])
+        scene_requests[scene_id] = updated_scene.model_dump(mode="json")
+        saved = store.save(
+            story_id,
+            scene_requests,
+            expected_version=request.expected_version,
+            actor=request.updated_by,
+        )
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DirectorDraftConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {
+        "story_id": story_id,
+        "scene_id": scene_id,
+        "character_id": character_id,
+        "character_name": library_character.definition.name,
+        "scene_composition_version": saved["version"],
+        "attached_actions": [item.model_dump(mode="json") for item in appended],
+        "total_actor_actions": len(combined),
+        "status": "attached",
+    }
