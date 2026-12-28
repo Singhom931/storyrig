@@ -18,7 +18,7 @@ from storyrig.core.prop_library import PropLibraryStore
 from storyrig.core.props import PropDefinition
 from storyrig.core.scene_library import SceneTemplateDefinition, SceneTemplateLibraryStore
 from storyrig.core.environment_directives import infer_scene_environment
-from storyrig.core.models import CharacterDefinition, Vec2
+from storyrig.core.models import CharacterDefinition, SceneAction, Vec2
 from storyrig.core.rig import build_default_rig
 from storyrig.render.charai_renderer import (
     CharAIActionKeyframe,
@@ -508,7 +508,7 @@ def compose_story_scenes(
 
     def resolve_scene_props(scene) -> list[ScenePreviewProp]:
         """Place every prop referenced by this scene's timed actions."""
-        actions_by_prop: dict[str, object] = {}
+        actions_by_prop: dict[str, SceneAction] = {}
         for action in scene.actions:
             if action.prop_id:
                 actions_by_prop.setdefault(action.prop_id, action)
