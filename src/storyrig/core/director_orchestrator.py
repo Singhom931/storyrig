@@ -168,6 +168,51 @@ class DirectorOrchestrator:
                     "scene.compose tasks must depend on every asset.resolve task; "
                     "missing dependencies: " + ", ".join(missing_asset_dependencies)
                 )
+        # Validate the semantic production chain before any task is persisted.
+        # A task graph can be acyclic yet still omit a required production stage.
+        required_predecessors = {
+            "dialogue.generate": ("story.generate",),
+            "voice.assign": ("dialogue.generate",),
+            "dialogue.synthesize": ("voice.assign",),
+            "video.render": ("scene.compose",),
+        }
+        tasks_by_kind: dict[str, list[PlannedProductionTask]] = {}
+        for task in plan.tasks:
+            tasks_by_kind.setdefault(task.kind, []).append(task)
+        for task in plan.tasks:
+            required_kinds = required_predecessors.get(task.kind, ())
+            for required_kind in required_kinds:
+                candidates = tasks_by_kind.get(required_kind, [])
+                if not candidates:
+                    raise DirectorPlanningError(
+                        f"{task.kind} task {task.id!r} requires a {required_kind} task."
+                    )
+                missing_predecessors = sorted(
+                    candidate.id
+                    for candidate in candidates
+                    if candidate.id not in task.dependencies
+                )
+                if missing_predecessors:
+                    raise DirectorPlanningError(
+                        f"{task.kind} task {task.id!r} must depend on every "
+                        f"{required_kind} task; missing dependencies: "
+                        + ", ".join(missing_predecessors)
+                    )
+        synthesis_tasks = tasks_by_kind.get("dialogue.synthesize", [])
+        if synthesis_tasks:
+            for render_task in tasks_by_kind.get("video.render", []):
+                missing_audio_dependencies = sorted(
+                    task.id
+                    for task in synthesis_tasks
+                    if task.id not in render_task.dependencies
+                )
+                if missing_audio_dependencies:
+                    raise DirectorPlanningError(
+                        f"video.render task {render_task.id!r} must depend on every "
+                        "dialogue.synthesize task; missing dependencies: "
+                        + ", ".join(missing_audio_dependencies)
+                    )
+
         scoped_assets = [
             task for task in asset_tasks.values() if task.input.get("scene_id")
         ]
