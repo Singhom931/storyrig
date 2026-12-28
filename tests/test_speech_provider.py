@@ -382,8 +382,10 @@ def test_kokoro_provider_rejects_missing_files_and_unknown_voices(tmp_path, monk
     with pytest.raises(RuntimeError, match="model.*not found"):
         KokoroONNXProvider(str(tmp_path / "missing.onnx"), str(voices))
     instance = KokoroONNXProvider(str(model), str(voices))
-    with pytest.raises(ValueError, match="not installed"):
-        instance.synthesize(request(voice_id="not-installed"))
+    with pytest.raises(ValueError, match="not installed") as error:
+        instance.synthesize(request(voice_id="en"))
+    assert "Available voice IDs: af_sarah" in str(error.value)
+    assert "language codes such as 'en' or 'en-us' are not voice IDs" in str(error.value)
 
 
 def test_kokoro_factory_uses_explicit_local_model_paths(tmp_path, monkeypatch):
