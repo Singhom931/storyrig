@@ -488,6 +488,18 @@ def test_director_runs_prompt_to_render_dependency_chain_with_generated_audio(
     database = tmp_path / "director.sqlite3"
     monkeypatch.setenv("STORYRIG_AUDIO_ROOT", str(tmp_path / "audio"))
     provider = FakeDirectorProvider()
+    provider.dialogue_result = {
+        "id": "prompt-to-render-fox",
+        "duration_seconds": 8,
+        "speakers": [{"id": "fox", "name": "Fox"}],
+        "cues": [{
+            "id": "fox-line-1",
+            "speaker_id": "fox",
+            "text": "The lanterns are still warm.",
+            "start_seconds": 1,
+            "end_seconds": 3,
+        }],
+    }
     submissions = []
     registry = create_core_specialist_registry(
         provider,
