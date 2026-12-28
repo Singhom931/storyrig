@@ -40,3 +40,43 @@ def test_charai_library_defaults_original_designs_to_user_created_license() -> N
         definition={"name": "custom_cat", "body": {"length": 80}},
     )
     assert definition.license_name == "User-created"
+
+def test_charai_studio_renders_human_and_animal_with_real_engine() -> None:
+    from pathlib import Path
+
+    import pytest
+
+    playwright_api = pytest.importorskip("playwright.sync_api")
+    from storyrig.charai_studio import charai_studio_page
+
+    html = charai_studio_page().body.decode()
+    static_dir = Path(__file__).resolve().parents[1] / "src" / "storyrig" / "static"
+    for asset in (
+        "charai-engine.js",
+        "charai-library-humans.js",
+        "charai-library-puppets.js",
+        "charai-actions.js",
+    ):
+        source = (static_dir / asset).read_text(encoding="utf-8")
+        html = html.replace(
+            f'<script src="/static/{asset}"></script>',
+            "<script>\\n" + source + "\\n</script>",
+        )
+
+    with playwright_api.sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        try:
+            page = browser.new_page()
+            page_errors: list[str] = []
+            page.on("pageerror", lambda error: page_errors.append(str(error)))
+            page.set_content(html)
+            page.locator("#stage svg").wait_for(state="visible", timeout=15000)
+            assert page.locator("#stage svg").count() == 1
+
+            page.locator('[data-form="puppet"]').click()
+            page.locator("#catalog").select_option("dog")
+            page.locator("#stage svg").wait_for(state="visible", timeout=15000)
+            assert page.locator("#stage svg").count() == 1
+            assert page_errors == []
+        finally:
+            browser.close()
