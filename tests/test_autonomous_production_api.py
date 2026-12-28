@@ -202,10 +202,17 @@ def test_autonomous_production_passes_saved_asset_policies_into_scene_compositio
             scene=ScenePreviewRequest(
                 id="opening",
                 title="Saved lantern forest",
-                width=1280,
-                height=720,
+                width=1600,
+                height=900,
                 background_color="#102030",
                 ground_y=588,
+                camera_x=135,
+                camera_y=475,
+                camera_zoom=1.15,
+                camera_mode="manual",
+                camera_padding=0.1,
+                camera_min_zoom=0.2,
+                camera_max_zoom=1.6,
             ),
         )
     )
@@ -235,6 +242,15 @@ def test_autonomous_production_passes_saved_asset_policies_into_scene_compositio
     scene = composition["scene_requests"]["opening"]
     assert scene["background_color"] == "#102030"
     assert scene["ground_y"] == 588
+    assert scene["width"] == 1600
+    assert scene["height"] == 900
+    assert scene["camera_x"] == 135
+    assert scene["camera_y"] == 475
+    assert scene["camera_zoom"] == 1.15
+    assert scene["camera_mode"] == "manual"
+    assert scene["camera_padding"] == 0.1
+    assert scene["camera_min_zoom"] == 0.2
+    assert scene["camera_max_zoom"] == 1.6
     assert scene["characters"][0]["definition"]["hair_style"] == "long"
 
 
