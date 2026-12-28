@@ -217,3 +217,194 @@ def test_director_bounds_quiescent_dispatch_loop(tmp_path):
 
     with pytest.raises(ValueError, match="between 1 and 1000"):
         director.run_until_quiescent("bounded-story", max_dispatches=0)
+
+
+
+def test_plan_level_asset_policy_overrides_untrusted_task_policy(tmp_path):
+    class AssetInput(BaseModel):
+        kind: str
+        policy: str
+
+    class AssetOutput(BaseModel):
+        asset_id: str
+
+    store = ProductionTaskGraphStore(tmp_path / "tasks.sqlite3")
+    registry = SpecialistRegistry()
+    registry.register(
+        SpecialistCapability(
+            kind="asset.resolve",
+            input_model=AssetInput,
+            output_model=AssetOutput,
+            handler=lambda value: {"asset_id": value.kind},
+        )
+    )
+    director = DirectorOrchestrator(
+        planner=lambda prompt: {
+            "title": "Story",
+            "source_prompt": prompt,
+            "asset_policies": {"characters": "saved_only"},
+            "tasks": [
+                {
+                    "id": "hero",
+                    "kind": "asset.resolve",
+                    "input": {
+                        "kind": "character",
+                        "policy": "generate_new",
+                    },
+                }
+            ],
+        },
+        task_store=store,
+        dispatcher=ProductionTaskDispatcher(store, registry),
+    )
+
+    submitted = director.submit_prompt("A fox story", workflow_id="asset-policy")
+
+    assert submitted.tasks[0].input == {
+        "kind": "character",
+        "policy": "saved_only",
+    }
+
+
+def test_asset_resolver_plan_rejects_unknown_asset_kind(tmp_path):
+    store = ProductionTaskGraphStore(tmp_path / "tasks.sqlite3")
+    registry = SpecialistRegistry()
+    registry.register(
+        SpecialistCapability(
+            kind="asset.resolve",
+            input_model=PromptInput,
+            output_model=PlanOutput,
+            handler=lambda value: {"plan_id": value.prompt},
+        )
+    )
+    director = DirectorOrchestrator(
+        planner=lambda prompt: {
+            "title": "Story",
+            "source_prompt": prompt,
+            "tasks": [
+                {
+                    "id": "asset",
+                    "kind": "asset.resolve",
+                    "input": {"prompt": "unknown"},
+                }
+            ],
+        },
+        task_store=store,
+        dispatcher=ProductionTaskDispatcher(store, registry),
+    )
+
+    with pytest.raises(DirectorPlanningError, match="must declare kind"):
+        director.submit_prompt("A story", workflow_id="bad-asset-kind")
+
+
+
+def test_explicit_asset_policy_overrides_model_selected_defaults(tmp_path):
+    prompt = "A fox story"
+    director, _store = make_orchestrator(
+        tmp_path,
+        lambda value: {
+            "title": "Fox Story",
+            "source_prompt": value,
+            "asset_policies": {
+                "scenes": "mixed",
+                "characters": "mixed",
+                "props": "mixed",
+                "objects": "mixed",
+            },
+            "tasks": [
+                {
+                    "id": "story",
+                    "kind": "story.plan",
+                    "input": {"prompt": value},
+                }
+            ],
+        },
+    )
+
+    submitted = director.submit_prompt(
+        prompt,
+        workflow_id="explicit-policies",
+        asset_policies={
+            "scenes": "saved_only",
+            "characters": "generate_new",
+            "props": "mixed",
+            "objects": "saved_only",
+        },
+    )
+
+    assert submitted.plan.asset_policies.scenes == "saved_only"
+    assert submitted.plan.asset_policies.characters == "generate_new"
+    assert submitted.plan.asset_policies.props == "mixed"
+    assert submitted.plan.asset_policies.objects == "saved_only"
+
+
+def test_invalid_explicit_asset_policy_is_rejected_before_persisting(tmp_path):
+    director, store = make_orchestrator(
+        tmp_path,
+        lambda value: {
+            "title": "Story",
+            "source_prompt": value,
+            "tasks": [{"id": "story", "kind": "story.plan", "input": {"prompt": value}}],
+        },
+    )
+
+    with pytest.raises(DirectorPlanningError, match="Invalid asset sourcing policies"):
+        director.submit_prompt(
+            "A fox story",
+            workflow_id="invalid-policies",
+            asset_policies={"characters": "reuse_everything"},
+        )
+    assert store.list("invalid-policies") == []
+
+
+
+def test_generated_asset_task_gets_deterministic_stable_id(tmp_path):
+    prompt = "Create a fox story"
+    plan = {
+        "title": "Fox Story",
+        "source_prompt": prompt,
+        "asset_policies": {"characters": "generate_new"},
+        "tasks": [
+            {
+                "id": "hero",
+                "kind": "asset.resolve",
+                "input": {"kind": "character", "name": "Mira"},
+            }
+        ],
+    }
+
+    def make_director(database):
+        registry = SpecialistRegistry()
+
+        class AssetInput(BaseModel):
+            kind: str
+            policy: str
+            name: str
+            stable_id: str
+
+        registry.register(
+            SpecialistCapability(
+                kind="asset.resolve",
+                input_model=AssetInput,
+                output_model=PlanOutput,
+                handler=lambda value: {"plan_id": value.stable_id},
+            )
+        )
+        store = ProductionTaskGraphStore(database)
+        return DirectorOrchestrator(
+            planner=lambda _prompt: plan,
+            task_store=store,
+            dispatcher=ProductionTaskDispatcher(store, registry),
+        )
+
+    first = make_director(tmp_path / "first.sqlite3").submit_prompt(
+        prompt, workflow_id="same-workflow"
+    )
+    second = make_director(tmp_path / "second.sqlite3").submit_prompt(
+        prompt, workflow_id="same-workflow"
+    )
+
+    first_id = first.tasks[0].input["stable_id"]
+    second_id = second.tasks[0].input["stable_id"]
+    assert first_id == second_id
+    assert first_id.startswith("asset_")

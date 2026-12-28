@@ -63,6 +63,69 @@ class SpecialistRegistry:
         return tuple(sorted(self._capabilities))
 
 
+def _resolve_task_output_references(
+    value: Any,
+    *,
+    workflow_id: str,
+    task: ProductionTask,
+    store: ProductionTaskGraphStore,
+) -> Any:
+    """Resolve explicit references to successful direct-dependency outputs."""
+    if isinstance(value, dict):
+        if "$task_output" in value:
+            if set(value) != {"$task_output"}:
+                raise ValueError("Task output references cannot include extra keys.")
+            reference = value["$task_output"]
+            if not isinstance(reference, dict) or set(reference) != {"task_id", "path"}:
+                raise ValueError(
+                    "Task output references require exactly task_id and path."
+                )
+            task_id = reference["task_id"]
+            path = reference["path"]
+            if not isinstance(task_id, str) or task_id not in task.dependencies:
+                raise ValueError(
+                    "Task output references must target a declared direct dependency."
+                )
+            if not isinstance(path, str) or not path or len(path) > 240:
+                raise ValueError("Task output reference path must be a non-empty string.")
+            dependency = store.get(workflow_id, task_id)
+            if dependency.status != "succeeded" or dependency.output is None:
+                raise ValueError("Referenced dependency output is not available.")
+            resolved: Any = dependency.output
+            for segment in path.split("."):
+                if not segment or not isinstance(resolved, dict) or segment not in resolved:
+                    raise ValueError(
+                        f"Task output reference path {path!r} does not exist."
+                    )
+                resolved = resolved[segment]
+            return resolved
+        return {
+            key: _resolve_task_output_references(
+                item, workflow_id=workflow_id, task=task, store=store
+            )
+            for key, item in value.items()
+        }
+    if isinstance(value, list):
+        resolved_items = []
+        for item in value:
+            resolved_item = _resolve_task_output_references(
+                item, workflow_id=workflow_id, task=task, store=store
+            )
+            # A task-output reference used as an array element is an expansion:
+            # splice the referenced array into the containing input array instead
+            # of producing an unintended nested list.
+            if (
+                isinstance(item, dict)
+                and "$task_output" in item
+                and isinstance(resolved_item, list)
+            ):
+                resolved_items.extend(resolved_item)
+            else:
+                resolved_items.append(resolved_item)
+        return resolved_items
+    return value
+
+
 class ProductionTaskDispatcher:
     """Run claimed tasks only through explicitly registered, schema-checked handlers.
 
@@ -100,8 +163,14 @@ class ProductionTaskDispatcher:
             return self._result(failed)
 
         try:
-            validated_input = capability.input_model.model_validate(task.input)
-        except ValidationError as exc:
+            resolved_input = _resolve_task_output_references(
+                task.input,
+                workflow_id=workflow_id,
+                task=task,
+                store=self.store,
+            )
+            validated_input = capability.input_model.model_validate(resolved_input)
+        except (ValidationError, ValueError) as exc:
             failed = self.store.fail(
                 workflow_id,
                 task.id,

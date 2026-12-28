@@ -3,9 +3,9 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Literal
-from uuid import uuid4
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from storyrig.core.production_tasks import (
     ProductionTask,
@@ -50,6 +50,22 @@ class DirectorProductionPlan(BaseModel):
     source_prompt: str = Field(min_length=1, max_length=10_000)
     asset_policies: AssetSourcingPolicies = Field(default_factory=AssetSourcingPolicies)
     tasks: list[PlannedProductionTask] = Field(min_length=1, max_length=100)
+
+    @model_validator(mode="after")
+    def validate_task_identity_and_dependencies(self) -> DirectorProductionPlan:
+        task_ids = [task.id for task in self.tasks]
+        if len(task_ids) != len(set(task_ids)):
+            raise ValueError("Production task IDs must be unique.")
+        known = set(task_ids)
+        for task in self.tasks:
+            if task.id in task.dependencies:
+                raise ValueError(f"Task {task.id!r} cannot depend on itself.")
+            unknown = sorted(set(task.dependencies) - known)
+            if unknown:
+                raise ValueError(
+                    f"Task {task.id!r} has unknown dependencies: {', '.join(unknown)}."
+                )
+        return self
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,7 +117,11 @@ class DirectorOrchestrator:
         self.dispatcher = dispatcher
 
     def submit_prompt(
-        self, prompt: str, *, workflow_id: str | None = None
+        self,
+        prompt: str,
+        *,
+        workflow_id: str | None = None,
+        asset_policies: AssetSourcingPolicies | dict[str, str] | None = None,
     ) -> SubmittedProduction:
         normalized_prompt = prompt.strip()
         if not normalized_prompt or len(normalized_prompt) > 10_000:
@@ -115,6 +135,15 @@ class DirectorOrchestrator:
                 "Director plan source_prompt must match the submitted prompt."
             )
 
+        if asset_policies is not None:
+            try:
+                selected_policies = AssetSourcingPolicies.model_validate(asset_policies)
+            except Exception as exc:
+                raise DirectorPlanningError(
+                    f"Invalid asset sourcing policies: {exc}"
+                ) from exc
+            plan = plan.model_copy(update={"asset_policies": selected_policies})
+
         missing = sorted({
             task.kind
             for task in plan.tasks
@@ -126,17 +155,46 @@ class DirectorOrchestrator:
             )
 
         identifier = workflow_id or uuid4().hex
-        specs = [
-            ProductionTaskSpec(
-                id=task.id,
-                kind=task.kind,
-                input=task.input,
-                dependencies=tuple(task.dependencies),
-                max_attempts=task.max_attempts,
-                idempotency_key=f"{identifier}:{task.id}",
+        specs = []
+        policy_fields = {
+            "scene": "scenes",
+            "character": "characters",
+            "prop": "props",
+            "object": "objects",
+        }
+        for task in plan.tasks:
+            task_input = dict(task.input)
+            if task.kind == "asset.resolve":
+                asset_kind = task_input.get("kind")
+                policy_field = (
+                    policy_fields.get(asset_kind)
+                    if isinstance(asset_kind, str)
+                    else None
+                )
+                if policy_field is None:
+                    raise DirectorPlanningError(
+                        "asset.resolve tasks must declare kind as scene, character, "
+                        "prop, or object."
+                    )
+                # The plan-level policy is authoritative; a model-generated task
+                # cannot silently override the user's per-category sourcing choice.
+                effective_policy = getattr(plan.asset_policies, policy_field)
+                task_input["policy"] = effective_policy
+                if effective_policy != "saved_only" and not task_input.get("stable_id"):
+                    stable_suffix = uuid5(
+                        NAMESPACE_URL, f"storyrig:{identifier}:{task.id}"
+                    ).hex[:24]
+                    task_input["stable_id"] = f"asset_{stable_suffix}"
+            specs.append(
+                ProductionTaskSpec(
+                    id=task.id,
+                    kind=task.kind,
+                    input=task_input,
+                    dependencies=tuple(task.dependencies),
+                    max_attempts=task.max_attempts,
+                    idempotency_key=f"{identifier}:{task.id}",
+                )
             )
-            for task in plan.tasks
-        ]
         try:
             tasks = self.task_store.create_graph(identifier, specs)
         except ValueError as exc:

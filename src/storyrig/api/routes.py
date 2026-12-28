@@ -62,6 +62,10 @@ from storyrig.core.director import (
     validate_story_continuity,
     validate_story_draft,
 )
+from storyrig.core.director_orchestrator import (
+    AssetSourcingPolicies,
+    DirectorPlanningError,
+)
 from storyrig.core.director_provider import create_director_provider_from_env
 from storyrig.core.director_store import (
     DirectorDraftConflict,
@@ -73,6 +77,10 @@ from storyrig.core.director_store import (
 from storyrig.core.ik import IKConstraint
 from storyrig.core.models import CharacterDefinition, ScenePlan, Vec2
 from storyrig.core.production_audio import ProductionAudioMixStore
+from storyrig.core.production_runtime import (
+    ProductionRuntime,
+    create_production_runtime_from_env,
+)
 from storyrig.core.prop_library import PropLibraryConflict, PropLibraryStore
 from storyrig.core.props import PropDefinition
 from storyrig.core.rig import build_default_rig
@@ -198,6 +206,17 @@ class AutoComposeScenesRequest(BaseModel):
     updated_by: str = Field(default="autonomous-composer", min_length=1, max_length=120)
     overwrite_existing: bool = False
 
+class AutonomousProductionRequest(BaseModel):
+    prompt: str = Field(min_length=1, max_length=10_000)
+    asset_policies: AssetSourcingPolicies | None = None
+    workflow_id: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=100,
+        pattern=r"^[a-zA-Z0-9_-]+$",
+    )
+
+
 class DialogueTrackUpdateRequest(BaseModel):
     track: DialogueTrack
     expected_version: int = Field(ge=0)
@@ -315,6 +334,89 @@ def _director_record_payload(record: StoredDirectorDraft) -> dict[str, object]:
         "approved_by": record.approved_by,
         "approved_at": record.approved_at,
     }
+
+
+def _autonomous_production_payload(
+    runtime: ProductionRuntime, workflow_id: str
+) -> dict[str, object]:
+    progress = runtime.director.progress(workflow_id)
+    tasks = runtime.task_store.list(workflow_id)
+    if progress.total and progress.succeeded == progress.total:
+        status = "completed"
+    elif progress.failed or progress.blocked:
+        status = "failed"
+    elif progress.cancelled:
+        status = "cancelled"
+    elif progress.queued:
+        status = "queued"
+    else:
+        status = "running"
+    return {
+        "workflow_id": workflow_id,
+        "status": status,
+        "progress": {
+            "total": progress.total,
+            "queued": progress.queued,
+            "running": progress.running,
+            "succeeded": progress.succeeded,
+            "failed": progress.failed,
+            "blocked": progress.blocked,
+            "cancelled": progress.cancelled,
+            "completed_ratio": progress.completed_ratio,
+        },
+        "tasks": [
+            {
+                "id": task.id,
+                "kind": task.kind,
+                "status": task.status,
+                "attempts": task.attempts,
+                "max_attempts": task.max_attempts,
+                "output": task.output,
+                "error": task.error,
+            }
+            for task in tasks
+        ],
+    }
+
+
+@router.post("/production/director", status_code=201, tags=["production", "director"])
+def create_autonomous_production(
+    request: AutonomousProductionRequest,
+) -> dict[str, object]:
+    """Run the configured Director through story generation and scene composition."""
+    try:
+        runtime = create_production_runtime_from_env()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    try:
+        submitted = runtime.director.submit_prompt(
+            request.prompt,
+            workflow_id=request.workflow_id,
+            asset_policies=request.asset_policies,
+        )
+    except DirectorPlanningError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    runtime.director.run_until_quiescent(
+        submitted.workflow_id,
+        max_dispatches=1000,
+    )
+    return {
+        "title": submitted.plan.title,
+        "asset_policies": submitted.plan.asset_policies.model_dump(mode="json"),
+        **_autonomous_production_payload(runtime, submitted.workflow_id),
+    }
+
+
+@router.get("/production/director/{workflow_id}", tags=["production", "director"])
+def get_autonomous_production(workflow_id: str) -> dict[str, object]:
+    """Read persisted task progress for an autonomous Director workflow."""
+    try:
+        runtime = create_production_runtime_from_env()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    if not runtime.task_store.list(workflow_id):
+        raise HTTPException(status_code=404, detail="Production workflow not found.")
+    return _autonomous_production_payload(runtime, workflow_id)
 
 
 @router.get("/catalog/motions", tags=["catalog"])
