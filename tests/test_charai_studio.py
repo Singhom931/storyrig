@@ -66,7 +66,15 @@ def test_charai_studio_renders_human_and_animal_with_real_engine() -> None:
             window.__charaiGenerationSchema = request.output_schema;
             const key = Object.keys(window.CharSkins).sort()[0];
             const output = JSON.parse(JSON.stringify(window.CharSkins[key]));
-            output.face = {...(output.face || {}), eyes: {...((output.face || {}).eyes || {}), color: "violet", w: 0.18, h: 0.30, slit: 0.55}, jaw: 0.68, freckles: true};
+            output.face = {
+                ...(output.face || {}),
+                eyes: {
+                    ...((output.face || {}).eyes || {}),
+                    color: "violet", w: 0.18, h: 0.30, slit: 0.55,
+                },
+                jaw: 0.68,
+                freckles: true,
+            };
             output.hair = {...(output.hair || {}), style: "braid", color: "#34204f", length: 1.8};
             output.body = {...(output.body || {}), height: 1.92, weight: 0.42, muscle: 0.55};
             return new Response(JSON.stringify({output}), {
