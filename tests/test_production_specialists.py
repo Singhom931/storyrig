@@ -630,8 +630,16 @@ def test_scene_specialist_places_resolved_prop_asset_in_scene(tmp_path):
     assert loose_props[5]["position"]["y"] == loose_props[0]["position"]["y"] - 70
     assert loose_props[0]["definition"]["color"] == "#E9B44C"
 
-def test_scene_composition_generates_and_persists_new_character_designs(tmp_path):
-    class CharacterAssetProvider(FakeDirectorProvider):
+def test_scene_composition_generates_and_persists_new_character_and_scene_assets(
+    tmp_path,
+):
+    from storyrig.core.scene_library import (
+        SceneTemplateDefinition,
+        SceneTemplateLibraryStore,
+    )
+    from storyrig.render.scene_svg import ScenePreviewRequest
+
+    class GeneratingAssetProvider(FakeDirectorProvider):
         def generate_structured(
             self, *, user_prompt, schema_name="story_brief", **kwargs
         ):
@@ -643,12 +651,24 @@ def test_scene_composition_generates_and_persists_new_character_designs(tmp_path
                     hair_style="braided",
                     clothing_style="winter traveler",
                 ).model_dump(mode="json")
+            if schema_name == "storyrig_scene_asset":
+                assert "stable id: opening" in user_prompt
+                return SceneTemplateDefinition(
+                    id="opening",
+                    name="The Lantern Forest",
+                    scene=ScenePreviewRequest(
+                        id="opening",
+                        title="The reusable lantern forest",
+                        background_color="#123456",
+                        ground_color="#654321",
+                    ),
+                ).model_dump(mode="json")
             return super().generate_structured(
                 user_prompt=user_prompt, schema_name=schema_name, **kwargs
             )
 
     database = tmp_path / "director.sqlite3"
-    provider = CharacterAssetProvider()
+    provider = GeneratingAssetProvider()
     registry = create_core_specialist_registry(provider, database_path=database)
     story = registry.get("story.generate")
     compose = registry.get("scene.compose")
@@ -663,19 +683,28 @@ def test_scene_composition_generates_and_persists_new_character_designs(tmp_path
     result = compose.handler(
         SceneComposeInput(
             story_id="generated-fox",
-            asset_policies=AssetSourcingPolicies(characters="generate_new"),
+            asset_policies=AssetSourcingPolicies(
+                characters="generate_new",
+                scenes="generate_new",
+            ),
         )
     )
 
     saved_character = CharacterLibraryStore(database).get("fox")
+    saved_template = SceneTemplateLibraryStore(database).get("opening")
     saved_scene = SceneCompositionStore(database).get("generated-fox")
-    character = saved_scene["scene_requests"]["opening"]["characters"][0]["definition"]
+    composition = saved_scene["scene_requests"]["opening"]
+    character = composition["characters"][0]["definition"]
 
     assert saved_character is not None
     assert saved_character.definition.hair_style == "braided"
     assert saved_character.definition.clothing_style == "winter traveler"
     assert character["id"] == "fox"
     assert character["hair_style"] == "braided"
+    assert saved_template is not None
+    assert saved_template.definition.scene.background_color == "#123456"
+    assert composition["background_color"] == "#123456"
+    assert composition["ground_color"] == "#654321"
     assert result["asset_resolution"] == [
         {
             "kind": "character",
@@ -683,5 +712,12 @@ def test_scene_composition_generates_and_persists_new_character_designs(tmp_path
             "name": "Fox",
             "version": 1,
             "reused": False,
-        }
+        },
+        {
+            "kind": "scene",
+            "asset_id": "scene:opening",
+            "name": "The Lantern Forest",
+            "version": 1,
+            "reused": False,
+        },
     ]
