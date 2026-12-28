@@ -117,7 +117,7 @@ function scriptFor(){
 }
 function render(){
  stop();if(!selected){status("No CharAI starter designs were loaded.","error");return}
- try{mount=window.Char.mount($("stage"),{script:scriptFor(),width:"100%",height:"380px"});mount.seek(0);
+ try{mount=window.Char.mount($("stage"),{script:scriptFor(),skins:window.CharSkins,width:"100%",height:"380px"});mount.seek(0);
   $("preview-meta").textContent=(form==="skin"?"Skin · ":"Puppet · ")+selected+" · "+currentKind()+" · "+(mount.duration||0).toFixed(1)+"s";
   status("Rendered "+selected+" with the CharAI engine.","success");
  }catch(error){status("Preview failed: "+error.message,"error")}
