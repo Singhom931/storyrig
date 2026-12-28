@@ -511,6 +511,7 @@ def compose_story_scenes(
                         CharAIRenderCharacter(
                             id=definition.id,
                             form=definition.form,
+                            name=definition.name,
                             base_character=definition.base_character,
                             definition=definition.definition,
                             x=position.x,
