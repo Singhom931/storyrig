@@ -75,7 +75,7 @@ button.primary{background:#80b8ff;color:#0b1420;border-color:#80b8ff}button:disa
 <div class="toolbar" style="justify-content:space-between"><h2>Live character preview</h2><div><button id="play" type="button">Play</button><button id="pause" type="button">Pause</button></div></div>
 <div id="stage" aria-label="CharAI character preview"></div>
 <p class="muted" id="preview-meta">The preview uses the CharAI engine and the selected character definition.</p>
-<div class="notice">CharAI engine: Apache 2.0. Ready-made character designs: CC BY 4.0. Videos using ready-made CharAI characters must include the character credit in their description.</div>
+<div class="notice">Made with CharAI by riponcm: https://github.com/riponcm/CharAI (engine Apache 2.0, characters CC BY 4.0). Videos using ready-made or changed CharAI characters must include the character credit in their description.</div>
 </div>
 </section>
 </div>
