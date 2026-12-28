@@ -59,9 +59,13 @@ def _frame_render_workers(frame_count: int) -> int:
     try:
         workers = int(raw)
     except ValueError as exc:
-        raise ValueError("STORYRIG_FRAME_WORKERS must be auto or an integer between 1 and 16.") from exc
+        raise ValueError(
+            "STORYRIG_FRAME_WORKERS must be auto or an integer between 1 and 16."
+        ) from exc
     if not 1 <= workers <= 16:
-        raise ValueError("STORYRIG_FRAME_WORKERS must be auto or an integer between 1 and 16.")
+        raise ValueError(
+            "STORYRIG_FRAME_WORKERS must be auto or an integer between 1 and 16."
+        )
     return max(1, min(frame_count, workers))
 
 
