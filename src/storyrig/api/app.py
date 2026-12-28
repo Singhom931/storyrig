@@ -23,7 +23,6 @@ from storyrig.api.scene_template_application import (
     router as scene_template_application_router,
 )
 from storyrig.asset_library import asset_library_page
-from storyrig.character_designer import character_designer_page
 from storyrig.charai_studio import charai_studio_page
 from storyrig.creator import creator_page
 from storyrig.project_browser import project_browser_page
@@ -78,13 +77,8 @@ def route_directory() -> HTMLResponse:
         ),
         (
             "/character-designer",
-            "Character Designer",
-            "Create and version reusable character designs independently of a story.",
-        ),
-        (
-            "/charai-studio",
-            "CharAI Character Studio",
-            "Create and preview expressive people, animals, and creatures with CharAI.",
+            "Character Studio",
+            "Create detailed reusable humans, animals, and creatures with the CharAI engine.",
         ),
         (
             "/prop-designer",
@@ -256,14 +250,9 @@ def scene_studio_workspace():
 
 
 @app.get("/character-designer", response_class=HTMLResponse, include_in_schema=False)
-def character_designer_workspace():
-    """Serve the standalone reusable character authoring workspace."""
-    return character_designer_page()
-
-
 @app.get("/charai-studio", response_class=HTMLResponse, include_in_schema=False)
-def charai_studio_workspace():
-    """Serve the CharAI-backed reusable character authoring workspace."""
+def character_designer_workspace():
+    """Serve the primary CharAI-backed reusable character authoring workspace."""
     return charai_studio_page()
 
 
