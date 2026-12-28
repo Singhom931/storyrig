@@ -335,6 +335,7 @@ def test_kokoro_provider_lists_installed_voices_and_returns_valid_wav(tmp_path, 
             return [0.0, 0.25, -0.25, 1.0, -1.0] * 8000, 24000
 
     monkeypatch.setitem(sys.modules, "kokoro_onnx", types.SimpleNamespace(Kokoro=FakeKokoro))
+    monkeypatch.setitem(sys.modules, "onnxruntime", types.SimpleNamespace(preload_dlls=lambda: None))
     instance = KokoroONNXProvider(str(model), str(voices))
     catalog = instance.list_voices()
     assert [item["id"] for item in catalog] == ["af_sarah", "am_adam", "bf_emma"]
@@ -367,6 +368,7 @@ def test_kokoro_provider_rejects_missing_files_and_unknown_voices(tmp_path, monk
             self.voices = types.SimpleNamespace(files=["af_sarah"])
 
     monkeypatch.setitem(sys.modules, "kokoro_onnx", types.SimpleNamespace(Kokoro=FakeKokoro))
+    monkeypatch.setitem(sys.modules, "onnxruntime", types.SimpleNamespace(preload_dlls=lambda: None))
     with pytest.raises(RuntimeError, match="model.*not found"):
         KokoroONNXProvider(str(tmp_path / "missing.onnx"), str(voices))
     instance = KokoroONNXProvider(str(model), str(voices))
@@ -390,6 +392,7 @@ def test_kokoro_factory_uses_explicit_local_model_paths(tmp_path, monkeypatch):
             self.voices = types.SimpleNamespace(files=["af_sarah"])
 
     monkeypatch.setitem(sys.modules, "kokoro_onnx", types.SimpleNamespace(Kokoro=FakeKokoro))
+    monkeypatch.setitem(sys.modules, "onnxruntime", types.SimpleNamespace(preload_dlls=lambda: None))
     monkeypatch.setenv("STORYRIG_TTS_PROVIDER", "kokoro-onnx")
     monkeypatch.setenv("STORYRIG_KOKORO_MODEL", str(model))
     monkeypatch.setenv("STORYRIG_KOKORO_VOICES", str(voices))
