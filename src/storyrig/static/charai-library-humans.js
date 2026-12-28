@@ -731,3 +731,760 @@
 // skins/classic-athlete.js - a muscular athlete. Numbers only: extends the mannequin.
 (function (g) { (g.CharSkins = g.CharSkins || {})['classic-athlete'] = { name: 'classic-athlete', extends: 'classic-mannequin',
   build: { heads: 7.6, muscle: 1, shoulders: 1.05, chest: 1.0, waist: 0.72 }, motion: { energy: 1, weight: 0.4 }, palette: { suit: '#c23b3b', suitShade: '#982828', hair: '#1f1a18', skin: '#a8714f', skinShade: '#8a5a3e' }, }; })(typeof self !== 'undefined' ? self : this);
+
+/* skins/classic-baker.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+(function (g) {
+  (g.CharSkins = g.CharSkins || {})['classic-baker'] = { name: 'classic-baker', extends: 'classic-mannequin',
+    build:   { heads: 5.5, belly: 0.6, chest: 1.05, waist: 1.0, hips: 0.98, seat: 0.1, arm: 0.17, leg: 0.3, neck: 0.14, headWidth: 0.95 },
+    motion:  { weight: 0.95, energy: 0.35 },
+    palette: { mouth: '#7a2a30', mouthIn: '#4a1018', eye: '#1c1612', skin: '#e8a98c', hair: '#1c1612', shoe: '#1a1a1a', suit: '#fbfaf5', white: '#fbfaf5', cream: '#efe3c0', check: '#3a3d4a', rose: '#e07a7a', band: '#c9b88a' },
+    swaps:   {
+      mouth: { open: { d: 'M0.3 0.18A0.075 0.08 0 1 0 0.45 0.18A0.075 0.08 0 1 0 0.3 0.18Z', fill: 'mouthIn' }, closed: { d: 'M0.3 0.2Q0.36 0.18 0.42 0.2', stroke: 'mouth', w: 0.025 } },
+      eye: { open: { d: 'M0.24 0.58A0.04 0.05 0 1 0 0.32 0.58A0.04 0.05 0 1 0 0.24 0.58Z', fill: 'eye', look: 1 }, closed: { d: 'M0.23 0.57Q0.28 0.54 0.33 0.57', stroke: 'eye', w: 0.022 }, happy: { d: 'M0.23 0.56Q0.28 0.62 0.33 0.56', stroke: 'eye', w: 0.026 } },
+      brow: { neutral: { d: 'M0.2 0.68Q0.27 0.7 0.34 0.68', stroke: 'hair', w: 0.04 }, up: { d: 'M0.2 0.72Q0.27 0.76 0.34 0.73', stroke: 'hair', w: 0.04 }, down: { d: 'M0.19 0.72Q0.27 0.7 0.35 0.65', stroke: 'hair', w: 0.045 } } },
+    parts:   {
+      head: [
+        { d: 'M-0.45 0.55C-0.5 0.2 -0.3 -0.02 0.05 -0.02C0.3 -0.02 0.5 0.1 0.52 0.3C0.56 0.5 0.52 0.85 0.3 0.97C0.1 1.03 -0.3 1.02 -0.45 0.8C-0.5 0.7 -0.46 0.6 -0.45 0.55Z', fill: 'skin' },
+        { d: 'M-0.2 0.12C0 -0.12 0.3 -0.08 0.4 0.12C0.2 0.04 -0.05 0.04 -0.2 0.12Z', fill: 'skinShade' },
+        { d: 'M0.2 0.42a0.1 0.07 0 1 0 0.001 0Z', fill: 'rose' },
+        { swap: 'brow' }, { swap: 'eye' }, { swap: 'mouth' },
+        { d: 'M0.56 0.3C0.5 0.24 0.3 0.24 0.16 0.24C0.1 0.36 0.28 0.4 0.36 0.34C0.44 0.4 0.62 0.4 0.6 0.32C0.58 0.3 0.58 0.3 0.56 0.3ZM0.2 0.26C0.1 0.2 0.12 0.14 0.2 0.18C0.26 0.2 0.24 0.24 0.2 0.26Z', fill: 'hair' } ],
+      hair: [
+        { d: 'M-0.48 0.7C-0.5 0.5 -0.4 0.4 -0.3 0.42C-0.32 0.55 -0.3 0.65 -0.3 0.75C-0.4 0.78 -0.45 0.75 -0.48 0.7Z', fill: 'hair' },
+        { d: 'M-0.36 0.92C-0.2 1.02 0.1 1.04 0.32 0.95C0.1 0.97 -0.15 0.95 -0.36 0.92Z', fill: 'hairShade' },
+        { d: 'M-0.52 0.9C-0.5 1.02 -0.3 1.3 0 1.3C0.3 1.3 0.5 1.1 0.5 0.9C0.2 1.0 -0.2 1.0 -0.52 0.9Z', fill: 'white' },
+        { d: 'M-0.58 0.88C-0.3 0.96 0.2 0.96 0.58 0.88C0.58 0.96 0.5 1.0 0.4 1.0C0 1.05 -0.4 1.05 -0.52 1.0Z', fill: 'whiteShade' },
+        { d: 'M-0.35 1.2C-0.3 1.55 0.4 1.55 0.4 1.2C0.45 1.0 -0.4 1.0 -0.35 1.2Z', fill: 'white' } ],
+      torso: [
+        { cover: true, loose: 0.03, fill: 'white' },
+        { cover: [0, 0.62], loose: 0.04, fill: 'cream' } ],
+      skirt: { skirt: true, length: 0.55, flare: 0.1, top: 0.0, loose: 0.03, fill: 'cream', hem: { fill: 'band', w: 0.04 } },
+      arm: { cover: [0, 0.3], flat: 'end', loose: 0.03, fill: 'white' },
+      leg: [ { cover: [0, 1], loose: 0.02, fill: 'check' } ] },
+    chains:  { } };
+})(typeof self !== 'undefined' ? self : this);
+
+/* skins/classic-bigman.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// skins/classic-bigman.js - a fat man. Numbers only: extends the mannequin.
+(function (g) { (g.CharSkins = g.CharSkins || {})['classic-bigman'] = { name: 'classic-bigman', extends: 'classic-mannequin',
+  build: { heads: 5.6, belly: 0.55, chest: 1.05, waist: 1.02, hips: 0.98, seat: 0.1, arm: 0.17, leg: 0.3, neck: 0.15, headWidth: 0.9 }, motion: { weight: 0.9, energy: 0.35 }, palette: { suit: '#5c7fa8', suitShade: '#46638a', hair: '#3b2c25' }, }; })(typeof self !== 'undefined' ? self : this);
+
+/* skins/classic-captain.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+(function (g) {
+  var btn = function (x, y) { return { d: 'M' + (x-0.025) + ' ' + y + 'A0.025 0.025 0 1 0 ' + (x+0.025) + ' ' + y + 'A0.025 0.025 0 1 0 ' + (x-0.025) + ' ' + y + 'Z', fill: 'gold' }; };
+  (g.CharSkins = g.CharSkins || {})['classic-captain'] = { name: 'classic-captain', extends: 'classic-mannequin',
+    build:   { heads: 6, belly: 0.62, chest: 1.05, waist: 1.0, hips: 0.98, seat: 0.1, arm: 0.15, leg: 0.26, neck: 0.14 },
+    motion:  { age: 'elder', weight: 0.9, energy: 0.3, posture: 0.6 },
+    palette: { skin: '#d49a78', hair: '#f2f2f0', suit: '#1c2f55', shoe: '#141414', coat: '#1c2f55', trousers: '#7b7f87',
+      gold: '#d9a521', beard: '#f4f4f2', brow: '#e6e6e4', wood: '#7a4a24', cap: '#1c2f55', ink: '#2a1a14' },
+    parts: {
+      hair: [
+        { d: 'M-0.1 0.5C-0.15 0.3 -0.05 0.05 0.2 -0.08C0.45 -0.18 0.7 0.0 0.62 0.2C0.58 0.3 0.5 0.3 0.42 0.32C0.3 0.4 0.15 0.44 -0.1 0.5Z', fill: 'beard' },
+        { d: 'M0.26 0.27C0.36 0.33 0.52 0.32 0.58 0.23C0.48 0.19 0.34 0.2 0.26 0.27Z', fill: 'beard' },
+        { d: 'M0.16 0.7C0.24 0.82 0.42 0.82 0.5 0.7C0.42 0.74 0.26 0.74 0.16 0.7Z', fill: 'brow' },
+        { d: 'M-0.52 0.82C-0.5 1.16 0.46 1.16 0.5 0.84Z', fill: 'cap' },
+        { d: 'M-0.55 0.8L0.52 0.8C0.62 0.8 0.68 0.84 0.7 0.88L0.5 0.9L-0.55 0.9Z', fill: 'capShade' },
+        { d: 'M0.12 0.88A0.07 0.07 0 1 0 0.26 0.88A0.07 0.07 0 1 0 0.12 0.88Z', fill: 'gold' },
+        { d: 'M0.06 0.52C0.1 0.5 0.16 0.5 0.2 0.52', stroke: 'ink', w: 0.015 }
+      ],
+      torso: [ { cover: [0, 1.1], loose: 0.04, fill: 'coat' }, btn(0.3, 0.9), btn(0.34, 0.6), btn(0.34, 0.3) ],
+      skirt: { skirt: true, top: 0.2, length: 0.5, flare: 0.1, fill: 'coat', hem: { fill: 'gold', w: 0.03 } },
+      arm: [ { cover: [0, 0.95], loose: 0.03, fill: 'coat' }, { cover: [0.8, 0.97], loose: 0.05, fill: 'gold' } ],
+      leg: [ { cover: [0, 1], loose: 0.02, fill: 'trousers' }, { cover: [0.8, 1.02], loose: 0.03, flat: 'start', fill: 'shoe' } ],
+      holdNear: { use: 'cane', length: 2.7, upright: true, d: 'M-0.025 0.05L0.025 0.05L0.025 -2.7L-0.025 -2.7Z', fill: 'wood' }
+    },
+    chains: { } };
+})(typeof self !== 'undefined' ? self : this);
+
+/* skins/classic-duchess.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+(function (g) {
+  (g.CharSkins = g.CharSkins || {})['classic-duchess'] = { name: 'classic-duchess', extends: 'classic-mannequin',
+    build:   { heads: 7.8, chest: 0.72, waist: 0.52, hips: 0.78, arm: 0.1, leg: 0.16, neck: 0.085, bust: 0.06 },
+    motion:  { weight: 0.1, energy: 0.5, posture: -0.5 },
+    palette: { skin: '#f0cfb8', hair: '#c9ccd6', suit: '#5a2a4e', shoe: '#2a1a24', gown: '#5a2a4e', glove: '#f6f4f0',
+      lilac: '#b9a0d8', ribbon: '#6b3a78', pearl: '#f3efe6', bag: '#3a2a30', ink: '#3a2430', lip: '#a8465a' },
+    parts: {
+      hairBack: [ { d: 'M-0.4 0.45C-0.7 0.4 -0.72 0.05 -0.45 0.02C-0.2 0.0 -0.15 0.3 -0.3 0.5Z', fill: 'hair' } ],
+      hair: [
+        { d: 'M0.18 0.74C0.28 0.8 0.42 0.78 0.5 0.72C0.4 0.74 0.28 0.72 0.18 0.74Z', fill: 'hairShade' },
+        { d: 'M-0.45 0.9C-0.45 1.6 0.45 1.6 0.45 0.9Z', fill: 'lilac' },
+        { d: 'M-0.45 0.9L0.45 0.9L0.44 1.0L-0.44 1.0Z', fill: 'ribbon' },
+        { d: 'M-0.95 0.86C-0.5 0.8 0.5 0.8 1.0 0.88C0.9 0.97 0.5 0.95 0 0.96C-0.5 0.96 -0.9 0.95 -0.95 0.86Z', fill: 'lilac' },
+        { d: 'M-0.95 0.86C-0.5 0.8 0.5 0.8 1.0 0.88C0.5 0.84 -0.5 0.84 -0.95 0.86Z', fill: 'lilacShade' },
+        { d: 'M-0.44 0.97L0.44 0.97L0.44 1.05L-0.44 1.05Z', fill: 'ribbon' }
+      ],
+      torso: { cover: [0, 1.1], loose: 0.02, fill: 'gown' },
+      skirt: { skirt: true, top: 0.3, length: 1.0, flare: 0.3, fill: 'gown', hem: { fill: 'ribbon', w: 0.05 } },
+      arm: [ { cover: [0, 0.97], loose: 0.02, fill: 'gown' }, { cover: [0.72, 1.0], loose: 0.03, fill: 'glove' } ],
+      holdNear: { d: 'M0.05 -0.02L0.3 -0.02L0.3 -0.3L0.05 -0.3Z', fill: 'bag' }
+    },
+    chains: {
+      earring: { bone: 'head', at: [0.0, 0.42], rest: 270, seg: [0.2, 0.16], width: [0.02, 0.02, 0.02], fill: 'pearl', layer: 'head', stiff: 0.1,
+        end: { d: 'M0 -0.06A0.045 0.06 0 1 0 0 0.06A0.045 0.06 0 1 0 0 -0.06Z', fill: 'pearl' } }
+    } };
+})(typeof self !== 'undefined' ? self : this);
+
+/* skins/classic-gramps.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+(function (g) {
+  (g.CharSkins = g.CharSkins || {})['classic-gramps'] = { name: 'classic-gramps', extends: 'classic-mannequin',
+    build:   { heads: 6.5, belly: 0.1, chest: 0.8, waist: 0.7, arm: 0.1, leg: 0.17, neck: 0.1 },
+    motion:  { age: 'elder', posture: 0.8, energy: 0.25, weight: 0.3 },
+    palette: { skin: '#e6b99b', hair: '#f1f1ec', shoe: '#7a4a3a', suit: '#7d8189', cardi: '#7b4f33', shirt: '#f1e6c8', trou: '#7d8189',
+               outline: '#3a2a2a', white: '#ffffff', glass: '#4a4a52', stache: '#f6f6f2' },
+    parts:   {
+      hairBack: [ { d: 'M-0.1 0.78C-0.38 0.82 -0.52 0.7 -0.5 0.45C-0.48 0.25 -0.35 0.22 -0.2 0.3C-0.28 0.45 -0.2 0.65 -0.1 0.78Z', fill: 'hair' } ],
+      head: [
+        { d: 'M-0.45 0.5C-0.45 0.15 -0.2 0 0.1 0C0.28 0 0.34 0.05 0.4 0.12C0.5 0.2 0.46 0.3 0.5 0.4C0.5 0.44 0.46 0.45 0.44 0.47C0.46 0.5 0.46 0.55 0.46 0.6C0.46 0.85 0.25 1 0 1C-0.28 1 -0.45 0.85 -0.45 0.5Z', fill: 'skin' },
+        { d: 'M-0.1 0.5C-0.18 0.55 -0.18 0.36 -0.08 0.34Z', fill: 'skinShade' },
+        { swap: 'brow' }, { swap: 'eye' }, { swap: 'mouth' } ],
+      hair: [
+        { d: 'M-0.45 0.55C-0.45 0.38 -0.38 0.28 -0.28 0.3C-0.26 0.42 -0.28 0.55 -0.2 0.65C-0.3 0.66 -0.42 0.64 -0.45 0.55Z', fill: 'hair' },
+        { d: 'M0.16 0.62C0.3 0.74 0.46 0.7 0.52 0.62C0.52 0.78 0.3 0.8 0.16 0.7Z', fill: 'hair' },
+        { d: 'M0.2 0.24C0.3 0.32 0.5 0.3 0.56 0.22C0.52 0.14 0.4 0.17 0.3 0.15C0.2 0.14 0.14 0.2 0.2 0.24Z', fill: 'stache' },
+        { d: 'M0.265 0.52A0.1 0.1 0 1 0 0.465 0.52A0.1 0.1 0 1 0 0.265 0.52Z', stroke: 'glass', w: 0.025 },
+        { d: 'M0.265 0.52C0.1 0.52 -0.1 0.5 -0.2 0.46', stroke: 'glass', w: 0.02 }
+      ],
+      torso: [
+        { cover: [0.85, 1.08], loose: 0.01, fill: 'shirt' },
+        { cover: [0, 0.92], loose: 0.04, fill: 'cardi' } ],
+      skirt: { skirt: true, length: 0.2, top: 0.3, flare: 0.1, fill: 'cardi' },
+      arm: { cover: [0, 0.95], loose: 0.03, fill: 'cardi' },
+      leg: [ { cover: [0, 1], loose: 0.02, fill: 'trou' },
+             { cover: [0.88, 1.02], loose: 0.03, flat: 'start', fill: 'shoe' } ]
+    },
+    chains:  { } };
+})(typeof self !== 'undefined' ? self : this);
+
+/* skins/classic-gran.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// skins/classic-gran.js - RIG.md recipes in one skin: hat, glasses, earrings, cane, cardigan over a blouse, coat tails.
+(function (g) {
+  (g.CharSkins = g.CharSkins || {})['classic-gran'] = { name: 'classic-gran', extends: 'classic-mannequin',
+    build: { heads: 6.4, belly: 0.12, bust: 0.06, hide: ['hair'] },
+    motion: { age: 'elder', energy: 0.3 },
+    palette: { suit: '#c9b7d6', blouse: '#efe6f2', cardi: '#6d5a8c', hat: '#3b3350', frame: '#2b2b2b', gold: '#d9a93a', wood: '#7a5230', hair: '#d9d6cf' },
+    parts: {
+      torso: [{ cover: true, fill: 'blouse' }, { cover: true, loose: 0.04, fill: 'cardi' }],
+      arm: { cover: [0, 0.92], loose: 0.03, fill: 'cardi' },
+      skirt: { skirt: true, top: 0.3, length: 0.7, flare: 0.15, fill: 'cardi', shade: 'cardiShade' },
+      hair: [{ d: 'M-0.5 0.62C-0.55 0.95 -0.2 1.05 0.2 0.98L0.1 0.84C-0.15 0.9 -0.35 0.78 -0.42 0.55Z', fill: 'hair' },
+        { d: 'M-0.55 0.92C-0.5 1.3 0.45 1.3 0.5 0.92Z', fill: 'hat' }, { d: 'M-0.62 0.9L0.62 0.9L0.6 0.97L-0.6 0.97Z', fill: 'hatShade' },
+        { d: 'M0.18 0.55A0.08 0.08 0 1 0 0.34 0.55A0.08 0.08 0 1 0 0.18 0.55Z', stroke: 'frame', w: 0.02 }, { d: 'M0.18 0.55L-0.04 0.52', stroke: 'frame', w: 0.018 }],
+      holdNear: { upright: true, d: 'M-0.025 0.05L0.025 0.05L0.025 -2.9L-0.025 -2.9Z', fill: 'wood' },
+    },
+    chains: { earring: { bone: 'head', at: [-0.06, 0.4], rest: 270, seg: [0.06, 0.05], width: [0.02, 0.02, 0.02], fill: 'gold', layer: 'head', stiff: 0.2,
+      end: { d: 'M0 -0.04A0.04 0.04 0 1 0 0 0.04A0.04 0.04 0 1 0 0 -0.04Z', fill: 'gold' } } } };
+})(typeof self !== 'undefined' ? self : this);
+
+/* skins/classic-kai.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// skins/classic-kai.js - Kai, a small ten-year-old boy: messy dark hair with a cowlick, a knitted red
+// scarf (knot in front, long tail behind), a blue tunic with a belt and a sword strap, short
+// sleeves and leather bracers, oatmeal trousers, brown boots, a wooden sword on his back.
+// Format: see skins/tess.js (top comment). Drawn with a thin ink outline (outline > 0).
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  const oval = (x, y, rx, ry) => `M${x - rx} ${y}A${rx} ${ry} 0 1 0 ${x + rx} ${y}A${rx} ${ry} 0 1 0 ${x - rx} ${y}Z`;
+  const EX = 0.34, EY = 0.52;          // eye centre (head frame)
+  const D2R = Math.PI / 180;
+  // sword on the back: guard point and angle (torso frame); the hilt points up and back
+  const SG = [-0.27, 0.53], SA = 140;
+  const gx = SG[0] + 0.08 * Math.cos((SA + 90) * D2R), gy = SG[1] + 0.08 * Math.sin((SA + 90) * D2R);
+
+  return {
+    name: 'classic-kai',
+    // small for his age: a big head, short torso and limbs
+    proportions: {
+      head: 1, neck: 0.07, torso: 0.6, shoulderDrop: 0.12,
+      upperArm: 0.34, foreArm: 0.32, thigh: 0.5, shin: 0.46,
+      ankleHeight: 0.1,
+      heel: [-0.12, -0.1], toe: [0.34, -0.1],
+      footGround: [[-0.13, -0.1], [0.4, -0.1], [-0.145, -0.07], [0.43, -0.075], [0.44, -0.04], [0.42, 0.0]],
+      farShoulder: [-0.05, -0.015],
+      radius: { hip: 0.16, knee: 0.08, hem: 0.12, shoulder: 0.085, elbow: 0.065, wrist: 0.052, neck: 0.068 },
+    },
+    headTop: 1.22,
+    outline: 0.022,
+    farShade: 0.82,
+    palette: {
+      skin: '#f2c29b', skinShade: '#d99b78',
+      hair: '#2d2433', hairShade: '#1a141f', hairLight: '#50425c',
+      top: '#3d6fb8', topShade: '#2b5392', trim: '#efe0b0',
+      bottom: '#d2bd94', bottomShade: '#ad9770',
+      shoe: '#8c5a35', shoeShade: '#6a4127', shoeLight: '#b07a4c', sole: '#43291b',
+      belt: '#6b4226', buckle: '#e8b84a', strap: '#7d4f2c', strapShade: '#5e3a20',
+      accent: '#d4372d', accentShade: '#a5261f', stripe: '#f06b55',
+      wood: '#cf9f62', woodShade: '#a87a45', grip: '#5a3720',
+      eye: '#22181c', white: '#ffffff', mouth: '#6e2430', tongue: '#e0707a', cheek: '#ee9a86', freckle: '#c98466',
+      outline: '#2a1c22', shade: 0.82,
+    },
+
+    parts: {
+      // ---- arms: short tunic sleeve over a bare arm; leather bracer on the forearm ----
+      // soft limbs: `arm` and `leg` are whole limbs, one continuous tube from shoulder (hip) through
+      // elbow (knee) to wrist (ankle) with one unbroken outline. tube = radii at the three joints;
+      // from/to = fractions of the limb length (sleeve 0..0.31, bracer 0.76..0.98).
+      arm: [
+        { tube: [0.07, 0.06, 0.05], fill: 'skin' },
+        { tube: [0.07, 0.06, 0.05], inset: -0.35, fill: 'skinShade' },
+        { tube: [0.097, 0.088, 0.08], to: 0.31, flat: 'end', fill: 'top' },
+        { tube: [0.097, 0.088, 0.08], to: 0.31, flat: 'end', inset: -0.38, fill: 'topShade' },
+        { tube: [0.07, 0.07, 0.062], from: 0.76, to: 0.98, flat: 'both', fill: 'strap' },
+        { tube: [0.07, 0.07, 0.062], from: 0.76, to: 0.98, flat: 'both', inset: -0.4, fill: 'strapShade' },
+      ],
+      // per-bone parts still work and draw on top of the tube: details that follow one bone
+      upperArm: [{ d: 'M0.6 -0.26Q0.585 0 0.6 0.26', stroke: 'trim', w: 0.06 }],
+      foreArm: [{ d: 'M0.62 -0.2L0.7 0.2M0.74 -0.2L0.82 0.2', stroke: 'trim', w: 0.035 }],     // lacing
+      // ---- legs: oatmeal trousers tucked into brown boots with a folded cuff ----
+      leg: [
+        { tube: [0.145, 0.09, 0.064], fill: 'bottom' },
+        { tube: [0.145, 0.09, 0.064], inset: -0.36, from: 0.1, fill: 'bottomShade' },
+        { tube: [0.09, 0.084, 0.076], from: 0.77, to: 1.01, flat: 'start', fill: 'shoe' },
+        { tube: [0.09, 0.084, 0.076], from: 0.8, to: 1.01, flat: 'start', inset: -0.4, fill: 'shoeShade' },
+      ],
+      shin: [
+        { d: 'M0.47 -0.25Q0.45 0 0.47 0.25L0.62 0.23Q0.605 0 0.62 -0.23Z', fill: 'shoeLight' },   // folded cuff
+      ],
+      foot: [
+        { d: 'M-0.105 0.12L-0.125 -0.02C-0.13 -0.06 -0.12 -0.075 -0.1 -0.075L0.3 -0.075C0.39 -0.075 0.435 -0.055 0.435 -0.015C0.435 0.035 0.38 0.065 0.3 0.07C0.21 0.075 0.12 0.08 0.075 0.105L0.065 0.12Z', fill: 'shoe' },
+        { d: 'M-0.105 0.12L-0.125 -0.02C-0.13 -0.06 -0.12 -0.075 -0.1 -0.075L-0.03 -0.075C-0.05 -0.02 -0.05 0.06 -0.035 0.12Z', fill: 'shoeShade' },
+        { d: 'M0.1 0.08L0.15 0.04M0.15 0.075L0.2 0.035', stroke: 'shoeShade', w: 0.016 },         // laces
+        { d: 'M-0.135 -0.055L0.41 -0.055C0.445 -0.055 0.45 -0.08 0.445 -0.1L-0.125 -0.1C-0.14 -0.09 -0.145 -0.07 -0.135 -0.055Z', fill: 'sole' },
+      ],
+      pelvis: { d: 'M-0.19 0.06C-0.21 -0.09 -0.15 -0.19 0 -0.2C0.14 -0.19 0.2 -0.11 0.19 0.03C0.12 0.11 -0.12 0.11 -0.19 0.06Z', fill: 'bottom' },
+      neck: [
+        { d: 'M-0.072 -0.05L-0.078 0.17C-0.03 0.21 0.05 0.21 0.072 0.17L0.068 -0.05Z', fill: 'skin' },
+        { d: 'M-0.072 -0.05L-0.078 0.17C-0.06 0.19 -0.04 0.2 -0.02 0.2L-0.015 -0.05Z', fill: 'skinShade' },
+      ],
+      // ---- torso: tunic, back shade, hem trim, sword strap, belt, scarf wrap and knot ----
+      torso: [
+        { d: 'M0.14 0.6C0.22 0.5 0.25 0.36 0.25 0.22C0.26 0.1 0.27 -0.05 0.28 -0.2L0.29 -0.25C0.15 -0.29 -0.12 -0.29 -0.29 -0.25C-0.27 -0.1 -0.25 0.05 -0.25 0.2C-0.25 0.38 -0.24 0.52 -0.17 0.6C-0.08 0.65 0.08 0.65 0.14 0.6Z', fill: 'top' },
+        { d: 'M-0.17 0.6C-0.24 0.52 -0.25 0.38 -0.25 0.2C-0.25 0.05 -0.27 -0.1 -0.29 -0.25L-0.2 -0.265C-0.19 -0.1 -0.17 0.05 -0.165 0.2C-0.16 0.36 -0.15 0.5 -0.12 0.61Z', fill: 'topShade' },
+        { d: 'M0.282 -0.215C0.15 -0.255 -0.12 -0.255 -0.282 -0.215', stroke: 'trim', w: 0.028 },
+        { d: 'M0.06 0.6L0.16 0.57L-0.21 0.04L-0.26 0.12Z', fill: 'strap' },                     // sword strap
+        { d: 'M-0.255 -0.005C-0.1 -0.02 0.12 -0.02 0.268 -0.01L0.266 0.075C0.12 0.065 -0.1 0.065 -0.252 0.08Z', fill: 'belt' },
+        { d: 'M0.15 -0.028L0.236 -0.028L0.236 0.092L0.15 0.092Z', fill: 'buckle' },
+        { d: 'M0.17 -0.004L0.216 -0.004L0.216 0.068L0.17 0.068Z', fill: 'belt' },
+        // scarf: wrap, underside shade, knit stripe, knot and a short front tail
+        { d: 'M-0.21 0.54C-0.25 0.68 -0.12 0.78 0.04 0.77C0.16 0.76 0.23 0.68 0.2 0.57C0.1 0.51 -0.12 0.5 -0.21 0.54Z', fill: 'accent' },
+        { d: 'M-0.21 0.54C-0.12 0.5 0.1 0.51 0.2 0.57C0.205 0.6 0.205 0.62 0.2 0.64C0.1 0.58 -0.1 0.58 -0.205 0.61Z', fill: 'accentShade' },
+        { d: 'M-0.21 0.67C-0.08 0.63 0.1 0.64 0.2 0.69', stroke: 'stripe', w: 0.022 },
+        { d: 'M0.19 0.58C0.25 0.5 0.26 0.42 0.23 0.34L0.15 0.36C0.18 0.43 0.17 0.5 0.13 0.56Z', fill: 'accent' },
+        { d: 'M0.2 0.44L0.155 0.45', stroke: 'stripe', w: 0.02 },
+        { d: oval(0.19, 0.59, 0.065, 0.058), fill: 'accentShade' },
+      ],
+      // ---- head ----
+      head: [
+        { d: 'M-0.12 0.1C0 0.03 0.2 0.02 0.32 0.09C0.4 0.14 0.44 0.22 0.45 0.3C0.455 0.34 0.46 0.36 0.47 0.38C0.5 0.39 0.555 0.41 0.55 0.46C0.545 0.5 0.5 0.51 0.48 0.53C0.49 0.7 0.44 0.86 0.3 0.96C0.14 1.06 -0.18 1.06 -0.34 0.92C-0.5 0.78 -0.52 0.52 -0.42 0.36C-0.34 0.24 -0.22 0.14 -0.12 0.1Z', fill: 'skin' },
+        { d: 'M-0.12 0.1C0 0.03 0.2 0.02 0.32 0.09C0.2 0.08 0.05 0.1 -0.06 0.16Z', fill: 'skinShade' },
+        { d: oval(0.26, 0.345, 0.07, 0.04), fill: 'cheek', opacity: 0.7 },
+        { d: oval(0.2, 0.41, 0.011, 0.011) + oval(0.245, 0.425, 0.011, 0.011) + oval(0.29, 0.405, 0.011, 0.011) + oval(0.225, 0.385, 0.009, 0.009), fill: 'freckle' },
+        { swap: 'mouth' },
+        { swap: 'eye' },
+        // messy hair: spiky fringe, tufts sticking out at the back and the top
+        { d: 'M0.46 1.06Q0.56 0.98 0.55 0.76Q0.48 0.8 0.43 0.84Q0.44 0.78 0.4 0.73Q0.34 0.8 0.28 0.84Q0.27 0.78 0.24 0.74Q0.17 0.78 0.11 0.8Q0.06 0.68 0.07 0.52Q-0.02 0.56 -0.08 0.62Q-0.2 0.5 -0.22 0.3Q-0.26 0.22 -0.28 0.15Q-0.32 0.22 -0.38 0.25Q-0.42 0.18 -0.47 0.13Q-0.48 0.26 -0.52 0.36Q-0.62 0.42 -0.69 0.48Q-0.62 0.56 -0.58 0.62Q-0.67 0.72 -0.71 0.82Q-0.6 0.83 -0.53 0.88Q-0.57 1.0 -0.53 1.09Q-0.43 1.05 -0.35 1.06Q-0.3 1.18 -0.2 1.24Q-0.14 1.15 -0.06 1.12Q0.04 1.22 0.15 1.23Q0.18 1.12 0.26 1.08Q0.38 1.13 0.46 1.06Z', fill: 'hair' },
+        { d: 'M-0.22 0.3Q-0.26 0.22 -0.28 0.15Q-0.32 0.22 -0.38 0.25Q-0.42 0.18 -0.47 0.13Q-0.48 0.26 -0.52 0.36Q-0.62 0.42 -0.69 0.48Q-0.5 0.5 -0.37 0.45Q-0.27 0.4 -0.22 0.3Z', fill: 'hairShade' },
+        { d: 'M-0.32 0.98Q-0.12 1.07 0.1 1.01', stroke: 'hairLight', w: 0.026 },
+        { d: 'M-0.46 0.74Q-0.4 0.87 -0.26 0.92', stroke: 'hairLight', w: 0.022 },
+        { d: 'M0.33 0.96Q0.4 0.92 0.44 0.86', stroke: 'hairLight', w: 0.02 },
+        // ear over the hair
+        { d: 'M-0.04 0.35C0.04 0.36 0.07 0.46 0.035 0.54C0.005 0.6 -0.09 0.6 -0.115 0.51C-0.135 0.43 -0.095 0.35 -0.04 0.35Z', fill: 'skin' },
+        { d: 'M-0.04 0.41C-0.005 0.43 0.005 0.5 -0.03 0.53C-0.065 0.51 -0.075 0.45 -0.04 0.41Z', fill: 'skinShade' },
+        { swap: 'brow' },
+      ],
+    },
+
+    grip: [0.1, 0.0],
+    handZ: -1,
+
+    swaps: {
+      hand: {
+        relaxed: [
+          { d: 'M0 -0.048C0.05 -0.066 0.125 -0.07 0.175 -0.048C0.215 -0.03 0.232 0.014 0.21 0.045C0.195 0.066 0.165 0.066 0.15 0.045C0.125 0.04 0.092 0.045 0.072 0.05C0.04 0.056 0.01 0.05 0 0.043Z', fill: 'skin' },
+          { d: 'M0.035 0.037C0.07 0.08 0.112 0.095 0.138 0.082C0.154 0.07 0.138 0.053 0.115 0.048C0.092 0.043 0.062 0.03 0.035 0.037Z', fill: 'skinShade' },
+        ],
+        fist: [
+          { d: 'M0 -0.05C0.065 -0.075 0.14 -0.07 0.172 -0.028C0.192 0.016 0.172 0.072 0.122 0.078C0.074 0.083 0.03 0.07 0 0.046Z', fill: 'skin' },
+          { d: 'M0.17 -0.028C0.14 -0.034 0.128 0.0 0.138 0.033M0.165 0.038C0.14 0.038 0.128 0.055 0.133 0.072', stroke: 'skinShade', w: 0.014 },
+          { d: 'M0.04 0.038C0.075 0.064 0.118 0.066 0.145 0.05C0.128 0.033 0.09 0.027 0.04 0.038Z', fill: 'skinShade' },
+        ],
+        open: [
+          { d: 'M0.12 -0.035L0.19 -0.066M0.125 -0.012L0.222 -0.028', stroke: 'skinShade', w: 0.032 },
+          { d: 'M0 -0.048C0.05 -0.06 0.1 -0.06 0.128 -0.045L0.133 0.048C0.08 0.058 0.03 0.058 0 0.043Z', fill: 'skin' },
+          { d: 'M0.12 0.012L0.234 0.014M0.112 0.036L0.218 0.062', stroke: 'skin', w: 0.033 },
+          { d: 'M0.035 0.037L0.098 0.102', stroke: 'skin', w: 0.036 },
+        ],
+        point: [
+          { d: 'M0 -0.048C0.058 -0.068 0.125 -0.064 0.15 -0.027C0.166 0.013 0.15 0.053 0.114 0.058C0.073 0.063 0.03 0.058 0 0.043Z', fill: 'skin' },
+          { d: 'M0.125 0.032L0.252 0.038', stroke: 'skin', w: 0.032 },
+          { d: 'M0.04 0.032C0.072 0.053 0.104 0.057 0.13 0.048C0.114 0.034 0.083 0.027 0.04 0.032Z', fill: 'skinShade' },
+        ],
+        grip: [
+          { d: 'M0 -0.048C0.062 -0.07 0.135 -0.066 0.164 -0.032C0.183 0 0.176 0.043 0.156 0.062C0.125 0.08 0.062 0.075 0 0.045Z', fill: 'skin' },
+          { d: 'M0.116 -0.06C0.104 -0.02 0.104 0.032 0.12 0.07M0.146 -0.045C0.135 -0.01 0.135 0.032 0.148 0.066', stroke: 'skinShade', w: 0.011 },
+        ],
+      },
+      eye: {
+        open: [
+          { d: oval(EX, EY, 0.05, 0.072), fill: 'eye', look: 1 },
+          { d: oval(EX + 0.017, EY + 0.028, 0.018, 0.02), fill: 'white', look: 1 },
+          { d: oval(EX - 0.014, EY - 0.03, 0.008, 0.008), fill: 'white', look: 1 },
+          { d: `M${EX - 0.062} ${EY + 0.06}Q${EX} ${EY + 0.105} ${EX + 0.058} ${EY + 0.058}`, stroke: 'eye', w: 0.026 },
+        ],
+        wide: [
+          { d: oval(EX, EY + 0.008, 0.066, 0.094), fill: 'white' },
+          { d: oval(EX + 0.01, EY, 0.036, 0.052), fill: 'eye', look: 1 },
+          { d: oval(EX + 0.021, EY + 0.02, 0.012, 0.014), fill: 'white', look: 1 },
+          { d: `M${EX - 0.07} ${EY + 0.085}Q${EX} ${EY + 0.135} ${EX + 0.066} ${EY + 0.082}`, stroke: 'eye', w: 0.022 },
+        ],
+        narrow: [   // focused, determined: a flat heavy upper lid over the pupil
+          { d: oval(EX, EY - 0.008, 0.05, 0.062), fill: 'eye', look: 1 },
+          { d: oval(EX + 0.016, EY + 0.004, 0.015, 0.015), fill: 'white', look: 1 },
+          { d: `M${EX - 0.08} ${EY + 0.1}L${EX - 0.08} ${EY + 0.028}L${EX + 0.07} ${EY + 0.012}L${EX + 0.07} ${EY + 0.1}Z`, fill: 'skin' },
+          { d: `M${EX - 0.064} ${EY + 0.028}L${EX + 0.062} ${EY + 0.014}`, stroke: 'eye', w: 0.028 },
+        ],
+        closed: [
+          { d: `M${EX - 0.06} ${EY + 0.012}Q${EX} ${EY - 0.035} ${EX + 0.056} ${EY + 0.012}`, stroke: 'eye', w: 0.026 },
+        ],
+        happy: [
+          { d: `M${EX - 0.058} ${EY - 0.02}Q${EX} ${EY + 0.07} ${EX + 0.054} ${EY - 0.02}`, stroke: 'eye', w: 0.03 },
+        ],
+        sad: [
+          { d: oval(EX, EY - 0.012, 0.048, 0.064), fill: 'eye', look: 1 },
+          { d: oval(EX + 0.014, EY - 0.03, 0.013, 0.014), fill: 'white', look: 1 },
+          { d: `M${EX - 0.08} ${EY + 0.12}L${EX - 0.08} ${EY + 0.012}Q${EX} ${EY + 0.05} ${EX + 0.07} ${EY + 0.022}L${EX + 0.07} ${EY + 0.12}Z`, fill: 'skin' },
+          { d: `M${EX - 0.072} ${EY + 0.016}Q${EX} ${EY + 0.05} ${EX + 0.062} ${EY + 0.024}`, stroke: 'eye', w: 0.022 },
+        ],
+      },
+      // thick, expressive brows
+      brow: {
+        neutral: { d: 'M0.27 0.66Q0.33 0.69 0.41 0.67', stroke: 'hair', w: 0.048 },
+        up: { d: 'M0.27 0.7Q0.33 0.75 0.41 0.72', stroke: 'hair', w: 0.048 },
+        down: { d: 'M0.26 0.695Q0.33 0.685 0.42 0.63', stroke: 'hair', w: 0.052 },
+        worried: { d: 'M0.27 0.645Q0.33 0.665 0.4 0.715', stroke: 'hair', w: 0.046 },
+      },
+      mouth: {
+        neutral: { d: 'M0.37 0.28Q0.41 0.276 0.442 0.29', stroke: 'mouth', w: 0.022 },
+        smile: [{ d: 'M0.34 0.315Q0.39 0.25 0.446 0.29', stroke: 'mouth', w: 0.024 },
+          { d: 'M0.333 0.335L0.35 0.308', stroke: 'skinShade', w: 0.015 }],
+        open: [
+          { d: 'M0.452 0.31C0.42 0.32 0.375 0.325 0.345 0.332C0.35 0.255 0.4 0.205 0.447 0.215C0.458 0.25 0.46 0.28 0.452 0.31Z', fill: 'mouth' },
+          { d: 'M0.375 0.26C0.39 0.232 0.425 0.222 0.445 0.23C0.447 0.246 0.435 0.258 0.413 0.262C0.398 0.265 0.382 0.264 0.375 0.26Z', fill: 'tongue' },
+          { d: 'M0.452 0.31C0.42 0.316 0.39 0.322 0.37 0.326L0.372 0.31C0.4 0.306 0.43 0.302 0.454 0.297Z', fill: 'white' },
+        ],
+        o: [{ d: oval(0.425, 0.272, 0.025, 0.036), fill: 'mouth' }, { d: oval(0.428, 0.259, 0.012, 0.012), fill: 'tongue' }],
+        worried: { d: 'M0.355 0.27Q0.38 0.295 0.405 0.282Q0.43 0.27 0.448 0.29', stroke: 'mouth', w: 0.021 },
+        grit: [
+          { d: 'M0.355 0.315L0.452 0.31L0.452 0.252L0.36 0.26Z', fill: 'mouth' },
+          { d: 'M0.365 0.305L0.446 0.302L0.446 0.262L0.369 0.268Z', fill: 'white' },
+          { d: 'M0.365 0.284L0.446 0.282', stroke: 'skinShade', w: 0.008 },
+        ],
+        sad: { d: 'M0.35 0.262Q0.4 0.3 0.448 0.288', stroke: 'mouth', w: 0.021 },
+      },
+    },
+
+    // chains, drawn in this order. The sword pieces are rigid (stiff: 1).
+    chains: {
+      scarf: { bone: 'torso', at: [-0.17, 0.63], rest: 222, curl: 5, seg: [0.14, 0.14, 0.13, 0.12], width: [0.14, 0.13, 0.13, 0.12, 0.12],
+        fill: 'accent', shade: 0.4, shadeSide: 1, layer: 'back', stiff: 0.1, tip: 0,
+        end: { d: 'M0 -0.05L0.07 -0.065M0 0L0.08 0M0 0.05L0.07 0.065', stroke: 'accent', w: 0.022 } },
+      blade: { bone: 'torso', at: SG, rest: SA + 180, seg: [0.3, 0.3], width: [0.085, 0.085, 0.07], fill: 'wood', shade: 0.35, shadeSide: 1, layer: 'back', stiff: 1, tip: 0.035 },
+      hilt: { bone: 'torso', at: SG, rest: SA, seg: [0.12, 0.12], width: [0.055, 0.05, 0.05], fill: 'grip', layer: 'back', stiff: 1, tip: 0,
+        end: { d: oval(0.02, 0, 0.045, 0.045), fill: 'wood' } },
+      guard: { bone: 'torso', at: [gx, gy], rest: SA - 90, seg: [0.16], width: [0.055, 0.055], fill: 'woodShade', layer: 'back', stiff: 1, tip: 0.012 },
+      cowlick: { bone: 'head', at: [-0.08, 1.13], rest: 75, curl: -40, seg: [0.09, 0.08], width: [0.08, 0.05, 0.015], fill: 'hair', layer: 'head', stiff: 0.45, tip: 0.02 },
+      // separate hair tufts at the back of the head: each one is its own spring chain
+      tuftHi: { bone: 'head', at: [-0.5, 0.86], rest: 160, curl: 22, seg: [0.11, 0.09], width: [0.12, 0.08, 0.02], fill: 'hair', layer: 'back', stiff: 0.4, limit: 70, tip: 0.03 },
+      tuftLo: { bone: 'head', at: [-0.56, 0.6], rest: 200, curl: 18, seg: [0.1, 0.08], width: [0.11, 0.07, 0.02], fill: 'hairShade', layer: 'back', stiff: 0.35, limit: 70, tip: 0.03 },
+      // a leather pouch bouncing on a short strap at the back of the belt (end drawn upright: endUpright)
+      pouch: { bone: 'torso', at: [-0.24, 0.05], rest: 262, seg: [0.1], width: [0.035, 0.03], fill: 'strap', layer: 'back', stiff: 0.25, limit: 60, tip: 0,
+        endUpright: true, end: [{ d: 'M-0.09 0.02L0.09 0.02L0.085 -0.13Q0 -0.17 -0.085 -0.13Z', fill: 'belt' }, { d: 'M-0.09 0.02L0.09 0.02L0.08 -0.04L-0.08 -0.04Z', fill: 'strapShade' }] },
+      // the tunic's lower edge is a wide, short chain: it sways and flares as he moves
+      hem: { bone: 'torso', at: [0.0, -0.12], rest: 268, seg: [0.08, 0.08], width: [0.53, 0.56, 0.6], fill: 'top', shade: 0.3, shadeSide: 1, layer: 'torso', stiff: 0.65, limit: 18, tip: 0,
+        endUpright: true, end: { d: 'M-0.29 0.01L0.29 0.01', stroke: 'trim', w: 0.028 } },
+    },
+    // spring overlap on the body (0 = off, 1 = default, up to 2): arms lag and settle, the head
+    // nods on landings, the torso squashes on impact and bends against sudden starts and stops
+    springs: { arms: 1, head: 1, torso: 1 },
+  };
+});
+
+/* skins/classic-mannequin.js */
+// skins/classic-mannequin.js - the neutral human. Its whole body is generated from numbers (`build`):
+// copy this file, or write a skin with extends: 'classic-mannequin' and change only build numbers, motion,
+// palette, and add your own head, hair and garments. Every field: docs/RIG.md.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
+    name: 'classic-mannequin',
+    // height 5 heads; every other number has a default that follows `heads` (docs/RIG.md)
+    build: { heads: 5 },
+    motion: { weight: 0.3, energy: 0.5, age: 'adult', posture: 0 },
+    outline: 0.03,
+    // shades (skinShade, suitShade) are made from these unless a skin sets them
+    palette: { skin: '#e8c3a2', suit: '#8a94a6', shoe: '#5b4a42', sole: '#3a2f2a', hair: '#5a4636' },
+  };
+});
+
+/* skins/classic-nora.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+(function (g) {
+  (g.CharSkins = g.CharSkins || {})['classic-nora'] = { name: 'classic-nora', extends: 'classic-mannequin',
+    build: { heads: 7, chest: 0.8, waist: 0.6, hips: 0.85 },
+    motion: { energy: 0.7 },
+    palette: { shirt: '#e2574c', jeans: '#3d5a8a', boot: '#5a3a28', hair: '#5a3a28' },
+    parts: {
+      torso: { cover: true, loose: 0.02, fill: 'shirt' },
+      arm: { cover: [0, 0.3], loose: 0.02, flat: 'end', fill: 'shirt' },
+      leg: [{ cover: [0, 1], loose: 0.02, fill: 'jeans' }, { cover: [0, 1], loose: 0.02, inset: -0.35, fill: 'jeansShade' },
+        { cover: [0.8, 1.02], loose: 0.03, flat: 'start', fill: 'boot' }],
+      hair: { d: 'M-0.5 0.6C-0.55 1.0 0.1 1.15 0.42 0.82C0.2 0.9 -0.1 0.85 -0.3 0.7Z', fill: 'hair' },
+    },
+    chains: { tail: { bone: 'head', at: [-0.45, 0.85], rest: 200, seg: [0.25, 0.22], width: [0.16, 0.14, 0.04],
+      fill: 'hair', layer: 'back', stiff: 0.35 } } };
+})(typeof self !== 'undefined' ? self : this);
+
+/* skins/classic-oldman.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// skins/classic-oldman.js - a stooped old man. Numbers only: extends the mannequin.
+(function (g) { (g.CharSkins = g.CharSkins || {})['classic-oldman'] = { name: 'classic-oldman', extends: 'classic-mannequin',
+  build: { heads: 6.6, belly: 0.14, chest: 0.84, arm: 0.11, leg: 0.19 }, motion: { age: 'elder', posture: 0.7, energy: 0.3 }, palette: { suit: '#7a6b56', suitShade: '#5e5140', hair: '#d8d4cc', skin: '#e2b99a' }, }; })(typeof self !== 'undefined' ? self : this);
+
+/* skins/classic-ren.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// skins/classic-ren.js - a second character made by recolouring the shared tess skin.
+// `extends` takes every part of the named skin; only the keys given here change.
+// The palette keys are the base skin's (see the palette block in skins/tess.js).
+(function (g) {
+  (g.CharSkins = g.CharSkins || {})['classic-ren'] = {
+    name: 'classic-ren', extends: 'classic-tess',
+    palette: {
+      skin: '#c98d62', skinShade: '#a8714b', cheek: '#d9826b',
+      hair: '#231a16', hairShade: '#120d0b',
+      top: '#efe2c0', topShade: '#cdbd98',          // sleeves
+      dress: '#3f6fa0', dressShade: '#2f5680',      // tunic
+      bottom: '#3d4a3a', bottomShade: '#2c3629',
+      shoe: '#5a4636', shoeShade: '#3e3025',
+      accent: '#e0b24a', accentShade: '#bf9233',    // scarf, cuffs
+    },
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+/* skins/classic-skye.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+(function (g) {
+  var E = function (x, y, a, b) { return 'M' + (x - a) + ' ' + y + 'A' + a + ' ' + b + ' 0 1 0 ' + (x + a) + ' ' + y + 'A' + a + ' ' + b + ' 0 1 0 ' + (x - a) + ' ' + y + 'Z'; };
+  var L = function (x, y, a, c) { return 'M' + (x - a) + ' ' + y + 'Q' + x + ' ' + (y + c) + ' ' + (x + a) + ' ' + y; };
+  var X = 0.25, Y = 0.21;
+  var S = 1.35; var M = function (a, b, tongue) { a *= S; b *= S; var r = [{ d: E(X, Y, a, b), fill: 'mouthIn' }]; if (tongue) r.push({ d: E(X, Y - b * 0.5, a * 0.6, b * 0.4), fill: 'tongue' }); return r; };
+  var T = function (a, b) { return { d: 'M' + (X - a) + ' ' + (Y + b) + 'L' + (X + a) + ' ' + (Y + b) + 'L' + (X + a) + ' ' + (Y + b - 0.02) + 'L' + (X - a) + ' ' + (Y + b - 0.02) + 'Z', fill: 'white' }; };
+  var mouth = {
+    rest: { d: L(X, Y, 0.05, -0.008), stroke: 'mouth', w: 0.022 },
+    mbp: { d: L(X, Y, 0.055, 0), stroke: 'mouth', w: 0.034 },
+    ah: M(0.055, 0.07, 1), ee: [{ d: E(X, Y, 0.08, 0.028), fill: 'mouthIn' }, T(0.07, 0.02)],
+    oh: M(0.045, 0.06, 1), oo: M(0.025, 0.03), wq: M(0.034, 0.04),
+    fv: [{ d: L(X, Y, 0.05, 0), stroke: 'mouth', w: 0.022 }, { d: 'M' + (X - 0.04) + ' ' + Y + 'L' + (X + 0.04) + ' ' + Y + 'L' + (X + 0.035) + ' ' + (Y - 0.03) + 'L' + (X - 0.035) + ' ' + (Y - 0.03) + 'Z', fill: 'white' }],
+    l: [{ d: E(X, Y, 0.05, 0.04), fill: 'mouthIn' }, { d: E(X, Y + 0.02, 0.025, 0.014), fill: 'tongue' }],
+    neutral: { d: L(X, Y, 0.045, -0.006), stroke: 'mouth', w: 0.022 },
+    smile: { d: L(X, Y + 0.01, 0.06, -0.05), stroke: 'mouth', w: 0.024 },
+    open: M(0.05, 0.05, 1), o: M(0.032, 0.045),
+    worried: { d: 'M' + (X - 0.05) + ' ' + Y + 'Q' + (X - 0.02) + ' ' + (Y + 0.03) + ' ' + X + ' ' + Y + 'T' + (X + 0.05) + ' ' + Y, stroke: 'mouth', w: 0.022 },
+    grit: [{ d: E(X, Y, 0.065, 0.03), fill: 'mouthIn' }, T(0.06, 0.02)],
+    sad: { d: L(X, Y - 0.01, 0.05, 0.05), stroke: 'mouth', w: 0.024 } };
+  var eyeAt = function (a, b) { return [{ d: E(0.3, 0.55, a, b), fill: 'eye', look: 1 }, { d: E(0.315, 0.56, a * 0.4, b * 0.4), fill: 'white', look: 1 }]; };
+  var eye = { open: eyeAt(0.05, 0.065), wide: eyeAt(0.06, 0.085), narrow: eyeAt(0.05, 0.03),
+    closed: { d: 'M0.25 0.55Q0.3 0.51 0.35 0.55', stroke: 'eye', w: 0.022 }, happy: { d: 'M0.25 0.54Q0.3 0.6 0.35 0.54', stroke: 'eye', w: 0.026 },
+    sad: [{ d: E(0.3, 0.54, 0.05, 0.05), fill: 'eye', look: 1 }, { d: 'M0.24 0.58Q0.3 0.6 0.36 0.54', stroke: 'suitShade', w: 0.03 }] };
+  var brow = { neutral: { d: 'M0.24 0.68Q0.3 0.7 0.37 0.68', stroke: 'hair', w: 0.03 }, up: { d: 'M0.24 0.73Q0.3 0.77 0.37 0.74', stroke: 'hair', w: 0.03 },
+    down: { d: 'M0.23 0.72Q0.3 0.7 0.38 0.65', stroke: 'hair', w: 0.034 }, worried: { d: 'M0.24 0.66Q0.3 0.69 0.37 0.73', stroke: 'hair', w: 0.03 } };
+  (g.CharSkins = g.CharSkins || {})['classic-skye'] = { name: 'classic-skye', extends: 'classic-mannequin',
+    build:   { heads: 6.2, chest: 0.7, waist: 0.55, hips: 0.66, arm: 0.1, leg: 0.17 },
+    motion:  { energy: 0.45, weight: 0.3, posture: 0.1 },
+    palette: { white: '#ffffff', mouth: '#9a3d4a', mouthIn: '#5a1a24', tongue: '#e0707c', eye: '#1d1d24', skin: '#f0c4a4', suit: '#f0c4a4', suitShade: '#d79f80', hair: '#1fb5a8', hoodie: '#8a8d94', jeans: '#1d1d24', shoe: '#f4f4f4', pack: '#7b3fb8', cord: '#222222', phones: '#222222' },
+    swaps: { mouth: mouth, eye: eye, brow: brow },
+    parts:   {
+      hairBack: [ { d: 'M-0.42 0.5C-0.5 0.9 -0.3 1.05 0 1.05C0.3 1.05 0.48 0.9 0.45 0.62C0.3 0.8 0 0.75 -0.2 0.55Z', fill: 'hair' } ],
+      hair: [
+        { d: 'M-0.45 0.5C-0.52 1 -0.2 1.08 0.1 1.06C0.4 1.03 0.52 0.85 0.5 0.62C0.45 0.5 0.4 0.5 0.36 0.6C0.3 0.75 0.1 0.82 -0.1 0.78C-0.3 0.72 -0.4 0.6 -0.45 0.5Z', fill: 'hair' },
+        { d: 'M-0.2 0C-0.2 -0.2 0.2 -0.2 0.2 0', stroke: 'phones', w: 0.05 },
+        { d: 'M-0.25 0.05L-0.05 0.05L-0.05 -0.15L-0.25 -0.15Z', fill: 'phones' },
+        { d: 'M0.5 0.62C0.46 0.5 0.4 0.42 0.34 0.38C0.3 0.5 0.3 0.6 0.36 0.66Z', fill: 'hair' } ],
+      torso: [
+        { cover: [-0.08, 1], loose: 0.06, fill: 'hoodie' },
+        { d: 'M0.0 0.35L0.4 0.35L0.36 0.7L0.04 0.7Z', fill: 'hoodieShade' },
+        { d: 'M-0.35 1.5C-0.5 1.6 -0.4 1.8 -0.2 1.75C0 1.7 0.1 1.6 0.1 1.5Z', fill: 'hoodieShade' } ],
+      pelvis: [ { d: 'M-0.4 0.1L0.4 0.1L0.4 -0.15L-0.4 -0.15Z', fill: 'jeans' } ],
+      arm: { cover: [0, 0.95], loose: 0.04, fill: 'hoodie' },
+      leg: [ { cover: [0, 1], loose: 0.01, fill: 'jeans' },
+             { cover: [0.82, 1.03], loose: 0.05, flat: 'start', fill: 'shoe' } ]
+    },
+    chains:  {
+      locks: { bone: 'head', at: [-0.3, 0.6], rest: 250, seg: [0.35, 0.3, 0.25],
+        width: [0.34, 0.34, 0.26, 0.14], fill: 'hair', layer: 'back', stiff: 0.2 },
+      pack: { bone: 'torso', at: [-0.35, 1.2], rest: 180, seg: [0.07], width: [0.1, 0.1], fill: 'pack', layer: 'back', stiff: 0.5,
+        end: [ { d: 'M0.05 0.1C-0.25 0.1 -0.4 0 -0.4 -0.2L-0.4 -0.7C-0.4 -0.85 -0.25 -0.9 0.05 -0.9Z', fill: 'pack' }, { d: 'M-0.05 -0.45L-0.3 -0.45L-0.3 -0.75L-0.05 -0.75Z', fill: 'packShade' } ], endUpright: true }
+    } };
+})(typeof self !== 'undefined' ? self : this);
+
+/* skins/classic-tallwoman.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// skins/classic-tallwoman.js - a tall thin woman in an ankle-length dress. Numbers only: extends the mannequin.
+(function (g) { (g.CharSkins = g.CharSkins || {})['classic-tallwoman'] = { name: 'classic-tallwoman', extends: 'classic-mannequin',
+  build: { heads: 7.6, chest: 0.72, waist: 0.52, hips: 0.78, bust: 0.07, arm: 0.095, leg: 0.16, neck: 0.085 }, motion: { weight: 0.1, energy: 0.5 }, parts: { torso: { cover: true, fill: 'dress' }, skirt: { skirt: true, length: 1, flare: 0.25, fill: 'dress', shade: 'dressShade', hem: { fill: 'hemBand', w: 0.12 } } }, palette: { dress: '#7d4a8f', dressShade: '#613671', hemBand: '#e2c35a', suit: '#7d4a8f', suitShade: '#613671', hair: '#a8452a' }, }; })(typeof self !== 'undefined' ? self : this);
+
+/* skins/classic-teen.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// skins/classic-teen.js - a teenager. Numbers only: extends the mannequin.
+(function (g) { (g.CharSkins = g.CharSkins || {})['classic-teen'] = { name: 'classic-teen', extends: 'classic-mannequin',
+  build: { heads: 6.2, leg: 0.18, arm: 0.11, chest: 0.78 }, motion: { energy: 0.8 }, palette: { suit: '#3f8f6b', suitShade: '#2f6f52', hair: '#2a2020' }, }; })(typeof self !== 'undefined' ? self : this);
+
+/* skins/classic-tess.js */
+/*! CharAI character by riponcm | https://github.com/riponcm/CharAI | CC BY 4.0: credit required, see NOTICE */
+// skins/classic-tess.js - Tess, the reference skin. Copy this file to draw a new character.
+// UMD: registers CharSkins.tess in the browser, module.exports in Node.
+//
+// Style: flat, no outline, limited palette, one darker shade plane per colour ('<key>Shade').
+// Coordinates are y-up. Frames (see rig.js "Skins"):
+//   limbs (upperArm, foreArm, thigh, shin): x runs 0..1 along the bone. The `cap` shorthand
+//     draws a tapered capsule with radii in head units, so it fits any bone length.
+//   torso, pelvis: origin = pelvis centre; neck: origin = neck base; head: origin = top of the
+//     neck. x forward (the way she faces), y up, 1 unit = 1 head height.
+//   foot: origin = ankle, x along the sole. hand swaps: origin = wrist, x along the fingers,
+//     +y = thumb side. Both in head units.
+// To restyle: change `palette`; to re-proportion: change `proportions` (parts follow bones).
+//
+// Newer features (all optional; skins/kai.js uses every one, AUTHORING.md "Writing a skin" has
+// the full field list and recipes):
+//   parts.arm, parts.leg  soft limbs: { tube: [r0, r1, r2], from, to, flat, inset, fill } is ONE
+//     continuous shape from shoulder (hip) through elbow (knee) to wrist (ankle), no hinge, one
+//     outline. from/to are fractions of the whole limb (sleeves, cuffs, boots).
+//   torso  is bent along a short spine and squashed/stretched keeping its area by the engine;
+//     draw it as a few closed paths in the torso frame.
+//   chains  are simulated springs (hair tufts, scarf tail, backpack, skirt hem): stiff, limit,
+//     gravity, drag, wind, inertia, freq, end + endUpright (a pack hanging on its strap).
+//   springs: { arms, head, torso }  how much the body overlaps and settles (default 1 each).
+//   outline: 0.04 with palette.outline gives a thick ink line round every part.
+(function (root, factory) {
+  const skin = factory();
+  if (typeof module === 'object' && module.exports) module.exports = skin;
+  else { root.CharSkins = root.CharSkins || {}; root.CharSkins[skin.name] = skin; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  // ellipse path helper (a skin is plain data; this only shortens repeated ovals)
+  const oval = (x, y, rx, ry) => `M${x - rx} ${y}A${rx} ${ry} 0 1 0 ${x + rx} ${y}A${rx} ${ry} 0 1 0 ${x - rx} ${y}Z`;
+
+  // eye centre and the mouth corner live here so the whole face can be nudged at once
+  const EX = 0.31, EY = 0.52;
+
+  return {
+    name: 'classic-tess',
+    // bone lengths in head heights (head = 1). A child: big head, short limbs.
+    proportions: {
+      head: 1, neck: 0.07, torso: 0.66, shoulderDrop: 0.12,
+      upperArm: 0.37, foreArm: 0.35, thigh: 0.53, shin: 0.5,
+      ankleHeight: 0.1,
+      heel: [-0.12, -0.1], toe: [0.34, -0.1],          // pivots used by the gait (foot frame)
+      footGround: [[-0.13, -0.1], [0.4, -0.1], [-0.145, -0.07], [0.43, -0.075], [0.44, -0.04], [0.42, 0.0]],
+      farShoulder: [-0.05, -0.015],
+      radius: { hip: 0.16, knee: 0.085, hem: 0.12, shoulder: 0.085, elbow: 0.068, wrist: 0.055, neck: 0.07 },
+    },
+    headTop: 1.1,                 // top of the hair above the head origin (for height and framing)
+    outline: 0,                   // 0 = flat. Set e.g. 0.03 (head units) for an outlined look.
+    farShade: 0.84,               // far arm and leg are darkened by this factor
+    palette: {
+      skin: '#f7c8a6', skinShade: '#e4a283',
+      hair: '#7b3a2c', hairShade: '#57261c',
+      top: '#3f8f88', topShade: '#2f716c',              // sleeves (long-sleeved top)
+      dress: '#f0b23e', dressShade: '#d29028',          // pinafore over the top
+      bottom: '#2e3b63', bottomShade: '#222c4c',
+      shoe: '#d9573f', shoeShade: '#b2422e', sole: '#f6e9d1',
+      accent: '#e2554a', accentShade: '#bf4137',         // scarf, cuffs, scrunchie
+      eye: '#2a1a17', white: '#ffffff', mouth: '#7a2b2e', tongue: '#e8737a', cheek: '#f29c87',
+      outline: '#2a1b18', shade: 0.82,
+    },
+
+    parts: {
+      // ---- arms: long teal sleeves with a mustard cuff; the hand sits under the cuff ----
+      upperArm: [
+        { cap: [0.088, 0.07], fill: 'top' },
+        { cap: [0.088, 0.07], inset: -0.38, from: 0.15, fill: 'topShade' },      // back-edge shade
+      ],
+      foreArm: [
+        { cap: [0.07, 0.06], fill: 'top' },
+        { cap: [0.07, 0.06], inset: -0.36, to: 0.8, fill: 'topShade' },
+        { d: 'M0.82 -0.2Q0.805 0 0.82 0.2L0.97 0.185Q0.985 0 0.97 -0.185Z', fill: 'accent' },   // cuff (bone units)
+      ],
+      // ---- legs: navy leggings, boots with a cream fleece cuff ----
+      thigh: [
+        { cap: [0.15, 0.1, 0.086], fill: 'bottom' },
+        { cap: [0.15, 0.1, 0.086], inset: -0.36, from: 0.2, fill: 'bottomShade' },
+      ],
+      shin: [
+        { cap: [0.086, 0.078, 0.058], mid: 0.35, fill: 'bottom' },                 // calf bulge
+        { cap: [0.086, 0.078, 0.058], mid: 0.35, inset: -0.36, to: 0.6, fill: 'bottomShade' },
+        { cap: [0.074, 0.07], from: 0.62, to: 1.02, fill: 'shoe' },               // boot shaft
+        { d: 'M0.58 -0.17Q0.565 0 0.58 0.17L0.665 0.17Q0.68 0 0.665 -0.17Z', fill: 'sole' },   // fleece cuff (bone units)
+      ],
+      foot: [
+        // boot upper: shaft at the back, rounded toe in front
+        { d: 'M-0.105 0.12L-0.125 -0.02C-0.13 -0.06 -0.12 -0.075 -0.1 -0.075L0.31 -0.075C0.39 -0.075 0.43 -0.06 0.43 -0.02C0.43 0.03 0.37 0.06 0.29 0.065C0.2 0.07 0.12 0.075 0.075 0.1L0.065 0.12Z', fill: 'shoe' },
+        { d: 'M-0.105 0.12L-0.125 -0.02C-0.13 -0.06 -0.12 -0.075 -0.1 -0.075L-0.03 -0.075C-0.05 -0.02 -0.05 0.06 -0.035 0.12Z', fill: 'shoeShade' },
+        { d: 'M0.1 0.075L0.16 0.0', stroke: 'sole', w: 0.022 },                     // strap
+        // sole with a small heel block
+        { d: 'M-0.135 -0.06L0.41 -0.06C0.44 -0.06 0.445 -0.08 0.44 -0.1L-0.125 -0.1C-0.14 -0.09 -0.145 -0.07 -0.135 -0.06Z', fill: 'sole' },
+      ],
+      pelvis: { d: 'M-0.19 0.06C-0.21 -0.09 -0.15 -0.19 0 -0.2C0.14 -0.19 0.2 -0.11 0.19 0.03C0.12 0.11 -0.12 0.11 -0.19 0.06Z', fill: 'bottom' },
+      neck: [
+        { d: 'M-0.075 -0.05L-0.08 0.17C-0.03 0.21 0.05 0.21 0.075 0.17L0.07 -0.05Z', fill: 'skin' },
+        { d: 'M-0.075 -0.05L-0.08 0.17C-0.06 0.19 -0.04 0.2 -0.02 0.2L-0.015 -0.05Z', fill: 'skinShade' },
+      ],
+      // ---- torso: A-line jumper (tunic), back shade plane, the scarf wrap on top ----
+      torso: [
+        { d: 'M0.2 -0.24C0.26 -0.06 0.27 0.12 0.25 0.3C0.24 0.45 0.2 0.58 0.1 0.66C0.02 0.7 -0.1 0.7 -0.16 0.66C-0.24 0.6 -0.26 0.44 -0.25 0.28C-0.25 0.1 -0.27 -0.07 -0.29 -0.22C-0.14 -0.27 0.08 -0.27 0.2 -0.24Z', fill: 'dress' },
+        { d: 'M-0.16 0.64C-0.24 0.58 -0.26 0.44 -0.25 0.28C-0.25 0.1 -0.27 -0.07 -0.29 -0.22C-0.25 -0.235 -0.21 -0.245 -0.17 -0.25C-0.15 -0.07 -0.13 0.13 -0.13 0.3C-0.13 0.45 -0.14 0.56 -0.16 0.64Z', fill: 'dressShade' },
+        { d: 'M0.05 0.18C0.1 0.17 0.16 0.17 0.2 0.18L0.205 0.03C0.16 0.02 0.1 0.02 0.055 0.03Z', fill: 'dressShade' },   // pocket
+        // scarf wrapped round the neck (the trailing tail is the `scarf` chain below)
+        { d: 'M-0.19 0.6C-0.22 0.72 -0.1 0.8 0.03 0.79C0.14 0.78 0.2 0.71 0.17 0.62C0.1 0.58 -0.1 0.56 -0.19 0.6Z', fill: 'accent' },
+        { d: 'M-0.19 0.6C-0.1 0.56 0.1 0.58 0.17 0.62C0.18 0.65 0.18 0.67 0.175 0.69C0.1 0.65 -0.08 0.64 -0.185 0.67Z', fill: 'accentShade' },
+      ],
+      // ---- head: drawn in order; {swap} entries place the face swaps between layers ----
+      head: [
+        // face and skull: round cranium, small button nose, soft chin
+        { d: 'M-0.1 0.1C0.02 0.04 0.18 0.02 0.3 0.08C0.38 0.11 0.42 0.18 0.42 0.24C0.44 0.27 0.46 0.29 0.46 0.32C0.47 0.35 0.47 0.37 0.47 0.39C0.5 0.4 0.54 0.42 0.535 0.46C0.53 0.5 0.49 0.52 0.47 0.55C0.47 0.7 0.44 0.84 0.32 0.94C0.16 1.04 -0.14 1.03 -0.32 0.9C-0.46 0.78 -0.48 0.56 -0.4 0.4C-0.34 0.28 -0.22 0.16 -0.1 0.1Z', fill: 'skin' },
+        { d: 'M-0.1 0.1C0.02 0.04 0.18 0.02 0.3 0.08C0.18 0.075 0.05 0.1 -0.05 0.155Z', fill: 'skinShade' },   // under the jaw
+        { d: oval(0.25, 0.34, 0.075, 0.045), fill: 'cheek', opacity: 0.75 },
+        { swap: 'mouth' },
+        { swap: 'eye' },
+        // bob with a scalloped fringe; the back hangs to the jaw
+        { d: 'M0.46 0.7C0.5 0.84 0.42 0.99 0.26 1.06C0.06 1.14 -0.26 1.11 -0.43 0.95C-0.54 0.84 -0.55 0.62 -0.5 0.45C-0.47 0.35 -0.43 0.27 -0.45 0.19C-0.39 0.17 -0.31 0.2 -0.24 0.26C-0.19 0.36 -0.16 0.42 -0.12 0.52C-0.08 0.62 0.02 0.68 0.12 0.68C0.18 0.74 0.22 0.7 0.27 0.66C0.31 0.71 0.36 0.7 0.4 0.65C0.43 0.67 0.45 0.68 0.46 0.7Z', fill: 'hair' },
+        { d: 'M-0.45 0.19C-0.39 0.17 -0.31 0.2 -0.24 0.26C-0.22 0.31 -0.2 0.35 -0.19 0.39C-0.28 0.33 -0.37 0.3 -0.455 0.3C-0.45 0.26 -0.445 0.22 -0.45 0.19Z', fill: 'hairShade' },
+        { d: 'M0.3 0.99C0.2 0.92 0.16 0.82 0.15 0.71', stroke: 'hairShade', w: 0.02 },                // fringe parting
+        { d: 'M-0.05 0.97C-0.2 0.9 -0.3 0.74 -0.33 0.5', stroke: 'hairShade', w: 0.018 },
+        // ear tucked over the hair
+        { d: 'M-0.03 0.36C0.03 0.37 0.06 0.45 0.03 0.52C0 0.57 -0.08 0.57 -0.1 0.5C-0.12 0.43 -0.08 0.36 -0.03 0.36Z', fill: 'skin' },
+        { d: 'M-0.035 0.42C-0.005 0.44 0.005 0.49 -0.025 0.52C-0.055 0.5 -0.065 0.45 -0.035 0.42Z', fill: 'skinShade' },
+        // scrunchie at the root of the ponytail
+        { d: oval(-0.36, 0.99, 0.055, 0.06), fill: 'accent' },
+        { d: oval(-0.37, 0.975, 0.03, 0.035), fill: 'accentShade' },
+        { swap: 'brow' },
+      ],
+    },
+
+    // grip point of a held prop, in the hand frame
+    grip: [0.1, 0.0],
+    handZ: -1,       // hands are drawn under the sleeve cuff
+
+    swaps: {
+      // hands: origin = wrist, x along the fingers, +y = thumb side. About 0.23 long.
+      hand: {
+        relaxed: [
+          { d: 'M0 -0.045C0.05 -0.062 0.12 -0.066 0.17 -0.046C0.21 -0.03 0.226 0.012 0.204 0.042C0.19 0.062 0.16 0.062 0.145 0.042C0.12 0.036 0.09 0.042 0.07 0.046C0.04 0.052 0.01 0.046 0 0.04Z', fill: 'skin' },
+          { d: 'M0.135 -0.01C0.16 -0.012 0.185 -0.004 0.2 0.01', stroke: 'skinShade', w: 0.012 },
+          { d: 'M0.035 0.035C0.07 0.075 0.11 0.09 0.135 0.078C0.15 0.066 0.135 0.05 0.112 0.045C0.09 0.04 0.06 0.028 0.035 0.035Z', fill: 'skinShade' },   // thumb
+        ],
+        fist: [
+          { d: 'M0 -0.045C0.06 -0.068 0.13 -0.064 0.16 -0.025C0.18 0.015 0.16 0.065 0.115 0.07C0.07 0.075 0.03 0.064 0 0.042Z', fill: 'skin' },
+          { d: 'M0.16 -0.025C0.13 -0.03 0.12 0.0 0.13 0.03M0.155 0.035C0.13 0.035 0.12 0.05 0.125 0.065', stroke: 'skinShade', w: 0.012 },
+          { d: 'M0.04 0.035C0.07 0.058 0.11 0.06 0.135 0.045C0.12 0.03 0.085 0.025 0.04 0.035Z', fill: 'skinShade' },   // thumb across
+        ],
+        open: [
+          { d: 'M0.12 -0.035L0.185 -0.062M0.125 -0.012L0.215 -0.026', stroke: 'skinShade', w: 0.03 },                 // far fingers
+          { d: 'M0 -0.045C0.05 -0.056 0.1 -0.056 0.125 -0.042L0.13 0.045C0.08 0.054 0.03 0.054 0 0.04Z', fill: 'skin' }, // palm
+          { d: 'M0.12 0.012L0.228 0.014M0.112 0.034L0.212 0.058', stroke: 'skin', w: 0.031 },                          // near fingers
+          { d: 'M0.035 0.035L0.095 0.098', stroke: 'skin', w: 0.034 },                                                 // thumb out
+        ],
+        point: [
+          { d: 'M0 -0.045C0.055 -0.064 0.12 -0.06 0.145 -0.025C0.16 0.012 0.145 0.05 0.11 0.055C0.07 0.06 0.03 0.055 0 0.04Z', fill: 'skin' },
+          { d: 'M0.12 0.03L0.245 0.036', stroke: 'skin', w: 0.03 },                                                    // index finger
+          { d: 'M0.145 -0.025C0.12 -0.025 0.11 0.0 0.12 0.02', stroke: 'skinShade', w: 0.011 },
+          { d: 'M0.04 0.03C0.07 0.05 0.1 0.054 0.125 0.045C0.11 0.032 0.08 0.025 0.04 0.03Z', fill: 'skinShade' },
+        ],
+        grip: [   // fingers wrapped round a handle that runs into the screen
+          { d: 'M0 -0.045C0.06 -0.066 0.13 -0.062 0.158 -0.03C0.176 0 0.17 0.04 0.15 0.058C0.12 0.075 0.06 0.07 0 0.042Z', fill: 'skin' },
+          { d: 'M0.112 -0.056C0.1 -0.02 0.1 0.03 0.115 0.066M0.14 -0.042C0.13 -0.01 0.13 0.03 0.142 0.062', stroke: 'skinShade', w: 0.01 },
+          { d: 'M0.03 0.03C0.06 0.08 0.1 0.095 0.125 0.085C0.135 0.075 0.12 0.06 0.1 0.055C0.08 0.05 0.05 0.03 0.03 0.03Z', fill: 'skinShade' },
+        ],
+      },
+      // eyes (head frame). `look: 1` parts follow the eye darts.
+      eye: {
+        open: [
+          { d: oval(EX, EY, 0.052, 0.079), fill: 'eye', look: 1 },
+          { d: oval(EX + 0.016, EY + 0.03, 0.018, 0.02), fill: 'white', look: 1 },
+          { d: oval(EX - 0.014, EY - 0.032, 0.008, 0.008), fill: 'white', look: 1 },
+          { d: `M${EX - 0.07} ${EY + 0.065}C${EX - 0.04} ${EY + 0.1} ${EX + 0.03} ${EY + 0.1} ${EX + 0.06} ${EY + 0.06}`, stroke: 'eye', w: 0.022 },
+          { d: `M${EX - 0.065} ${EY + 0.07}L${EX - 0.1} ${EY + 0.085}`, stroke: 'eye', w: 0.016 },        // lash flick
+        ],
+        wide: [
+          { d: oval(EX, EY + 0.005, 0.064, 0.092), fill: 'white' },
+          { d: oval(EX + 0.01, EY, 0.04, 0.058), fill: 'eye', look: 1 },
+          { d: oval(EX + 0.022, EY + 0.022, 0.013, 0.015), fill: 'white', look: 1 },
+          { d: `M${EX - 0.075} ${EY + 0.08}C${EX - 0.04} ${EY + 0.12} ${EX + 0.03} ${EY + 0.12} ${EX + 0.065} ${EY + 0.08}`, stroke: 'eye', w: 0.02 },
+          { d: `M${EX - 0.07} ${EY + 0.088}L${EX - 0.105} ${EY + 0.105}`, stroke: 'eye', w: 0.015 },
+        ],
+        closed: [
+          { d: `M${EX - 0.065} ${EY + 0.01}C${EX - 0.035} ${EY - 0.03} ${EX + 0.03} ${EY - 0.03} ${EX + 0.058} ${EY + 0.01}`, stroke: 'eye', w: 0.022 },
+          { d: `M${EX - 0.06} ${EY}L${EX - 0.095} ${EY - 0.012}`, stroke: 'eye', w: 0.016 },
+        ],
+        happy: [
+          { d: `M${EX - 0.062} ${EY - 0.02}C${EX - 0.035} ${EY + 0.045} ${EX + 0.03} ${EY + 0.045} ${EX + 0.056} ${EY - 0.02}`, stroke: 'eye', w: 0.026 },
+        ],
+        sad: [
+          { d: oval(EX, EY - 0.012, 0.05, 0.068), fill: 'eye', look: 1 },
+          { d: oval(EX + 0.014, EY - 0.03, 0.013, 0.014), fill: 'white', look: 1 },
+          { d: `M${EX - 0.08} ${EY + 0.12}L${EX - 0.08} ${EY + 0.015}C${EX - 0.04} ${EY + 0.045} ${EX + 0.03} ${EY + 0.04} ${EX + 0.07} ${EY + 0.02}L${EX + 0.07} ${EY + 0.12}Z`, fill: 'skin' },
+          { d: `M${EX - 0.075} ${EY + 0.018}C${EX - 0.04} ${EY + 0.045} ${EX + 0.03} ${EY + 0.04} ${EX + 0.062} ${EY + 0.022}`, stroke: 'eye', w: 0.02 },
+        ],
+      },
+      brow: {
+        neutral: { d: 'M0.245 0.69C0.285 0.715 0.335 0.715 0.375 0.695', stroke: 'hairShade', w: 0.03 },
+        up: { d: 'M0.245 0.725C0.285 0.765 0.335 0.765 0.375 0.74', stroke: 'hairShade', w: 0.03 },
+        down: { d: 'M0.245 0.72C0.29 0.72 0.34 0.7 0.38 0.665', stroke: 'hairShade', w: 0.032 },
+        worried: { d: 'M0.24 0.685C0.28 0.69 0.33 0.715 0.37 0.75', stroke: 'hairShade', w: 0.03 },
+      },
+      // mouths sit on the front of the face, back corner at about x = 0.37
+      mouth: {
+        neutral: { d: 'M0.39 0.285C0.42 0.282 0.445 0.288 0.462 0.295', stroke: 'mouth', w: 0.02 },
+        smile: [{ d: 'M0.36 0.32C0.385 0.275 0.435 0.265 0.465 0.288', stroke: 'mouth', w: 0.021 },
+          { d: 'M0.352 0.335L0.37 0.31', stroke: 'skinShade', w: 0.014 }],
+        open: [
+          { d: 'M0.468 0.305C0.44 0.312 0.39 0.322 0.362 0.33C0.37 0.26 0.42 0.215 0.462 0.225C0.474 0.25 0.476 0.28 0.468 0.305Z', fill: 'mouth' },
+          { d: 'M0.395 0.26C0.41 0.235 0.44 0.228 0.46 0.235C0.462 0.25 0.45 0.262 0.43 0.266C0.415 0.268 0.4 0.266 0.395 0.26Z', fill: 'tongue' },
+          { d: 'M0.468 0.305C0.44 0.31 0.41 0.316 0.39 0.32L0.392 0.305C0.42 0.302 0.45 0.298 0.47 0.293Z', fill: 'white' },
+        ],
+        o: [{ d: oval(0.443, 0.275, 0.024, 0.034), fill: 'mouth' }, { d: oval(0.446, 0.262, 0.012, 0.012), fill: 'tongue' }],
+        worried: { d: 'M0.37 0.27C0.39 0.292 0.41 0.293 0.43 0.282C0.445 0.274 0.456 0.28 0.466 0.29', stroke: 'mouth', w: 0.02 },
+        grit: [
+          { d: 'M0.37 0.315L0.468 0.31L0.468 0.255L0.375 0.262Z', fill: 'mouth' },
+          { d: 'M0.38 0.305L0.462 0.302L0.462 0.265L0.384 0.27Z', fill: 'white' },
+          { d: 'M0.38 0.286L0.462 0.284', stroke: 'skinShade', w: 0.008 },
+        ],
+        sad: { d: 'M0.36 0.26C0.385 0.295 0.435 0.302 0.465 0.29', stroke: 'mouth', w: 0.02 },
+      },
+    },
+
+    // spring chains (simulated). bone: head|neck|torso|pelvis; at: anchor in that bone's frame;
+    // rest: direction in degrees in the bone frame (180 = straight back, 270 = straight down);
+    // seg: segment lengths; width: one per point; curl: extra bend per segment in degrees;
+    // stiff: 0 = hangs and streams freely, 1 = rigid; limit: max swing from rest (deg); shade: width
+    // of the shade strip (0..1); layer: which draw layer (rig.js LAYERS). More fields: AUTHORING.md.
+    chains: {
+      ponytail: { bone: 'head', at: [-0.38, 0.98], rest: 165, curl: 24, seg: [0.15, 0.15, 0.13, 0.11],
+        width: [0.11, 0.2, 0.19, 0.14, 0.04], fill: 'hair', shade: 0.45, shadeSide: 1, layer: 'back', stiff: 0.55, tip: 0.02 },
+      scarf: { bone: 'torso', at: [-0.15, 0.66], rest: 228, curl: 4, seg: [0.13, 0.13, 0.13, 0.11],
+        width: [0.13, 0.12, 0.12, 0.12, 0.13], fill: 'accent', shade: 0.4, shadeSide: 1, layer: 'back', stiff: 0.15, tip: 0 },
+    },
+  };
+});
