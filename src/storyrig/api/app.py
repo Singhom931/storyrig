@@ -7,6 +7,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse
 
 from storyrig import __version__
+from storyrig.animation_studio import animation_studio_page
 from storyrig.api.ai import router as ai_router
 from storyrig.api.animation import router as animation_router
 from storyrig.api.charai import router as charai_router
@@ -23,7 +24,6 @@ from storyrig.api.routes import router
 from storyrig.api.scene_template_application import (
     router as scene_template_application_router,
 )
-from storyrig.animation_studio import animation_studio_page
 from storyrig.asset_library import asset_library_page
 from storyrig.charai_studio import charai_studio_page
 from storyrig.creator import creator_page
