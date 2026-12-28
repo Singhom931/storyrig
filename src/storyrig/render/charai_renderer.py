@@ -121,7 +121,7 @@ def render_charai_svg_frames(
     if shutil.which(binary) is None:
         raise CharAIRenderError(
             "Node.js is required for CharAI production rendering. "
-            "Install Node 22+ or set STORYRIG_NODE_BINARY."
+            "Install Node 20+ or set STORYRIG_NODE_BINARY."
         )
 
     film_script = _build_film_script(
