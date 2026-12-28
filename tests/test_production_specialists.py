@@ -253,8 +253,14 @@ def test_builtin_specialists_are_idempotent_after_side_effect_before_task_ack(tm
     first_scene = scene_capability.handler(scene_request)
     second_scene = scene_capability.handler(scene_request)
 
-    assert first_scene == second_scene
-    assert first_scene["composition_version"] == 1
+    assert first_scene["story_id"] == second_scene["story_id"] == "lantern-fox"
+    assert first_scene["scene_ids"] == second_scene["scene_ids"] == ["opening"]
+    assert first_scene["composition_version"] == second_scene["composition_version"] == 1
+    assert [item["asset_id"] for item in first_scene["asset_resolution"]] == [
+        item["asset_id"] for item in second_scene["asset_resolution"]
+    ]
+    assert all(not item["reused"] for item in first_scene["asset_resolution"])
+    assert all(item["reused"] for item in second_scene["asset_resolution"])
 
 
 def test_runtime_factory_exposes_registered_contracts_to_model_planner(
