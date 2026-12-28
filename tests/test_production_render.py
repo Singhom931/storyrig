@@ -749,7 +749,10 @@ def test_real_production_mp4_preserves_scene_cuts_on_exact_frame_boundaries(tmp_
         expected_rgb(scene_specs[2][1]),
     ]
     for frame_index, (observed, wanted) in enumerate(zip(actual, expected, strict=True)):
-        distance = math.sqrt(sum((left - right) ** 2 for left, right in zip(observed, wanted, strict=True)))
+        squared_distance = sum(
+            (left - right) ** 2 for left, right in zip(observed, wanted, strict=True)
+        )
+        distance = math.sqrt(squared_distance)
         assert distance < 28, (
             f"Decoded MP4 frame at cut probe {frame_index} had RGB {observed}; "
             f"expected scene color {wanted}. Scene boundaries may be shifted or reordered."
