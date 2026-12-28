@@ -201,7 +201,7 @@ async function createVideo(prompt){
   brief.cast_profiles=Object.fromEntries(selectedCast.map(entry=>{
    const d=entry.item.definition;
    const visual=JSON.stringify(d.definition||{}).slice(0,1000);
-   const profile=[d.name+" is a saved "+d.kind+" character ("+d.form+").",d.prompt?"Design brief: "+d.prompt:"",d.base_character?"Based on CharAI design: "+d.base_character:"",visual!=="{}"?"Visual definition: "+visual:""].filter(Boolean).join(" ");
+   const profile=[d.name+" is a saved "+d.kind+" character ("+d.form+").",d.prompt?"Design brief: "+d.prompt:"",d.base_character?"Based on CharAI design: "+d.base_character:"",visual!=="{}"?"Visual definition: "+visual:"",d.attribution?"Attribution required: "+d.attribution:""].filter(Boolean).join(" ");
    return [d.id,profile.slice(0,2500)];
   }));
  }
@@ -216,6 +216,7 @@ async function createVideo(prompt){
   story_id:generated.draft.story_id,
   approval_status:generated.draft.approval_status,
   scenes:generated.draft.scenes,
+  required_character_attribution:selectedCast.filter(entry=>entry.item.definition.source==="charai_library").map(entry=>entry.item.definition.attribution),
   project_version:project.version,
   saved_project_id:project.story_id,
   saved_in:"Local StoryRig director database (.storyrig/director.sqlite3 by default)",
