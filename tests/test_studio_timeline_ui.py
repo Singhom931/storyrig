@@ -1180,6 +1180,9 @@ def test_studio_explains_when_full_mp4_quality_scan_is_skipped():
 
 def test_redundant_cue_voice_override_inherits_preset_without_discarding_audio():
     html = studio_page().body.decode()
-    assert "$('dialogueVoiceId').value=cue.voice_id&&cue.voice_id!==preset?.voice_id?cue.voice_id:''" in html
+    assert (
+        "$('dialogueVoiceId').value=cue.voice_id&&cue.voice_id!==preset?.voice_id?cue.voice_id:''"
+        in html
+    )
     assert "existingVoice=existing?.voice_id||existingPreset?.voice_id||null" in html
     assert "existingVoice===nextVoice&&existingRate===nextRate?existing.audio_file:null" in html
