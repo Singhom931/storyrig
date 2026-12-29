@@ -5,6 +5,8 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
+import storyrig.render.scene_svg as scene_svg
+
 from storyrig.animation.choreography import (
     ChoreographyContact,
     ChoreographyParticipant,
@@ -22,7 +24,6 @@ from storyrig.core.ik import IKConstraint
 from storyrig.core.models import CharacterDefinition, Vec2
 from storyrig.core.props import PropAttachment, PropDefinition, evaluate_prop_attachment
 from storyrig.core.rig import build_default_rig
-import storyrig.render.scene_svg as scene_svg
 from storyrig.render.charai_renderer import CharAIRenderCharacter
 from storyrig.render.scene_svg import (
     EnvironmentLayer,
