@@ -192,7 +192,7 @@ def main() -> int:
                     "mean_absolute_channel_error": round(
                         sum(ImageStat.Stat(diff).mean) / 4, 4
                     ),
-                    "identical_pixels": diff.getbbox() is None,
+                    "identical_pixels": all(channel.getbbox() is None for channel in diff.split()),
                 }
 
             cpu_median = _median_seconds(cpu_samples)
