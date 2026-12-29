@@ -562,7 +562,7 @@ def render_scene_svg(
         if charai_root.tag.rsplit("}", 1)[-1] != "svg":
             raise ValueError("CharAI renderer output must have an SVG root element.")
         charai_root.set("data-charai-layer", "true")
-        charai_root.set("x", "0")
+        # Match the world-to-camera offset applied to rigs and props.\n        charai_root.set("x", f"{-camera_x:.3f}")
         charai_root.set("y", "0")
         charai_root.set("width", str(request.width))
         charai_root.set("height", str(request.height))
