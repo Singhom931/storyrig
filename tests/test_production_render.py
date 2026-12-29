@@ -797,3 +797,92 @@ def test_production_render_workers_share_a_bounded_cpu_budget(monkeypatch):
 
     monkeypatch.setenv("STORYRIG_FRAME_WORKERS", "8")
     assert _production_frame_workers(scene_workers) == 2
+
+
+
+def test_production_scene_window_matches_studio_frames_at_global_story_times():
+    """Production windows must preserve Studio camera and SVG output at story time."""
+    from storyrig.animation.clips import AnimationTrack, MotionClip, MotionKeyframe
+    from storyrig.animation.timeline import AnimationTimeline, TimelineClip
+    from storyrig.core.models import CharacterDefinition, Vec2
+    from storyrig.core.rig import build_default_rig
+    from storyrig.render.scene_svg import (
+        SceneFrameRequest,
+        ScenePreviewCharacter,
+        SceneRenderRequest,
+        render_scene_frame,
+        render_scene_sequence,
+    )
+
+    timeline = AnimationTimeline(
+        id="global_camera_parity",
+        duration_seconds=10,
+        clips=[
+            TimelineClip(
+                id="camera_move",
+                start_seconds=4,
+                clip=MotionClip(
+                    id="camera_move_clip",
+                    duration_seconds=2,
+                    tracks=[
+                        AnimationTrack(
+                            channel="camera.x",
+                            keyframes=[
+                                MotionKeyframe(time_seconds=0, value=0),
+                                MotionKeyframe(time_seconds=2, value=240),
+                            ],
+                        )
+                    ],
+                ),
+            )
+        ],
+    )
+    definition = CharacterDefinition(id="hero", name="Hero")
+    scene = ScenePreviewRequest(
+        id="ending",
+        title="Ending",
+        width=800,
+        height=450,
+        characters=[
+            ScenePreviewCharacter(
+                definition=definition,
+                rig=build_default_rig("hero"),
+                position=Vec2(x=560, y=180),
+            )
+        ],
+    )
+    request = SceneRenderRequest(
+        scene=scene,
+        timeline=timeline,
+        timeline_offset_seconds=4,
+        render_duration_seconds=2,
+        fps=2,
+    )
+
+    production = render_scene_sequence(request)
+    previous_camera = None
+    previous_time = -1.0
+    assert len(production["frames"]) == 5
+    for local_time, production_frame in zip(
+        request.frame_times, production["frames"], strict=True
+    ):
+        story_time = request.timeline_offset_seconds + local_time
+        studio_frame = render_scene_frame(
+            SceneFrameRequest(
+                scene=scene,
+                timeline=timeline,
+                time_seconds=story_time,
+                previous_time_seconds=(
+                    request.timeline_offset_seconds + previous_time
+                    if previous_time >= 0 else -1
+                ),
+                previous_camera=previous_camera,
+                camera_smoothing_seconds=0.35,
+                camera_dead_zone=0.06,
+            )
+        )
+        assert production_frame["camera_state"] == studio_frame["camera_state"]
+        assert production_frame["svg"] == studio_frame["svg"]
+        assert 'data-character-id="hero"' in production_frame["svg"]
+        previous_camera = studio_frame["camera_state"]
+        previous_time = local_time
