@@ -9,7 +9,6 @@ import pathlib
 import queue
 import re
 import threading
-import urllib.parse
 
 
 _FILE_HREF = re.compile(
@@ -35,8 +34,10 @@ def embed_local_svg_images(svg: bytes) -> bytes:
     text = svg.decode("utf-8")
 
     def replace(match: re.Match[str]) -> str:
-        parsed = urllib.parse.urlparse(match.group("url"))
-        path_text = urllib.parse.unquote(parsed.path)
+        from urllib.parse import unquote, urlparse
+
+        parsed = urlparse(match.group("url"))
+        path_text = unquote(parsed.path)
         if parsed.netloc:
             path_text = f"//{parsed.netloc}{path_text}"
         # pathlib on Windows accepts /C:/... poorly as an absolute drive path.
