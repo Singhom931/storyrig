@@ -13,7 +13,7 @@ from urllib import parse
 
 
 _FILE_HREF = re.compile(
-    r'(?P<prefix>href|xlink:href)=(?P<quote)["\\'](?P<url>file://[^"\\']+)(?P=quote)'
+    r"""(?P<prefix>href|xlink:href)=(?P<quote>["'])(?P<url>file://[^"']+)(?P=quote)"""
 )
 _STOP = object()
 
@@ -162,9 +162,16 @@ class _SkiaGpuWorker:
                     image = surface.makeImageSnapshot()
                     if image is None:
                         raise RuntimeError("Skia could not create the rendered image snapshot.")
-                    encoded = image.encodeToData()
+                    # GPU-backed snapshots may not encode directly on some skia-python
+                    # builds. Copy to raster memory before PNG encoding.
+                    raster_image = image.makeRasterImage()
+                    if raster_image is None:
+                        raise RuntimeError(
+                            "Skia could not read back the GPU image into raster memory."
+                        )
+                    encoded = raster_image.encodeToData()
                     if encoded is None:
-                        raise RuntimeError("Skia GPU readback/PNG encoding returned no data.")
+                        raise RuntimeError("Skia raster-image PNG encoding returned no data.")
                     task.output.write_bytes(bytes(encoded))
                     task.future.set_result(None)
                 except Exception as exc:
