@@ -1,15 +1,15 @@
 from __future__ import annotations
 
 import base64
+import concurrent.futures
+import functools
 import mimetypes
 import os
+import pathlib
 import queue
 import re
 import threading
-from concurrent.futures import Future
-from functools import lru_cache
-from pathlib import Path
-from urllib.parse import unquote, urlparse
+import urllib.parse
 
 
 _FILE_HREF = re.compile(
@@ -18,9 +18,9 @@ _FILE_HREF = re.compile(
 _STOP = object()
 
 
-@lru_cache(maxsize=256)
+@functools.lru_cache(maxsize=256)
 def _file_data_uri(path_text: str, modified_ns: int, size: int) -> str:
-    path = Path(path_text)
+    path = pathlib.Path(path_text)
     mime_type = mimetypes.guess_type(path.name)[0]
     if mime_type not in {"image/png", "image/jpeg", "image/webp", "image/gif"}:
         raise RuntimeError(
@@ -35,14 +35,14 @@ def embed_local_svg_images(svg: bytes) -> bytes:
     text = svg.decode("utf-8")
 
     def replace(match: re.Match[str]) -> str:
-        parsed = urlparse(match.group("url"))
-        path_text = unquote(parsed.path)
+        parsed = urllib.parse.urlparse(match.group("url"))
+        path_text = urllib.parse.unquote(parsed.path)
         if parsed.netloc:
             path_text = f"//{parsed.netloc}{path_text}"
         # pathlib on Windows accepts /C:/... poorly as an absolute drive path.
         if len(path_text) >= 3 and path_text[0] == "/" and path_text[2] == ":":
             path_text = path_text[1:]
-        path = Path(path_text)
+        path = pathlib.Path(path_text)
         if not path.is_file():
             raise RuntimeError(f"GPU SVG image asset does not exist: {path}")
         stat = path.stat()
@@ -61,7 +61,7 @@ class _RenderTask:
         self.width = width
         self.height = height
         self.output = output
-        self.future: Future[None] = Future()
+        self.future: concurrent.futures.Future[None] = Future()
 
 
 class _SkiaGpuWorker:
