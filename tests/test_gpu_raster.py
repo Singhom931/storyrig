@@ -34,6 +34,7 @@ def test_gpu_backend_is_selected_and_cached_separately(tmp_path, monkeypatch):
     def fake_gpu(svg, width, height, output):
         calls.append((svg, width, height))
         output.write_bytes(bytes([137, 80, 78, 71, 13, 10, 26, 10]) + b"GPU")
+        return "NVIDIA Test Renderer"
 
     fake_module = types.ModuleType("storyrig.render.gpu_raster")
     fake_module.rasterize_svg_gpu = fake_gpu
@@ -46,7 +47,10 @@ def test_gpu_backend_is_selected_and_cached_separately(tmp_path, monkeypatch):
     assert len(calls) == 1
     assert first.path == second.path
     assert first.cache_hit is False
+    assert first.backend == "skia-opengl"
+    assert first.renderer == "NVIDIA Test Renderer"
     assert second.cache_hit is True
+    assert second.renderer == "Skia OpenGL (cached)"
 
 
 def test_raster_backend_rejects_unknown_value(tmp_path, monkeypatch):
