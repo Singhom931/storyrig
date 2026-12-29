@@ -46,9 +46,14 @@ def _render_gpu(
     image = surface.makeImageSnapshot()
     if image is None:
         raise RuntimeError("Skia could not create the rendered image snapshot.")
-    encoded = image.encodeToData()
+    # GPU-backed snapshots may not encode directly on some skia-python builds.
+    # Explicitly copy to a raster image so PNG encoding reads CPU-visible pixels.
+    raster_image = image.makeRasterImage()
+    if raster_image is None:
+        raise RuntimeError("Skia could not read back the GPU image into raster memory.")
+    encoded = raster_image.encodeToData()
     if encoded is None:
-        raise RuntimeError("Skia GPU readback/PNG encoding returned no data.")
+        raise RuntimeError("Skia raster-image PNG encoding returned no data.")
     output.write_bytes(bytes(encoded))
 
 
