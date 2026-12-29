@@ -6,7 +6,6 @@ import os
 import queue
 import re
 import threading
-
 from concurrent.futures import Future
 from functools import lru_cache
 from pathlib import Path
