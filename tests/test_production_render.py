@@ -486,7 +486,10 @@ def test_production_export_sidechain_ducks_music_under_project_dialogue(
 
 
 
-def test_real_ffmpeg_export_produces_playable_30_second_multiscene_mp4(tmp_path):
+def test_real_ffmpeg_export_produces_playable_30_second_multiscene_mp4(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("STORYRIG_RENDER_QUALITY_ANALYSIS", "1")
     import json
     import math
     import shutil
