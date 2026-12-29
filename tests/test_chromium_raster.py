@@ -57,3 +57,20 @@ def test_chromium_raster_cache_is_keyed_separately_from_cairosvg(
     assert first.cache_hit is False
     assert second.cache_hit is True
     assert second.renderer == "Chromium (cached)"
+
+
+def test_chromium_inlines_local_image_assets(tmp_path, monkeypatch) -> None:
+    pytest.importorskip("playwright.sync_api")
+    monkeypatch.setenv("STORYRIG_RASTER_BACKEND", "chromium")
+    asset = Image.new("RGB", (4, 4), (25, 180, 90))
+    asset_path = tmp_path / "character.png"
+    asset.save(asset_path)
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24">'
+        f'<image x="4" y="4" width="16" height="16" href="{asset_path.as_uri()}"/>'
+        "</svg>"
+    )
+    rendered = rasterize_svg(svg, tmp_path / "cache", width=24, height=24)
+    image = Image.open(rendered.path).convert("RGBA")
+    assert image.getpixel((10, 10))[:3] == (25, 180, 90)
+    assert image.getpixel((1, 1))[3] == 0
