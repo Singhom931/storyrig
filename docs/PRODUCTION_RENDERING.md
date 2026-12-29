@@ -24,7 +24,7 @@ ffmpeg -hide_banner -encoders | findstr nvenc
 nvidia-smi
 ```
 
-If StoryRig runs on a CPU-only cloud instance, it will use `libx264` even when the user's desktop has an NVIDIA GPU. SVG-to-PNG frame rasterization remains CPU-based; NVENC accelerates MP4 encoding, not the scene drawing stage.
+If StoryRig runs on a CPU-only cloud instance, it will use `libx264` even when the user's desktop has an NVIDIA GPU. SVG-to-PNG frame rasterization is CPU-based by default. An optional experimental Skia/OpenGL backend can run on the render machine's NVIDIA GPU; it is opt-in until local visual and performance validation is complete.
 
 
 ## Neural voice inference on the GPU
@@ -59,10 +59,35 @@ CharAI's bundled stage renders a fixed 1280x720 logical frame. StoryRig maps tha
 
 ## Render throughput controls
 
-StoryRig rasterizes SVG frames in a bounded thread pool so multiple frames can be prepared while the NVENC encoder waits for input. Frame rasterization uses a bounded in-flight queue, and cached PNGs are hard-linked into the FFmpeg work directory when both paths share a volume (otherwise a copy is used). This avoids queuing every SVG frame at once and avoids redundant PNG copies on same-volume caches. SVG rasterization itself remains CPU-based in CairoSVG; NVENC accelerates H.264 encoding, not SVG drawing. Production scenes are rendered concurrently with a shared CPU worker budget.
+StoryRig rasterizes SVG frames in a bounded thread pool so multiple frames can be prepared while the NVENC encoder waits for input. Frame rasterization uses a bounded in-flight queue, and cached PNGs are hard-linked into the FFmpeg work directory when both paths share a volume (otherwise a copy is used). This avoids queuing every SVG frame at once and avoids redundant PNG copies on same-volume caches. CairoSVG remains the default CPU rasterizer. The optional Skia/OpenGL path uses one persistent GPU context and render target per output size on a dedicated thread; frames are submitted serially to respect OpenGL context thread affinity. NVENC accelerates H.264 encoding separately from SVG drawing. Production scenes continue to render concurrently with a shared CPU worker budget when the CPU backend is selected.
 
 For NVIDIA encoding, `STORYRIG_NVENC_PRESET=p1` is the default fastest NVENC preset; `p2` through `p7` trade speed for more compression efficiency/quality. This controls the encoding stage only; it does not turn the SVG renderer into a CUDA renderer.
 
 ## Render profiling
 
 Production export results include `stage_timings_seconds` for parallel scene rendering, final segment concatenation/audio mixing, final validation/finalization, and output hashing. `scene_stage_timings` contains one entry per rendered scene, including the actual encoder selected and its `stage_timings_seconds`: SVG generation, SVG rasterization/PNG cache work, FFmpeg encoding, per-segment validation/finalization, and hashing. These are wall-clock measurements; scene-level timings can overlap when scenes render concurrently, so do not add them together to estimate total export time. Use `parallel_scene_render_total` as the wall-clock total for that phase. The actual `video_encoder` value is authoritative: `h264_nvenc` means NVENC was used for that segment; `libx264` means CPU encoding was used.
+
+
+## Experimental NVIDIA GPU SVG rasterization
+
+Install the optional renderer dependencies in the same Python environment that runs StoryRig:
+
+```powershell
+pip install -e ".[gpu-raster]"
+```
+
+Then enable the GPU rasterizer for the StoryRig server/worker process (not just the browser):
+
+```powershell
+$env:STORYRIG_RASTER_BACKEND = "skia-opengl"
+```
+
+Restart StoryRig after setting the variable. The backend creates one persistent hidden OpenGL context on a dedicated thread, reuses render targets by output size, and serializes frame submissions through that context. Renderer-owned local image assets are embedded into the SVG before submission so they do not silently disappear in Skia. The renderer refuses to use a non-NVIDIA OpenGL adapter by default. If a laptop selects integrated graphics, set Windows **Settings → System → Display → Graphics** to High performance for the Python executable. For diagnostics only, `STORYRIG_GPU_ALLOW_NON_NVIDIA=1` permits another OpenGL adapter.
+
+To return to the established CPU renderer:
+
+```powershell
+$env:STORYRIG_RASTER_BACKEND = "cpu"
+```
+
+This is an experimental production integration, not yet a proven speedup. Skia performs SVG drawing on the GPU, but PNG readback and PNG encoding still involve CPU work. Compare full-export timings and inspect representative character, environment-image, mask, gradient, and text-heavy scenes before adopting it as the default. The renderer's `svg_rasterization_and_png_cache` timing is the main comparison point; `ffmpeg_encode` is a separate stage.
