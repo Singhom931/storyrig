@@ -210,6 +210,7 @@ def export_production_video(
                     cancel_check=combined_cancel_check,
                     validate_output=False,
                     frame_workers=frame_workers,
+                    compute_hash=False,
                 )
                 return {"index": index, "path": segment, "result": result}
 
