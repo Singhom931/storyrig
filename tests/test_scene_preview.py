@@ -6,7 +6,6 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 import storyrig.render.scene_svg as scene_svg
-
 from storyrig.animation.choreography import (
     ChoreographyContact,
     ChoreographyParticipant,
@@ -29,10 +28,10 @@ from storyrig.render.scene_svg import (
     EnvironmentLayer,
     EnvironmentShape,
     SceneFrameRequest,
-    SceneRenderRequest,
     ScenePreviewCharacter,
     ScenePreviewProp,
     ScenePreviewRequest,
+    SceneRenderRequest,
     camera_viewport_bounds,
     render_scene_frame,
     render_scene_sequence,
