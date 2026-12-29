@@ -142,3 +142,63 @@ def test_charai_node_renderer_single_frame_wrapper() -> None:
     )
     frame = render_charai_svg_frame(character)
     assert frame.startswith("<svg")
+
+
+def test_real_charai_actor_survives_camera_translation_and_rasterization(tmp_path) -> None:
+    """Exercise the bundled CharAI engine through the production SVG rasterizer."""
+    if shutil.which("node") is None:
+        pytest.skip("Node.js is required for the CharAI renderer integration test.")
+
+    from PIL import Image
+
+    from storyrig.render.raster import rasterize_svg
+    from storyrig.render.scene_svg import ScenePreviewRequest, render_scene_svg
+
+    character = CharAIRenderCharacter(
+        id="camera_visible_kai",
+        form="skin",
+        base_character="kai",
+        x=900,
+    )
+    charai_svg = render_charai_svg_frames(
+        [character],
+        [0.0],
+        duration_seconds=1.0,
+        width=1280,
+        ground_y=560,
+    )[0]
+    request = ScenePreviewRequest(
+        id="real_charai_camera_raster",
+        title="Real CharAI camera raster",
+        width=1280,
+        height=720,
+        camera_mode="manual",
+        camera_x=900,
+        camera_y=360,
+        camera_zoom=0.75,
+        charai_characters=[character],
+    )
+
+    svg = render_scene_svg(request, charai_svg=charai_svg)
+    rendered = rasterize_svg(
+        svg,
+        tmp_path / "real-charai-camera-cache",
+        width=1280,
+        height=720,
+    )
+    with Image.open(rendered.path) as frame:
+        frame.load()
+        background = (220, 232, 242)
+        # The translated actor should occupy the central camera region. Count
+        # pixels that differ from the scene background, rather than relying on
+        # an implementation-specific CharAI SVG path or color.
+        visible_pixels = sum(
+            1
+            for y in range(250, 680)
+            for x in range(70, 260)
+            if frame.getpixel((x, y))[:3] != background
+        )
+        assert visible_pixels > 500, (
+            "The real CharAI actor did not survive camera translation and "
+            "production SVG rasterization."
+        )
