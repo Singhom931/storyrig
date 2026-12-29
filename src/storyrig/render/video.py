@@ -163,7 +163,10 @@ def export_scene_video(
     temporary_output = destination.with_name(f".{destination.name}.tmp.mp4")
     if progress_callback is not None:
         progress_callback(0, len(request.video_frame_times) + 1)
+    stage_timings: dict[str, float] = {}
+    stage_started = time.monotonic()
     sequence = render_scene_sequence(request)
+    stage_timings["scene_svg_generation"] = time.monotonic() - stage_started
     video_frames = [
         frame
         for frame in sequence["frames"]
@@ -208,6 +211,7 @@ def export_scene_video(
 
             # Keep only a small multiple of the worker count in flight. Submitting
             # every frame at once retains hundreds of futures and SVG strings.
+            raster_started = time.monotonic()
             with ThreadPoolExecutor(
                 max_workers=workers,
                 thread_name_prefix="storyrig-raster",
@@ -238,6 +242,7 @@ def export_scene_video(
                         raise_if_cancelled(cancel_check)
                         submit_next(executor)
 
+            stage_timings["svg_rasterization_and_png_cache"] = time.monotonic() - raster_started
             command = [
                 str(executable),
                 "-hide_banner",
@@ -322,6 +327,7 @@ def export_scene_video(
                     cancel_check=cancel_check,
                     workdir=workdir,
                 )
+            stage_timings["ffmpeg_encode"] = time.monotonic() - started
             if progress_callback is not None:
                 progress_callback(total_units, total_units)
 
@@ -330,6 +336,7 @@ def export_scene_video(
         size = temporary_output.stat().st_size
         if size >= max_bytes:
             raise ValueError(f"MP4 export exceeds {max_bytes} bytes.")
+        validation_started = time.monotonic()
         if validate_output and (shutil.which(str(executable)) or Path(executable).is_file()):
             validate_mp4_output(
                 temporary_output,
@@ -340,10 +347,12 @@ def export_scene_video(
                 duration_seconds=float(sequence["duration_seconds"]),
                 expect_audio=bool(audio_paths),
             )
+        stage_timings["validation_and_finalize"] = time.monotonic() - validation_started
         os.replace(temporary_output, destination)
     finally:
         temporary_output.unlink(missing_ok=True)
 
+    hash_started = time.monotonic()
     digest = None
     if compute_hash:
         digest_builder = hashlib.sha256()
@@ -361,4 +370,5 @@ def export_scene_video(
         "height": request.scene.height,
         "duration_seconds": sequence["duration_seconds"],
         "video_encoder": actual_encoder,
+        "stage_timings_seconds": {**stage_timings, "sha256": time.monotonic() - hash_started},
     }
