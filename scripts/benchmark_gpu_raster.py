@@ -60,7 +60,10 @@ def main() -> int:
     parser.add_argument(
         "--scene-json",
         type=Path,
-        help="Optional exported ScenePreviewRequest JSON; defaults to Studio's two-character starter.",
+        help=(
+            "Optional exported ScenePreviewRequest JSON; defaults to Studio's "
+            "two-character starter."
+        ),
     )
     parser.add_argument("--width", type=int, default=1280)
     parser.add_argument("--height", type=int, default=720)
