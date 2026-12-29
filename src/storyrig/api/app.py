@@ -9,6 +9,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 from storyrig import __version__
 from storyrig.animation_studio import animation_studio_page
 from storyrig.api.ai import router as ai_router
+from storyrig.debug_console import debug_console_page
 from storyrig.api.animation import router as animation_router
 from storyrig.api.charai import router as charai_router
 from storyrig.api.dialogue_jobs import recover_and_schedule_dialogue_jobs
@@ -72,6 +73,7 @@ def route_directory() -> HTMLResponse:
     workspaces = [
         ("/create", "Creator", "Generate story, character, scene, and dialogue drafts."),
         ("/projects", "Projects", "Browse saved stories and inspect their current draft state."),
+        ("/debug", "Debug Console", "Inspect render-job stages, scene layers, camera inputs, timing, and failures."),
         ("/studio", "Studio", "Edit projects, scenes, timelines, dialogue, and production audio."),
         (
             "/scene-studio",
@@ -209,6 +211,12 @@ such as <code>{{story_id}}</code> need a real ID; use the interactive API docs
 @app.get("/health", tags=["system"])
 def health() -> dict[str, str]:
     return {"status": "ok", "version": __version__}
+
+
+@app.get("/debug", response_class=HTMLResponse, include_in_schema=False)
+def debug_console():
+    """Serve the opt-in render pipeline inspector."""
+    return debug_console_page()
 
 
 @app.get("/create", include_in_schema=False)
