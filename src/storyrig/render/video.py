@@ -135,6 +135,7 @@ def export_scene_video(
     cancel_check: Callable[[], bool] | None = None,
     validate_output: bool = True,
     frame_workers: int | None = None,
+    compute_hash: bool = True,
 ) -> dict[str, object]:
     """Encode deterministic PNG frames as an H.264 MP4 using a local FFmpeg binary."""
     if max_bytes < 1:
@@ -341,11 +342,13 @@ def export_scene_video(
     finally:
         temporary_output.unlink(missing_ok=True)
 
-    digest_builder = hashlib.sha256()
-    with destination.open("rb") as video_file:
-        for chunk in iter(lambda: video_file.read(1024 * 1024), b""):
-            digest_builder.update(chunk)
-    digest = digest_builder.hexdigest()
+    digest = None
+    if compute_hash:
+        digest_builder = hashlib.sha256()
+        with destination.open("rb") as video_file:
+            for chunk in iter(lambda: video_file.read(1024 * 1024), b""):
+                digest_builder.update(chunk)
+        digest = digest_builder.hexdigest()
     return {
         "path": destination,
         "sha256": digest,
