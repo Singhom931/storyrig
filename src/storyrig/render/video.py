@@ -193,10 +193,17 @@ def export_scene_video(
                 )
                 return index, rendered.path, rendered.backend
 
+            raster_backend_preference = os.environ.get(
+                "STORYRIG_RASTER_BACKEND", "cpu"
+            ).strip().lower()
             workers = (
-                max(1, min(len(video_frames), frame_workers))
-                if frame_workers is not None
-                else _frame_render_workers(len(video_frames))
+                1
+                if raster_backend_preference == "skia-opengl"
+                else (
+                    max(1, min(len(video_frames), frame_workers))
+                    if frame_workers is not None
+                    else _frame_render_workers(len(video_frames))
+                )
             )
             frame_iterator = iter(video_frames)
             pending = {}
