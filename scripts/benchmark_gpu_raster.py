@@ -11,7 +11,7 @@ from collections import Counter
 from pathlib import Path
 from xml.etree import ElementTree
 
-from PIL import Image, ImageChops, ImageEnhance, ImageStat
+from PIL import Image, ImageChops, ImageStat
 
 from storyrig.api.routes import get_studio_scene_starter
 from storyrig.render.raster import rasterize_svg
@@ -95,17 +95,17 @@ def _compare_images(cpu_path: Path, gpu_path: Path, output_dir: Path) -> dict[st
     diff = ImageChops.difference(cpu_image, gpu_image)
     channel_means = ImageStat.Stat(diff).mean
     mean_error = sum(channel_means) / 4
-    rgb_diff = diff.convert("RGB")
-    pixels = rgb_diff.load()
+    pixels = diff.load()
     changed = sum(
         1
-        for y in range(rgb_diff.height)
-        for x in range(rgb_diff.width)
+        for y in range(diff.height)
+        for x in range(diff.width)
         if max(pixels[x, y]) > 2
     )
-    total = rgb_diff.width * rgb_diff.height
-    amplified = ImageEnhance.Contrast(diff.convert("RGB")).enhance(4)
-    amplified.save(output_dir / "difference-amplified.png")
+    total = diff.width * diff.height
+    Image.eval(
+        diff.convert("RGB"), lambda value: min(255, value * 4)
+    ).save(output_dir / "difference-amplified.png")
     cpu_image.save(output_dir / "cpu-cairosvg.png")
     gpu_image.save(output_dir / "gpu-skia-opengl.png")
 
