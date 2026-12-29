@@ -35,7 +35,7 @@ def _production_frame_workers(scene_workers: int) -> int:
     """Share a conservative CPU raster budget across parallel scene exports."""
     raw = os.environ.get("STORYRIG_FRAME_WORKERS", "auto").strip().lower()
     if raw == "auto":
-        return max(1, min(8, (os.cpu_count() or 1) // max(1, scene_workers)))
+        return max(1, min(8, os.cpu_count() or 1) // max(1, scene_workers))
     try:
         workers = int(raw)
     except ValueError as exc:
@@ -46,7 +46,7 @@ def _production_frame_workers(scene_workers: int) -> int:
         raise ValueError(
             "STORYRIG_FRAME_WORKERS must be auto or an integer between 1 and 16."
         )
-    return workers
+    return max(1, workers // max(1, scene_workers))
 
 
 def build_production_render_requests(
