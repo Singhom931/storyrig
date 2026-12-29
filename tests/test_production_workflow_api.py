@@ -238,7 +238,8 @@ def test_production_workflow_authors_and_synthesizes_draft_dialogue(
     assert cue["voice_id"] == speaker_voices[cue["speaker_id"]]
     assert cue["audio_file"].startswith("dialogue/")
     assert (audio_root / cue["audio_file"]).is_file()
-    assert saved["version"] == 3
+    # Resolving the speaker preset during synthesis persists one additional revision.
+    assert saved["version"] == 4
 
 
 
