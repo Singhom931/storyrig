@@ -836,23 +836,28 @@ async function resetSelectedProjectScene(){
  writeScene();populateSceneControls();await renderScenePreview();updateProjectSceneLabel();
  say('Reset '+item.title+' to its starter composition. Save project scenes to persist the reset.','good');
 }
+async function persistProjectSceneCompositions(){
+ if(!s.p)throw Error('Select a project before saving scene compositions.');
+ if(!selectedProjectSceneId)throw Error('Choose a project scene first.');
+ // The editor textarea is the live source of truth. Persist it immediately
+ // before export so the MP4 cannot silently use an older database snapshot.
+ savedSceneRequests[selectedProjectSceneId]={...readScene(),id:selectedProjectSceneId};
+ const requests={};
+ for(const item of projectScenes()){
+  const composition=savedSceneRequests[item.scene_id]||await starterForProjectScene(item);
+  requests[item.scene_id]={...composition,id:item.scene_id,title:item.title||composition.title};
+ }
+ const data=await call(api+'/'+encodeURIComponent(s.p.story_id)+'/scenes',{method:'PUT',body:JSON.stringify({scene_requests:requests,expected_version:sceneCompositionVersion,updated_by:'studio-editor'})});
+ sceneCompositionVersion=data.version;savedSceneRequests=data.scene_requests;
+ $('sceneCompositionVersion').textContent='Saved scene layouts v'+sceneCompositionVersion+' · '+Object.keys(savedSceneRequests).length+' scenes';
+ $('productionRender').disabled=!Object.keys(savedSceneRequests).length;
+ updateProjectSceneLabel();
+ return data;
+}
 async function saveProjectSceneCompositions(){
- if(!s.p){say('Select a project before saving scene compositions.','error');return}
- 
  try{
-  if(!selectedProjectSceneId)throw Error('Choose a project scene first.');
-  savedSceneRequests[selectedProjectSceneId]={...readScene(),id:selectedProjectSceneId};
-  const requests={};
-  for(const item of projectScenes()){
-   const composition=savedSceneRequests[item.scene_id]||await starterForProjectScene(item);
-   composition.id=item.scene_id;composition.title=item.title||composition.title;
-   requests[item.scene_id]=composition;
-  }
-  const data=await call(api+'/'+encodeURIComponent(s.p.story_id)+'/scenes',{method:'PUT',body:JSON.stringify({scene_requests:requests,expected_version:sceneCompositionVersion,updated_by:'studio-editor'})});
-  sceneCompositionVersion=data.version;savedSceneRequests=data.scene_requests;
-  $('sceneCompositionVersion').textContent='Saved scene layouts v'+sceneCompositionVersion+' · '+Object.keys(savedSceneRequests).length+' scenes';
-  $('productionRender').disabled=!Object.keys(savedSceneRequests).length;
-  updateProjectSceneLabel();say('Saved '+Object.keys(savedSceneRequests).length+' independent scene compositions as version '+sceneCompositionVersion+'.','good');
+  const data=await persistProjectSceneCompositions();
+  say('Saved '+Object.keys(data.scene_requests).length+' independent scene compositions as version '+sceneCompositionVersion+'.','good');
  }catch(e){say(e.message,'error')}
 }
 async function cancelProductionRender(){
@@ -948,6 +953,7 @@ async function renderProductionVideo(){
  if(!Object.keys(savedSceneRequests).length){say('Save scene compositions before production rendering.','error');return}
  const button=$('productionRender');button.disabled=true;$('productionCancel').disabled=true;$('productionStatus').textContent='Submitting production render…';
  try{
+  await persistProjectSceneCompositions();
   const job=await call('/api/v1/render-jobs/production',{method:'POST',body:JSON.stringify({story_id:s.p.story_id})});
   activeProductionJobId=job.id;$('productionCancel').disabled=false;
   const updateProgress=renderProductionProgress(job.id);updateProgress(job);
