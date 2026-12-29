@@ -177,6 +177,7 @@ def export_production_video(
         in {"1", "true", "yes", "on"}
     )
     started = time.monotonic()
+    production_timings: dict[str, float] = {}
     try:
         with tempfile.TemporaryDirectory(prefix="storyrig-production-") as working:
             workdir = Path(working)
@@ -218,6 +219,7 @@ def export_production_video(
             # Scene rendering and NVENC encoding can overlap. The automatic
             # limit is two scenes; each scene receives a share of the CPU raster
             # budget so concurrent exports do not oversubscribe a laptop.
+            scene_render_started = time.perf_counter()
             with ThreadPoolExecutor(
                 max_workers=scene_workers,
                 thread_name_prefix="storyrig-scene",
@@ -252,6 +254,7 @@ def export_production_video(
                             progress_callback(sum(progress_by_scene), total_units)
                     raise_if_cancelled(cancel_check)
 
+            production_timings["parallel_scene_render_total"] = time.perf_counter() - scene_render_started
             ordered_segment_paths = [path for path in segment_paths if path is not None]
             concat_file = workdir / "segments.ffconcat"
             concat_file.write_text(
@@ -294,6 +297,7 @@ def export_production_video(
                 str(max_bytes),
                 str(temporary_output),
             ])
+            concat_started = time.perf_counter()
             with tempfile.TemporaryFile(mode="w+t", encoding="utf-8") as error_log:
                 process = subprocess.Popen(
                     command,
@@ -322,11 +326,13 @@ def export_production_video(
                         process.kill()
                         process.wait()
 
+        production_timings["concat_and_audio_mix"] = time.perf_counter() - concat_started
         if not temporary_output.is_file() or temporary_output.stat().st_size == 0:
             raise RuntimeError("FFmpeg completed without producing a production MP4.")
         size = temporary_output.stat().st_size
         if size >= max_bytes:
             raise ValueError(f"Production MP4 export exceeds {max_bytes} bytes.")
+        finalize_started = time.perf_counter()
         quality_report: dict[str, object] = {}
         if shutil.which(str(executable)) or Path(executable).is_file():
             remaining_timeout = timeout_seconds - (time.monotonic() - started)
@@ -362,11 +368,13 @@ def export_production_video(
                     "reason": "Set STORYRIG_RENDER_QUALITY_ANALYSIS=1 to run the full decode scan.",
                 }
         os.replace(temporary_output, destination)
+        production_timings["final_validation_and_finalize"] = time.perf_counter() - finalize_started
         if progress_callback is not None:
             progress_callback(total_units, total_units)
     finally:
         temporary_output.unlink(missing_ok=True)
 
+    hash_started = time.perf_counter()
     digest_builder = hashlib.sha256()
     with destination.open("rb") as video_file:
         for chunk in iter(lambda: video_file.read(1024 * 1024), b""):
@@ -386,5 +394,6 @@ def export_production_video(
         "scene_render_workers": scene_workers,
         "frame_render_workers_per_scene": frame_workers,
         "scene_stage_timings": [item for item in scene_stage_timings if item is not None],
+        "stage_timings_seconds": {**production_timings, "sha256": time.perf_counter() - hash_started},
         "quality": quality_report,
     }
