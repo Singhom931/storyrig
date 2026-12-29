@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import re
 from html import escape
 from math import cos, exp, radians, sin
@@ -347,10 +348,20 @@ def _charai_ground_y(request: ScenePreviewRequest) -> float:
     return ground * _charai_vertical_scale(request)
 
 
+def _camera_disabled() -> bool:
+    """Return whether camera transforms are bypassed for diagnostic renders."""
+    return os.environ.get("STORYRIG_CAMERA_DISABLED", "0").strip().lower() in {
+        "1", "true", "yes", "on"
+    }
+
+
 def resolve_camera_framing(
     request: ScenePreviewRequest,
 ) -> tuple[float, float, float]:
     """Resolve a camera that contains characters and all visible props."""
+    if _camera_disabled():
+        # Identity transform: keep every drawable in its authored scene coordinates.
+        return 0.0, request.height / 2, 1.0
     if request.camera_mode == "manual":
         return request.camera_x, request.camera_y, request.camera_zoom
 
@@ -1227,7 +1238,8 @@ def render_scene_frame(
         camera_zoom,
     )
     if (
-        frame_scene.camera_mode != "manual"
+        not _camera_disabled()
+        and frame_scene.camera_mode != "manual"
         and request.previous_camera is not None
         and 0 <= request.previous_time_seconds < request.time_seconds
         and request.camera_smoothing_seconds > 0
