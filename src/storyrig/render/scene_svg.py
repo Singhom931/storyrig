@@ -543,9 +543,15 @@ def resolve_camera_framing(
 
 
 
-def camera_viewport_bounds(request: ScenePreviewRequest) -> dict[str, float]:
+def camera_viewport_bounds(
+    request: ScenePreviewRequest,
+    *,
+    charai_camera_sample: dict[str, object] | None = None,
+) -> dict[str, float]:
     """Return the visible camera rectangle in scene-world coordinates."""
-    camera_x, camera_y, zoom = resolve_camera_framing(request)
+    camera_x, camera_y, zoom = resolve_camera_framing(
+        request, charai_camera_sample=charai_camera_sample
+    )
     return {
         "x": camera_x - request.width * (1 - zoom) / (2 * zoom),
         "y": camera_y - request.height / (2 * zoom),
@@ -1406,7 +1412,9 @@ def render_scene_frame(
             "y": camera_y,
             "zoom": camera_zoom,
         },
-        "camera_viewport": camera_viewport_bounds(frame_scene),
+        "camera_viewport": camera_viewport_bounds(
+            frame_scene, charai_camera_sample=charai_camera_sample
+        ),
         "events": sampled["events"],
         "svg": render_scene_svg(
             frame_scene,
