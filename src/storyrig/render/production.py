@@ -164,9 +164,18 @@ def export_production_video(
     frame_workers = _production_frame_workers(scene_workers)
     progress_lock = Lock()
     scene_abort = Event()
-    combined_cancel_check = lambda: scene_abort.is_set() or (cancel_check is not None and cancel_check())
+    def combined_cancel_check() -> bool:
+        return scene_abort.is_set() or (
+            cancel_check is not None and cancel_check()
+        )
+
     progress_by_scene = [0 for _ in requests]
-    quality_enabled = os.environ.get("STORYRIG_RENDER_QUALITY_ANALYSIS", "0").strip().lower() in {"1", "true", "yes", "on"}
+    quality_enabled = (
+        os.environ.get("STORYRIG_RENDER_QUALITY_ANALYSIS", "0")
+        .strip()
+        .lower()
+        in {"1", "true", "yes", "on"}
+    )
     started = time.monotonic()
     try:
         with tempfile.TemporaryDirectory(prefix="storyrig-production-") as working:
