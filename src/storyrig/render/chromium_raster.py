@@ -1,0 +1,178 @@
+from __future__ import annotations
+
+import atexit
+import base64
+import mimetypes
+import os
+import re
+import sys
+import threading
+from pathlib import Path
+from queue import Queue
+from urllib.parse import unquote, urlparse
+from urllib.request import url2pathname
+
+
+class _RasterTask:
+    def __init__(self, svg: str, width: int, height: int, destination: Path) -> None:
+        self.svg = svg
+        self.width = width
+        self.height = height
+        self.destination = destination
+        self.finished = threading.Event()
+        self.error: BaseException | None = None
+
+
+def _inline_file_references(svg: str) -> str:
+    """Inline local SVG image references so the isolated browser needs no file access."""
+    pattern = re.compile(
+        r"""(?P<prefix>\b(?:href|xlink:href)\s*=\s*)(?P<quote>['"])"""
+        r"""(?P<uri>file://[^'"]+)(?P=quote)""",
+        re.IGNORECASE,
+    )
+
+    def replace(match: re.Match[str]) -> str:
+        parsed = urlparse(match.group("uri"))
+        if parsed.netloc not in {"", "localhost"}:
+            raise ValueError("Chromium rasterization does not allow remote file hosts.")
+        path_text = unquote(parsed.path)
+        if sys.platform == "win32" and re.match(r"^/[A-Za-z]:", path_text):
+            path_text = path_text[1:]
+        local_path = Path(url2pathname(path_text))
+        if not local_path.is_file():
+            raise ValueError(f"SVG image asset is missing: {local_path.name}")
+        mime_type = mimetypes.guess_type(local_path.name)[0] or "application/octet-stream"
+        encoded = base64.b64encode(local_path.read_bytes()).decode("ascii")
+        return (
+            f'{match.group("prefix")}{match.group("quote")}'
+            f"data:{mime_type};base64,{encoded}{match.group('quote')}"
+        )
+
+    return pattern.sub(replace, svg)
+
+
+class _ChromiumRasterWorker:
+    """One long-lived Chromium instance; Playwright stays on its owning thread."""
+
+    def __init__(self) -> None:
+        self._tasks: Queue[_RasterTask | None] = Queue()
+        self._ready = threading.Event()
+        self._startup_error: BaseException | None = None
+        self._thread = threading.Thread(
+            target=self._run,
+            name="storyrig-chromium-raster",
+            daemon=True,
+        )
+        self._thread.start()
+        if not self._ready.wait(timeout=45):
+            raise RuntimeError("Chromium raster worker did not start within 45 seconds.")
+        if self._startup_error is not None:
+            raise RuntimeError(
+                "Could not start the Chromium SVG rasterizer. Install the optional "
+                'browser dependency with pip install -e ".[chromium-raster]" and run '
+                "python -m playwright install chromium."
+            ) from self._startup_error
+
+    def _run(self) -> None:
+        try:
+            from playwright.sync_api import sync_playwright
+
+            launch_args = ["--disable-dev-shm-usage"]
+            if sys.platform.startswith("linux"):
+                launch_args.append("--no-sandbox")
+            if os.environ.get("STORYRIG_CHROMIUM_GPU", "").strip().lower() in {
+                "1",
+                "true",
+                "yes",
+                "on",
+            }:
+                launch_args.extend(["--enable-gpu", "--ignore-gpu-blocklist"])
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch(headless=True, args=launch_args)
+                page = browser.new_page(viewport={"width": 1280, "height": 720})
+                page.set_content(
+                    "<!doctype html><html><head><style>"
+                    "html,body{margin:0;padding:0;width:100%;height:100%;"
+                    "overflow:hidden;background:transparent}"
+                    "svg{display:block;width:100%;height:100%}"
+                    "</style></head><body></body></html>"
+                )
+                self._ready.set()
+                try:
+                    while True:
+                        task = self._tasks.get()
+                        if task is None:
+                            break
+                        try:
+                            page.set_viewport_size(
+                                {"width": task.width, "height": task.height}
+                            )
+                            svg = _inline_file_references(task.svg)
+                            page.evaluate(
+                                "(markup) => { document.body.innerHTML = markup; }",
+                                svg,
+                            )
+                            page.evaluate(
+                                """async () => {
+                                    await document.fonts.ready;
+                                    await Promise.all(Array.from(document.images, image =>
+                                        image.decode().catch(() => undefined)
+                                    ));
+                                }"""
+                            )
+                            page.screenshot(
+                                path=str(task.destination),
+                                type="png",
+                                omit_background=True,
+                                animations="disabled",
+                            )
+                        except BaseException as exc:
+                            task.error = exc
+                        finally:
+                            task.finished.set()
+                finally:
+                    browser.close()
+        except BaseException as exc:
+            self._startup_error = exc
+            self._ready.set()
+
+    def rasterize(
+        self, svg: str, width: int, height: int, destination: Path
+    ) -> str:
+        task = _RasterTask(svg, width, height, destination)
+        self._tasks.put(task)
+        if not task.finished.wait(timeout=120):
+            raise RuntimeError("Chromium SVG rasterization exceeded 120 seconds.")
+        if task.error is not None:
+            raise RuntimeError(
+                f"Chromium SVG rasterization failed: {task.error}"
+            ) from task.error
+        return "Chromium"
+
+    def close(self) -> None:
+        if self._thread.is_alive():
+            self._tasks.put(None)
+            self._thread.join(timeout=10)
+
+
+_worker: _ChromiumRasterWorker | None = None
+_worker_lock = threading.Lock()
+
+
+def rasterize_svg_chromium(
+    svg: str, width: int, height: int, destination: Path
+) -> str:
+    global _worker
+    if _worker is None:
+        with _worker_lock:
+            if _worker is None:
+                _worker = _ChromiumRasterWorker()
+    return _worker.rasterize(svg, width, height, destination)
+
+
+def _shutdown() -> None:
+    if _worker is not None:
+        _worker.close()
+
+
+atexit.register(_shutdown)
