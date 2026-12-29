@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import sys
 import types
+
 import pytest
 
 from storyrig.render.gpu_raster import embed_local_svg_images
@@ -32,7 +33,7 @@ def test_gpu_backend_is_selected_and_cached_separately(tmp_path, monkeypatch):
 
     def fake_gpu(svg, width, height, output):
         calls.append((svg, width, height))
-        output.write_bytes(b"\\x89PNG\\r\\n\\x1a\\nGPU")
+        output.write_bytes(bytes([137, 80, 78, 71, 13, 10, 26, 10]) + b"GPU")
 
     fake_module = types.ModuleType("storyrig.render.gpu_raster")
     fake_module.rasterize_svg_gpu = fake_gpu
