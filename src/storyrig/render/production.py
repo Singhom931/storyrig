@@ -6,7 +6,6 @@ from threading import Event, Lock
 
 from storyrig.core.production import (
     ProductionManifest,
-    extract_production_scene_timeline,
 )
 from storyrig.render.audio_mix import build_audio_filter_graph
 from storyrig.render.scene_svg import AudioTrack, ScenePreviewRequest, SceneRenderRequest
@@ -82,11 +81,16 @@ def build_production_render_requests(
                 f"Scene composition key '{scene.scene_id}' must match "
                 f"its scene id '{composition.id}'."
             )
-        timeline = extract_production_scene_timeline(manifest, scene.scene_id)
+        # Render this scene as a window over the original global timeline.
+        # The Studio preview samples that same timeline at story time; slicing and
+        # rebasing clips here can change transition/channel evaluation and camera
+        # framing. Keep scene-local output duration while preserving global samples.
         requests.append(
             SceneRenderRequest(
                 scene=composition,
-                timeline=timeline,
+                timeline=manifest.timeline,
+                timeline_offset_seconds=scene.start_seconds,
+                render_duration_seconds=scene.duration_seconds,
                 fps=fps,
                 max_frames=max_frames_per_scene,
             )
