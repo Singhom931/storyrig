@@ -761,3 +761,26 @@ def test_real_production_mp4_preserves_scene_cuts_on_exact_frame_boundaries(tmp_
 
     assert result["frame_count"] == 36
     assert result["duration_seconds"] == 6
+
+
+
+def test_production_render_workers_share_a_bounded_cpu_budget(monkeypatch):
+    from storyrig.render.production import (
+        _production_frame_workers,
+        _production_scene_workers,
+    )
+
+    monkeypatch.setattr("storyrig.render.production.os.cpu_count", lambda: 16)
+    monkeypatch.setenv("STORYRIG_SCENE_RENDER_WORKERS", "auto")
+    monkeypatch.setenv("STORYRIG_FRAME_WORKERS", "auto")
+    scene_workers = _production_scene_workers(5)
+    assert scene_workers == 2
+    assert _production_frame_workers(scene_workers) == 4
+
+    monkeypatch.setenv("STORYRIG_SCENE_RENDER_WORKERS", "4")
+    scene_workers = _production_scene_workers(5)
+    assert scene_workers == 4
+    assert _production_frame_workers(scene_workers) == 2
+
+    monkeypatch.setenv("STORYRIG_FRAME_WORKERS", "8")
+    assert _production_frame_workers(scene_workers) == 2
