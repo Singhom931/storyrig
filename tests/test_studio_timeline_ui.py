@@ -422,7 +422,10 @@ def test_studio_submits_authored_audio_tracks_with_production_render():
     html = studio_page().body.decode()
     assert "async function persistProjectSceneCompositions()" in html
     assert "scene_requests:compositions.scene_requests" in html
-    assert "JSON.stringify({story_id:s.p.story_id,scene_requests:compositions.scene_requests})" in html
+    assert (
+        "JSON.stringify({story_id:s.p.story_id,scene_requests:compositions.scene_requests})"
+        in html
+    )
     assert "audio_tracks:productionAudioTracks" not in html
     assert "function editProductionAudioTrack(index)" in html
     assert "function clearProductionAudioEditor()" in html
