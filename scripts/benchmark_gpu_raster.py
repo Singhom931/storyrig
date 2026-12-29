@@ -7,23 +7,57 @@ import shutil
 import statistics
 import tempfile
 import time
+from collections import Counter
 from pathlib import Path
+from xml.etree import ElementTree
 
-from PIL import Image, ImageChops, ImageStat
+from PIL import Image, ImageChops, ImageEnhance, ImageStat
 
 from storyrig.api.routes import get_studio_scene_starter
 from storyrig.render.raster import rasterize_svg
 from storyrig.render.scene_svg import ScenePreviewRequest, render_scene_svg
 
 
-def _load_scene(path: Path | None) -> ScenePreviewRequest:
-    if path is None:
+def _load_svg(
+    svg_path: Path | None,
+    scene_json: Path | None,
+    width: int,
+    height: int,
+) -> tuple[str, str]:
+    if svg_path is not None:
+        return svg_path.read_text(encoding="utf-8"), str(svg_path.resolve())
+    if scene_json is None:
         payload = get_studio_scene_starter()["scene"]
     else:
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload = json.loads(scene_json.read_text(encoding="utf-8"))
         if isinstance(payload, dict) and "scene" in payload:
             payload = payload["scene"]
-    return ScenePreviewRequest.model_validate(payload)
+    scene = ScenePreviewRequest.model_validate(payload).model_copy(
+        update={"width": width, "height": height}
+    )
+    return render_scene_svg(scene), scene.title
+
+
+def _svg_feature_counts(svg: str) -> dict[str, int]:
+    root = ElementTree.fromstring(svg)
+    tags = Counter(
+        element.tag.rsplit("}", 1)[-1].lower()
+        for element in root.iter()
+    )
+    attributes = Counter(
+        attribute.rsplit("}", 1)[-1].lower()
+        for element in root.iter()
+        for attribute in element.attrib
+    )
+    interesting = (
+        "text", "image", "use", "path", "mask", "clip-path", "filter",
+        "lineargradient", "radialgradient", "pattern", "foreignobject",
+    )
+    return {
+        key: tags.get(key, 0) + attributes.get(key, 0)
+        for key in interesting
+        if tags.get(key, 0) + attributes.get(key, 0)
+    }
 
 
 def _benchmark_backend(
@@ -50,38 +84,96 @@ def _benchmark_backend(
     return statistics.median(samples), first_output, frame.renderer
 
 
+def _compare_images(cpu_path: Path, gpu_path: Path, output_dir: Path) -> dict[str, object]:
+    cpu_image = Image.open(cpu_path).convert("RGBA")
+    gpu_image = Image.open(gpu_path).convert("RGBA")
+    if cpu_image.size != gpu_image.size:
+        raise RuntimeError(
+            f"Raster dimensions differ: CPU {cpu_image.size}, GPU {gpu_image.size}"
+        )
+
+    diff = ImageChops.difference(cpu_image, gpu_image)
+    channel_means = ImageStat.Stat(diff).mean
+    mean_error = sum(channel_means) / 4
+    rgb_diff = diff.convert("RGB")
+    pixels = rgb_diff.load()
+    changed = sum(
+        1
+        for y in range(rgb_diff.height)
+        for x in range(rgb_diff.width)
+        if max(pixels[x, y]) > 2
+    )
+    total = rgb_diff.width * rgb_diff.height
+    amplified = ImageEnhance.Contrast(diff.convert("RGB")).enhance(4)
+    amplified.save(output_dir / "difference-amplified.png")
+    cpu_image.save(output_dir / "cpu-cairosvg.png")
+    gpu_image.save(output_dir / "gpu-skia-opengl.png")
+
+    return {
+        "mean_absolute_channel_error": round(mean_error, 4),
+        "mean_absolute_error_by_channel_rgba": [
+            round(value, 4) for value in channel_means
+        ],
+        "pixels_changed_over_2": changed,
+        "pixels_changed_percent": round(100 * changed / total, 3) if total else 0,
+        "identical_pixels": changed == 0,
+        "difference_image": str((output_dir / "difference-amplified.png").resolve()),
+        "cpu_image": str((output_dir / "cpu-cairosvg.png").resolve()),
+        "gpu_image": str((output_dir / "gpu-skia-opengl.png").resolve()),
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=(
-            "Benchmark StoryRig's real Studio starter scene using CairoSVG and "
-            "the persistent Skia/OpenGL renderer. No SVG file is required."
+            "Compare CairoSVG and Skia/OpenGL rasterization. Accepts an SVG file "
+            "or generates the default Studio starter scene."
         )
+    )
+    parser.add_argument(
+        "svg",
+        nargs="?",
+        type=Path,
+        help="Optional SVG file to compare (backward-compatible positional argument).",
     )
     parser.add_argument(
         "--scene-json",
         type=Path,
-        help=(
-            "Optional exported ScenePreviewRequest JSON; defaults to Studio's "
-            "two-character starter."
-        ),
+        help="Optional exported ScenePreviewRequest JSON.",
     )
     parser.add_argument("--width", type=int, default=1280)
     parser.add_argument("--height", type=int, default=720)
     parser.add_argument("--iterations", type=int, default=20)
     parser.add_argument("--warmup", type=int, default=3)
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=Path("gpu-raster-benchmark"),
+        help="Directory for CPU/GPU PNGs and an amplified difference image.",
+    )
     args = parser.parse_args()
 
+    if args.svg is not None and args.scene_json is not None:
+        parser.error("Pass either an SVG file or --scene-json, not both.")
+    if args.svg is not None and not args.svg.is_file():
+        parser.error(f"SVG file does not exist: {args.svg}")
+    if args.scene_json is not None and not args.scene_json.is_file():
+        parser.error(f"Scene JSON does not exist: {args.scene_json}")
     if not 1 <= args.width <= 7680 or not 1 <= args.height <= 4320:
         parser.error("Dimensions must be within 1x1 and 7680x4320.")
     if args.iterations < 1 or args.warmup < 0:
         parser.error("iterations must be positive and warmup cannot be negative.")
-    if args.scene_json is not None and not args.scene_json.is_file():
-        parser.error(f"Scene JSON does not exist: {args.scene_json}")
 
-    scene = _load_scene(args.scene_json).model_copy(
-        update={"width": args.width, "height": args.height}
+    svg, source = _load_svg(
+        args.svg, args.scene_json, args.width, args.height
     )
-    svg = render_scene_svg(scene)
+    try:
+        feature_counts = _svg_feature_counts(svg)
+    except ElementTree.ParseError as exc:
+        parser.error(f"Input is not valid XML/SVG: {exc}")
+
+    output_dir = args.output_dir.resolve()
+    output_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="storyrig-gpu-benchmark-") as directory:
         root = Path(directory)
         cpu_seconds, cpu_png, cpu_renderer = _benchmark_backend(
@@ -95,23 +187,25 @@ def main() -> int:
             )
         except Exception as exc:
             print(json.dumps({
-                "scene": scene.title,
+                "source": source,
                 "dimensions": [args.width, args.height],
                 "cpu_cairosvg_median_seconds": round(cpu_seconds, 6),
                 "cpu_renderer": cpu_renderer,
+                "svg_features": feature_counts,
                 "gpu_error": str(exc),
                 "gpu_speedup": None,
                 "production_ready": False,
             }, indent=2))
             return 2
 
-        cpu_image = Image.open(cpu_png).convert("RGBA")
-        gpu_image = Image.open(gpu_png).convert("RGBA")
-        diff = ImageChops.difference(cpu_image, gpu_image)
-        mean_error = sum(ImageStat.Stat(diff).mean) / 4
+        saved_cpu = output_dir / "cpu-cairosvg.png"
+        saved_gpu = output_dir / "gpu-skia-opengl.png"
+        shutil.copyfile(cpu_png, saved_cpu)
+        shutil.copyfile(gpu_png, saved_gpu)
+        comparison = _compare_images(saved_cpu, saved_gpu, output_dir)
         speedup = cpu_seconds / gpu_seconds if gpu_seconds else None
         report = {
-            "scene": scene.title,
+            "source": source,
             "dimensions": [args.width, args.height],
             "iterations": args.iterations,
             "warmup": args.warmup,
@@ -126,15 +220,13 @@ def main() -> int:
                 "renderer": gpu_renderer,
             },
             "gpu_speedup": round(speedup, 3) if speedup is not None else None,
-            "pixel_comparison": {
-                "mean_absolute_channel_error": round(mean_error, 4),
-                "identical_pixels": all(channel.getbbox() is None for channel in diff.split()),
-            },
+            "svg_features": feature_counts,
+            "pixel_comparison": comparison,
             "production_ready": (
                 "nvidia" in gpu_renderer.lower()
                 and speedup is not None
                 and speedup > 1.0
-                and mean_error <= 2.0
+                and comparison["mean_absolute_channel_error"] <= 2.0
             ),
         }
         print(json.dumps(report, indent=2))
