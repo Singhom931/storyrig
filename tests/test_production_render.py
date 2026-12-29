@@ -615,7 +615,7 @@ def test_real_ffmpeg_export_produces_playable_30_second_multiscene_mp4(
 
 
 
-def test_dialogue_visemes_survive_scene_local_production_timeline_slicing():
+def test_dialogue_visemes_keep_global_timing_across_production_scene_windows():
     manifest = make_manifest()
     dialogue = DialogueTrack(
         id="dialogue",
@@ -656,10 +656,14 @@ def test_dialogue_visemes_survive_scene_local_production_timeline_slicing():
         if item.id == "viseme_cross_scene_line"
     )
 
+    assert requests[0].timeline is manifest.timeline
+    assert requests[1].timeline is manifest.timeline
+    assert requests[0].timeline_offset_seconds == 0
+    assert requests[1].timeline_offset_seconds == 4
     assert opening_clip.start_seconds == 3.5
-    assert opening_clip.clip.duration_seconds == 0.5
-    assert ending_clip.start_seconds == 0
-    assert ending_clip.clip.duration_seconds == 1.5
+    assert ending_clip.start_seconds == 3.5
+    assert opening_clip.clip.duration_seconds == 2
+    assert ending_clip.clip.duration_seconds == 2
     assert all(
         track.channel.startswith("actor.hero.face.")
         for track in opening_clip.clip.tracks
