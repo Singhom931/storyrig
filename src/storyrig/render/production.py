@@ -12,7 +12,6 @@ from storyrig.render.audio_mix import build_audio_filter_graph
 from storyrig.render.scene_svg import AudioTrack, ScenePreviewRequest, SceneRenderRequest
 
 
-
 def _production_scene_workers(scene_count: int) -> int:
     """Bound concurrent scene exports to avoid saturating RAM and NVENC sessions."""
     raw = os.environ.get("STORYRIG_SCENE_RENDER_WORKERS", "auto").strip().lower()
@@ -250,7 +249,7 @@ def export_production_video(
             concat_file = workdir / "segments.ffconcat"
             concat_file.write_text(
                 "ffconcat version 1.0\n"
-                + "".join(f"file {path.name}\n" for path in segment_paths),
+                + "".join(f"file {path.name}\n" for path in ordered_segment_paths),
                 encoding="utf-8",
             )
             command = [
