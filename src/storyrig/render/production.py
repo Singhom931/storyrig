@@ -254,7 +254,9 @@ def export_production_video(
                             progress_callback(sum(progress_by_scene), total_units)
                     raise_if_cancelled(cancel_check)
 
-            production_timings["parallel_scene_render_total"] = time.perf_counter() - scene_render_started
+            production_timings["parallel_scene_render_total"] = (
+                time.perf_counter() - scene_render_started
+            )
             ordered_segment_paths = [path for path in segment_paths if path is not None]
             concat_file = workdir / "segments.ffconcat"
             concat_file.write_text(
@@ -394,6 +396,9 @@ def export_production_video(
         "scene_render_workers": scene_workers,
         "frame_render_workers_per_scene": frame_workers,
         "scene_stage_timings": [item for item in scene_stage_timings if item is not None],
-        "stage_timings_seconds": {**production_timings, "sha256": time.perf_counter() - hash_started},
+        "stage_timings_seconds": {
+            **production_timings,
+            "sha256": time.perf_counter() - hash_started,
+        },
         "quality": quality_report,
     }
