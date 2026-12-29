@@ -158,9 +158,12 @@ def _render_charai_svg_output(
     timestamps are sampled from the same compiled film for consistent motion.
     """
     if not characters:
-        return []
+        return {
+            "frames": [],
+            "camera_samples": [{"actors": [], "puppets": []} for _ in times],
+        }
     if not times:
-        return []
+        return {"frames": [], "camera_samples": []}
     if len(characters) > 20 or len(times) > 600:
         raise ValueError("CharAI renders are limited to 20 characters and 600 frames per request.")
     if len({character.id for character in characters}) != len(characters):
