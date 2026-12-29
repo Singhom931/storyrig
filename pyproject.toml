@@ -23,6 +23,11 @@ kokoro-gpu = [
   "kokoro-onnx[gpu]>=0.7,<0.8",
   "onnxruntime-gpu>=1.20.1,<1.24; python_version < '3.11'",
 ]
+gpu-raster = [
+  "skia-python>=120,<145",
+  "glfw>=2.7,<3",
+  "PyOpenGL>=3.1.7,<4",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/storyrig"]
