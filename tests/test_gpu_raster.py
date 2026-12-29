@@ -55,5 +55,7 @@ def test_gpu_backend_is_selected_and_cached_separately(tmp_path, monkeypatch):
 
 def test_raster_backend_rejects_unknown_value(tmp_path, monkeypatch):
     monkeypatch.setenv("STORYRIG_RASTER_BACKEND", "cuda-magic")
-    with pytest.raises(ValueError, match="must be cpu or skia-opengl"):
+    with pytest.raises(
+        ValueError, match="must be cpu, skia-opengl, or chromium"
+    ):
         rasterize_svg("<svg/>", tmp_path, width=320, height=180)
