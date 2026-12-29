@@ -358,6 +358,53 @@ def test_charai_auto_camera_centers_and_fits_full_cast_envelopes():
     assert camera_y == pytest.approx((top + bottom) / 2)
 
 
+def test_charai_auto_camera_tracks_sampled_pose_and_joint_extents():
+    request = ScenePreviewRequest(
+        id="sampled_charai_camera",
+        title="Animated CharAI actor",
+        width=1280,
+        height=720,
+        ground_y=620,
+        charai_characters=[
+            CharAIRenderCharacter(
+                id="runner",
+                form="skin",
+                base_character="kai",
+                x=160,
+                action="walk(to=1200)",
+            )
+        ],
+    )
+    sample = {
+        "actors": [
+            {
+                "id": "runner",
+                "x": 700,
+                "y": 430,
+                "joints": {
+                    "root": [700, 300],
+                    "head": [700, 80],
+                    "feet": {
+                        "near": {"heel": [680, 500], "toe": [720, 500], "low": 510}
+                    },
+                    "hands": {"near": [900, 210], "far": [520, 220]},
+                },
+            }
+        ],
+        "puppets": [],
+    }
+
+    viewport = camera_viewport_bounds(request, charai_camera_sample=sample)
+
+    # Framing follows the sampled animation position, not the authored start
+    # position or the entire walk route, and expands to include sampled joints.
+    assert viewport["x"] <= 700 - 200
+    assert viewport["x"] + viewport["width"] >= 900 + 68
+    assert viewport["y"] <= 80 - 68
+    assert viewport["y"] + viewport["height"] >= 510 + 68
+    assert viewport["x"] + viewport["width"] < 1200
+
+
 def test_charai_auto_camera_includes_walk_destination_in_cast_bounds():
     request = ScenePreviewRequest(
         id="charai_walk_destination",
