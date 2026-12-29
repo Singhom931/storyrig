@@ -1733,3 +1733,44 @@ def test_camera_disabled_ignores_camera_timeline_and_previous_camera(monkeypatch
     camera = root.find(f".//{SVG}g[@data-camera-framing='true']")
     assert camera is not None
     assert camera.attrib["transform"] == "translate(0.000 0.000) scale(1.0000)"
+
+
+def test_charai_camera_offset_survives_svg_rasterization(tmp_path, monkeypatch):
+    """A CharAI actor outside the viewport before camera translation stays visible."""
+    from PIL import Image
+
+    from storyrig.render.raster import rasterize_svg
+
+    request = ScenePreviewRequest(
+        id="charai_camera_raster",
+        title="CharAI camera raster",
+        width=1280,
+        height=720,
+        camera_mode="manual",
+        camera_x=900,
+        camera_y=360,
+        camera_zoom=0.75,
+        charai_characters=[
+            CharAIRenderCharacter(
+                id="knight",
+                form="skin",
+                base_character="knight",
+                x=900,
+            )
+        ],
+    )
+    charai_svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" '
+        'viewBox="0 0 1280 720" width="100%" height="100%">'
+        '<rect x="880" y="300" width="80" height="120" fill="#ff0000"/>'
+        '</svg>'
+    )
+
+    svg = render_scene_svg(request, charai_svg=charai_svg)
+    rendered = rasterize_svg(svg, tmp_path / "raster-cache", width=1280, height=720)
+    with Image.open(rendered.path) as frame:
+        frame.load()
+        # Camera x=900 should bring the actor rectangle from world x=880..960
+        # into the visible viewport. Without the nested SVG x offset it is
+        # translated beyond the right edge and this pixel remains background.
+        assert frame.getpixel((175, 360))[:3] == (255, 0, 0)
