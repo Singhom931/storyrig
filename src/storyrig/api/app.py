@@ -27,6 +27,7 @@ from storyrig.api.scene_template_application import (
 from storyrig.asset_library import asset_library_page
 from storyrig.charai_studio import charai_studio_page
 from storyrig.creator import creator_page
+from storyrig.debug_console import debug_console_page
 from storyrig.project_browser import project_browser_page
 from storyrig.prop_designer import prop_designer_page
 from storyrig.scene_studio import scene_studio_page
@@ -72,6 +73,11 @@ def route_directory() -> HTMLResponse:
     workspaces = [
         ("/create", "Creator", "Generate story, character, scene, and dialogue drafts."),
         ("/projects", "Projects", "Browse saved stories and inspect their current draft state."),
+        (
+            "/debug",
+            "Debug Console",
+            "Inspect render-job stages, scene layers, camera inputs, timing, and failures.",
+        ),
         ("/studio", "Studio", "Edit projects, scenes, timelines, dialogue, and production audio."),
         (
             "/scene-studio",
@@ -209,6 +215,12 @@ such as <code>{{story_id}}</code> need a real ID; use the interactive API docs
 @app.get("/health", tags=["system"])
 def health() -> dict[str, str]:
     return {"status": "ok", "version": __version__}
+
+
+@app.get("/debug", response_class=HTMLResponse, include_in_schema=False)
+def debug_console():
+    """Serve the opt-in render pipeline inspector."""
+    return debug_console_page()
 
 
 @app.get("/create", include_in_schema=False)
