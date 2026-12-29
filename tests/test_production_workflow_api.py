@@ -231,6 +231,7 @@ def test_production_workflow_authors_and_synthesizes_draft_dialogue(
     saved = _dialogue_store().get("workflow-forest")
     cue = saved["track"]["cues"][0]
     assert cue["text"] == "The old gate is finally here."
+    assert cue["voice_id"] is None
     assert cue["audio_file"].startswith("dialogue/")
     assert (audio_root / cue["audio_file"]).is_file()
     assert saved["version"] == 3
