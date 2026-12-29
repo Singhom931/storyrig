@@ -950,7 +950,6 @@ function watchProductionRender(jobId,onUpdate){
 async function renderProductionVideo(){
  if(!s.p){say('Select a project before production rendering.','error');return}
  if(productionAudioDirty){say('Save the production audio mix before rendering; unsaved Studio edits are not included.','error');return}
- if(!Object.keys(savedSceneRequests).length){say('Save scene compositions before production rendering.','error');return}
  const button=$('productionRender');button.disabled=true;$('productionCancel').disabled=true;$('productionStatus').textContent='Submitting production render…';
  try{
   await persistProjectSceneCompositions();
