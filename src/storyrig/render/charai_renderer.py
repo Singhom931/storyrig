@@ -142,7 +142,7 @@ def _build_film_script(
     return "\n".join(lines) + "\n"
 
 
-def render_charai_svg_frames(
+def _render_charai_svg_output(
     characters: Sequence[CharAIRenderCharacter],
     times: Sequence[float],
     *,
@@ -151,7 +151,7 @@ def render_charai_svg_frames(
     ground_y: float = 560,
     node_binary: str | None = None,
     timeout_seconds: float = 90,
-) -> list[str]:
+) -> dict[str, Any]:
     """Render deterministic transparent SVG frames using CharAI's compiled Node engine.
 
     The engine and library definitions are loaded once per request; all requested
@@ -220,13 +220,61 @@ def render_charai_svg_frames(
     try:
         output = json.loads(result.stdout)
         frames = output["frames"]
+        camera_samples = output["camera_samples"]
     except (json.JSONDecodeError, KeyError, TypeError) as exc:
         raise CharAIRenderError("CharAI renderer returned an invalid frame response.") from exc
     if not isinstance(frames, list) or len(frames) != len(times):
         raise CharAIRenderError("CharAI renderer returned an unexpected frame count.")
     if not all(isinstance(frame, str) and "<svg" in frame for frame in frames):
         raise CharAIRenderError("CharAI renderer returned a non-SVG frame.")
-    return frames
+    if not isinstance(camera_samples, list) or len(camera_samples) != len(times):
+        raise CharAIRenderError("CharAI renderer returned unexpected camera samples.")
+    return output
+
+
+def render_charai_svg_frames(
+    characters: Sequence[CharAIRenderCharacter],
+    times: Sequence[float],
+    *,
+    duration_seconds: float,
+    width: int = 1280,
+    ground_y: float = 560,
+    node_binary: str | None = None,
+    timeout_seconds: float = 90,
+) -> list[str]:
+    """Render SVG frames while keeping the established frames-only API."""
+    return _render_charai_svg_output(
+        characters,
+        times,
+        duration_seconds=duration_seconds,
+        width=width,
+        ground_y=ground_y,
+        node_binary=node_binary,
+        timeout_seconds=timeout_seconds,
+    )["frames"]
+
+
+def render_charai_svg_frames_with_camera_samples(
+    characters: Sequence[CharAIRenderCharacter],
+    times: Sequence[float],
+    *,
+    duration_seconds: float,
+    width: int = 1280,
+    ground_y: float = 560,
+    node_binary: str | None = None,
+    timeout_seconds: float = 90,
+) -> tuple[list[str], list[dict[str, Any]]]:
+    """Render SVG frames and lightweight per-frame actor anchors in one Node pass."""
+    output = _render_charai_svg_output(
+        characters,
+        times,
+        duration_seconds=duration_seconds,
+        width=width,
+        ground_y=ground_y,
+        node_binary=node_binary,
+        timeout_seconds=timeout_seconds,
+    )
+    return output["frames"], output["camera_samples"]
 
 
 def render_charai_svg_frame(
