@@ -12,6 +12,7 @@ from storyrig.render.charai_renderer import (
     _build_film_script,
     render_charai_svg_frame,
     render_charai_svg_frames,
+    render_charai_svg_frames_with_camera_samples,
 )
 
 
@@ -58,6 +59,40 @@ def test_charai_node_renderer_outputs_human_and_animal_svg_frames() -> None:
     assert len(frames) == 3
     assert all(frame.startswith("<svg") for frame in frames)
     assert all('viewBox="0 0 1280 720"' in frame for frame in frames)
+
+
+def test_charai_renderer_returns_per_frame_camera_samples_without_extra_render_pass() -> None:
+    if shutil.which("node") is None:
+        pytest.skip("Node.js is required for the CharAI renderer integration test.")
+
+    characters = [
+        CharAIRenderCharacter(
+            id="sampled_kai",
+            form="skin",
+            base_character="kai",
+            x=420,
+        ),
+        CharAIRenderCharacter(
+            id="sampled_dog",
+            form="puppet",
+            base_character="dog",
+            x=850,
+        ),
+    ]
+    frames, samples = render_charai_svg_frames_with_camera_samples(
+        characters,
+        [0.0, 0.5],
+        duration_seconds=2,
+    )
+
+    assert len(frames) == len(samples) == 2
+    assert [item["id"] for item in samples[0]["actors"]] == ["sampled_kai"]
+    assert [item["id"] for item in samples[0]["puppets"]] == ["sampled_dog"]
+    actor = samples[0]["actors"][0]
+    assert isinstance(actor["x"], (int, float))
+    assert isinstance(actor["y"], (int, float))
+    assert actor["joints"]["head"]
+    assert isinstance(samples[0]["puppets"][0]["x"], (int, float))
 
 
 def test_charai_renderer_accepts_every_bundled_action_module_for_skins() -> None:
