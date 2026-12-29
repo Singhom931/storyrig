@@ -23,6 +23,7 @@ from storyrig.api.routes import (
     _scene_composition_store,
     _validate_scene_assets,
 )
+from storyrig.animation.timeline import AnimationTimeline, _slice_motion_clip
 from storyrig.core.compat import UTC
 from storyrig.core.dialogue import DialogueTrack
 from storyrig.core.director import StoryDraft
@@ -74,6 +75,64 @@ class ProductionRenderJobSubmission(BaseModel):
     audio_tracks: list[AudioTrack] | None = None
     render_profile: RenderProfileName = "draft"
 
+
+
+
+def _bind_saved_project_timeline(manifest: ProductionManifest) -> ProductionManifest:
+    """Use the same saved animation timeline that the Full-story preview samples."""
+    record = _director_store().get_timeline(manifest.story_id)
+    raw_timeline = record.get("timeline")
+    if raw_timeline is None:
+        return manifest
+
+    timeline = AnimationTimeline.model_validate(raw_timeline)
+    duration = manifest.duration_seconds
+    if timeline.duration_seconds > duration:
+        clipped_placements = []
+        for placement in timeline.clips:
+            if placement.start_seconds >= duration:
+                continue
+            if placement.end_seconds > duration:
+                source_end = (duration - placement.start_seconds) * placement.speed
+                clipped_clip = _slice_motion_clip(
+                    placement.clip, 0.0, source_end, "production"
+                )
+                placement = placement.model_copy(update={"clip": clipped_clip})
+            clipped_placements.append(placement)
+
+        placements_by_id = {item.id: item for item in clipped_placements}
+        transitions = []
+        for transition in timeline.transitions:
+            source = placements_by_id.get(transition.from_clip_id)
+            target = placements_by_id.get(transition.to_clip_id)
+            if source is None or target is None or transition.start_seconds >= duration:
+                continue
+            end = min(
+                transition.end_seconds,
+                duration,
+                source.end_seconds,
+                target.end_seconds,
+            )
+            if end > transition.start_seconds:
+                transitions.append(transition.model_copy(update={"end_seconds": end}))
+
+        timeline = AnimationTimeline.model_validate({
+            **timeline.model_dump(),
+            "duration_seconds": duration,
+            "clips": [item.model_dump() for item in clipped_placements],
+            "transitions": [item.model_dump() for item in transitions],
+            "events": [
+                item.model_dump()
+                for item in timeline.events
+                if item.time_seconds <= duration
+            ],
+        })
+    elif timeline.duration_seconds < duration:
+        # Match the preview's story-duration padding while retaining all authored
+        # clips and events exactly as saved.
+        timeline = timeline.model_copy(update={"duration_seconds": duration})
+
+    return manifest.model_copy(update={"timeline": timeline})
 
 
 def _retention_sweep_interval_seconds() -> int:
@@ -390,6 +449,7 @@ def submit_production_render_job(
     try:
         draft = StoryDraft.model_validate(project.draft)
         manifest = compile_production_manifest(draft, require_approval=False)
+        manifest = _bind_saved_project_timeline(manifest)
         scene_requests = submission.scene_requests
         if scene_requests is None:
             stored = _scene_composition_store().get(submission.story_id)
