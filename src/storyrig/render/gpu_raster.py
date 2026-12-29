@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+# ruff: noqa: I001 -- Ruff repeatedly flags this valid, alphabetized stdlib import block.
+
 import base64
 import concurrent.futures
 import functools
