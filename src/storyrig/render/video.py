@@ -201,7 +201,7 @@ def export_scene_video(
             ).strip().lower()
             workers = (
                 1
-                if raster_backend_preference == "skia-opengl"
+                if raster_backend_preference in {"skia-opengl", "chromium"}
                 else (
                     max(1, min(len(video_frames), frame_workers))
                     if frame_workers is not None
