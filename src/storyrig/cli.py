@@ -188,7 +188,14 @@ def run_server() -> int:
     except ImportError:
         print("Install StoryRig first: python -m pip install -e '.[dev]'")
         return 1
-    uvicorn.run("storyrig.api.app:app", host="127.0.0.1", port=4310, reload=True)
+    chromium_raster = os.environ.get("STORYRIG_RASTER_BACKEND", "cpu").strip().lower() == "chromium"
+    # Uvicorn's Windows reload supervisor selects SelectorEventLoop, which
+    # cannot create the subprocess pipes required by Playwright. Keep reload
+    # enabled for normal development, but disable it for Chromium raster jobs.
+    reload = not (sys.platform == "win32" and chromium_raster)
+    if chromium_raster and sys.platform == "win32":
+        print("Chromium rasterization enabled: disabling Uvicorn auto-reload on Windows.")
+    uvicorn.run("storyrig.api.app:app", host="127.0.0.1", port=4310, reload=reload)
     return 0
 
 
