@@ -79,9 +79,7 @@ class ProductionRenderJobSubmission(BaseModel):
     scene_requests: dict[str, ScenePreviewRequest] | None = None
     audio_tracks: list[AudioTrack] | None = None
     render_profile: RenderProfileName = "draft"
-    diagnostics: bool = False
-
-
+    diagnostics: bool = True
 
 
 def _bind_saved_project_timeline(manifest: ProductionManifest) -> ProductionManifest:
