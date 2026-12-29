@@ -23,15 +23,18 @@ from storyrig.core.models import CharacterDefinition, Vec2
 from storyrig.core.props import PropAttachment, PropDefinition, evaluate_prop_attachment
 from storyrig.core.rig import build_default_rig
 from storyrig.render.charai_renderer import CharAIRenderCharacter
+import storyrig.render.scene_svg as scene_svg
 from storyrig.render.scene_svg import (
     EnvironmentLayer,
     EnvironmentShape,
     SceneFrameRequest,
+    SceneRenderRequest,
     ScenePreviewCharacter,
     ScenePreviewProp,
     ScenePreviewRequest,
     camera_viewport_bounds,
     render_scene_frame,
+    render_scene_sequence,
     render_scene_svg,
     resolve_camera_framing,
 )
@@ -1589,3 +1592,36 @@ def test_auto_camera_zoom_out_is_immediate_and_zoom_in_is_smoothed():
         )[2]
     )
     assert spread_zoom < regrouped_zoom < initial_zoom
+
+def test_scene_sequence_carries_camera_state_between_exported_frames(monkeypatch):
+    previous_cameras = []
+
+    def fake_render_scene_frame(request, *, charai_svg=None):
+        previous_cameras.append(request.previous_camera)
+        return {
+            "camera_state": {
+                "x": request.time_seconds * 10,
+                "y": request.time_seconds * 5,
+                "zoom": 1.0,
+            },
+            "events": [],
+            "svg": "<svg/>",
+        }
+
+    monkeypatch.setattr(scene_svg, "render_scene_frame", fake_render_scene_frame)
+    request = SceneRenderRequest(
+        scene=ScenePreviewRequest(id="camera_sequence", title="Camera sequence"),
+        timeline=AnimationTimeline(id="camera_sequence_timeline", duration_seconds=1),
+        fps=1,
+    )
+
+    result = render_scene_sequence(request)
+
+    assert len(result["frames"]) == 2
+    assert previous_cameras[0] is None
+    assert previous_cameras[1] is not None
+    assert previous_cameras[1].x == 0
+    assert previous_cameras[1].y == 0
+    assert previous_cameras[1].zoom == 1
+    assert result["frames"][1]["camera_state"]["x"] == 10
+
