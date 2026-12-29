@@ -180,7 +180,12 @@ def export_scene_video(
             total_units = total_frames + 1
             if progress_callback is not None:
                 progress_callback(0, total_units)
-            def rasterize_frame(frame: dict[str, object]) -> tuple[int, Path]:
+            raster_backends: set[str] = set()
+            raster_renderers: set[str] = set()
+
+            def rasterize_frame(
+                frame: dict[str, object]
+            ) -> tuple[int, Path, str, str]:
                 index = int(frame["index"])
                 svg = _resolve_asset_urls(str(frame["svg"]), Path(asset_root))
                 rendered = rasterize_svg(
@@ -189,12 +194,19 @@ def export_scene_video(
                     width=request.scene.width,
                     height=request.scene.height,
                 )
-                return index, rendered.path
+                return index, rendered.path, rendered.backend, rendered.renderer
 
+            raster_backend_preference = os.environ.get(
+                "STORYRIG_RASTER_BACKEND", "cpu"
+            ).strip().lower()
             workers = (
-                max(1, min(len(video_frames), frame_workers))
-                if frame_workers is not None
-                else _frame_render_workers(len(video_frames))
+                1
+                if raster_backend_preference == "skia-opengl"
+                else (
+                    max(1, min(len(video_frames), frame_workers))
+                    if frame_workers is not None
+                    else _frame_render_workers(len(video_frames))
+                )
             )
             frame_iterator = iter(video_frames)
             pending = {}
@@ -226,7 +238,14 @@ def export_scene_video(
                     )
                     for future in completed:
                         pending.pop(future, None)
-                        index, rendered_path = future.result()
+                        (
+                            index,
+                            rendered_path,
+                            raster_backend,
+                            raster_renderer,
+                        ) = future.result()
+                        raster_backends.add(raster_backend)
+                        raster_renderers.add(raster_renderer)
                         frame_path = workdir / f"frame_{index:06d}.png"
                         try:
                             # Cache and work directories often share a volume;
@@ -370,5 +389,15 @@ def export_scene_video(
         "height": request.scene.height,
         "duration_seconds": sequence["duration_seconds"],
         "video_encoder": actual_encoder,
+        "raster_backend": (
+            next(iter(raster_backends))
+            if len(raster_backends) == 1
+            else "mixed" if raster_backends else "unknown"
+        ),
+        "raster_renderer": (
+            next(iter(raster_renderers))
+            if len(raster_renderers) == 1
+            else "mixed" if raster_renderers else "unknown"
+        ),
         "stage_timings_seconds": {**stage_timings, "sha256": time.perf_counter() - hash_started},
     }

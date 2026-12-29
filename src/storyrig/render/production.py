@@ -159,9 +159,16 @@ def export_production_video(
     segment_units = [count + 1 for count in frame_counts]
     total_units = sum(segment_units) + 1
     used_video_encoders: set[str] = set()
+    used_raster_backends: set[str] = set()
+    used_raster_renderers: set[str] = set()
     scene_stage_timings: list[dict[str, object] | None] = [None] * len(requests)
     scene_workers = _production_scene_workers(len(requests))
-    frame_workers = _production_frame_workers(scene_workers)
+    frame_workers = (
+        1
+        if os.environ.get("STORYRIG_RASTER_BACKEND", "cpu").strip().lower()
+        == "skia-opengl"
+        else _production_frame_workers(scene_workers)
+    )
     progress_lock = Lock()
     scene_abort = Event()
     def combined_cancel_check() -> bool:
@@ -243,9 +250,17 @@ def export_production_video(
                     used_video_encoders.add(
                         str(segment_result.get("video_encoder", "unknown"))
                     )
+                    used_raster_backends.add(
+                        str(segment_result.get("raster_backend", "unknown"))
+                    )
+                    used_raster_renderers.add(
+                        str(segment_result.get("raster_renderer", "unknown"))
+                    )
                     scene_stage_timings[index] = {
                         "scene_index": index,
                         "video_encoder": segment_result.get("video_encoder"),
+                        "raster_backend": segment_result.get("raster_backend"),
+                        "raster_renderer": segment_result.get("raster_renderer"),
                         "stage_timings_seconds": segment_result.get("stage_timings_seconds", {}),
                     }
                     with progress_lock:
@@ -393,6 +408,8 @@ def export_production_video(
         "height": first.scene.height,
         "duration_seconds": manifest.duration_seconds,
         "video_encoders": sorted(used_video_encoders),
+        "raster_backends": sorted(used_raster_backends),
+        "raster_renderers": sorted(used_raster_renderers),
         "scene_render_workers": scene_workers,
         "frame_render_workers_per_scene": frame_workers,
         "scene_stage_timings": [item for item in scene_stage_timings if item is not None],
