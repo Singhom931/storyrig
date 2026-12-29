@@ -94,7 +94,7 @@ class _ChromiumRasterWorker:
                     "<!doctype html><html><head><style>"
                     "html,body{margin:0;padding:0;width:100%;height:100%;"
                     "overflow:hidden;background:transparent}"
-                    "svg{display:block;width:100%;height:100%}"
+                    "body > svg{display:block}"
                     "</style></head><body></body></html>"
                 )
                 self._ready.set()
