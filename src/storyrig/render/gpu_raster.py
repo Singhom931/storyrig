@@ -108,7 +108,16 @@ class _SkiaGpuWorker:
             context = skia.GrDirectContext.MakeGL()
             if context is None:
                 raise RuntimeError("Skia could not create a GPU context.")
+            if "nvidia" not in renderer.lower() and os.environ.get(
+                "STORYRIG_GPU_ALLOW_NON_NVIDIA", "0"
+            ) != "1":
+                raise RuntimeError(
+                    f"OpenGL selected {renderer!r}, not an NVIDIA GPU. "
+                    "Set Windows Graphics Settings to High performance for Python, "
+                    "or set STORYRIG_GPU_ALLOW_NON_NVIDIA=1 for diagnostics."
+                )
             self.renderer = renderer
+            surfaces: dict[tuple[int, int], object] = {}
             self._ready.set()
 
             while True:
@@ -124,12 +133,18 @@ class _SkiaGpuWorker:
                     if dom is None:
                         raise RuntimeError("Skia could not parse the SVG document.")
                     dom.setContainerSize(skia.Size.Make(task.width, task.height))
-                    info = skia.ImageInfo.MakeN32Premul(task.width, task.height)
-                    surface = skia.Surface.MakeRenderTarget(
-                        context, skia.Budgeted.kNo, info
-                    )
+                    dimensions = (task.width, task.height)
+                    surface = surfaces.get(dimensions)
                     if surface is None:
-                        raise RuntimeError("Skia could not allocate a GPU render target.")
+                        info = skia.ImageInfo.MakeN32Premul(task.width, task.height)
+                        surface = skia.Surface.MakeRenderTarget(
+                            context, skia.Budgeted.kNo, info
+                        )
+                        if surface is None:
+                            raise RuntimeError(
+                                "Skia could not allocate a GPU render target."
+                            )
+                        surfaces[dimensions] = surface
                     canvas = surface.getCanvas()
                     canvas.clear(skia.ColorTRANSPARENT)
                     dom.render(canvas)
