@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+import time
 from math import isfinite
 from pathlib import Path
 from typing import Any
@@ -35,14 +36,15 @@ def validate_mp4_output(
     if not isfinite(timeout_seconds) or timeout_seconds <= 0:
         raise ValueError("timeout_seconds must be finite and positive")
 
+    source = str(Path(path))
+    started = time.monotonic()
     command = [
         str(executable),
         "-v", "error",
-        "-count_frames",
         "-show_entries",
-        "format=duration:stream=codec_type,codec_name,width,height,nb_read_frames",
+        "format=duration:stream=codec_type,codec_name,width,height,nb_frames",
         "-of", "json",
-        str(Path(path)),
+        source,
     ]
     try:
         completed = subprocess.run(
@@ -83,10 +85,49 @@ def validate_mp4_output(
             f"expected {expected_width}x{expected_height}, "
             f"got {video.get('width')}x{video.get('height')}."
         )
+    frame_value = video.get("nb_frames")
+    if frame_value is None:
+        # MP4 normally carries nb_frames in its sample table. Only decode/count
+        # packets when the container does not expose that cheap metadata field.
+        remaining_timeout = timeout_seconds - (time.monotonic() - started)
+        if remaining_timeout <= 0:
+            raise RuntimeError("FFprobe frame-count fallback exceeded its timeout.")
+        count_command = [
+            str(executable),
+            "-v", "error",
+            "-count_frames",
+            "-show_entries",
+            "stream=codec_type,nb_read_frames",
+            "-of", "json",
+            source,
+        ]
+        try:
+            counted = subprocess.run(
+                count_command,
+                check=False,
+                capture_output=True,
+                text=True,
+                timeout=remaining_timeout,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise RuntimeError(
+                f"FFprobe could not count rendered video frames: {exc}"
+            ) from exc
+        if counted.returncode != 0:
+            detail = (counted.stderr or "").strip()[-2000:]
+            raise RuntimeError(detail or "FFprobe could not count rendered video frames.")
+        try:
+            counted_streams = json.loads(counted.stdout)["streams"]
+            counted_video = next(
+                item for item in counted_streams if item.get("codec_type") == "video"
+            )
+            frame_value = counted_video["nb_read_frames"]
+        except (KeyError, TypeError, ValueError, StopIteration, json.JSONDecodeError) as exc:
+            raise RuntimeError("FFprobe could not count the rendered video frames.") from exc
     try:
-        actual_frames = int(video["nb_read_frames"])
-    except (KeyError, TypeError, ValueError) as exc:
-        raise RuntimeError("FFprobe could not count the rendered video frames.") from exc
+        actual_frames = int(frame_value)
+    except (TypeError, ValueError) as exc:
+        raise RuntimeError("FFprobe returned an invalid rendered frame count.") from exc
     if actual_frames != frame_count:
         raise RuntimeError(
             f"Rendered MP4 frame count mismatch: expected {frame_count}, got {actual_frames}."
