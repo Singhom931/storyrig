@@ -331,9 +331,9 @@ def test_production_export_does_not_restart_expired_deadline_for_quality_analysi
 
 
 def test_production_export_passes_remaining_fractional_deadline_after_validation(
-    monkeypatch.setenv("STORYRIG_RENDER_QUALITY_ANALYSIS", "1")
     tmp_path, monkeypatch
 ):
+    monkeypatch.setenv("STORYRIG_RENDER_QUALITY_ANALYSIS", "1")
     import subprocess
     import time
     from pathlib import Path
