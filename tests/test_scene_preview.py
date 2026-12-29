@@ -402,7 +402,7 @@ def test_charai_auto_camera_tracks_sampled_pose_and_joint_extents():
     assert viewport["x"] + viewport["width"] >= 900 + 68
     assert viewport["y"] <= 80 - 68
     assert viewport["y"] + viewport["height"] >= 510 + 68
-    assert viewport["x"] + viewport["width"] < 1200
+    assert viewport["zoom"] > 0.85
 
 
 def test_charai_auto_camera_includes_walk_destination_in_cast_bounds():
