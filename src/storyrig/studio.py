@@ -640,6 +640,11 @@ function renderProductionAudioDiagnostics(workflow){
  }
  if(hasRenderQuality){
   const renderHeading=document.createElement('strong');renderHeading.textContent='Final MP4 quality check';host.append(renderHeading);
+  if(renderQuality.status==='skipped'){
+   const skipped=document.createElement('div');
+   skipped.textContent='Full decode quality scan skipped for faster export. Final MP4 structural validation still ran.';
+   host.append(skipped);
+  }else{
   const blackSegments=Array.isArray(renderQuality.black_segments)?renderQuality.black_segments:[];
   const silenceSegments=Array.isArray(renderQuality.silence_segments)?renderQuality.silence_segments:[];
   const peak=Number.isFinite(renderQuality.peak_level_dbfs)?renderQuality.peak_level_dbfs.toFixed(2)+' dBFS':'not measured';
@@ -663,6 +668,7 @@ function renderProductionAudioDiagnostics(workflow){
     segmentList.append(item);
    }
    host.append(segmentList);
+  }
   }
  }
  if(!hasAudioDiagnostics)return;
