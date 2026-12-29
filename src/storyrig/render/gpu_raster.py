@@ -163,7 +163,7 @@ class _SkiaGpuWorker:
                     image = surface.makeImageSnapshot()
                     if image is None:
                         raise RuntimeError("Skia could not create the rendered image snapshot.")
-                    encoded = image.encodeToData(skia.kPNG)
+                    encoded = image.encodeToData()
                     if encoded is None:
                         raise RuntimeError("Skia GPU readback/PNG encoding returned no data.")
                     task.output.write_bytes(bytes(encoded))
