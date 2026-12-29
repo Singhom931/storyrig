@@ -331,6 +331,39 @@ def test_charai_scene_preview_keeps_scene_coordinates_at_draft_resolution(monkey
     assert zoom > 1.0
 
 
+def test_charai_layer_tracks_horizontal_camera_offset():
+    request = ScenePreviewRequest(
+        id="charai_camera_offset",
+        title="CharAI camera offset",
+        width=1280,
+        height=720,
+        camera_mode="manual",
+        camera_x=360,
+        camera_y=360,
+        camera_zoom=0.75,
+        charai_characters=[
+            CharAIRenderCharacter(
+                id="knight",
+                form="skin",
+                base_character="knight",
+                x=900,
+            )
+        ],
+    )
+    charai_svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" '
+        'viewBox="0 0 1280 720" width="100%" height="100%">'
+        '<rect x="0" y="0" width="1280" height="720"/></svg>'
+    )
+
+    root = ET.fromstring(render_scene_svg(request, charai_svg=charai_svg))
+    embedded = root.find(f".//{SVG}svg[@data-charai-layer='true']")
+    assert embedded is not None
+    # The outer camera scales scene coordinates, while every other drawable
+    # subtracts camera_x before that transform. CharAI must do the same.
+    assert float(embedded.attrib["x"]) == pytest.approx(-360.0)
+
+
 def test_charai_auto_camera_centers_and_fits_full_cast_envelopes():
     request = ScenePreviewRequest(
         id="charai_full_cast",
