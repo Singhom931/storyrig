@@ -159,6 +159,7 @@ def export_production_video(
     segment_units = [count + 1 for count in frame_counts]
     total_units = sum(segment_units) + 1
     used_video_encoders: set[str] = set()
+    scene_stage_timings: list[dict[str, object] | None] = [None] * len(requests)
     scene_workers = _production_scene_workers(len(requests))
     frame_workers = _production_frame_workers(scene_workers)
     progress_lock = Lock()
@@ -240,6 +241,11 @@ def export_production_video(
                     used_video_encoders.add(
                         str(segment_result.get("video_encoder", "unknown"))
                     )
+                    scene_stage_timings[index] = {
+                        "scene_index": index,
+                        "video_encoder": segment_result.get("video_encoder"),
+                        "stage_timings_seconds": segment_result.get("stage_timings_seconds", {}),
+                    }
                     with progress_lock:
                         progress_by_scene[index] = segment_units[index]
                         if progress_callback is not None:
@@ -379,5 +385,6 @@ def export_production_video(
         "video_encoders": sorted(used_video_encoders),
         "scene_render_workers": scene_workers,
         "frame_render_workers_per_scene": frame_workers,
+        "scene_stage_timings": [item for item in scene_stage_timings if item is not None],
         "quality": quality_report,
     }
