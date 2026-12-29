@@ -66,3 +66,16 @@ For NVIDIA encoding, `STORYRIG_NVENC_PRESET=p1` is the default fastest NVENC pre
 ## Render profiling
 
 Production export results include `stage_timings_seconds` for parallel scene rendering, final segment concatenation/audio mixing, final validation/finalization, and output hashing. `scene_stage_timings` contains one entry per rendered scene, including the actual encoder selected and its `stage_timings_seconds`: SVG generation, SVG rasterization/PNG cache work, FFmpeg encoding, per-segment validation/finalization, and hashing. These are wall-clock measurements; scene-level timings can overlap when scenes render concurrently, so do not add them together to estimate total export time. Use `parallel_scene_render_total` as the wall-clock total for that phase. The actual `video_encoder` value is authoritative: `h264_nvenc` means NVENC was used for that segment; `libx264` means CPU encoding was used.
+
+## Experimental Skia GPU raster benchmark
+
+The production renderer still uses CairoSVG for SVG-to-PNG rasterization. An isolated benchmark is available to evaluate Skia's OpenGL SVG renderer on the actual render machine without changing production output:
+
+```powershell
+pip install -e ".[gpu-raster]"
+python scripts/benchmark_gpu_raster.py "C:\\path\\to\\storyrig-frame.svg" --width 1920 --height 1080 --iterations 30
+```
+
+The benchmark creates one hidden OpenGL context, verifies the OpenGL renderer string contains NVIDIA, warms up both renderers, measures median frame time, and compares the resulting PNGs. It refuses to label Intel, Microsoft Basic Render Driver, or software rendering as an NVIDIA run unless `--allow-non-nvidia` is explicitly supplied. Run it on the same Windows machine and GPU that will execute production renders.
+
+**This is an experiment, not a production backend.** Skia's OpenGL context is thread-affine and must remain current on the rendering thread. The benchmark therefore renders serially through one persistent context. It also reports local `file://` image references because Skia's external SVG resource loading must be validated against StoryRig's real character and environment assets. A benchmark result with such references is not production-ready until those images are confirmed in the output. CairoSVG remains the production renderer and automatic fallback; this experiment does not change production rendering behavior.
