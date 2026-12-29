@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from html import escape
 import re
+from html import escape
 from math import cos, exp, radians, sin
 from pathlib import PurePosixPath
 from typing import Annotated, Literal
