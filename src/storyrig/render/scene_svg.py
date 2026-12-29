@@ -550,9 +550,16 @@ def render_scene_svg(
         # scene-space X positions and actor size into this logical frame so
         # the nested SVG's output scaling preserves scene coordinates.
         charai_root.set("preserveAspectRatio", "xMidYMid meet")
-        drawables.append(
-            (0, 1, ElementTree.tostring(charai_root, encoding="unicode"))
+        # CharAI emits actors in absolute scene-world coordinates, unlike
+        # native rigs and props which have camera_x subtracted before drawing.
+        # Apply the horizontal world-camera offset before the shared zoom
+        # transform so actors away from the scene origin remain on screen.
+        charai_markup = ElementTree.tostring(charai_root, encoding="unicode")
+        charai_world_layer = (
+            f'<g data-charai-world-offset="true" '
+            f'transform="translate({-camera_x:.3f} 0)">{charai_markup}</g>'
         )
+        drawables.append((0, 1, charai_world_layer))
 
     for prop in request.loose_props:
         definition = prop.definition
