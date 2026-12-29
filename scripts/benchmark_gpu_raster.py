@@ -31,7 +31,9 @@ def _render_cpu(svg: bytes, width: int, height: int, output: Path) -> None:
     )
 
 
-def _render_gpu(svg: bytes, width: int, height: int, output: Path, skia, context, surface) -> None:
+def _render_gpu(
+    svg: bytes, width: int, height: int, output: Path, skia, context, surface
+) -> None:
     stream = skia.MemoryStream.MakeCopy(svg)
     dom = skia.SVGDOM.MakeFromStream(stream)
     if dom is None:
@@ -129,12 +131,18 @@ def main() -> int:
             glfw.window_hint(glfw.STENCIL_BITS, 8)
             glfw.window_hint(glfw.CONTEXT_VERSION_MAJOR, 3)
             glfw.window_hint(glfw.CONTEXT_VERSION_MINOR, 3)
-            window = glfw.create_window(args.width, args.height, "StoryRig GPU benchmark", None, None)
+            window = glfw.create_window(
+                args.width, args.height, "StoryRig GPU benchmark", None, None
+            )
             if not window:
                 raise SystemExit("GLFW could not create a hidden OpenGL 3.3 window.")
             glfw.make_context_current(window)
             renderer_raw = GL.glGetString(GL.GL_RENDERER)
-            renderer = renderer_raw.decode("utf-8", errors="replace") if renderer_raw else "unknown"
+            renderer = (
+                renderer_raw.decode("utf-8", errors="replace")
+                if renderer_raw
+                else "unknown"
+            )
             report["opengl_renderer"] = renderer
             if "nvidia" not in renderer.lower() and not args.allow_non_nvidia:
                 raise SystemExit(
@@ -144,7 +152,9 @@ def main() -> int:
 
             context = skia.GrDirectContext.MakeGL()
             if context is None:
-                raise SystemExit("Skia could not create a GPU context for the current OpenGL device.")
+                raise SystemExit(
+                    "Skia could not create a GPU context for the current OpenGL device."
+                )
             info = skia.ImageInfo.MakeN32Premul(args.width, args.height)
             surface = skia.Surface.MakeRenderTarget(context, skia.Budgeted.kNo, info)
             if surface is None:
@@ -154,7 +164,9 @@ def main() -> int:
             gpu_samples: list[float] = []
             for index in range(args.warmup + args.iterations):
                 started = time.perf_counter()
-                _render_gpu(svg, args.width, args.height, gpu_output, skia, context, surface)
+                _render_gpu(
+                    svg, args.width, args.height, gpu_output, skia, context, surface
+                )
                 elapsed = time.perf_counter() - started
                 if index >= args.warmup:
                     gpu_samples.append(elapsed)
