@@ -30,7 +30,10 @@ from storyrig.core.director import StoryDraft
 from storyrig.core.director_store import DirectorDraftNotFound
 from storyrig.core.production import ProductionManifest, compile_production_manifest
 from storyrig.core.production_audio import ProductionAudioMixStore
-from storyrig.core.render_diagnostics import read_render_diagnostics, record_render_diagnostic
+from storyrig.core.render_diagnostics import (
+    read_render_diagnostics,
+    record_render_diagnostic,
+)
 from storyrig.core.render_jobs import (
     RenderJob,
     RenderJobConflict,
@@ -306,7 +309,13 @@ def _execute_render_job(job_id: str) -> None:
                 "duration_seconds": manifest.duration_seconds,
                 "timeline_id": manifest.timeline.id,
                 "timeline_clips": len(manifest.timeline.clips),
-                "timeline_channels": sorted({track.channel for placement in manifest.timeline.clips for track in placement.clip.tracks}),
+                "timeline_channels": sorted(
+                    {
+                        track.channel
+                        for placement in manifest.timeline.clips
+                        for track in placement.clip.tracks
+                    }
+                ),
                 "scene_count": len(scene_requests),
             })
             requests = build_production_render_requests(manifest, scene_requests)
@@ -315,10 +324,22 @@ def _execute_render_job(job_id: str) -> None:
                     "scene_id": request.scene.id,
                     "width": request.scene.width,
                     "height": request.scene.height,
-                    "camera": {"mode": request.scene.camera_mode, "x": request.scene.camera_x, "y": request.scene.camera_y, "zoom": request.scene.camera_zoom, "padding": request.scene.camera_padding},
-                    "environment_layers": [{"id": layer.id, "shape_count": len(layer.shapes)} for layer in request.scene.environment_layers],
+                    "camera": {
+                        "mode": request.scene.camera_mode,
+                        "x": request.scene.camera_x,
+                        "y": request.scene.camera_y,
+                        "zoom": request.scene.camera_zoom,
+                        "padding": request.scene.camera_padding,
+                    },
+                    "environment_layers": [
+                        {"id": layer.id, "shape_count": len(layer.shapes)}
+                        for layer in request.scene.environment_layers
+                    ],
                     "rig_characters": [item.definition.id for item in request.scene.characters],
-                    "charai_characters": [{"id": item.id, "x": item.x, "y": item.y} for item in request.scene.charai_characters],
+                    "charai_characters": [
+                        {"id": item.id, "x": item.x, "y": item.y}
+                        for item in request.scene.charai_characters
+                    ],
                     "props": [item.definition.id for item in request.scene.loose_props],
                     "timeline_offset_seconds": request.timeline_offset_seconds,
                     "render_duration_seconds": request.duration_seconds,
@@ -352,7 +373,14 @@ def _execute_render_job(job_id: str) -> None:
             return store.cancellation_requested(job_id)
 
         if production_payload:
-            trace("render_pipeline", "started", {"scene_count": len(scene_requests), "render_profile": job.request.get("render_profile", "source")})
+            trace(
+                "render_pipeline",
+                "started",
+                {
+                    "scene_count": len(scene_requests),
+                    "render_profile": job.request.get("render_profile", "source"),
+                },
+            )
             result = export_production_video(
                 manifest,
                 scene_requests,
@@ -388,7 +416,28 @@ def _execute_render_job(job_id: str) -> None:
                 progress_callback=report_progress,
                 cancel_check=cancel_check,
             )
-        trace("render_pipeline", "completed", {key: result.get(key) for key in ("scene_count", "frame_count", "fps", "width", "height", "duration_seconds", "video_encoder", "video_encoders", "raster_backend", "raster_renderer", "stage_timings_seconds", "production_timings_seconds") if key in result})
+        trace(
+            "render_pipeline",
+            "completed",
+            {
+                key: result.get(key)
+                for key in (
+                    "scene_count",
+                    "frame_count",
+                    "fps",
+                    "width",
+                    "height",
+                    "duration_seconds",
+                    "video_encoder",
+                    "video_encoders",
+                    "raster_backend",
+                    "raster_renderer",
+                    "stage_timings_seconds",
+                    "production_timings_seconds",
+                )
+                if key in result
+            },
+        )
         result_data = {
             key: result[key]
             for key in (
@@ -406,7 +455,12 @@ def _execute_render_job(job_id: str) -> None:
         )
     except Exception as exc:
         if "diagnostics_enabled" in locals() and diagnostics_enabled:
-            record_render_diagnostic(job_id, "worker", "failed", {"error_type": type(exc).__name__, "error": str(exc)[:2000]})
+            record_render_diagnostic(
+                job_id,
+                "worker",
+                "failed",
+                {"error_type": type(exc).__name__, "error": str(exc)[:2000]},
+            )
         try:
             current = store.get(job_id)
             if current.status == "running":
