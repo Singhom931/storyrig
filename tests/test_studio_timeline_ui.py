@@ -420,13 +420,14 @@ def test_studio_exposes_production_audio_track_and_ducking_controls():
 
 def test_studio_submits_authored_audio_tracks_with_production_render():
     html = studio_page().body.decode()
-    assert "JSON.stringify({story_id:s.p.story_id})" in html
+    assert "async function persistProjectSceneCompositions()" in html
+    assert "scene_requests:compositions.scene_requests" in html
+    assert "JSON.stringify({story_id:s.p.story_id,scene_requests:compositions.scene_requests})" in html
     assert "audio_tracks:productionAudioTracks" not in html
     assert "function editProductionAudioTrack(index)" in html
     assert "function clearProductionAudioEditor()" in html
     assert "productionAudioTracks.splice(index,1)" in html
     assert "productionAudioTracks.length>=16" not in html
-
 
 def test_studio_persists_and_reloads_project_audio_mix():
     html = studio_page().body.decode()
