@@ -952,8 +952,8 @@ async function renderProductionVideo(){
  if(productionAudioDirty){say('Save the production audio mix before rendering; unsaved Studio edits are not included.','error');return}
  const button=$('productionRender');button.disabled=true;$('productionCancel').disabled=true;$('productionStatus').textContent='Submitting production render…';
  try{
-  await persistProjectSceneCompositions();
-  const job=await call('/api/v1/render-jobs/production',{method:'POST',body:JSON.stringify({story_id:s.p.story_id})});
+  const compositions=await persistProjectSceneCompositions();
+  const job=await call('/api/v1/render-jobs/production',{method:'POST',body:JSON.stringify({story_id:s.p.story_id,scene_requests:compositions.scene_requests})});
   activeProductionJobId=job.id;$('productionCancel').disabled=false;
   const updateProgress=renderProductionProgress(job.id);updateProgress(job);
   const current=await watchProductionRender(job.id,updateProgress);
