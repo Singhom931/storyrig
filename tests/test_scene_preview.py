@@ -22,8 +22,8 @@ from storyrig.core.ik import IKConstraint
 from storyrig.core.models import CharacterDefinition, Vec2
 from storyrig.core.props import PropAttachment, PropDefinition, evaluate_prop_attachment
 from storyrig.core.rig import build_default_rig
-from storyrig.render.charai_renderer import CharAIRenderCharacter
 import storyrig.render.scene_svg as scene_svg
+from storyrig.render.charai_renderer import CharAIRenderCharacter
 from storyrig.render.scene_svg import (
     EnvironmentLayer,
     EnvironmentShape,
@@ -1592,6 +1592,7 @@ def test_auto_camera_zoom_out_is_immediate_and_zoom_in_is_smoothed():
         )[2]
     )
     assert spread_zoom < regrouped_zoom < initial_zoom
+
 
 def test_scene_sequence_carries_camera_state_between_exported_frames(monkeypatch):
     previous_cameras = []
