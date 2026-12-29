@@ -168,6 +168,7 @@ def export_scene_video(
         for frame in sequence["frames"]
         if float(frame["time_seconds"]) < float(sequence["duration_seconds"]) - 1e-9
     ]
+    frames_by_index = {int(frame["index"]): frame for frame in video_frames}
     try:
         with tempfile.TemporaryDirectory(prefix="storyrig-video-") as working:
             workdir = Path(working)
@@ -227,6 +228,8 @@ def export_scene_video(
                             os.link(rendered_path, frame_path)
                         except OSError:
                             shutil.copyfile(rendered_path, frame_path)
+                        # Release each large SVG as soon as its PNG is ready.
+                        frames_by_index[index].pop("svg", None)
                         if progress_callback is not None:
                             progress_callback(index + 1, total_units)
                         raise_if_cancelled(cancel_check)
