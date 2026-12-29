@@ -44,8 +44,12 @@ def _render_gpu(
     dom.render(canvas)
     surface.flushAndSubmit()
     image = surface.makeImageSnapshot()
-    if image is None or not image.save(str(output), skia.kPNG):
-        raise RuntimeError("Skia failed to read back or encode the rendered frame.")
+    if image is None:
+        raise RuntimeError("Skia could not create the rendered image snapshot.")
+    encoded = image.encodeToData(skia.kPNG)
+    if encoded is None:
+        raise RuntimeError("Skia GPU readback/PNG encoding returned no data.")
+    output.write_bytes(bytes(encoded))
 
 
 def _median_seconds(samples: list[float]) -> float:
