@@ -180,7 +180,9 @@ def export_scene_video(
             total_units = total_frames + 1
             if progress_callback is not None:
                 progress_callback(0, total_units)
-            def rasterize_frame(frame: dict[str, object]) -> tuple[int, Path]:
+            raster_backends: set[str] = set()
+
+            def rasterize_frame(frame: dict[str, object]) -> tuple[int, Path, str]:
                 index = int(frame["index"])
                 svg = _resolve_asset_urls(str(frame["svg"]), Path(asset_root))
                 rendered = rasterize_svg(
@@ -189,7 +191,7 @@ def export_scene_video(
                     width=request.scene.width,
                     height=request.scene.height,
                 )
-                return index, rendered.path
+                return index, rendered.path, rendered.backend
 
             workers = (
                 max(1, min(len(video_frames), frame_workers))
@@ -226,7 +228,8 @@ def export_scene_video(
                     )
                     for future in completed:
                         pending.pop(future, None)
-                        index, rendered_path = future.result()
+                        index, rendered_path, raster_backend = future.result()
+                        raster_backends.add(raster_backend)
                         frame_path = workdir / f"frame_{index:06d}.png"
                         try:
                             # Cache and work directories often share a volume;
@@ -370,5 +373,9 @@ def export_scene_video(
         "height": request.scene.height,
         "duration_seconds": sequence["duration_seconds"],
         "video_encoder": actual_encoder,
+        "raster_backend": (
+            next(iter(raster_backends)) if len(raster_backends) == 1
+            else "mixed" if raster_backends else "unknown"
+        ),
         "stage_timings_seconds": {**stage_timings, "sha256": time.perf_counter() - hash_started},
     }
