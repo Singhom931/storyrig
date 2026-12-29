@@ -86,7 +86,11 @@ def validate_mp4_output(
             f"got {video.get('width')}x{video.get('height')}."
         )
     frame_value = video.get("nb_frames")
-    if frame_value is None:
+    try:
+        actual_frames = int(frame_value) if frame_value is not None else None
+    except (TypeError, ValueError):
+        actual_frames = None
+    if actual_frames is None:
         # MP4 normally carries nb_frames in its sample table. Only decode/count
         # packets when the container does not expose that cheap metadata field.
         remaining_timeout = timeout_seconds - (time.monotonic() - started)
@@ -124,10 +128,10 @@ def validate_mp4_output(
             frame_value = counted_video["nb_read_frames"]
         except (KeyError, TypeError, ValueError, StopIteration, json.JSONDecodeError) as exc:
             raise RuntimeError("FFprobe could not count the rendered video frames.") from exc
-    try:
-        actual_frames = int(frame_value)
-    except (TypeError, ValueError) as exc:
-        raise RuntimeError("FFprobe returned an invalid rendered frame count.") from exc
+        try:
+            actual_frames = int(frame_value)
+        except (TypeError, ValueError) as exc:
+            raise RuntimeError("FFprobe returned an invalid rendered frame count.") from exc
     if actual_frames != frame_count:
         raise RuntimeError(
             f"Rendered MP4 frame count mismatch: expected {frame_count}, got {actual_frames}."
