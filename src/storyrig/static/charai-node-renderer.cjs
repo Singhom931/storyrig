@@ -65,9 +65,32 @@ if (errors.length) {
   process.exit(2);
 }
 
-const frames = (payload.times || [0]).map(time => film.frame(time));
+const times = payload.times || [0];
+const frames = times.map(time => film.frame(time));
+const skinCharacters = (payload.characters || []).filter(character => character.form === "skin");
+const puppetCharacters = (payload.characters || []).filter(character => character.form === "puppet");
+const cameraSamples = times.map(time => ({
+  actors: film.actors.map((actor, index) => {
+    const sample = actor.sample(time);
+    return {
+      id: skinCharacters[index] && skinCharacters[index].id,
+      x: sample.x,
+      y: sample.y,
+      joints: actor.joints(time),
+    };
+  }),
+  puppets: film.puppets.map((puppet, index) => {
+    const position = puppet.pos(time);
+    return {
+      id: puppetCharacters[index] && puppetCharacters[index].id,
+      x: position.x,
+      y: position.y,
+    };
+  }),
+}));
 process.stdout.write(JSON.stringify({
   duration: film.duration,
   diagnostics: film.diagnostics || [],
   frames,
+  camera_samples: cameraSamples,
 }));
