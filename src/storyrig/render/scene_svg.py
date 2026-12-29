@@ -411,7 +411,7 @@ def resolve_camera_framing(
                 r"(?:walk|run|trot)\(to=(-?\d+(?:\.\d+)?)\)", action
             )
             if match:
-                candidate_x_positions.append(float(match.group(1)))
+                candidate_x_positions.append(float(match.group(1)) * request.width / 1280)
         for actor_x in candidate_x_positions:
             bounds.append((
                 actor_x - half_width,
