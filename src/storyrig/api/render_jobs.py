@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field, model_validator
 from starlette.background import BackgroundTask
 
+from storyrig.animation.timeline import AnimationTimeline, _slice_motion_clip
 from storyrig.api.routes import (
     _asset_root,
     _dialogue_store,
@@ -23,7 +24,6 @@ from storyrig.api.routes import (
     _scene_composition_store,
     _validate_scene_assets,
 )
-from storyrig.animation.timeline import AnimationTimeline, _slice_motion_clip
 from storyrig.core.compat import UTC
 from storyrig.core.dialogue import DialogueTrack
 from storyrig.core.director import StoryDraft
