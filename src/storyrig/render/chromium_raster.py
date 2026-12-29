@@ -90,6 +90,8 @@ class _ChromiumRasterWorker:
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch(headless=True, args=launch_args)
                 page = browser.new_page(viewport={"width": 1280, "height": 720})
+                page.route("http://**/*", lambda route: route.abort())
+                page.route("https://**/*", lambda route: route.abort())
                 page.set_content(
                     "<!doctype html><html><head><style>"
                     "html,body{margin:0;padding:0;width:100%;height:100%;"
@@ -118,6 +120,20 @@ class _ChromiumRasterWorker:
                                     await Promise.all(Array.from(document.images, image =>
                                         image.decode().catch(() => undefined)
                                     ));
+                                    await Promise.all(Array.from(
+                                        document.querySelectorAll("image"),
+                                        element => {
+                                            const source = element.getAttribute("href") ||
+                                                element.getAttributeNS(
+                                                    "http://www.w3.org/1999/xlink", "href"
+                                                );
+                                            if (!source || !source.startsWith("data:")) return;
+                                            const image = new Image();
+                                            image.src = source;
+                                            return image.decode().catch(() => undefined);
+                                        }
+                                    ));
+                                    await new Promise(requestAnimationFrame);
                                 }"""
                             )
                             page.screenshot(
