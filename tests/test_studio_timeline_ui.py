@@ -1168,3 +1168,10 @@ def test_dialogue_cue_voice_override_defaults_to_inherit_speaker_preset():
     ) in html
     assert "Leave cue overrides blank to inherit the speaker preset" in html
     assert "voice=$('dialogueVoiceId').value.trim()||null" in html
+
+
+
+def test_studio_explains_when_full_mp4_quality_scan_is_skipped():
+    html = studio_page().body.decode()
+    assert "Full decode quality scan skipped for faster export." in html
+    assert "Final MP4 structural validation still ran." in html
