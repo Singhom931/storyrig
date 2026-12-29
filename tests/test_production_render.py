@@ -122,9 +122,10 @@ def test_exports_scene_segments_and_concatenates_one_production_mp4(
     import subprocess
     from pathlib import Path
 
-    captured = {}
+    captured = {"segment_options": []}
 
     def fake_export(request, output_path, **kwargs):
+        captured["segment_options"].append(kwargs)
         output = Path(output_path)
         output.write_bytes(b"segment-" + request.scene.id.encode())
         kwargs["progress_callback"](len(request.frame_times) + 1, len(request.frame_times) + 1)
@@ -170,6 +171,8 @@ def test_exports_scene_segments_and_concatenates_one_production_mp4(
         progress_callback=lambda completed, total: progress.append((completed, total)),
     )
 
+    assert all(item["validate_output"] is False for item in captured["segment_options"])
+    assert all(item["compute_hash"] is False for item in captured["segment_options"])
     assert result["scene_count"] == 2
     assert result["frame_count"] == sum(
         len(request.video_frame_times)
