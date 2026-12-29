@@ -67,11 +67,15 @@ class _ChromiumRasterWorker:
         if not self._ready.wait(timeout=45):
             raise RuntimeError("Chromium raster worker did not start within 45 seconds.")
         if self._startup_error is not None:
+            cause = self._startup_error
             raise RuntimeError(
-                "Could not start the Chromium SVG rasterizer. Install the optional "
-                'browser dependency with pip install -e ".[chromium-raster]" and run '
+                "Could not start the Chromium SVG rasterizer "
+                f"({type(cause).__name__}: {cause}). Check that the Python "
+                "environment running the StoryRig render worker has the optional "
+                'dependency installed with pip install -e ".[chromium-raster]" '
+                "and that its Playwright Chromium browser is installed with "
                 "python -m playwright install chromium."
-            ) from self._startup_error
+            ) from cause
 
     def _run(self) -> None:
         try:
