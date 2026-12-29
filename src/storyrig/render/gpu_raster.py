@@ -56,12 +56,12 @@ def embed_local_svg_images(svg: bytes) -> bytes:
 
 
 class _RenderTask:
-    def __init__(self, svg: bytes, width: int, height: int, output: Path) -> None:
+    def __init__(self, svg: bytes, width: int, height: int, output: pathlib.Path) -> None:
         self.svg = svg
         self.width = width
         self.height = height
         self.output = output
-        self.future: concurrent.futures.Future[None] = Future()
+        self.future: concurrent.futures.Future[None] = concurrent.futures.Future()
 
 
 class _SkiaGpuWorker:
@@ -82,7 +82,7 @@ class _SkiaGpuWorker:
                 f"Could not initialize Skia GPU renderer: {self._startup_error}"
             ) from self._startup_error
 
-    def render(self, svg: bytes, width: int, height: int, output: Path) -> None:
+    def render(self, svg: bytes, width: int, height: int, output: pathlib.Path) -> None:
         task = _RenderTask(embed_local_svg_images(svg), width, height, output)
         self._tasks.put(task)
         task.future.result()
@@ -198,7 +198,7 @@ def _get_worker() -> _SkiaGpuWorker:
     return _worker
 
 
-def rasterize_svg_gpu(svg: bytes, width: int, height: int, output: Path) -> str:
+def rasterize_svg_gpu(svg: bytes, width: int, height: int, output: pathlib.Path) -> str:
     """Rasterize one SVG through the process-wide persistent OpenGL context."""
     worker = _get_worker()
     worker.render(svg, width, height, output)
