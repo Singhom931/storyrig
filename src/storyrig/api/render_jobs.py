@@ -62,7 +62,7 @@ _active_downloads: dict[str, int] = {}
 class RenderJobSubmission(BaseModel):
     kind: Literal["zip", "mp4"]
     request: SceneRenderRequest
-    diagnostics: bool = False
+    diagnostics: bool = True
 
     @model_validator(mode="after")
     def validate_audio_export_kind(self) -> RenderJobSubmission:
