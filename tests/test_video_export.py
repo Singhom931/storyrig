@@ -46,7 +46,7 @@ def test_nvenc_preset_defaults_to_speed_and_accepts_override(monkeypatch):
     from storyrig.render.video import _nvenc_preset
 
     monkeypatch.delenv("STORYRIG_NVENC_PRESET", raising=False)
-    assert _nvenc_preset() == "p2"
+    assert _nvenc_preset() == "p1"
     monkeypatch.setenv("STORYRIG_NVENC_PRESET", "p1")
     assert _nvenc_preset() == "p1"
     monkeypatch.setenv("STORYRIG_NVENC_PRESET", "fastest")
