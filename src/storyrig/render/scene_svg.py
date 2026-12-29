@@ -276,13 +276,22 @@ class SceneRenderRequest(BaseModel):
     fps: Annotated[int, Field(ge=1, le=60)] = 24
     max_frames: Annotated[int, Field(ge=1, le=3600)] = 600
     audio_tracks: list[AudioTrack] = Field(default_factory=list, max_length=16)
+    # Production segments can render a window of the authoritative story timeline.
+    # Keeping the global timeline preserves exactly the same sampling semantics as
+    # the full-story Studio preview; only output timestamps remain scene-local.
+    timeline_offset_seconds: Annotated[float, Field(ge=0)] = 0
+    render_duration_seconds: Annotated[float, Field(gt=0)] | None = None
+
+    @property
+    def duration_seconds(self) -> float:
+        return self.render_duration_seconds or self.timeline.duration_seconds
 
     @property
     def frame_times(self) -> list[float]:
-        intervals = int(self.timeline.duration_seconds * self.fps)
+        intervals = int(self.duration_seconds * self.fps)
         times = [index / self.fps for index in range(intervals + 1)]
-        if times[-1] < self.timeline.duration_seconds - 1e-9:
-            times.append(self.timeline.duration_seconds)
+        if times[-1] < self.duration_seconds - 1e-9:
+            times.append(self.duration_seconds)
         return times
 
     @property
@@ -291,7 +300,7 @@ class SceneRenderRequest(BaseModel):
         return [
             time_seconds
             for time_seconds in self.frame_times
-            if time_seconds < self.timeline.duration_seconds - 1e-9
+            if time_seconds < self.duration_seconds - 1e-9
         ]
 
     @model_validator(mode="after")
@@ -1349,10 +1358,14 @@ def render_scene_sequence(request: SceneRenderRequest) -> dict[str, object]:
     frames: list[dict[str, object]] = []
     previous_time = -1.0
     previous_camera: CameraState | None = None
+    absolute_frame_times = [
+        request.timeline_offset_seconds + time_seconds
+        for time_seconds in request.frame_times
+    ]
     charai_frames = (
         render_charai_svg_frames(
             request.scene.charai_characters,
-            request.frame_times,
+            absolute_frame_times,
             duration_seconds=request.timeline.duration_seconds,
             width=request.scene.width,
             ground_y=(
@@ -1369,8 +1382,11 @@ def render_scene_sequence(request: SceneRenderRequest) -> dict[str, object]:
             SceneFrameRequest(
                 scene=request.scene,
                 timeline=request.timeline,
-                time_seconds=time_seconds,
-                previous_time_seconds=previous_time,
+                time_seconds=request.timeline_offset_seconds + time_seconds,
+                previous_time_seconds=(
+                    request.timeline_offset_seconds + previous_time
+                    if previous_time >= 0 else -1
+                ),
                 previous_camera=previous_camera,
                 camera_smoothing_seconds=0.35,
                 camera_dead_zone=0.06,
@@ -1399,7 +1415,7 @@ def render_scene_sequence(request: SceneRenderRequest) -> dict[str, object]:
         "timeline_id": request.timeline.id,
         "output_format": "svg_sequence",
         "fps": request.fps,
-        "duration_seconds": request.timeline.duration_seconds,
+        "duration_seconds": request.duration_seconds,
         "frame_count": len(frames),
         "width": request.scene.width,
         "height": request.scene.height,
