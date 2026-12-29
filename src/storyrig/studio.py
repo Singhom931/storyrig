@@ -1187,7 +1187,7 @@ function previewDialogueCue(){
  if(dialoguePreviewObjectUrl){URL.revokeObjectURL(dialoguePreviewObjectUrl);dialoguePreviewObjectUrl=null}
  audio.onerror=null;
  audio.onloadedmetadata=null;
- audio.removeAttribute('src');
+ if(typeof audio.removeAttribute==='function')audio.removeAttribute('src');else audio.src='';
  audio.hidden=false;
  const url=dialogueProjectUrl('/cues/'+encodeURIComponent(cue.id)+'/audio')+'?v='+dialogueVersion;
  audio.onerror=()=>{
