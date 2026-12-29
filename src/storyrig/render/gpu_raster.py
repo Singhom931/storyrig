@@ -12,7 +12,9 @@ from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 
-_FILE_HREF = re.compile(r'(?P<prefix>href|xlink:href)=(?P<quote>["\'])(?P<url>file://[^"\']+)(?P=quote)')
+_FILE_HREF = re.compile(
+    r'(?P<prefix>href|xlink:href)=(?P<quote>["\'])(?P<url>file://[^"\']+)(?P=quote)'
+)
 _STOP = object()
 
 
@@ -21,7 +23,9 @@ def _file_data_uri(path_text: str, modified_ns: int, size: int) -> str:
     path = Path(path_text)
     mime_type = mimetypes.guess_type(path.name)[0]
     if mime_type not in {"image/png", "image/jpeg", "image/webp", "image/gif"}:
-        raise RuntimeError(f"GPU SVG renderer does not support local image type: {path.name}")
+        raise RuntimeError(
+            f"GPU SVG renderer does not support local image type: {path.name}"
+        )
     encoded = base64.b64encode(path.read_bytes()).decode("ascii")
     return f"data:{mime_type};base64,{encoded}"
 
@@ -43,7 +47,10 @@ def embed_local_svg_images(svg: bytes) -> bytes:
             raise RuntimeError(f"GPU SVG image asset does not exist: {path}")
         stat = path.stat()
         data_uri = _file_data_uri(str(path), stat.st_mtime_ns, stat.st_size)
-        return f'{match.group("prefix")}={match.group("quote")}{data_uri}{match.group("quote")}'
+        return (
+            f'{match.group("prefix")}={match.group("quote")}'
+            f'{data_uri}{match.group("quote")}'
+        )
 
     return _FILE_HREF.sub(replace, text).encode("utf-8")
 
@@ -63,7 +70,7 @@ class _SkiaGpuWorker:
     def __init__(self) -> None:
         self._tasks: queue.Queue[_RenderTask | object] = queue.Queue()
         self._ready = threading.Event()
-        self._startup_error: BaseException | None = None
+        self._startup_error: Exception | None = None
         self._thread = threading.Thread(
             target=self._run, name="storyrig-skia-gpu", daemon=True
         )
@@ -71,7 +78,9 @@ class _SkiaGpuWorker:
         if not self._ready.wait(timeout=30):
             raise RuntimeError("Timed out initializing the persistent Skia GPU context.")
         if self._startup_error is not None:
-            raise RuntimeError(f"Could not initialize Skia GPU renderer: {self._startup_error}") from self._startup_error
+            raise RuntimeError(
+                f"Could not initialize Skia GPU renderer: {self._startup_error}"
+            ) from self._startup_error
 
     def render(self, svg: bytes, width: int, height: int, output: Path) -> None:
         task = _RenderTask(embed_local_svg_images(svg), width, height, output)
@@ -156,9 +165,9 @@ class _SkiaGpuWorker:
                         raise RuntimeError("Skia GPU readback/PNG encoding failed.")
                     task.output.write_bytes(bytes(encoded))
                     task.future.set_result(None)
-                except BaseException as exc:
+                except Exception as exc:
                     task.future.set_exception(exc)
-        except BaseException as exc:
+        except Exception as exc:
             self._startup_error = exc
             self._ready.set()
             while True:
