@@ -11,6 +11,10 @@ StoryRig can use NVIDIA NVENC for H.264 MP4 encoding when the FFmpeg binary on t
 
 The timeout value is read by the render worker when it starts a production job. Set it in the environment of the machine/container running the worker, then restart that process.
 
+- `STORYRIG_SCENE_RENDER_WORKERS=auto` (default): render up to two independent scene segments concurrently. Set 1 to serialize scenes or choose 1–4.
+- `STORYRIG_FRAME_WORKERS=auto` (default): share up to eight CPU raster workers across concurrent scenes; the budget is divided between scenes to avoid oversubscription.
+- `STORYRIG_RENDER_QUALITY_ANALYSIS=0` (default): skip the optional full-decode black/silence/clipping scan. Final MP4 structural validation still runs once. Set to 1 when you want the additional quality report.
+
 ## GPU requirements
 
 The render worker—not the browser—must have access to an NVIDIA GPU and an FFmpeg build with NVENC enabled. Installing an NVIDIA driver alone is not sufficient if FFmpeg lacks the `h264_nvenc` encoder. On Windows, check with:
@@ -55,6 +59,6 @@ CharAI's bundled stage renders a fixed 1280x720 logical frame. StoryRig maps tha
 
 ## Render throughput controls
 
-StoryRig rasterizes SVG frames in a bounded thread pool so multiple frames can be prepared while the NVENC encoder waits for input. The default worker count is automatic (up to 8 and never more than the detected CPU count); set `STORYRIG_FRAME_WORKERS=1` to disable parallel rasterization or choose a value from 1 to 16. SVG rasterization itself is still CPU-based in this renderer.
+StoryRig rasterizes SVG frames in a bounded thread pool so multiple frames can be prepared while the NVENC encoder waits for input. Frame rasterization uses a bounded in-flight queue, and cached PNGs are hard-linked into the FFmpeg work directory when both paths share a volume (otherwise a copy is used). This avoids queuing every SVG frame at once and avoids redundant PNG copies on same-volume caches. SVG rasterization itself remains CPU-based in CairoSVG; NVENC accelerates H.264 encoding, not SVG drawing. Production scenes are rendered concurrently with a shared CPU worker budget.
 
-For NVIDIA encoding, `STORYRIG_NVENC_PRESET=p1` selects the fastest NVENC preset; `p2` is the default speed-oriented compromise, and `p3` through `p7` trade speed for more compression efficiency/quality. This controls the encoding stage only; it does not turn the SVG renderer into a CUDA renderer.
+For NVIDIA encoding, `STORYRIG_NVENC_PRESET=p1` is the default fastest NVENC preset; `p2` through `p7` trade speed for more compression efficiency/quality. This controls the encoding stage only; it does not turn the SVG renderer into a CUDA renderer.
