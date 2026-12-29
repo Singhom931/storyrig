@@ -23,7 +23,7 @@ def _probe_payload(
             "codec_name": codec,
             "width": width,
             "height": height,
-            "nb_read_frames": str(frames),
+            "nb_frames": str(frames),
         }
     ]
     if audio:
@@ -63,7 +63,7 @@ def test_validates_mp4_streams_dimensions_frames_duration_and_audio(tmp_path, mo
         "height": 180,
         "audio_stream_count": 1,
     }
-    assert "-count_frames" in captured["command"]
+    assert "-count_frames" not in captured["command"]
     assert captured["kwargs"]["timeout"] == 120
 
 
@@ -238,3 +238,40 @@ def test_rejects_unavailable_ffprobe(tmp_path, monkeypatch):
             duration_seconds=2,
             expect_audio=False,
         )
+
+
+
+def test_uses_full_frame_count_fallback_only_when_mp4_omits_nb_frames(
+    tmp_path, monkeypatch
+):
+    commands = []
+    cheap_payload = json.loads(_probe_payload())
+    cheap_payload["streams"][0].pop("nb_frames")
+    counted_payload = json.loads(_probe_payload())
+    counted_payload["streams"][0].pop("nb_frames")
+    counted_payload["streams"][0]["nb_read_frames"] = "48"
+
+    def fake_run(command, **kwargs):
+        commands.append(command)
+        payload = counted_payload if "-count_frames" in command else cheap_payload
+        return SimpleNamespace(
+            returncode=0,
+            stdout=json.dumps(payload),
+            stderr="",
+        )
+
+    monkeypatch.setattr("storyrig.render.validation.subprocess.run", fake_run)
+    result = validate_mp4_output(
+        tmp_path / "story.mp4",
+        width=320,
+        height=180,
+        fps=24,
+        frame_count=48,
+        duration_seconds=2,
+        expect_audio=True,
+        ffprobe_path="ffprobe-test",
+    )
+    assert result["frame_count"] == 48
+    assert len(commands) == 2
+    assert "-count_frames" not in commands[0]
+    assert "-count_frames" in commands[1]
