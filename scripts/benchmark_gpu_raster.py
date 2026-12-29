@@ -128,7 +128,7 @@ def main() -> int:
             "gpu_speedup": round(speedup, 3) if speedup is not None else None,
             "pixel_comparison": {
                 "mean_absolute_channel_error": round(mean_error, 4),
-                "identical_pixels": diff.getbbox() is None,
+                "identical_pixels": all(channel.getbbox() is None for channel in diff.split()),
             },
             "production_ready": (
                 "nvidia" in gpu_renderer.lower()
