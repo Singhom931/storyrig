@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 import time
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from functools import lru_cache
 from pathlib import Path
 
@@ -51,11 +51,11 @@ def _video_encoder(executable: str) -> tuple[str, bool]:
     )
 
 
-def _frame_render_workers(frame_count: int) -> int:
+def _frame_render_workers(frame_count: int, worker_limit: int | None = None) -> int:
     """Choose bounded parallel raster workers to keep the video encoder fed."""
     raw = os.environ.get("STORYRIG_FRAME_WORKERS", "auto").strip().lower()
     if raw == "auto":
-        return max(1, min(frame_count, os.cpu_count() or 1, 8))
+        return max(1, min(frame_count, os.cpu_count() or 1, 8, worker_limit or 8))
     try:
         workers = int(raw)
     except ValueError as exc:
@@ -66,12 +66,12 @@ def _frame_render_workers(frame_count: int) -> int:
         raise ValueError(
             "STORYRIG_FRAME_WORKERS must be auto or an integer between 1 and 16."
         )
-    return max(1, min(frame_count, workers))
+    return max(1, min(frame_count, workers, worker_limit or workers))
 
 
 def _nvenc_preset() -> str:
     """Return the requested NVENC speed/quality preset."""
-    preset = os.environ.get("STORYRIG_NVENC_PRESET", "p2").strip().lower()
+    preset = os.environ.get("STORYRIG_NVENC_PRESET", "p1").strip().lower()
     if preset not in {f"p{index}" for index in range(1, 8)}:
         raise ValueError("STORYRIG_NVENC_PRESET must be p1 through p7.")
     return preset
@@ -133,6 +133,8 @@ def export_scene_video(
     timeout_seconds: int = 900,
     progress_callback: Callable[[int, int], None] | None = None,
     cancel_check: Callable[[], bool] | None = None,
+    validate_output: bool = True,
+    frame_workers: int | None = None,
 ) -> dict[str, object]:
     """Encode deterministic PNG frames as an H.264 MP4 using a local FFmpeg binary."""
     if max_bytes < 1:
@@ -184,22 +186,51 @@ def export_scene_video(
                 )
                 return index, rendered.path
 
-            workers = _frame_render_workers(len(video_frames))
+            workers = (
+                max(1, min(len(video_frames), frame_workers))
+                if frame_workers is not None
+                else _frame_render_workers(len(video_frames))
+            )
+            frame_iterator = iter(video_frames)
+            pending = {}
+
+            def submit_next(executor: ThreadPoolExecutor) -> bool:
+                try:
+                    frame = next(frame_iterator)
+                except StopIteration:
+                    return False
+                future = executor.submit(rasterize_frame, frame)
+                pending[future] = int(frame["index"])
+                return True
+
+            # Keep only a small multiple of the worker count in flight. Submitting
+            # every frame at once retains hundreds of futures and SVG strings.
             with ThreadPoolExecutor(
                 max_workers=workers,
                 thread_name_prefix="storyrig-raster",
             ) as executor:
-                futures = [executor.submit(rasterize_frame, frame) for frame in video_frames]
-                for future in futures:
+                for _ in range(min(len(video_frames), workers * 2)):
+                    submit_next(executor)
+                while pending:
                     raise_if_cancelled(cancel_check)
-                    index, rendered_path = future.result()
-                    shutil.copyfile(
-                        rendered_path,
-                        workdir / f"frame_{index:06d}.png",
+                    completed, _ = wait(
+                        tuple(pending),
+                        return_when=FIRST_COMPLETED,
                     )
-                    if progress_callback is not None:
-                        progress_callback(index + 1, total_units)
-                    raise_if_cancelled(cancel_check)
+                    for future in completed:
+                        pending.pop(future, None)
+                        index, rendered_path = future.result()
+                        frame_path = workdir / f"frame_{index:06d}.png"
+                        try:
+                            # Cache and work directories often share a volume;
+                            # hardlinks avoid copying large PNG files in that case.
+                            os.link(rendered_path, frame_path)
+                        except OSError:
+                            shutil.copyfile(rendered_path, frame_path)
+                        if progress_callback is not None:
+                            progress_callback(index + 1, total_units)
+                        raise_if_cancelled(cancel_check)
+                        submit_next(executor)
 
             command = [
                 str(executable),
@@ -293,7 +324,7 @@ def export_scene_video(
         size = temporary_output.stat().st_size
         if size >= max_bytes:
             raise ValueError(f"MP4 export exceeds {max_bytes} bytes.")
-        if shutil.which(str(executable)) or Path(executable).is_file():
+        if validate_output and (shutil.which(str(executable)) or Path(executable).is_file()):
             validate_mp4_output(
                 temporary_output,
                 width=request.scene.width,
@@ -307,7 +338,11 @@ def export_scene_video(
     finally:
         temporary_output.unlink(missing_ok=True)
 
-    digest = hashlib.sha256(destination.read_bytes()).hexdigest()
+    digest_builder = hashlib.sha256()
+    with destination.open("rb") as video_file:
+        for chunk in iter(lambda: video_file.read(1024 * 1024), b""):
+            digest_builder.update(chunk)
+    digest = digest_builder.hexdigest()
     return {
         "path": destination,
         "sha256": digest,
