@@ -1,11 +1,52 @@
 from __future__ import annotations
 
+import os
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from threading import Lock
+
 from storyrig.core.production import (
     ProductionManifest,
     extract_production_scene_timeline,
 )
 from storyrig.render.audio_mix import build_audio_filter_graph
 from storyrig.render.scene_svg import AudioTrack, ScenePreviewRequest, SceneRenderRequest
+
+
+
+def _production_scene_workers(scene_count: int) -> int:
+    """Bound concurrent scene exports to avoid saturating RAM and NVENC sessions."""
+    raw = os.environ.get("STORYRIG_SCENE_RENDER_WORKERS", "auto").strip().lower()
+    if raw == "auto":
+        return max(1, min(scene_count, os.cpu_count() or 1, 2))
+    try:
+        workers = int(raw)
+    except ValueError as exc:
+        raise ValueError(
+            "STORYRIG_SCENE_RENDER_WORKERS must be auto or an integer between 1 and 4."
+        ) from exc
+    if not 1 <= workers <= 4:
+        raise ValueError(
+            "STORYRIG_SCENE_RENDER_WORKERS must be auto or an integer between 1 and 4."
+        )
+    return max(1, min(scene_count, workers))
+
+
+def _production_frame_workers(scene_workers: int) -> int:
+    """Share a conservative CPU raster budget across parallel scene exports."""
+    raw = os.environ.get("STORYRIG_FRAME_WORKERS", "auto").strip().lower()
+    if raw == "auto":
+        return max(1, min(8, (os.cpu_count() or 1) // max(1, scene_workers)))
+    try:
+        workers = int(raw)
+    except ValueError as exc:
+        raise ValueError(
+            "STORYRIG_FRAME_WORKERS must be auto or an integer between 1 and 16."
+        ) from exc
+    if not 1 <= workers <= 16:
+        raise ValueError(
+            "STORYRIG_FRAME_WORKERS must be auto or an integer between 1 and 16."
+        )
+    return workers
 
 
 def build_production_render_requests(
@@ -118,37 +159,36 @@ def export_production_video(
     temporary_output = destination.with_name(f".{destination.name}.tmp.mp4")
     segment_units = [count + 1 for count in frame_counts]
     total_units = sum(segment_units) + 1
-    completed_before = 0
     used_video_encoders: set[str] = set()
+    scene_workers = _production_scene_workers(len(requests))
+    frame_workers = _production_frame_workers(scene_workers)
+    progress_lock = Lock()
+    progress_by_scene = [0 for _ in requests]
+    quality_enabled = os.environ.get("STORYRIG_RENDER_QUALITY_ANALYSIS", "0").strip().lower() in {"1", "true", "yes", "on"}
     started = time.monotonic()
     try:
         with tempfile.TemporaryDirectory(prefix="storyrig-production-") as working:
             workdir = Path(working)
-            segment_paths: list[Path] = []
-            for index, (request, units) in enumerate(
-                zip(requests, segment_units, strict=True)
-            ):
+            segment_paths: list[Path | None] = [None] * len(requests)
+
+            def render_segment(index: int, request: SceneRenderRequest) -> dict[str, object]:
                 raise_if_cancelled(cancel_check)
                 segment = workdir / f"scene_{index:04d}.mp4"
+                units = segment_units[index]
 
-                def report_segment(
-                    completed: int,
-                    total: int,
-                    base: int = completed_before,
-                    limit: int = units,
-                    denominator: int = total_units,
-                ) -> None:
-                    if progress_callback is not None:
-                        progress_callback(
-                            base + min(completed, limit), denominator
-                        )
+                def report_segment(completed: int, total: int) -> None:
+                    if progress_callback is None:
+                        return
+                    with progress_lock:
+                        progress_by_scene[index] = min(completed, units)
+                        progress_callback(sum(progress_by_scene), total_units)
 
                 remaining_timeout = timeout_seconds - (time.monotonic() - started)
                 if remaining_timeout <= 0:
                     raise RuntimeError(
                         f"Production video export exceeded {timeout_seconds} seconds."
                     )
-                segment_result = export_scene_video(
+                result = export_scene_video(
                     request,
                     segment,
                     cache_root=cache_root,
@@ -158,12 +198,38 @@ def export_production_video(
                     timeout_seconds=max(1, int(remaining_timeout)),
                     progress_callback=report_segment,
                     cancel_check=cancel_check,
+                    validate_output=False,
+                    frame_workers=frame_workers,
                 )
-                used_video_encoders.add(str(segment_result.get("video_encoder", "unknown")))
-                segment_paths.append(segment)
-                completed_before += units
-                raise_if_cancelled(cancel_check)
+                return {"index": index, "path": segment, "result": result}
 
+            # Scene rendering and NVENC encoding can overlap. The automatic
+            # limit is two scenes; each scene receives a share of the CPU raster
+            # budget so concurrent exports do not oversubscribe a laptop.
+            with ThreadPoolExecutor(
+                max_workers=scene_workers,
+                thread_name_prefix="storyrig-scene",
+            ) as executor:
+                futures = {
+                    executor.submit(render_segment, index, request): index
+                    for index, request in enumerate(requests)
+                }
+                for future in as_completed(futures):
+                    raise_if_cancelled(cancel_check)
+                    item = future.result()
+                    index = int(item["index"])
+                    segment_paths[index] = Path(item["path"])
+                    segment_result = item["result"]
+                    used_video_encoders.add(
+                        str(segment_result.get("video_encoder", "unknown"))
+                    )
+                    with progress_lock:
+                        progress_by_scene[index] = segment_units[index]
+                        if progress_callback is not None:
+                            progress_callback(sum(progress_by_scene), total_units)
+                    raise_if_cancelled(cancel_check)
+
+            ordered_segment_paths = [path for path in segment_paths if path is not None]
             concat_file = workdir / "segments.ffconcat"
             concat_file.write_text(
                 "ffconcat version 1.0\n"
@@ -255,17 +321,23 @@ def export_production_video(
                 expect_audio=bool(audio_paths),
                 timeout_seconds=remaining_timeout,
             )
-            remaining_timeout = timeout_seconds - (time.monotonic() - started)
-            if remaining_timeout <= 0:
-                raise RuntimeError(
-                    f"Production video export exceeded {timeout_seconds} seconds."
+            if quality_enabled:
+                remaining_timeout = timeout_seconds - (time.monotonic() - started)
+                if remaining_timeout <= 0:
+                    raise RuntimeError(
+                        f"Production video export exceeded {timeout_seconds} seconds."
+                    )
+                quality_report = analyze_mp4_quality(
+                    temporary_output,
+                    expect_audio=bool(audio_paths),
+                    ffmpeg_path=str(executable),
+                    timeout_seconds=remaining_timeout,
                 )
-            quality_report = analyze_mp4_quality(
-                temporary_output,
-                expect_audio=bool(audio_paths),
-                ffmpeg_path=str(executable),
-                timeout_seconds=remaining_timeout,
-            )
+            else:
+                quality_report = {
+                    "status": "skipped",
+                    "reason": "Set STORYRIG_RENDER_QUALITY_ANALYSIS=1 to run the full decode scan.",
+                }
         os.replace(temporary_output, destination)
         if progress_callback is not None:
             progress_callback(total_units, total_units)
@@ -288,5 +360,7 @@ def export_production_video(
         "height": first.scene.height,
         "duration_seconds": manifest.duration_seconds,
         "video_encoders": sorted(used_video_encoders),
+        "scene_render_workers": scene_workers,
+        "frame_render_workers_per_scene": frame_workers,
         "quality": quality_report,
     }
