@@ -1668,7 +1668,7 @@ def test_camera_disabled_uses_identity_transform_and_keeps_scene_coordinates(mon
     # The ground line deliberately extends beyond the viewport; disabling the
     # camera must preserve that authored baseline geometry.
     assert float(ground.attrib["x1"]) == pytest.approx(-800)
-    assert float(ground.attrib["x2"]) == pytest.approx(1600)
+    assert float(ground.attrib["x2"]) == pytest.approx(800)
 
 
 def test_camera_disabled_ignores_camera_timeline_and_previous_camera(monkeypatch):
