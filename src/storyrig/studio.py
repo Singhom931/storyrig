@@ -1179,40 +1179,43 @@ async function auditionDialogueVoice(){
  }catch(error){if(request===dialoguePreviewRequest)dialogueSay(error.message+' Use the audio controls to play if autoplay is blocked.',true)}
  finally{button.disabled=false}
 }
-async function previewDialogueCue(){
+function previewDialogueCue(){
  const cue=selectedDialogueCue();
  if(!cue?.audio_file){dialogueSay('Synthesize and save this cue before previewing.',true);return}
  const request=++dialoguePreviewRequest,audio=$('dialogueAudio'),button=$('dialoguePreview');
  audio.pause();
  if(dialoguePreviewObjectUrl){URL.revokeObjectURL(dialoguePreviewObjectUrl);dialoguePreviewObjectUrl=null}
- audio.removeAttribute('src');audio.load();audio.hidden=false;button.disabled=true;
- dialogueSay('Loading and validating saved audio…');
- try{
-  const url=dialogueProjectUrl('/cues/'+encodeURIComponent(cue.id)+'/audio')+'?v='+dialogueVersion;
-  const response=await fetch(url,{cache:'no-store'});
-  if(!response.ok){
-   let detail='Saved audio request failed ('+response.status+').';
-   try{const payload=await response.json();if(typeof payload.detail==='string')detail=payload.detail}catch{}
-   throw Error(detail);
-  }
-  const blob=await response.blob();
-  if(!blob.size)throw Error('The saved audio endpoint returned an empty file.');
+ audio.onerror=null;
+ audio.onloadedmetadata=null;
+ audio.removeAttribute('src');
+ audio.hidden=false;
+ button.disabled=true;
+ const url=dialogueProjectUrl('/cues/'+encodeURIComponent(cue.id)+'/audio')+'?v='+dialogueVersion;
+ audio.onerror=()=>{
   if(request!==dialoguePreviewRequest)return;
-  dialoguePreviewObjectUrl=URL.createObjectURL(blob);
-  audio.src=dialoguePreviewObjectUrl;audio.load();
-  const duration=await waitForDialogueAudioMetadata(audio);
+  dialogueSay('Saved audio preview could not load or decode. Check the audio file and try again.',true);
+  button.disabled=false;
+ };
+ audio.onloadedmetadata=()=>{
   if(request!==dialoguePreviewRequest)return;
-  try{
-   await audio.play();
-   dialogueSay('Playing saved audio · '+duration.toFixed(2)+'s');
-  }catch(error){
-   dialogueSay('Saved audio is ready · '+duration.toFixed(2)+'s. Press Play in the audio control to listen'+(error?.message?': '+error.message:'.'));
-  }
- }catch(error){
-  if(request===dialoguePreviewRequest)dialogueSay('Saved audio preview failed: '+error.message,true);
- }finally{
-  if(request===dialoguePreviewRequest)button.disabled=false;
+  const duration=Number.isFinite(audio.duration)?' · '+audio.duration.toFixed(2)+'s':'';
+  dialogueSay('Saved audio ready'+duration+'.');
+ };
+ audio.src=url;
+ dialogueSay('Starting saved audio preview…');
+ let playback;
+ try{playback=audio.play()}catch(error){
+  dialogueSay('Saved audio is ready. Press Play in the audio control to listen'+(error?.message?': '+error.message:''));button.disabled=false;return;
  }
+ if(playback&&typeof playback.then==='function'){
+  playback.then(()=>{
+   if(request===dialoguePreviewRequest)dialogueSay('Playing saved audio'+(Number.isFinite(audio.duration)?' · '+audio.duration.toFixed(2)+'s':'')+'.');
+  }).catch(error=>{
+   if(request===dialoguePreviewRequest)dialogueSay('Saved audio is ready. Press Play in the audio control to listen'+(error?.message?': '+error.message:''));
+  }).finally(()=>{
+   if(request===dialoguePreviewRequest)button.disabled=false;
+  });
+ }else{button.disabled=false}
 }
 async function loadDialogueHistory(notify=true){if(!s.p)return;try{const data=await call(dialogueProjectUrl('/revisions'));const host=$('dialogueHistory');if(!data.revisions.length){host.textContent='No saved dialogue revisions yet.';return}host.replaceChildren(...data.revisions.map(revision=>{const row=document.createElement('div');row.className='revision';const label=document.createElement('span');label.textContent='v'+revision.version+' · '+revision.actor+' · '+revision.created_at;row.append(label);if(revision.version!==dialogueVersion){const button=document.createElement('button');button.textContent='Restore';button.setAttribute('aria-label','Restore dialogue revision '+revision.version);button.onclick=()=>restoreDialogueRevision(revision.version);row.append(button)}return row}));if(notify)dialogueSay('Dialogue revision history refreshed.')}catch(e){dialogueSay(e.message,true)}}
 async function restoreDialogueRevision(version){if(!s.p)return;if(!confirm('Restore dialogue revision '+version+' as a new version?'))return;try{const data=await call(dialogueProjectUrl('/restore'),{method:'POST',body:JSON.stringify({source_version:version,expected_version:dialogueVersion,restored_by:'studio-dialogue-editor'})});dialogueVersion=data.version;dialogueTrack=data.track;$('dialogueVersion').textContent='v'+dialogueVersion;clearDialogueEditor();renderDialogueCues();await loadDialogueHistory(false);dialogueSay('Restored dialogue as version '+dialogueVersion+'.')}catch(e){dialogueSay(e.message,true)}}
