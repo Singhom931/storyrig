@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from html import escape
 from math import cos, exp, radians, sin
 from pathlib import PurePosixPath
@@ -391,14 +392,33 @@ def resolve_camera_framing(
                 center_y + half_height,
             ))
     charai_ground = _charai_ground_y(request)
-    charai_height = 360 * _charai_vertical_scale(request)
+    charai_scale = _charai_vertical_scale(request)
     for character in request.charai_characters:
-        bounds.append((
-            character.x - 160,
-            charai_ground - charai_height,
-            character.x + 160,
-            charai_ground,
-        ))
+        # CharAI skins and especially creature puppets can extend beyond the
+        # old 160x360 estimate (wings, tails, poses). Use a conservative
+        # actor envelope so the full rendered silhouette stays in frame.
+        half_width = (260 if character.form == "puppet" else 200) * charai_scale
+        character_height = (440 if character.form == "puppet" else 400) * charai_scale
+        candidate_x_positions = [character.x]
+        scheduled_actions = ([character.action] if character.action else []) + [
+            item.action for item in character.actions
+        ]
+        # A walk/run/trot destination is part of the actor's movement range.
+        # Include it in the framing bounds so the camera doesn't crop a
+        # character as CharAI animates it toward its authored destination.
+        for action in scheduled_actions:
+            match = re.fullmatch(
+                r"(?:walk|run|trot)\(to=(-?\d+(?:\.\d+)?)\)", action
+            )
+            if match:
+                candidate_x_positions.append(float(match.group(1)) * request.width / 1280)
+        for actor_x in candidate_x_positions:
+            bounds.append((
+                actor_x - half_width,
+                charai_ground - character_height,
+                actor_x + half_width,
+                charai_ground,
+            ))
     for prop in request.loose_props:
         angle = radians(prop.angle_degrees)
         half_width = (

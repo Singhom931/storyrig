@@ -324,8 +324,67 @@ def test_charai_scene_preview_keeps_scene_coordinates_at_draft_resolution(monkey
     assert float(ground.attrib["y1"]) == pytest.approx(280.0)
     camera_x, camera_y, zoom = resolve_camera_framing(request)
     assert camera_x == pytest.approx(0.0)
-    assert camera_y == pytest.approx(190.0)
+    assert camera_y == pytest.approx(180.0)
     assert zoom > 1.0
+
+
+def test_charai_auto_camera_centers_and_fits_full_cast_envelopes():
+    request = ScenePreviewRequest(
+        id="charai_full_cast",
+        title="CharAI full cast",
+        width=1280,
+        height=720,
+        ground_y=620,
+        charai_characters=[
+            CharAIRenderCharacter(id="knight", form="skin", base_character="knight", x=350),
+            CharAIRenderCharacter(id="medusa", form="skin", base_character="medusa", x=640),
+            CharAIRenderCharacter(id="dragon", form="puppet", base_character="dragon", x=990),
+        ],
+    )
+
+    viewport = camera_viewport_bounds(request)
+    left = 350 - 200
+    right = 990 + 260
+    top = 620 - 440
+    bottom = 620
+
+    assert viewport["x"] <= left
+    assert viewport["x"] + viewport["width"] >= right
+    assert viewport["y"] <= top
+    assert viewport["y"] + viewport["height"] >= bottom
+    assert viewport["zoom"] < 1.0
+    camera_x, camera_y, _ = resolve_camera_framing(request)
+    assert camera_x + request.width / 2 == pytest.approx((left + right) / 2)
+    assert camera_y == pytest.approx((top + bottom) / 2)
+
+
+def test_charai_auto_camera_includes_walk_destination_in_cast_bounds():
+    request = ScenePreviewRequest(
+        id="charai_walk_destination",
+        title="CharAI moving cast",
+        width=1280,
+        height=720,
+        ground_y=620,
+        charai_characters=[
+            CharAIRenderCharacter(
+                id="knight",
+                form="skin",
+                base_character="knight",
+                x=420,
+                actions=[
+                    {"time_seconds": 0, "action": "stand()"},
+                    {"time_seconds": 1, "action": "walk(to=1500)"},
+                ],
+            ),
+            CharAIRenderCharacter(id="medusa", form="skin", base_character="medusa", x=790),
+        ],
+    )
+
+    viewport = camera_viewport_bounds(request)
+
+    assert viewport["x"] <= 420 - 200
+    assert viewport["x"] + viewport["width"] >= 1500 + 200
+    assert viewport["x"] + viewport["width"] >= 790 + 200
 
 
 def test_scene_preview_api_returns_svg():
