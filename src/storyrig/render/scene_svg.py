@@ -25,6 +25,7 @@ from storyrig.core.rig import CharacterRig, RigPose, evaluate_rig, evaluate_sock
 from storyrig.render.charai_renderer import (
     CharAIRenderCharacter,
     render_charai_svg_frames,
+    render_charai_svg_frames_with_camera_samples,
 )
 from storyrig.render.rig_svg import render_rig_svg
 
@@ -347,8 +348,62 @@ def _charai_ground_y(request: ScenePreviewRequest) -> float:
     return ground * _charai_vertical_scale(request)
 
 
+def _charai_joint_points(sample: dict[str, object]) -> list[tuple[float, float]]:
+    """Collect finite logical-stage anchor points exposed by CharAI's rig sampler."""
+    joints = sample.get("joints")
+    if not isinstance(joints, dict):
+        return []
+    points: list[tuple[float, float]] = []
+
+    def add_point(value: object) -> None:
+        if (
+            isinstance(value, (list, tuple))
+            and len(value) >= 2
+            and isinstance(value[0], (int, float))
+            and isinstance(value[1], (int, float))
+        ):
+            points.append((float(value[0]), float(value[1])))
+
+    add_point(joints.get("root"))
+    add_point(joints.get("head"))
+    for group_name in ("feet", "hands"):
+        group = joints.get(group_name)
+        if not isinstance(group, dict):
+            continue
+        for item in group.values():
+            if isinstance(item, dict):
+                for value in item.values():
+                    add_point(value)
+                low = item.get("low")
+                heel = item.get("heel")
+                if isinstance(low, (int, float)) and isinstance(heel, (list, tuple)):
+                    if heel and isinstance(heel[0], (int, float)):
+                        points.append((float(heel[0]), float(low)))
+            else:
+                add_point(item)
+    return points
+
+
+def _charai_camera_sample_by_id(
+    camera_sample: dict[str, object] | None,
+) -> dict[str, dict[str, object]]:
+    if not isinstance(camera_sample, dict):
+        return {}
+    indexed: dict[str, dict[str, object]] = {}
+    for group_name in ("actors", "puppets"):
+        group = camera_sample.get(group_name)
+        if not isinstance(group, list):
+            continue
+        for item in group:
+            if isinstance(item, dict) and isinstance(item.get("id"), str):
+                indexed[item["id"]] = item
+    return indexed
+
+
 def resolve_camera_framing(
     request: ScenePreviewRequest,
+    *,
+    charai_camera_sample: dict[str, object] | None = None,
 ) -> tuple[float, float, float]:
     """Resolve a camera that contains characters and all visible props."""
     if request.camera_mode == "manual":
@@ -393,19 +448,48 @@ def resolve_camera_framing(
             ))
     charai_ground = _charai_ground_y(request)
     charai_scale = _charai_vertical_scale(request)
+    sampled_by_id = _charai_camera_sample_by_id(charai_camera_sample)
     for character in request.charai_characters:
-        # CharAI skins and especially creature puppets can extend beyond the
-        # old 160x360 estimate (wings, tails, poses). Use a conservative
-        # actor envelope so the full rendered silhouette stays in frame.
+        # Follow CharAI's actual sampled animation anchor. Keep a conservative
+        # family envelope for hair, accessories and appendages outside joint data.
         half_width = (260 if character.form == "puppet" else 200) * charai_scale
         character_height = (440 if character.form == "puppet" else 400) * charai_scale
+        sample = sampled_by_id.get(character.id)
+        if sample is not None and isinstance(sample.get("x"), (int, float)):
+            actor_x = float(sample["x"]) * request.width / 1280
+            actor_y = (
+                float(sample["y"]) * request.height / 720
+                if isinstance(sample.get("y"), (int, float))
+                else charai_ground
+            )
+            bounds.append((
+                actor_x - half_width,
+                actor_y - character_height,
+                actor_x + half_width,
+                actor_y,
+            ))
+            joint_points = _charai_joint_points(sample)
+            if joint_points:
+                point_scale_x = request.width / 1280
+                point_scale_y = request.height / 720
+                margin_x = 68 * point_scale_x
+                margin_y = 68 * point_scale_y
+                xs = [point[0] * point_scale_x for point in joint_points]
+                ys = [point[1] * point_scale_y for point in joint_points]
+                bounds.append((
+                    min(xs) - margin_x,
+                    min(ys) - margin_y,
+                    max(xs) + margin_x,
+                    max(ys) + margin_y,
+                ))
+            continue
+
+        # Static/direct previews without a sampled film retain the authored
+        # location and full route envelope as a safe fallback.
         candidate_x_positions = [character.x]
         scheduled_actions = ([character.action] if character.action else []) + [
             item.action for item in character.actions
         ]
-        # A walk/run/trot destination is part of the actor's movement range.
-        # Include it in the framing bounds so the camera doesn't crop a
-        # character as CharAI animates it toward its authored destination.
         for action in scheduled_actions:
             match = re.fullmatch(
                 r"(?:walk|run|trot)\(to=(-?\d+(?:\.\d+)?)\)", action
@@ -476,6 +560,7 @@ def render_scene_svg(
     *,
     environment_channels: dict[str, float] | None = None,
     charai_svg: str | None = None,
+    charai_camera_sample: dict[str, object] | None = None,
 ) -> str:
     """Compose environment depth layers and character rigs into one SVG scene.
 
@@ -486,7 +571,20 @@ def render_scene_svg(
     elements: list[str] = []
     drawables: list[tuple[int, int, str]] = []
     environment_channels = environment_channels or {}
-    camera_x, camera_y, zoom = resolve_camera_framing(request)
+    if request.charai_characters and charai_svg is None:
+        frames, camera_samples = render_charai_svg_frames_with_camera_samples(
+            request.charai_characters,
+            [0.0],
+            duration_seconds=4.0,
+            width=request.width,
+            ground_y=request.ground_y if request.ground_y is not None else 560.0,
+        )
+        charai_svg = frames[0]
+        if charai_camera_sample is None:
+            charai_camera_sample = camera_samples[0]
+    camera_x, camera_y, zoom = resolve_camera_framing(
+        request, charai_camera_sample=charai_camera_sample
+    )
     for layer in request.environment_layers:
         prefix = f"environment.{layer.id}."
         offset_x = environment_channels.get(f"{prefix}x", 0.0)
@@ -810,6 +908,7 @@ def render_scene_frame(
     request: SceneFrameRequest,
     *,
     charai_svg: str | None = None,
+    charai_camera_sample: dict[str, object] | None = None,
 ) -> dict[str, object]:
     """Sample a timeline, apply actor-scoped channels, and render one SVG frame.
 
@@ -1220,7 +1319,24 @@ def render_scene_frame(
             ),
         }
     )
-    camera_x, camera_y, camera_zoom = resolve_camera_framing(frame_scene)
+    if frame_scene.charai_characters and charai_svg is None:
+        charai_frames, camera_samples = render_charai_svg_frames_with_camera_samples(
+            frame_scene.charai_characters,
+            [request.time_seconds],
+            duration_seconds=request.timeline.duration_seconds,
+            width=frame_scene.width,
+            ground_y=(
+                frame_scene.ground_y
+                if frame_scene.ground_y is not None
+                else 560.0
+            ),
+        )
+        charai_svg = charai_frames[0]
+        if charai_camera_sample is None:
+            charai_camera_sample = camera_samples[0]
+    camera_x, camera_y, camera_zoom = resolve_camera_framing(
+        frame_scene, charai_camera_sample=charai_camera_sample
+    )
     target_camera_x, target_camera_y, target_camera_zoom = (
         camera_x,
         camera_y,
@@ -1266,19 +1382,9 @@ def render_scene_frame(
                 "camera_mode": "manual",
             }
         )
-    camera_x, camera_y, camera_zoom = resolve_camera_framing(frame_scene)
-    if charai_svg is None and frame_scene.charai_characters:
-        charai_svg = render_charai_svg_frames(
-            frame_scene.charai_characters,
-            [request.time_seconds],
-            duration_seconds=request.timeline.duration_seconds,
-            width=frame_scene.width,
-            ground_y=(
-                frame_scene.ground_y
-                if frame_scene.ground_y is not None
-                else 560.0
-            ),
-        )[0]
+    camera_x, camera_y, camera_zoom = resolve_camera_framing(
+        frame_scene, charai_camera_sample=charai_camera_sample
+    )
 
     result: dict[str, object] = {
         "scene_id": request.scene.id,
@@ -1306,6 +1412,7 @@ def render_scene_frame(
             frame_scene,
             environment_channels=channels,
             charai_svg=charai_svg,
+            charai_camera_sample=charai_camera_sample,
         ),
     }
     if request.include_collision_report:
@@ -1336,8 +1443,8 @@ def render_scene_sequence(request: SceneRenderRequest) -> dict[str, object]:
     """Render a complete timeline as a deterministic, timestamped SVG sequence."""
     frames: list[dict[str, object]] = []
     previous_time = -1.0
-    charai_frames = (
-        render_charai_svg_frames(
+    charai_frames, charai_camera_samples = (
+        render_charai_svg_frames_with_camera_samples(
             request.scene.charai_characters,
             request.frame_times,
             duration_seconds=request.timeline.duration_seconds,
@@ -1349,7 +1456,7 @@ def render_scene_sequence(request: SceneRenderRequest) -> dict[str, object]:
             ),
         )
         if request.scene.charai_characters
-        else []
+        else ([], [])
     )
     for index, time_seconds in enumerate(request.frame_times):
         frame = render_scene_frame(
@@ -1360,6 +1467,9 @@ def render_scene_sequence(request: SceneRenderRequest) -> dict[str, object]:
                 previous_time_seconds=previous_time,
             ),
             charai_svg=charai_frames[index] if charai_frames else None,
+            charai_camera_sample=(
+                charai_camera_samples[index] if charai_camera_samples else None
+            ),
         )
         frames.append(
             {
