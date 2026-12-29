@@ -48,7 +48,12 @@ def rasterize_svg(
     if destination.is_file():
         with destination.open("rb") as stream:
             if stream.read(8) == b"\x89PNG\r\n\x1a\n":
-                return RasterizedFrame(destination, digest, True, width, height, backend, renderer)
+                cached_renderer = (
+                    "Skia OpenGL (cached)" if backend == "skia-opengl" else "CairoSVG"
+                )
+                return RasterizedFrame(
+                    destination, digest, True, width, height, backend, cached_renderer
+                )
         destination.unlink(missing_ok=True)
 
     renderer = "CairoSVG"
