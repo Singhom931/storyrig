@@ -1665,8 +1665,10 @@ def test_camera_disabled_uses_identity_transform_and_keeps_scene_coordinates(mon
     assert prop is not None and prop.attrib["transform"].startswith("translate(620.000 ")
     assert layer is not None and layer.attrib["transform"] == "translate(0.000 0)"
     assert ground is not None
-    assert float(ground.attrib["x1"]) == pytest.approx(0)
-    assert float(ground.attrib["x2"]) == pytest.approx(800)
+    # The ground line deliberately extends beyond the viewport; disabling the
+    # camera must preserve that authored baseline geometry.
+    assert float(ground.attrib["x1"]) == pytest.approx(-800)
+    assert float(ground.attrib["x2"]) == pytest.approx(1600)
 
 
 def test_camera_disabled_ignores_camera_timeline_and_previous_camera(monkeypatch):
