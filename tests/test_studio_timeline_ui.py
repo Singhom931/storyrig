@@ -1157,3 +1157,11 @@ def test_studio_has_dedicated_story_frame_preview_and_audio_metadata_validation(
     assert "function waitForDialogueAudioMetadata(audio)" in html
     assert "Audio metadata did not load." in html
     assert "async function playDialogueAudio(audio,label)" in html
+
+
+
+def test_dialogue_cue_voice_override_defaults_to_inherit_speaker_preset():
+    html = studio_page().body.decode()
+    assert 'id="dialogueVoiceId" list="dialogueVoiceOptions" maxlength="128" placeholder="None — use speaker preset"' in html
+    assert "Leave cue overrides blank to inherit the speaker preset" in html
+    assert "voice=$('dialogueVoiceId').value.trim()||null" in html
