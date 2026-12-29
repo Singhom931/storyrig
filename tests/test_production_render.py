@@ -74,7 +74,10 @@ def test_builds_render_requests_in_manifest_order_with_local_durations():
     )
 
     assert [request.scene.id for request in requests] == ["opening", "ending"]
-    assert [request.timeline.duration_seconds for request in requests] == [4, 6]
+    assert all(request.timeline is manifest.timeline for request in requests)
+    assert [request.timeline_offset_seconds for request in requests] == [0, 4]
+    assert [request.duration_seconds for request in requests] == [4, 6]
+    assert [request.frame_times[-1] for request in requests] == [4, 6]
     assert [request.fps for request in requests] == [12, 12]
 
 
