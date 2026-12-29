@@ -1182,19 +1182,17 @@ async function auditionDialogueVoice(){
 function previewDialogueCue(){
  const cue=selectedDialogueCue();
  if(!cue?.audio_file){dialogueSay('Synthesize and save this cue before previewing.',true);return}
- const request=++dialoguePreviewRequest,audio=$('dialogueAudio'),button=$('dialoguePreview');
+ const request=++dialoguePreviewRequest,audio=$('dialogueAudio');
  audio.pause();
  if(dialoguePreviewObjectUrl){URL.revokeObjectURL(dialoguePreviewObjectUrl);dialoguePreviewObjectUrl=null}
  audio.onerror=null;
  audio.onloadedmetadata=null;
  audio.removeAttribute('src');
  audio.hidden=false;
- button.disabled=true;
  const url=dialogueProjectUrl('/cues/'+encodeURIComponent(cue.id)+'/audio')+'?v='+dialogueVersion;
  audio.onerror=()=>{
   if(request!==dialoguePreviewRequest)return;
   dialogueSay('Saved audio preview could not load or decode. Check the audio file and try again.',true);
-  button.disabled=false;
  };
  audio.onloadedmetadata=()=>{
   if(request!==dialoguePreviewRequest)return;
@@ -1205,17 +1203,15 @@ function previewDialogueCue(){
  dialogueSay('Starting saved audio preview…');
  let playback;
  try{playback=audio.play()}catch(error){
-  dialogueSay('Saved audio is ready. Press Play in the audio control to listen'+(error?.message?': '+error.message:''));button.disabled=false;return;
+  dialogueSay('Saved audio is ready. Press Play in the audio control to listen'+(error?.message?': '+error.message:''));return;
  }
  if(playback&&typeof playback.then==='function'){
   playback.then(()=>{
    if(request===dialoguePreviewRequest)dialogueSay('Playing saved audio'+(Number.isFinite(audio.duration)?' · '+audio.duration.toFixed(2)+'s':'')+'.');
   }).catch(error=>{
    if(request===dialoguePreviewRequest)dialogueSay('Saved audio is ready. Press Play in the audio control to listen'+(error?.message?': '+error.message:''));
-  }).finally(()=>{
-   if(request===dialoguePreviewRequest)button.disabled=false;
   });
- }else{button.disabled=false}
+ }
 }
 async function loadDialogueHistory(notify=true){if(!s.p)return;try{const data=await call(dialogueProjectUrl('/revisions'));const host=$('dialogueHistory');if(!data.revisions.length){host.textContent='No saved dialogue revisions yet.';return}host.replaceChildren(...data.revisions.map(revision=>{const row=document.createElement('div');row.className='revision';const label=document.createElement('span');label.textContent='v'+revision.version+' · '+revision.actor+' · '+revision.created_at;row.append(label);if(revision.version!==dialogueVersion){const button=document.createElement('button');button.textContent='Restore';button.setAttribute('aria-label','Restore dialogue revision '+revision.version);button.onclick=()=>restoreDialogueRevision(revision.version);row.append(button)}return row}));if(notify)dialogueSay('Dialogue revision history refreshed.')}catch(e){dialogueSay(e.message,true)}}
 async function restoreDialogueRevision(version){if(!s.p)return;if(!confirm('Restore dialogue revision '+version+' as a new version?'))return;try{const data=await call(dialogueProjectUrl('/restore'),{method:'POST',body:JSON.stringify({source_version:version,expected_version:dialogueVersion,restored_by:'studio-dialogue-editor'})});dialogueVersion=data.version;dialogueTrack=data.track;$('dialogueVersion').textContent='v'+dialogueVersion;clearDialogueEditor();renderDialogueCues();await loadDialogueHistory(false);dialogueSay('Restored dialogue as version '+dialogueVersion+'.')}catch(e){dialogueSay(e.message,true)}}
