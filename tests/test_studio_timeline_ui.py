@@ -336,7 +336,7 @@ def test_studio_dialogue_connects_voice_catalog_synthesis_and_audio_preview():
     assert "async function loadDialogueVoices()" in html
     assert "async function synthesizeDialogueCue()" in html
     assert "/cues/'+encodeURIComponent(cue.id)+'/synthesize" in html
-    assert "async function previewDialogueCue()" in html
+    assert "function previewDialogueCue()" in html
     assert "/cues/'+encodeURIComponent(cue.id)+'/audio" in html
     assert "fetch(url,{cache:'no-store'})" in html
     assert "The saved audio endpoint returned an empty file." in html
