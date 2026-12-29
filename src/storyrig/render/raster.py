@@ -87,8 +87,8 @@ def rasterize_svg(
                 from storyrig.render.chromium_raster import rasterize_svg_chromium
             except ImportError as exc:
                 raise RuntimeError(
-                    "Chromium rasterization requires the optional browser-test dependency. "
-                    'Install with pip install -e ".[browser-test]" and run '
+                    "Chromium rasterization requires the optional chromium-raster dependency. "
+                    'Install with pip install -e ".[chromium-raster]" and run '
                     "python -m playwright install chromium."
                 ) from exc
             renderer = rasterize_svg_chromium(
