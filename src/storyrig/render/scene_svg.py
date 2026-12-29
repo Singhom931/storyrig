@@ -1336,6 +1336,7 @@ def render_scene_sequence(request: SceneRenderRequest) -> dict[str, object]:
     """Render a complete timeline as a deterministic, timestamped SVG sequence."""
     frames: list[dict[str, object]] = []
     previous_time = -1.0
+    previous_camera: CameraState | None = None
     charai_frames = (
         render_charai_svg_frames(
             request.scene.charai_characters,
@@ -1358,14 +1359,24 @@ def render_scene_sequence(request: SceneRenderRequest) -> dict[str, object]:
                 timeline=request.timeline,
                 time_seconds=time_seconds,
                 previous_time_seconds=previous_time,
+                previous_camera=previous_camera,
+                camera_smoothing_seconds=0.35,
+                camera_dead_zone=0.06,
             ),
             charai_svg=charai_frames[index] if charai_frames else None,
+        )
+        camera_state = frame.get("camera_state")
+        previous_camera = (
+            CameraState.model_validate(camera_state)
+            if isinstance(camera_state, dict)
+            else None
         )
         frames.append(
             {
                 "index": index,
                 "time_seconds": time_seconds,
                 "events": frame["events"],
+                "camera_state": camera_state,
                 "svg": frame["svg"],
             }
         )
