@@ -29,12 +29,14 @@ def rasterize_svg(
         raise ValueError("Raster dimensions must be within 1x1 and 7680x4320.")
 
     backend = os.environ.get("STORYRIG_RASTER_BACKEND", "cpu").strip().lower()
-    if backend not in {"cpu", "skia-opengl"}:
-        raise ValueError("STORYRIG_RASTER_BACKEND must be cpu or skia-opengl.")
+    if backend not in {"cpu", "skia-opengl", "chromium"}:
+        raise ValueError(
+            "STORYRIG_RASTER_BACKEND must be cpu, skia-opengl, or chromium."
+        )
 
     payload = svg.encode("utf-8")
     digest = hashlib.sha256(
-        b"storyrig-raster-v2\0"
+        b"storyrig-raster-v3\0"
         + backend.encode("ascii")
         + b"\0"
         + width.to_bytes(4, "big")
@@ -48,11 +50,19 @@ def rasterize_svg(
     if destination.is_file():
         with destination.open("rb") as stream:
             if stream.read(8) == b"\x89PNG\r\n\x1a\n":
-                cached_renderer = (
-                    "Skia OpenGL (cached)" if backend == "skia-opengl" else "CairoSVG"
-                )
+                cached_renderers = {
+                    "cpu": "CairoSVG (cached)",
+                    "skia-opengl": "Skia OpenGL (cached)",
+                    "chromium": "Chromium (cached)",
+                }
                 return RasterizedFrame(
-                    destination, digest, True, width, height, backend, cached_renderer
+                    destination,
+                    digest,
+                    True,
+                    width,
+                    height,
+                    backend,
+                    cached_renderers[backend],
                 )
         destination.unlink(missing_ok=True)
 
@@ -72,6 +82,18 @@ def rasterize_svg(
                     'Install with pip install -e ".[gpu-raster]".'
                 ) from exc
             renderer = rasterize_svg_gpu(payload, width, height, temporary_path)
+        elif backend == "chromium":
+            try:
+                from storyrig.render.chromium_raster import rasterize_svg_chromium
+            except ImportError as exc:
+                raise RuntimeError(
+                    "Chromium rasterization requires the optional chromium-raster dependency. "
+                    'Install with pip install -e ".[chromium-raster]" and run '
+                    "python -m playwright install chromium."
+                ) from exc
+            renderer = rasterize_svg_chromium(
+                svg, width, height, temporary_path
+            )
         else:
             try:
                 import cairosvg

@@ -90,3 +90,4 @@ jobs:
           tests/test_prop_designer_browser.py
           tests/test_scene_template_designer_browser.py
           tests/test_charai_studio.py
+          tests/test_chromium_raster.py

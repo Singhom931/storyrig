@@ -1,0 +1,76 @@
+from __future__ import annotations
+
+import io
+
+import pytest
+from PIL import Image
+
+from storyrig.render.raster import rasterize_svg
+
+
+def test_chromium_rasterizes_nested_svg_camera_transform_and_floor(
+    tmp_path, monkeypatch
+) -> None:
+    pytest.importorskip("playwright.sync_api")
+    monkeypatch.setenv("STORYRIG_RASTER_BACKEND", "chromium")
+    svg = """
+    <svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"
+         viewBox="0 0 320 180">
+      <g transform="translate(10 5)">
+        <rect x="0" y="0" width="320" height="180" fill="#263445"/>
+        <g transform="translate(40 15) scale(1.5)">
+          <svg x="10" y="10" width="60" height="90" viewBox="0 0 60 90"
+               preserveAspectRatio="xMidYMid meet">
+            <rect x="10" y="5" width="30" height="70" rx="8" fill="#e85d4a"/>
+          </svg>
+        </g>
+        <path d="M0 150 H320" stroke="#f5d76e" stroke-width="3"/>
+      </g>
+    </svg>
+    """
+
+    rendered = rasterize_svg(svg, tmp_path / "cache", width=320, height=180)
+    assert rendered.renderer == "Chromium"
+    assert rendered.backend == "chromium"
+    assert rendered.width == 320
+    assert rendered.height == 180
+
+    image = Image.open(io.BytesIO(rendered.path.read_bytes())).convert("RGBA")
+    assert image.size == (320, 180)
+    assert image.getpixel((85, 45))[:3] == (232, 93, 74)
+    assert image.getpixel((100, 155))[:3] == (245, 215, 110)
+    assert image.getpixel((319, 0))[3] == 0
+
+
+def test_chromium_raster_cache_is_keyed_separately_from_cairosvg(
+    tmp_path, monkeypatch
+) -> None:
+    pytest.importorskip("playwright.sync_api")
+    monkeypatch.setenv("STORYRIG_RASTER_BACKEND", "chromium")
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8">'
+        '<circle cx="4" cy="4" r="3" fill="red"/></svg>'
+    )
+    first = rasterize_svg(svg, tmp_path / "cache", width=8, height=8)
+    second = rasterize_svg(svg, tmp_path / "cache", width=8, height=8)
+    assert first.sha256 == second.sha256
+    assert first.cache_hit is False
+    assert second.cache_hit is True
+    assert second.renderer == "Chromium (cached)"
+
+
+def test_chromium_inlines_local_image_assets(tmp_path, monkeypatch) -> None:
+    pytest.importorskip("playwright.sync_api")
+    monkeypatch.setenv("STORYRIG_RASTER_BACKEND", "chromium")
+    asset = Image.new("RGB", (4, 4), (25, 180, 90))
+    asset_path = tmp_path / "character.png"
+    asset.save(asset_path)
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24">'
+        f'<image x="4" y="4" width="16" height="16" href="{asset_path.as_uri()}"/>'
+        "</svg>"
+    )
+    rendered = rasterize_svg(svg, tmp_path / "cache", width=24, height=24)
+    image = Image.open(rendered.path).convert("RGBA")
+    assert image.getpixel((10, 10))[:3] == (25, 180, 90)
+    assert image.getpixel((1, 1))[3] == 0
