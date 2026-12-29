@@ -195,6 +195,7 @@ def export_scene_video(
             )
             frame_iterator = iter(video_frames)
             pending = {}
+            completed_frames = 0
 
             def submit_next(executor: ThreadPoolExecutor) -> bool:
                 try:
@@ -231,8 +232,9 @@ def export_scene_video(
                             shutil.copyfile(rendered_path, frame_path)
                         # Release each large SVG as soon as its PNG is ready.
                         frames_by_index[index].pop("svg", None)
+                        completed_frames += 1
                         if progress_callback is not None:
-                            progress_callback(index + 1, total_units)
+                            progress_callback(completed_frames, total_units)
                         raise_if_cancelled(cancel_check)
                         submit_next(executor)
 
