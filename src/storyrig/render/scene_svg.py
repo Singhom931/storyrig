@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 from html import escape
-from math import cos, exp, radians, sin
 import re
+from math import cos, exp, radians, sin
 from pathlib import PurePosixPath
 from typing import Annotated, Literal
 from xml.etree import ElementTree
@@ -408,7 +408,7 @@ def resolve_camera_framing(
         # character as CharAI animates it toward its authored destination.
         for action in scheduled_actions:
             match = re.fullmatch(
-                r"(?:walk|run|trot)\\(to=(-?\\d+(?:\\.\\d+)?)\\)", action
+                r"(?:walk|run|trot)\(to=(-?\d+(?:\.\d+)?)\)", action
             )
             if match:
                 candidate_x_positions.append(float(match.group(1)))
