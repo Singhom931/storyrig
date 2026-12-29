@@ -170,14 +170,6 @@ class _SkiaGpuWorker:
         except Exception as exc:
             self._startup_error = exc
             self._ready.set()
-            while True:
-                task = self._tasks.get()
-                if task is _STOP:
-                    break
-                assert isinstance(task, _RenderTask)
-                task.future.set_exception(
-                    RuntimeError(f"Persistent Skia GPU renderer stopped: {exc}")
-                )
         finally:
             if context is not None:
                 context.abandonContext()
