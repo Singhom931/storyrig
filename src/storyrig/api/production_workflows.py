@@ -972,7 +972,8 @@ def _execute_prepare(workflow_id: str) -> None:
                                 text=line.text,
                                 start_seconds=scene_offset + line.start_seconds,
                                 end_seconds=scene_offset + line.end_seconds,
-                                voice_id=speaker_voice_ids[line.speaker_id],
+                                # Voice selection belongs to the speaker preset; keep
+                                # cue-level overrides empty unless an editor adds one.
                             )
                         )
                     scene_offset += scene.duration_seconds
