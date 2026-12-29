@@ -160,10 +160,8 @@ class _SkiaGpuWorker:
                     dom.render(canvas)
                     surface.flushAndSubmit()
                     image = surface.makeImageSnapshot()
-                    encoded = image.encodeToData(skia.kPNG) if image is not None else None
-                    if encoded is None:
+                    if image is None or not image.save(str(task.output), skia.kPNG):
                         raise RuntimeError("Skia GPU readback/PNG encoding failed.")
-                    task.output.write_bytes(bytes(encoded))
                     task.future.set_result(None)
                 except Exception as exc:
                     task.future.set_exception(exc)
