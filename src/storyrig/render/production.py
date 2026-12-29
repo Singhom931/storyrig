@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import os
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from threading import Lock
+from threading import Event, Lock
 
 from storyrig.core.production import (
     ProductionManifest,
@@ -163,6 +163,8 @@ def export_production_video(
     scene_workers = _production_scene_workers(len(requests))
     frame_workers = _production_frame_workers(scene_workers)
     progress_lock = Lock()
+    scene_abort = Event()
+    combined_cancel_check = lambda: scene_abort.is_set() or (cancel_check is not None and cancel_check())
     progress_by_scene = [0 for _ in requests]
     quality_enabled = os.environ.get("STORYRIG_RENDER_QUALITY_ANALYSIS", "0").strip().lower() in {"1", "true", "yes", "on"}
     started = time.monotonic()
@@ -172,7 +174,7 @@ def export_production_video(
             segment_paths: list[Path | None] = [None] * len(requests)
 
             def render_segment(index: int, request: SceneRenderRequest) -> dict[str, object]:
-                raise_if_cancelled(cancel_check)
+                raise_if_cancelled(combined_cancel_check)
                 segment = workdir / f"scene_{index:04d}.mp4"
                 units = segment_units[index]
 
@@ -197,7 +199,7 @@ def export_production_video(
                     max_bytes=max_bytes,
                     timeout_seconds=max(1, int(remaining_timeout)),
                     progress_callback=report_segment,
-                    cancel_check=cancel_check,
+                    cancel_check=combined_cancel_check,
                     validate_output=False,
                     frame_workers=frame_workers,
                 )
@@ -216,7 +218,13 @@ def export_production_video(
                 }
                 for future in as_completed(futures):
                     raise_if_cancelled(cancel_check)
-                    item = future.result()
+                    try:
+                        item = future.result()
+                    except BaseException:
+                        scene_abort.set()
+                        for pending_future in futures:
+                            pending_future.cancel()
+                        raise
                     index = int(item["index"])
                     segment_paths[index] = Path(item["path"])
                     segment_result = item["result"]
