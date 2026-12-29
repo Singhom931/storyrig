@@ -3,8 +3,6 @@ from __future__ import annotations
 import base64
 import sys
 import types
-from pathlib import Path
-
 import pytest
 
 from storyrig.render.gpu_raster import embed_local_svg_images
