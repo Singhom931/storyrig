@@ -1659,7 +1659,8 @@ def test_camera_disabled_uses_identity_transform_and_keeps_scene_coordinates(mon
     layer = root.find(f".//{SVG}g[@data-environment-layer='backdrop']")
     ground = root.find(f".//{SVG}line[@data-ground='true']")
 
-    assert camera is not None and camera.attrib["transform"] == "translate(0.000 0.000) scale(1.0000)"
+    assert camera is not None
+    assert camera.attrib["transform"] == "translate(0.000 0.000) scale(1.0000)"
     assert actor is not None and float(actor.attrib["x"]) == pytest.approx(240)
     assert prop is not None and prop.attrib["transform"].startswith("translate(620.000 ")
     assert layer is not None and layer.attrib["transform"] == "translate(0.000 0)"
