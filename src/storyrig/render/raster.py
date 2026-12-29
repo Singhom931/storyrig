@@ -13,6 +13,7 @@ class RasterizedFrame(NamedTuple):
     cache_hit: bool
     width: int
     height: int
+    backend: str = "cairosvg"
 
 
 def rasterize_svg(
@@ -46,7 +47,7 @@ def rasterize_svg(
     if destination.is_file():
         with destination.open("rb") as stream:
             if stream.read(8) == b"\x89PNG\r\n\x1a\n":
-                return RasterizedFrame(destination, digest, True, width, height)
+                return RasterizedFrame(destination, digest, True, width, height, backend)
         destination.unlink(missing_ok=True)
 
     temporary_path: Path | None = None
@@ -85,4 +86,4 @@ def rasterize_svg(
         if temporary_path is not None:
             temporary_path.unlink(missing_ok=True)
 
-    return RasterizedFrame(destination, digest, False, width, height)
+    return RasterizedFrame(destination, digest, False, width, height, backend)
