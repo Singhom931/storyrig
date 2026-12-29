@@ -26,9 +26,15 @@ def rasterize_svg(
     if not 1 <= width <= 7680 or not 1 <= height <= 4320:
         raise ValueError("Raster dimensions must be within 1x1 and 7680x4320.")
 
+    backend = os.environ.get("STORYRIG_RASTER_BACKEND", "cpu").strip().lower()
+    if backend not in {"cpu", "skia-opengl"}:
+        raise ValueError("STORYRIG_RASTER_BACKEND must be cpu or skia-opengl.")
+
     payload = svg.encode("utf-8")
     digest = hashlib.sha256(
-        b"storyrig-raster-v1\0"
+        b"storyrig-raster-v2\0"
+        + backend.encode("ascii")
+        + b"\0"
         + width.to_bytes(4, "big")
         + height.to_bytes(4, "big")
         + payload
@@ -43,25 +49,34 @@ def rasterize_svg(
                 return RasterizedFrame(destination, digest, True, width, height)
         destination.unlink(missing_ok=True)
 
-    try:
-        import cairosvg
-    except ImportError as exc:
-        raise RuntimeError(
-            "Raster export requires the optional CairoSVG renderer dependency."
-        ) from exc
-
     temporary_path: Path | None = None
     try:
         with tempfile.NamedTemporaryFile(
             dir=root, prefix=f".{digest}.", suffix=".tmp", delete=False
         ) as temporary:
             temporary_path = Path(temporary.name)
-        cairosvg.svg2png(
-            bytestring=payload,
-            write_to=str(temporary_path),
-            output_width=width,
-            output_height=height,
-        )
+        if backend == "skia-opengl":
+            try:
+                from storyrig.render.gpu_raster import rasterize_svg_gpu
+            except ImportError as exc:
+                raise RuntimeError(
+                    "GPU rasterization requires the optional gpu-raster dependencies. "
+                    'Install with pip install -e ".[gpu-raster]".'
+                ) from exc
+            rasterize_svg_gpu(payload, width, height, temporary_path)
+        else:
+            try:
+                import cairosvg
+            except ImportError as exc:
+                raise RuntimeError(
+                    "Raster export requires the optional CairoSVG renderer dependency."
+                ) from exc
+            cairosvg.svg2png(
+                bytestring=payload,
+                write_to=str(temporary_path),
+                output_width=width,
+                output_height=height,
+            )
         with temporary_path.open("rb") as stream:
             if stream.read(8) != b"\x89PNG\r\n\x1a\n":
                 raise RuntimeError("SVG rasterizer did not produce a valid PNG.")
