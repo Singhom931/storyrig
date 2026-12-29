@@ -15,6 +15,8 @@ from storyrig.render.scene_svg import AudioTrack, ScenePreviewRequest, SceneRend
 def _production_scene_workers(scene_count: int) -> int:
     """Bound concurrent scene exports to avoid saturating RAM and NVENC sessions."""
     raw = os.environ.get("STORYRIG_SCENE_RENDER_WORKERS", "auto").strip().lower()
+    if os.environ.get("STORYRIG_RASTER_BACKEND", "cpu").strip().lower() == "chromium":
+        return 1
     if raw == "auto":
         return max(1, min(scene_count, os.cpu_count() or 1, 2))
     try:
@@ -166,7 +168,7 @@ def export_production_video(
     frame_workers = (
         1
         if os.environ.get("STORYRIG_RASTER_BACKEND", "cpu").strip().lower()
-        == "skia-opengl"
+        in {"skia-opengl", "chromium"}
         else _production_frame_workers(scene_workers)
     )
     progress_lock = Lock()
