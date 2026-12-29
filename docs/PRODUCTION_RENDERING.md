@@ -76,6 +76,14 @@ Install the optional renderer dependencies in the same Python environment that r
 pip install -e ".[gpu-raster]"
 ```
 
+The benchmark can now create its own representative two-character Studio scene; you do not need to locate an SVG file:
+
+```powershell
+python scripts/benchmark_gpu_raster.py --iterations 30
+```
+
+It measures uncached CPU and GPU rasterization, reports the OpenGL renderer name, compares pixels, and only marks the result ready when the NVIDIA renderer is actually selected, the GPU path is faster, and image differences stay within tolerance. You can optionally pass `--scene-json path\\to\\scene.json` to benchmark a saved `ScenePreviewRequest`.
+
 Then enable the GPU rasterizer for the StoryRig server/worker process (not just the browser):
 
 ```powershell
@@ -90,4 +98,4 @@ To return to the established CPU renderer:
 $env:STORYRIG_RASTER_BACKEND = "cpu"
 ```
 
-This is an experimental production integration, not yet a proven speedup. Skia performs SVG drawing on the GPU, but PNG readback and PNG encoding still involve CPU work. Compare full-export timings and inspect representative character, environment-image, mask, gradient, and text-heavy scenes before adopting it as the default. The renderer's `svg_rasterization_and_png_cache` timing is the main comparison point; `ffmpeg_encode` is a separate stage.
+This is an experimental production integration, not yet a proven speedup. Skia performs SVG drawing on the GPU, but PNG readback and PNG encoding still involve CPU work. Compare full-export timings and inspect representative character, environment-image, mask, gradient, and text-heavy scenes before adopting it as the default. The production response also reports `raster_backends` and `raster_renderers`; check these to confirm the job actually used Skia/OpenGL and which GPU driver was selected. The renderer's `svg_rasterization_and_png_cache` timing is the main comparison point; `ffmpeg_encode` is a separate stage.
