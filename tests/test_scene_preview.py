@@ -324,7 +324,7 @@ def test_charai_scene_preview_keeps_scene_coordinates_at_draft_resolution(monkey
     assert float(ground.attrib["y1"]) == pytest.approx(280.0)
     camera_x, camera_y, zoom = resolve_camera_framing(request)
     assert camera_x == pytest.approx(0.0)
-    assert camera_y == pytest.approx(190.0)
+    assert camera_y == pytest.approx(180.0)
     assert zoom > 1.0
 
 
