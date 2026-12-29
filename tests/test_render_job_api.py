@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from storyrig.animation.timeline import AnimationTimeline
+from storyrig.animation.timeline import AnimationTimeline, TimelineEvent
 from storyrig.api import render_jobs
 from storyrig.api.app import app
 from storyrig.api.render_jobs import _execute_render_job
@@ -531,12 +531,31 @@ def test_production_render_job_uses_saved_scene_compositions(tmp_path, monkeypat
     director_store.approve(
         "saved-production", expected_version=1, approved_by="reviewer"
     )
+    studio_timeline = AnimationTimeline(
+        id="saved-studio-timeline",
+        duration_seconds=1,
+        events=[
+            TimelineEvent(
+                id="studio-camera-marker",
+                time_seconds=0.5,
+                name="camera.preview-authored",
+            )
+        ],
+    )
+    director_store.save_timeline(
+        "saved-production",
+        studio_timeline,
+        expected_version=0,
+        actor="studio",
+    )
 
     seen = {}
 
     def fake_export(manifest, scene_requests, output_path, **kwargs):
         seen["scene_ids"] = sorted(scene_requests)
         seen["audio_tracks"] = kwargs["audio_tracks"]
+        seen["timeline_id"] = manifest.timeline.id
+        seen["timeline_events"] = [event.name for event in manifest.timeline.events]
         path = Path(output_path)
         path.write_bytes(b"saved-production-mp4")
         total = sum(
@@ -567,6 +586,8 @@ def test_production_render_job_uses_saved_scene_compositions(tmp_path, monkeypat
         completed = wait_for_status(client, response.json()["id"], "completed")
         assert completed["status"] == "completed"
         assert seen["scene_ids"] == ["opening"]
+        assert seen["timeline_id"] == "saved-studio-timeline"
+        assert seen["timeline_events"] == ["camera.preview-authored"]
         assert seen["audio_tracks"][0].file == "theme.mp3"
         assert seen["audio_tracks"][0].start_seconds == 0.5
         assert seen["audio_tracks"][0].role == "music"
