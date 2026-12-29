@@ -14,6 +14,7 @@ class RasterizedFrame(NamedTuple):
     width: int
     height: int
     backend: str = "cairosvg"
+    renderer: str = "CairoSVG"
 
 
 def rasterize_svg(
@@ -47,9 +48,10 @@ def rasterize_svg(
     if destination.is_file():
         with destination.open("rb") as stream:
             if stream.read(8) == b"\x89PNG\r\n\x1a\n":
-                return RasterizedFrame(destination, digest, True, width, height, backend)
+                return RasterizedFrame(destination, digest, True, width, height, backend, renderer)
         destination.unlink(missing_ok=True)
 
+    renderer = "CairoSVG"
     temporary_path: Path | None = None
     try:
         with tempfile.NamedTemporaryFile(
@@ -64,7 +66,7 @@ def rasterize_svg(
                     "GPU rasterization requires the optional gpu-raster dependencies. "
                     'Install with pip install -e ".[gpu-raster]".'
                 ) from exc
-            rasterize_svg_gpu(payload, width, height, temporary_path)
+            renderer = rasterize_svg_gpu(payload, width, height, temporary_path)
         else:
             try:
                 import cairosvg
@@ -86,4 +88,4 @@ def rasterize_svg(
         if temporary_path is not None:
             temporary_path.unlink(missing_ok=True)
 
-    return RasterizedFrame(destination, digest, False, width, height, backend)
+    return RasterizedFrame(destination, digest, False, width, height, backend, renderer)
