@@ -338,10 +338,9 @@ def test_studio_dialogue_connects_voice_catalog_synthesis_and_audio_preview():
     assert "/cues/'+encodeURIComponent(cue.id)+'/synthesize" in html
     assert "function previewDialogueCue()" in html
     assert "/cues/'+encodeURIComponent(cue.id)+'/audio" in html
-    assert "fetch(url,{cache:'no-store'})" in html
-    assert "The saved audio endpoint returned an empty file." in html
-    assert "await waitForDialogueAudioMetadata(audio)" in html
-    assert "await audio.play()" in html
+    assert "audio.onerror=" in html
+    assert "could not load or decode" in html
+    assert "playback=audio.play()" in html
 
 
 def test_studio_dialogue_supports_versioned_save_and_revision_restore():
