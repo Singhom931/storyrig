@@ -15,7 +15,7 @@ from storyrig.render.scene_svg import (
 client = TestClient(app)
 
 
-def make_request(*, max_frames: int = 600) -> SceneRenderRequest:
+def make_request(*, max_frames: int = 36000) -> SceneRenderRequest:
     return SceneRenderRequest(
         scene=ScenePreviewRequest(id="sequence", title="Sequence", width=640, height=360),
         timeline=AnimationTimeline(
