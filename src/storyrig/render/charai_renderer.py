@@ -94,6 +94,7 @@ _ACTION_ARGUMENTS = {
     "swing": {"times": _number(1, 10, integer=True), "hands": _enum("1", "2")},
     "tantrum": {"times": _number(1, 10, integer=True), "for": _number(0, 30)},
     "throwto": {"prop": _identifier()},
+    "trot": {"to": _place()},
     "walk": {
         "to": _place(),
         "speed": _number(0.5, 2),
@@ -156,6 +157,8 @@ def _validate_action_call(value: str) -> str:
     if not match or match.group(1) not in _CHARAI_HUMAN_ACTIONS:
         raise ValueError("CharAI action is not in the supported safe action library")
     name, raw_arguments = match.groups()
+    if any(token in raw_arguments for token in ("(", ")", ";", "{", "}", "`")):
+        raise ValueError("CharAI action is not in the supported safe action library")
     if not raw_arguments.strip():
         return value.strip()
 
