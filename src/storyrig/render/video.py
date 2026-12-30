@@ -182,10 +182,12 @@ def export_scene_video(
                 progress_callback(0, total_units)
             raster_backends: set[str] = set()
             raster_renderers: set[str] = set()
+            raster_cache_hits = 0
+            raster_cache_misses = 0
 
             def rasterize_frame(
                 frame: dict[str, object]
-            ) -> tuple[int, Path, str, str]:
+            ) -> tuple[int, Path, str, str, bool]:
                 index = int(frame["index"])
                 svg = _resolve_asset_urls(str(frame["svg"]), Path(asset_root))
                 rendered = rasterize_svg(
@@ -194,7 +196,13 @@ def export_scene_video(
                     width=request.scene.width,
                     height=request.scene.height,
                 )
-                return index, rendered.path, rendered.backend, rendered.renderer
+                return (
+                    index,
+                    rendered.path,
+                    rendered.backend,
+                    rendered.renderer,
+                    rendered.cache_hit,
+                )
 
             raster_backend_preference = os.environ.get(
                 "STORYRIG_RASTER_BACKEND", "cpu"
@@ -243,9 +251,14 @@ def export_scene_video(
                             rendered_path,
                             raster_backend,
                             raster_renderer,
+                            cache_hit,
                         ) = future.result()
                         raster_backends.add(raster_backend)
                         raster_renderers.add(raster_renderer)
+                        if cache_hit:
+                            raster_cache_hits += 1
+                        else:
+                            raster_cache_misses += 1
                         frame_path = workdir / f"frame_{index:06d}.png"
                         try:
                             # Cache and work directories often share a volume;
@@ -400,4 +413,24 @@ def export_scene_video(
             else "mixed" if raster_renderers else "unknown"
         ),
         "stage_timings_seconds": {**stage_timings, "sha256": time.perf_counter() - hash_started},
+        "stage_throughput_fps": {
+            stage: round(len(video_frames) / elapsed, 2)
+            for stage, elapsed in stage_timings.items()
+            if stage in {"scene_svg_generation", "svg_rasterization_and_png_cache"}
+            and elapsed > 0
+        } | (
+            {"ffmpeg_encode": round(len(video_frames) / stage_timings["ffmpeg_encode"], 2)}
+            if stage_timings.get("ffmpeg_encode", 0) > 0
+            else {}
+        ),
+        "raster_cache": {
+            "hits": raster_cache_hits,
+            "misses": raster_cache_misses,
+            "hit_rate": (
+                round(raster_cache_hits / (raster_cache_hits + raster_cache_misses), 4)
+                if raster_cache_hits + raster_cache_misses
+                else 0.0
+            ),
+        },
+        "raster_workers": workers,
     }
