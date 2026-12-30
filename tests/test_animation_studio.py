@@ -131,7 +131,11 @@ def test_animation_studio_manual_action_catalogue_previews_timeline() -> None:
                     {
                         name: "walk", category: "movement", channel: "body", kind: "builtin",
                         forms: ["skin", "puppet"],
-                        parameters: [{name: "to", type: "place", min: 0, max: 7680}],
+                        parameters: [
+                            {name: "to", type: "place", min: 0, max: 7680},
+                            {name: "speed", type: "number", min: 0.5, max: 2},
+                            {name: "gait", type: "enum", choices: ["stroll", "stride", "trot"]}
+                        ],
                         example: "walk(to=900, speed=1.2, gait=stroll)"
                     }
                 ]
@@ -173,11 +177,23 @@ def test_animation_studio_manual_action_catalogue_previews_timeline() -> None:
             assert page.locator("#manual-keyframes tr").count() == 3
             assert "Greeting" in page.locator("#choreography-description").inner_text()
             page.locator("#clear-manual").click()
+            walk_card = page.locator("#action-catalog .frame").filter(has_text="walk")
+            walk_card.get_by_role("button", name="Customize").click()
+            assert walk_card.locator("input[aria-label='to']").get_attribute("type") == "text"
+            assert walk_card.locator("input[aria-label='speed']").get_attribute("type") == "number"
+            assert walk_card.locator("select[aria-label='gait'] option").count() == 3
             page.locator("#manual-action-time").fill("1.5")
             card = page.locator("#action-catalog .frame").filter(has_text="bow")
-            card.get_by_role("button", name="Add example").click()
+            card.get_by_role("button", name="Customize").click()
+            depth = card.locator(".action-customizer input[aria-label='deep']")
+            depth.fill("3")
+            card.get_by_role("button", name="Add customized action").click()
+            assert "outside its allowed range" in page.locator("#manual-status").inner_text()
+            assert page.locator("#manual-keyframes tr").count() == 0
+            depth.fill("1.6")
+            card.get_by_role("button", name="Add customized action").click()
             assert page.locator("#manual-keyframes tr").count() == 1
-            assert "bow(deep=1.4)" in page.locator("#manual-keyframes").inner_text()
+            assert "bow(deep=1.6)" in page.locator("#manual-keyframes").inner_text()
             page.locator("#preview-manual").click()
             page.get_by_text("Manual preview ready.", exact=False).wait_for(
                 state="visible", timeout=10000
@@ -185,7 +201,7 @@ def test_animation_studio_manual_action_catalogue_previews_timeline() -> None:
             request = page.evaluate("window.__manualPreviewRequest")
             assert request["character_id"] == "mara"
             assert request["actions"] == [
-                {"time_seconds": 1.5, "action": "bow(deep=1.4)"}
+                {"time_seconds": 1.5, "action": "bow(deep=1.6)"}
             ]
             assert page.locator("#frames img").count() == 3
             page.locator("#manual-performance-id").fill("manual_greeting")
@@ -196,7 +212,7 @@ def test_animation_studio_manual_action_catalogue_previews_timeline() -> None:
             )
             saved = page.evaluate("window.__manualSaveRequest")
             assert saved["performance_id"] == "manual_greeting"
-            assert saved["actions"][0]["action"] == "bow(deep=1.4)"
+            assert saved["actions"][0]["action"] == "bow(deep=1.6)"
             assert page.locator("#timelineEditor").is_visible()
             assert errors == []
         finally:
