@@ -149,13 +149,14 @@ def test_real_charai_actor_survives_chromium_production_rasterization(
     raw = rasterize_svg(
         charai_svg, tmp_path / "raw-charai-chromium-cache", width=1280, height=720
     )
-    raw_image = Image.open(raw.path).convert("RGB")
-    background = (220, 232, 242)
+    # The standalone layer is transparent. Count alpha-bearing pixels rather
+    # than converting transparent pixels to black, which would falsely count
+    # the entire canvas as visible.
+    raw_image = Image.open(raw.path).convert("RGBA")
     raw_visible_pixels = sum(
         1
-        for y in range(720)
-        for x in range(1280)
-        if raw_image.getpixel((x, y)) != background
+        for alpha in raw_image.getchannel("A").getdata()
+        if alpha > 8
     )
     assert raw_visible_pixels > 500, (
         "CharAI standalone SVG is not visible in Chromium; "
