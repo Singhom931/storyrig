@@ -117,13 +117,15 @@ def _build_film_script(
     width: int,
     ground_y: float,
 ) -> str:
-    # CharAI's frame() is fixed at 1280x720. Keep its logical stage at that
-    # size and scale scene-space actor positions/sizes into it. The resulting
-    # SVG is then reduced to the requested scene dimensions by the parent SVG.
+    # CharAI's frame() is fixed at 1280x720. Actor positions are converted
+    # into that logical coordinate system, but actor size must stay in logical
+    # stage units: the parent SVG already scales the complete 1280x720 layer
+    # to the requested output dimensions. Scaling actor size by 1280/width
+    # here cancels that downscale and makes draft-profile characters too large.
     coordinate_scale = 1280 / width
     lines = [
         f'film "StoryRig CharAI render" {duration_seconds:.3f}s',
-        f"stage width=1280 ground={ground_y:.3f} scale={68 * coordinate_scale:.3f}",
+        f"stage width=1280 ground={ground_y:.3f} scale=68",
     ]
     for index, character in enumerate(characters):
         actor = f"Actor{index}"
