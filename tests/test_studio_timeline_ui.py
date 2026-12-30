@@ -149,6 +149,10 @@ def test_studio_persists_scene_compositions_and_renders_approved_production():
     assert 'id="sceneCompositionLoad"' in html
     assert 'id="sceneCompositionVersion"' in html
     assert 'id="productionRender"' in html
+    assert 'id="productionQuality"' in html
+    assert 'value="standard" selected>Standard · 720p / 24 fps' in html
+    assert 'value="high">High · 1080p / 30 fps' in html
+    assert "render_profile:$('productionQuality').value" in html
     assert "async function loadProjectSceneCompositions(notify=true)" in html
     assert "async function saveProjectSceneCompositions()" in html
     assert "async function renderProductionVideo()" in html
