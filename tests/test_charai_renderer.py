@@ -260,3 +260,22 @@ def test_charai_renderer_uses_real_face_motion_for_dialogue_and_idle():
         [idle], [0.1, 0.7, 1.2, 1.9, 2.4], duration_seconds=3
     )
     assert len(set(idle_frames)) > 1
+
+
+
+def test_charai_idle_body_layers_under_arm_only_performances():
+    character = CharAIRenderCharacter(
+        id="gesture_kai",
+        form="skin",
+        base_character="kai",
+        actions=[
+            {"time_seconds": 0.0, "action": "hi()"},
+            {"time_seconds": 2.0, "action": "clap()"},
+            {"time_seconds": 3.0, "action": "shrug()"},
+        ],
+    )
+    script = _build_film_script(
+        [character], duration_seconds=6, width=1280, ground_y=560
+    )
+    assert "0.000 Actor0: hi()" in script
+    assert "0.000 Actor0: idle()" in script

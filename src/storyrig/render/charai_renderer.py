@@ -32,6 +32,14 @@ _CHARAI_BUILTIN_ACTIONS = frozenset({
     "hi", "stand", "idle", "walk", "run", "jump", "trot", "slither", "fly",
     "dance", "clap", "bow", "hug", "handshake", "turn", "look", "nod",
 })
+_CHARAI_ARM_ONLY_ACTIONS = frozenset({
+    "armscrossed", "beckon", "bless", "checkwatch", "clap", "count",
+    "dismiss", "dribble", "examine", "explain", "facepalm", "handsonhips",
+    "hi", "namaste", "offerhand", "playflute", "playtrumpet", "pointbeckon",
+    "ready", "salute", "scratchhead", "shakehead", "shrug", "sweep", "swing",
+    "thumbsup", "wave", "point", "reach", "cheer", "hold", "drop",
+})
+_CHARAI_FACE_LOOK_ACTIONS = frozenset({"face", "look", "nod"})
 _CHARAI_HUMAN_ACTIONS = _CHARAI_ACTION_MODULES | _CHARAI_BUILTIN_ACTIONS
 _CHARAI_PUPPET_ACTIONS = _CHARAI_BUILTIN_ACTIONS
 
@@ -39,6 +47,11 @@ _CHARAI_PUPPET_ACTIONS = _CHARAI_BUILTIN_ACTIONS
 def is_supported_charai_skin_action(name: str) -> bool:
     """Return whether a no-argument action module is available for CharAI skins."""
     return name in _CHARAI_ACTION_MODULES
+
+
+def _charai_action_name(action_call: str) -> str | None:
+    match = re.match(r"([a-z][a-z0-9_]*)\(", action_call)
+    return match.group(1) if match else None
 
 
 def _validate_action_call(value: str) -> str:
@@ -176,6 +189,17 @@ def _build_film_script(
             (max(item.time_seconds, initial_delay), 1, item.action)
             for item in scheduled
         )
+        if (
+            character.form == "skin"
+            and all(
+                _charai_action_name(item.action)
+                in _CHARAI_ARM_ONLY_ACTIONS | _CHARAI_FACE_LOOK_ACTIONS
+                for item in scheduled
+            )
+            and not any(item.action == "idle()" for item in scheduled)
+        ):
+            # Arms/face/gaze performances can layer over the body's natural idle.
+            events.append((initial_delay, 1, "idle()"))
 
         if character.form == "skin":
             own_intervals = sorted(
