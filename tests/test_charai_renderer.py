@@ -294,3 +294,88 @@ def test_charai_action_catalog_covers_combat_stunts_and_reactions():
             [character], duration_seconds=3, width=1280, ground_y=560
         )
         assert action in script
+
+
+
+@pytest.mark.parametrize(
+    "action",
+    [
+        "bow(deep=1.4)",
+        "clap(times=3, beat=0.25)",
+        "count(n=5)",
+        "swing(times=2, hands=1)",
+        "stepback(dist=0.8, v2=0)",
+        "dance(for=8)",
+        "wave(hand=both)",
+        "mood(name=angry, strength=1.5)",
+        "turn(to=threequarter)",
+        "run(to=1200, speed=2.2, end=skid)",
+        "give(prop=parcel)",
+    ],
+)
+def test_charai_renderer_accepts_validated_parameterized_actions(action: str) -> None:
+    character = CharAIRenderCharacter(
+        id="parameterized_actor",
+        form="skin",
+        base_character="kai",
+        actions=[CharAIActionKeyframe(time_seconds=0, action=action)],
+    )
+    script = _build_film_script(
+        [character], duration_seconds=4, width=1280, ground_y=560
+    )
+    assert f"Actor0: {action}" in script
+
+
+@pytest.mark.parametrize(
+    "action",
+    [
+        "bow(deep=999)",
+        "clap(times=2, execute=process.exit)",
+        "swing(times=1.5)",
+        "wave(hand=teleport)",
+        "give(prop=../../secret)",
+        "dance(for=1); process.exit(1)",
+        "face(mood=system)",
+        "turn(to=back)",
+        "clap(times=2, times=3)",
+        "hi(arbitrary=1)",
+    ],
+)
+def test_charai_renderer_rejects_unsafe_or_invalid_action_arguments(action: str) -> None:
+    with pytest.raises(ValueError):
+        CharAIActionKeyframe(time_seconds=0, action=action)
+
+
+def test_charai_renderer_executes_parameterized_charai_action_modules() -> None:
+    if shutil.which("node") is None:
+        pytest.skip("Node.js is required for the CharAI renderer integration test.")
+    character = CharAIRenderCharacter(
+        id="parameterized_action_performance",
+        form="skin",
+        base_character="kai",
+        actions=[
+            CharAIActionKeyframe(time_seconds=0, action="bow(deep=1.4)"),
+            CharAIActionKeyframe(time_seconds=1.8, action="clap(times=3, beat=0.25)"),
+            CharAIActionKeyframe(time_seconds=3.0, action="swing(times=2, hands=1)"),
+        ],
+    )
+    frames = render_charai_svg_frames(
+        [character], [0.2, 1.0, 2.2, 3.4], duration_seconds=4
+    )
+    assert len(frames) == 4
+    assert all(frame.startswith("<svg") for frame in frames)
+
+
+
+def test_charai_renderer_accepts_composed_parameter_rich_movement() -> None:
+    action = (
+        "walk(to=right, speed=1.2, gait=stroll, stride=1.2, cadence=1.1, "
+        "swing=1.3, bounce=0.8, lean=5)"
+    )
+    character = CharAIRenderCharacter(
+        id="parameter_rich_actor",
+        form="skin",
+        base_character="kai",
+        actions=[CharAIActionKeyframe(time_seconds=0, action=action)],
+    )
+    assert character.actions[0].action == action
