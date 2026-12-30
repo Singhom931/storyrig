@@ -99,4 +99,4 @@ document.getElementById("inspectButton").addEventListener("click",async()=>{
 });
 document.getElementById("refresh").addEventListener("click",()=>{loadJobs();loadTrace();});
 loadJobs();setInterval(()=>{if(document.getElementById("auto").checked){loadJobs();loadTrace();}},2000);
-</script></body></html>""")
+</script></body></html>""", headers={"Cache-Control": "no-store, no-cache, must-revalidate", "Pragma": "no-cache", "Expires": "0"})
