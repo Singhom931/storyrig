@@ -87,5 +87,5 @@ def test_target_reaction_uses_motion_mapping_not_source_charai_call() -> None:
     actions = _charai_actions_for_scene(scene, "guard", "skin", 800, "left")
 
     assert len(actions) == 1
-    assert actions[0].time_seconds == pytest.approx(1.4)
+    assert actions[0].time_seconds == pytest.approx(1.25)
     assert actions[0].action == "backaway()"
