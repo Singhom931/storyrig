@@ -122,7 +122,7 @@ def _charai_action_name(action_call: str) -> str | None:
 
 
 def _validate_action_call(value: str) -> str:
-    match = re.fullmatch(r"([a-z][a-z0-9_]*)\((.*)\\)", value.strip())
+    match = re.fullmatch(r"([a-z][a-z0-9_]*)\((.*)\)", value.strip())
     if not match or match.group(1) not in _CHARAI_HUMAN_ACTIONS:
         raise ValueError("CharAI action is not in the supported safe action library")
     name, raw_arguments = match.groups()
