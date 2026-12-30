@@ -182,6 +182,7 @@ document.querySelector("#insert-choreography-template").addEventListener("click"
  const template=availableChoreographyTemplates.find(item=>item.id===choreographyTemplateSelect.value);
  if(!template){choreographyDescription.textContent="Choose a choreography template first.";return}
  const offset=Number(document.querySelector("#manual-action-time").value);
+ if(!Number.isFinite(offset)||offset<0){choreographyDescription.textContent="Template offset must be a non-negative time.";return}
  const shifted=template.actions.map(item=>({time_seconds:Number((offset+item.time_seconds).toFixed(3)),action:item.action}));
  const lastTime=shifted.reduce((latest,item)=>Math.max(latest,item.time_seconds),0);
  if(manualTimeline.length+shifted.length>40){choreographyDescription.textContent="The manual timeline is limited to 40 actions.";return}
