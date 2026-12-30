@@ -79,6 +79,8 @@ def _charai_action_for_scene(
     )
     if action is None:
         return None
+    if action.charai_action is not None:
+        return action.charai_action
     motion = str(action.motion)
     if motion in {"walk", "run", "sneak"}:
         direction = -1 if facing == "left" else 1
@@ -140,6 +142,7 @@ def _charai_actions_for_scene(
             reaction = scene_action.model_copy(
                 update={
                     "motion": scene_action.target_reaction,
+                    "charai_action": None,
                     "target": None,
                     "target_actor_id": None,
                     "target_reaction": None,

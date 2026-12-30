@@ -74,6 +74,14 @@ class SceneAction(BaseModel):
     actor_id: str
     motion: MotionId
     description: str | None = Field(default=None, max_length=1000)
+    charai_action: str | None = Field(
+        default=None,
+        max_length=256,
+        description=(
+            "Optional validated CharAI action call, such as clap(times=3) or "
+            "walk(to=1200, speed=1.2). Takes precedence over motion for CharAI actors."
+        ),
+    )
     start_seconds: Annotated[float, Field(ge=0, le=900)] = 0
     duration_seconds: Annotated[float, Field(gt=0, le=120)] = 1
     target: Vec2 | None = None
@@ -93,6 +101,16 @@ class SceneAction(BaseModel):
     )
     handover_reach_target: Vec2 | None = None
     throw_velocity: Vec2 = Field(default_factory=lambda: Vec2(x=260, y=-240))
+
+    @field_validator("charai_action")
+    @classmethod
+    def validate_charai_action(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        from storyrig.render.charai_renderer import CharAIActionKeyframe
+
+        CharAIActionKeyframe(time_seconds=0, action=value)
+        return value
 
     @field_validator("prop_action")
     @classmethod
