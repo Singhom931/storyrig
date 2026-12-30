@@ -111,3 +111,58 @@ def test_prompt_compiler_keeps_puppet_interactions_that_are_supported() -> None:
         "trot(to=800)",
         "hug()",
     ]
+
+
+def test_prompt_compiler_uses_direction_and_style_parameters_per_beat() -> None:
+    result = compile_prompt_animation(
+        "The hero walks left slowly, then runs right quickly, jumps high, "
+        "waves both hands, and bows deeply.",
+        form="skin",
+        duration_seconds=10,
+    )
+
+    assert result.interpretation == ["Walk", "Run", "Jump", "Wave", "Bow"]
+    assert [item.action for item in result.actions] == [
+        "walk(to=480, speed=0.7)",
+        "run(to=800, speed=1.7)",
+        "jump(height=1.8)",
+        "wave(hand=both)",
+        "bow(deep=1.6)",
+    ]
+    assert [item.time_seconds for item in result.actions] == [0, 2, 4, 6, 8]
+
+
+def test_prompt_compiler_respects_repetition_parameters() -> None:
+    result = compile_prompt_animation(
+        "The hero claps 3 times, then celebrates twice.",
+        form="skin",
+        duration_seconds=4,
+    )
+
+    assert [item.action for item in result.actions] == [
+        "clap(times=3)",
+        "dance(times=2)",
+    ]
+
+
+def test_prompt_compiler_supports_puppet_flight_and_slithering() -> None:
+    result = compile_prompt_animation(
+        "The creature flies, then slithers.",
+        form="puppet",
+        duration_seconds=4,
+    )
+
+    assert [item.action for item in result.actions] == ["fly()", "slither()"]
+
+
+def test_prompt_compiler_supports_larger_bounded_repetition_counts() -> None:
+    result = compile_prompt_animation(
+        "The hero claps 12 times, then celebrates 3 times.",
+        form="skin",
+        duration_seconds=4,
+    )
+
+    assert [item.action for item in result.actions] == [
+        "clap(times=12)",
+        "dance(times=3)",
+    ]
