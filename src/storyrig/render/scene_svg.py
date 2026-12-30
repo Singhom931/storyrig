@@ -290,7 +290,7 @@ class SceneRenderRequest(BaseModel):
     scene: ScenePreviewRequest
     timeline: AnimationTimeline
     fps: Annotated[int, Field(ge=1, le=60)] = 24
-    max_frames: Annotated[int, Field(ge=1, le=3600)] = 600
+    max_frames: Annotated[int, Field(ge=1, le=3600)] = 3600
     audio_tracks: list[AudioTrack] = Field(default_factory=list, max_length=16)
     # Production segments can render a window of the authoritative story timeline.
     # Keeping the global timeline preserves exactly the same sampling semantics as
