@@ -54,7 +54,7 @@ def build_production_render_requests(
     scene_requests: dict[str, ScenePreviewRequest],
     *,
     fps: int = 24,
-    max_frames_per_scene: int = 600,
+    max_frames_per_scene: int = 3600,
 ) -> list[SceneRenderRequest]:
     """Prepare validated, scene-local render requests in production order.
 
