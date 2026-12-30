@@ -20,6 +20,8 @@ def test_animation_studio_exposes_saved_character_prompt_and_preview_controls() 
     assert 'id="action-category"' in html
     assert 'id="manual-keyframes"' in html
     assert 'id="preview-manual"' in html
+    assert 'id="choreography-template"' in html
+    assert 'id="insert-choreography-template"' in html
     assert 'id="keyframes"' in html
     assert 'id="saveTimeline"' in html
     assert 'id="story"' in html
@@ -28,6 +30,7 @@ def test_animation_studio_exposes_saved_character_prompt_and_preview_controls() 
     assert "/api/v1/animation/preview" in html
     assert "/api/v1/animation/actions/preview" in html
     assert "/api/v1/library/charai-characters/actions" in html
+    assert "/api/v1/library/charai-characters/actions/templates" in html
 
 
 def test_animation_api_registers_compile_and_preview_routes() -> None:
@@ -57,6 +60,26 @@ def test_animation_studio_manual_action_catalogue_previews_timeline() -> None:
             return new Response(JSON.stringify({
                 count: 1,
                 characters: [{definition: {id: "mara", name: "Mara", kind: "human"}}]
+            }), {status: 200, headers: {"Content-Type": "application/json"}});
+        }
+        if (url === "/api/v1/library/charai-characters/mara") {
+            return new Response(JSON.stringify({
+                definition: {id: "mara", name: "Mara", kind: "human", form: "skin"}
+            }), {status: 200, headers: {"Content-Type": "application/json"}});
+        }
+        if (url === "/api/v1/library/charai-characters/actions/templates?form=skin") {
+            return new Response(JSON.stringify({
+                count: 1, categories: ["social"],
+                templates: [{
+                    id: "greeting", name: "Greeting", category: "social",
+                    description: "Wave, bow, and shake hands.", forms: ["skin"],
+                    duration_seconds: 4,
+                    actions: [
+                        {time_seconds: 0, action: "hi()"},
+                        {time_seconds: 1.1, action: "bow(deep=1.2)"},
+                        {time_seconds: 2.3, action: "handshake()"}
+                    ]
+                }]
             }), {status: 200, headers: {"Content-Type": "application/json"}});
         }
         if (url === "/api/v1/animation/library" && options.method === "POST") {
@@ -99,12 +122,18 @@ def test_animation_studio_manual_action_catalogue_previews_timeline() -> None:
             return new Response(JSON.stringify({
                 count: 2, categories: ["movement", "social"],
                 actions: [
-                    {name: "bow", category: "social", channel: "body", kind: "module",
-                     parameters: [{name: "deep", type: "number", min: 0.5, max: 2}],
-                     example: "bow(deep=1.4)"},
-                    {name: "walk", category: "movement", channel: "body", kind: "builtin",
-                     parameters: [{name: "to", type: "place", min: 0, max: 7680}],
-                     example: "walk(to=900, speed=1.2, gait=stroll)"}
+                    {
+                        name: "bow", category: "social", channel: "body", kind: "module",
+                        forms: ["skin", "puppet"],
+                        parameters: [{name: "deep", type: "number", min: 0.5, max: 2}],
+                        example: "bow(deep=1.4)"
+                    },
+                    {
+                        name: "walk", category: "movement", channel: "body", kind: "builtin",
+                        forms: ["skin", "puppet"],
+                        parameters: [{name: "to", type: "place", min: 0, max: 7680}],
+                        example: "walk(to=900, speed=1.2, gait=stroll)"
+                    }
                 ]
             }), {status: 200, headers: {"Content-Type": "application/json"}});
         }
@@ -138,6 +167,12 @@ def test_animation_studio_manual_action_catalogue_previews_timeline() -> None:
             page.locator("#action-catalog").get_by_text("bow · social").wait_for(
                 state="visible", timeout=10000
             )
+            page.locator("#actor").select_option("mara")
+            page.locator("#choreography-template").select_option("greeting")
+            page.locator("#insert-choreography-template").click()
+            assert page.locator("#manual-keyframes tr").count() == 3
+            assert "Greeting" in page.locator("#choreography-description").inner_text()
+            page.locator("#clear-manual").click()
             page.locator("#manual-action-time").fill("1.5")
             card = page.locator("#action-catalog .frame").filter(has_text="bow")
             card.get_by_role("button", name="Add example").click()

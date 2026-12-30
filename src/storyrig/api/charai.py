@@ -11,7 +11,10 @@ from storyrig.core.charai_library import (
     CharAICharacterUpdateRequest,
     CharAILibraryConflict,
 )
-from storyrig.render.charai_renderer import charai_action_catalog_details
+from storyrig.render.charai_renderer import (
+    charai_action_catalog_details,
+    charai_choreography_templates,
+)
 
 router = APIRouter(prefix="/api/v1/library/charai-characters", tags=["CharAI characters"])
 
@@ -40,6 +43,22 @@ def list_charai_actions(
         "count": len(actions),
         "categories": sorted({str(item["category"]) for item in actions}),
         "actions": actions,
+    }
+
+
+
+@router.get("/actions/templates", tags=["CharAI actions"])
+def list_charai_choreography_templates(
+    form: str | None = None,
+) -> dict[str, object]:
+    """List curated action sequences compatible with the requested CharAI rig."""
+    if form is not None and form not in {"skin", "puppet"}:
+        raise HTTPException(status_code=422, detail="Form must be 'skin' or 'puppet'.")
+    templates = list(charai_choreography_templates(form))
+    return {
+        "count": len(templates),
+        "categories": sorted({str(item["category"]) for item in templates}),
+        "templates": templates,
     }
 
 

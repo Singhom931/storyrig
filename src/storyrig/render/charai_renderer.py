@@ -197,6 +197,135 @@ _CHARAI_ACTION_EXAMPLES = {
 }
 
 
+
+_CHARAI_CHOREOGRAPHY_TEMPLATES: tuple[dict[str, object], ...] = (
+    {
+        "id": "greeting",
+        "name": "Greeting",
+        "category": "social",
+        "description": "A friendly wave, deliberate bow, and handshake.",
+        "forms": ("skin",),
+        "duration_seconds": 4.0,
+        "actions": (
+            {"time_seconds": 0.0, "action": "hi()"},
+            {"time_seconds": 1.1, "action": "bow(deep=1.2)"},
+            {"time_seconds": 2.3, "action": "handshake()"},
+        ),
+    },
+    {
+        "id": "combat_exchange",
+        "name": "Combat exchange",
+        "category": "combat",
+        "description": "Prepare, block, evade backward, then counter-swing.",
+        "forms": ("skin",),
+        "duration_seconds": 4.0,
+        "actions": (
+            {"time_seconds": 0.0, "action": "ready()"},
+            {"time_seconds": 0.7, "action": "punchblock()"},
+            {"time_seconds": 1.4, "action": "stepback(dist=1)"},
+            {"time_seconds": 2.1, "action": "swing(times=2, hands=1)"},
+        ),
+    },
+    {
+        "id": "fall_and_recover",
+        "name": "Fall and recover",
+        "category": "recovery",
+        "description": "Stumble, fall, lie down, and stand back up.",
+        "forms": ("skin",),
+        "duration_seconds": 5.0,
+        "actions": (
+            {"time_seconds": 0.0, "action": "stumble()"},
+            {"time_seconds": 0.7, "action": "tripfall()"},
+            {"time_seconds": 1.5, "action": "liedown()"},
+            {"time_seconds": 3.0, "action": "standup()"},
+        ),
+    },
+    {
+        "id": "fearful_retreat",
+        "name": "Fearful retreat",
+        "category": "emotion",
+        "description": "Show fear, cower, then back away.",
+        "forms": ("skin",),
+        "duration_seconds": 4.0,
+        "actions": (
+            {"time_seconds": 0.0, "action": "face(mood=scared)"},
+            {"time_seconds": 0.5, "action": "cower()"},
+            {"time_seconds": 1.7, "action": "backaway()"},
+        ),
+    },
+    {
+        "id": "dizzy_recovery",
+        "name": "Dizzy recovery",
+        "category": "recovery",
+        "description": "Wobble with a surprised expression, lie down, then recover.",
+        "forms": ("skin",),
+        "duration_seconds": 5.0,
+        "actions": (
+            {"time_seconds": 0.0, "action": "wobble()"},
+            {"time_seconds": 0.0, "action": "face(mood=surprised)"},
+            {"time_seconds": 1.5, "action": "liedown()"},
+            {"time_seconds": 3.0, "action": "standup()"},
+        ),
+    },
+    {
+        "id": "celebration",
+        "name": "Celebration",
+        "category": "celebration",
+        "description": "Dance, clap, and finish with a friendly wave.",
+        "forms": ("skin", "puppet"),
+        "duration_seconds": 5.0,
+        "actions": (
+            {"time_seconds": 0.0, "action": "dance(times=2)"},
+            {"time_seconds": 2.0, "action": "clap(times=3)"},
+            {"time_seconds": 3.2, "action": "hi()"},
+        ),
+    },
+    {
+        "id": "playful_puppet",
+        "name": "Playful creature",
+        "category": "movement",
+        "description": "A small jump, playful dance, and greeting.",
+        "forms": ("puppet",),
+        "duration_seconds": 4.0,
+        "actions": (
+            {"time_seconds": 0.0, "action": "jump()"},
+            {"time_seconds": 1.0, "action": "dance()"},
+            {"time_seconds": 2.3, "action": "hi()"},
+        ),
+    },
+    {
+        "id": "creature_travel",
+        "name": "Creature travel",
+        "category": "movement",
+        "description": "Move across the stage, jump, then celebrate.",
+        "forms": ("puppet",),
+        "duration_seconds": 4.0,
+        "actions": (
+            {"time_seconds": 0.0, "action": "trot(to=900)"},
+            {"time_seconds": 1.5, "action": "jump()"},
+            {"time_seconds": 2.6, "action": "dance()"},
+        ),
+    },
+)
+
+
+def charai_choreography_templates(
+    form: str | None = None,
+) -> tuple[dict[str, object], ...]:
+    """Return curated, rig-compatible multi-action performance templates."""
+    templates: list[dict[str, object]] = []
+    for template in _CHARAI_CHOREOGRAPHY_TEMPLATES:
+        forms = template["forms"]
+        if form is not None and form not in forms:
+            continue
+        templates.append({
+            **template,
+            "forms": list(forms),
+            "actions": [dict(item) for item in template["actions"]],
+        })
+    return tuple(templates)
+
+
 def charai_action_catalog_details() -> tuple[dict[str, object], ...]:
     """Return UI-safe action metadata derived from the same schemas as validation."""
     records: list[dict[str, object]] = []
@@ -221,6 +350,11 @@ def charai_action_catalog_details() -> tuple[dict[str, object], ...]:
             "category": category,
             "channel": _CHARAI_ACTION_CHANNELS.get(name, "body"),
             "kind": "module" if name in _CHARAI_ACTION_MODULES else "builtin",
+            "forms": (
+                ["skin", "puppet"]
+                if name in _CHARAI_PUPPET_ACTIONS
+                else ["skin"]
+            ),
             "parameters": parameters,
             "example": _CHARAI_ACTION_EXAMPLES.get(name, f"{name}()"),
         })
