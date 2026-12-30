@@ -169,18 +169,22 @@ def _build_film_script(
             default_action = character.action or "stand()"
 
         events: list[tuple[float, int, str]] = []
+        initial_delay = 0.2 if character.facing == "left" else 0.0
         if character.facing == "left":
             events.append((0.0, 0, "turn()"))
         scheduled = character.actions or [
             CharAIActionKeyframe(time_seconds=0, action=default_action)
         ]
-        events.extend((item.time_seconds, 1, item.action) for item in scheduled)
+        events.extend(
+            (max(item.time_seconds, initial_delay), 1, item.action)
+            for item in scheduled
+        )
 
         if character.form == "skin":
             for interval in character.speech_intervals:
                 cursor = interval.start_seconds
                 while cursor < interval.end_seconds - 1e-6:
-                    events.append((cursor, 2, "storyrig_talk()"))
+                    events.append((max(cursor, initial_delay), 2, "storyrig_talk()"))
                     cursor += 0.72
 
             for other_index, other in enumerate(characters):
@@ -189,18 +193,18 @@ def _build_film_script(
                 for interval in other.speech_intervals:
                     cursor = interval.start_seconds
                     while cursor < interval.end_seconds - 1e-6:
-                        events.append((cursor, 2, "storyrig_listen()"))
+                        events.append((max(cursor, initial_delay), 2, "storyrig_listen()"))
                         cursor += 1.8
 
             if not character.actions and character.action is None:
                 cursor = 0.0
                 for conversation_start, conversation_end in merged_conversations:
                     while cursor < conversation_start - 1e-6:
-                        events.append((cursor, 3, "storyrig_idle()"))
+                        events.append((max(cursor, initial_delay), 3, "storyrig_idle()"))
                         cursor += 2.7
                     cursor = conversation_end
                 while cursor < duration_seconds - 1e-6:
-                    events.append((cursor, 3, "storyrig_idle()"))
+                    events.append((max(cursor, initial_delay), 3, "storyrig_idle()"))
                     cursor += 2.7
 
         for time_seconds, _, action_call in sorted(events, key=lambda item: (item[0], item[1])):
