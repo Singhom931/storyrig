@@ -165,7 +165,7 @@ def test_auto_composition_uses_the_same_saved_charai_character_in_every_scene(
     assert forest["mara"].facing == "right"
     assert forest["dog"].facing == "left"
     assert any(
-        item.action == "backaway()" and item.time_seconds == 4.2
+        item.action == "jump()" and item.time_seconds == 4.2
         for item in forest["dog"].actions
     )
     assert any(
