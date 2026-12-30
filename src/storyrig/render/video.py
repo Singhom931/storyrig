@@ -70,11 +70,23 @@ def _frame_render_workers(frame_count: int, worker_limit: int | None = None) -> 
 
 
 def _nvenc_preset() -> str:
-    """Return the requested NVENC speed/quality preset."""
-    preset = os.environ.get("STORYRIG_NVENC_PRESET", "p1").strip().lower()
+    """Return the balanced NVENC quality preset, overridable for faster exports."""
+    preset = os.environ.get("STORYRIG_NVENC_PRESET", "p4").strip().lower()
     if preset not in {f"p{index}" for index in range(1, 8)}:
         raise ValueError("STORYRIG_NVENC_PRESET must be p1 through p7.")
     return preset
+
+
+def _nvenc_quality() -> int:
+    """Return a bounded constant-quality target (lower is higher quality)."""
+    raw = os.environ.get("STORYRIG_NVENC_CQ", "18").strip()
+    try:
+        quality = int(raw)
+    except ValueError as exc:
+        raise ValueError("STORYRIG_NVENC_CQ must be an integer between 0 and 51.") from exc
+    if not 0 <= quality <= 51:
+        raise ValueError("STORYRIG_NVENC_CQ must be an integer between 0 and 51.")
+    return quality
 
 
 def _run_ffmpeg(
@@ -316,7 +328,13 @@ def export_scene_video(
                 encoder,
             ])
             if encoder == "h264_nvenc":
-                command.extend(["-preset", _nvenc_preset(), "-cq", "23", "-b:v", "0"])
+                command.extend([
+                    "-preset", _nvenc_preset(),
+                    "-cq", str(_nvenc_quality()),
+                    "-b:v", "0",
+                ])
+            else:
+                command.extend(["-preset", "medium", "-crf", "18"])
             command.extend([
                 "-pix_fmt",
                 "yuv420p",
@@ -352,6 +370,7 @@ def export_scene_video(
                         option_index = fallback_command.index(option)
                         del fallback_command[option_index : option_index + 2]
                 actual_encoder = "libx264"
+                fallback_command.extend(["-preset", "medium", "-crf", "18"])
                 _run_ffmpeg(
                     fallback_command,
                     timeout_seconds=timeout_seconds,
