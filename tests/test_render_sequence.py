@@ -58,6 +58,19 @@ def test_scene_sequence_is_deterministic():
     assert first == second
 
 
+def test_default_frame_budget_accepts_30_second_24fps_render():
+    request = make_request().model_copy(
+        update={
+            "timeline": make_request().timeline.model_copy(
+                update={"duration_seconds": 30}
+            ),
+            "fps": 24,
+        }
+    )
+
+    assert len(request.frame_times) == 721
+
+
 def test_scene_sequence_rejects_excessive_frame_count():
     with pytest.raises(ValidationError, match="exceeding max_frames"):
         make_request(max_frames=2)
