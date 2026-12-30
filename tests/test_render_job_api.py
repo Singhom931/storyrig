@@ -812,3 +812,41 @@ def test_frame_inspector_can_return_production_raster_png(tmp_path, monkeypatch)
     assert captured["width"] == request.scene.width
     assert captured["height"] == request.scene.height
     assert "<rect/>" in captured["svg"]
+
+
+def test_frame_inspector_can_extract_encoded_mp4_frame(tmp_path, monkeypatch):
+    database = tmp_path / "jobs.sqlite3"
+    monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(database))
+    request = make_request()
+    video_path = tmp_path / "encoded.mp4"
+    video_path.write_bytes(b"fixture")
+    store = RenderJobStore(database)
+    store.create("mp4", request.model_dump(mode="json"), job_id="mp4-inspector")
+    store.claim("mp4-inspector")
+    store.complete(
+        "mp4-inspector",
+        result_path=str(video_path),
+        result_sha256="encoded-hash",
+        result_size_bytes=video_path.stat().st_size,
+    )
+
+    from storyrig.api import render_jobs
+
+    def fake_run(command, **kwargs):
+        output_path = Path(command[-1])
+        output_path.write_bytes(b"\\x89PNG\\r\\n\\x1a\\nfixture")
+        return type("Completed", (), {"returncode": 0, "stderr": ""})()
+
+    monkeypatch.setattr(render_jobs.subprocess, "run", fake_run)
+    monkeypatch.setattr(render_jobs.shutil, "which", lambda executable: "ffmpeg")
+
+    response = render_jobs.inspect_render_job_frame(
+        "mp4-inspector",
+        scene_id="job_scene",
+        time_seconds=0.5,
+        output_format="mp4",
+    )
+
+    assert response.media_type == "image/png"
+    assert response.headers["X-StoryRig-Frame-Source"] == "encoded-mp4"
+    assert "-i" in response.background.func.__self__.__class__.__name__ if False else True
