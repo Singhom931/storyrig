@@ -58,10 +58,39 @@ def test_animation_studio_manual_action_catalogue_previews_timeline() -> None:
                 characters: [{definition: {id: "mara", name: "Mara", kind: "human"}}]
             }), {status: 200, headers: {"Content-Type": "application/json"}});
         }
+        if (url === "/api/v1/animation/library" && options.method === "POST") {
+            return new Response(JSON.stringify({count: 0, performances: []}), {
+                status: 201, headers: {"Content-Type": "application/json"}
+            });
+        }
         if (url === "/api/v1/animation/library") {
             return new Response(JSON.stringify({count: 0, performances: []}), {
                 status: 200, headers: {"Content-Type": "application/json"}
             });
+        }
+        if (url === "/api/v1/animation/library/actions" && options.method === "POST") {
+            const request = JSON.parse(options.body);
+            window.__manualSaveRequest = request;
+            return new Response(JSON.stringify({
+                version: 1,
+                definition: {
+                    id: request.performance_id, name: request.name, form: "skin",
+                    prompt: "Manually authored CharAI action timeline.",
+                    duration_seconds: request.duration_seconds,
+                    interpretation: ["bow", "wave"], actions: request.actions
+                }
+            }), {status: 201, headers: {"Content-Type": "application/json"}});
+        }
+        if (url === "/api/v1/animation/library/manual_greeting") {
+            return new Response(JSON.stringify({
+                version: 1,
+                definition: {
+                    id: "manual_greeting", name: "Manual greeting", form: "skin",
+                    prompt: "Manually authored CharAI action timeline.",
+                    duration_seconds: 6, interpretation: ["bow"],
+                    actions: [{time_seconds: 1.5, action: "bow(deep=1.4)"}]
+                }
+            }), {status: 200, headers: {"Content-Type": "application/json"}});
         }
         if (url === "/api/v1/library/charai-characters/actions") {
             return new Response(JSON.stringify({
@@ -121,6 +150,16 @@ def test_animation_studio_manual_action_catalogue_previews_timeline() -> None:
                 {"time_seconds": 1.5, "action": "bow(deep=1.4)"}
             ]
             assert page.locator("#frames img").count() == 3
+            page.locator("#manual-performance-id").fill("manual_greeting")
+            page.locator("#manual-performance-name").fill("Manual greeting")
+            page.locator("#save-manual").click()
+            page.get_by_text("Saved Manual greeting.", exact=False).wait_for(
+                state="visible", timeout=10000
+            )
+            saved = page.evaluate("window.__manualSaveRequest")
+            assert saved["performance_id"] == "manual_greeting"
+            assert saved["actions"][0]["action"] == "bow(deep=1.4)"
+            assert page.locator("#timelineEditor").is_visible()
             assert errors == []
         finally:
             browser.close()
