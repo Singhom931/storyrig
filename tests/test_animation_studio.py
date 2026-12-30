@@ -20,6 +20,8 @@ def test_animation_studio_exposes_saved_character_prompt_and_preview_controls() 
     assert 'id="action-category"' in html
     assert 'id="manual-keyframes"' in html
     assert 'id="preview-manual"' in html
+    assert 'id="choreography-template"' in html
+    assert 'id="insert-choreography-template"' in html
     assert 'id="keyframes"' in html
     assert 'id="saveTimeline"' in html
     assert 'id="story"' in html
@@ -28,6 +30,7 @@ def test_animation_studio_exposes_saved_character_prompt_and_preview_controls() 
     assert "/api/v1/animation/preview" in html
     assert "/api/v1/animation/actions/preview" in html
     assert "/api/v1/library/charai-characters/actions" in html
+    assert "/api/v1/library/charai-characters/actions/templates" in html
 
 
 def test_animation_api_registers_compile_and_preview_routes() -> None:
