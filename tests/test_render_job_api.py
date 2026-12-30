@@ -776,7 +776,7 @@ def test_frame_inspector_can_return_production_raster_png(tmp_path, monkeypatch)
     from storyrig.api import render_jobs
 
     png_path = tmp_path / "frame.png"
-    png_path.write_bytes(b"\\x89PNG\\r\\n\\x1a\\nfixture")
+    png_path.write_bytes(b"\x89PNG\r\n\x1a\nfixture")
     captured = {}
 
     def fake_rasterize(svg, cache_root, *, width, height):
