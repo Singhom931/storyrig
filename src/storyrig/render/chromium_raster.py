@@ -13,6 +13,34 @@ from urllib.parse import unquote, urlparse
 from urllib.request import url2pathname
 
 
+def _chromium_gpu_renderer(info: dict[str, object]) -> tuple[str, bool]:
+    """Return Chromium's active GL renderer and whether it is NVIDIA hardware."""
+    gpu = info.get("gpu")
+    if not isinstance(gpu, dict):
+        return "GPU details unavailable", False
+    attributes = gpu.get("auxAttributes")
+    if not isinstance(attributes, dict):
+        attributes = {}
+    renderer = str(attributes.get("glRenderer") or "").strip()
+    vendor = str(attributes.get("glVendor") or "").strip()
+    active_device = " ".join(part for part in (renderer, vendor) if part)
+    lowered = active_device.lower()
+    if any(
+        marker in lowered
+        for marker in ("swiftshader", "llvmpipe", "softpipe", "software rasterizer")
+    ):
+        return f"software: {renderer or vendor or 'unknown renderer'}", False
+    if "nvidia" in lowered:
+        return renderer or vendor, True
+    if active_device:
+        return renderer or vendor, False
+    return "GPU details unavailable", False
+
+
+def _env_enabled(name: str) -> bool:
+    return os.environ.get(name, "").strip().lower() in {"1", "true", "yes", "on"}
+
+
 class _RasterTask:
     def __init__(self, svg: str, width: int, height: int, destination: Path) -> None:
         self.svg = svg
@@ -58,6 +86,7 @@ class _ChromiumRasterWorker:
         self._tasks: Queue[_RasterTask | None] = Queue()
         self._ready = threading.Event()
         self._startup_error: BaseException | None = None
+        self.renderer = "Chromium"
         self._thread = threading.Thread(
             target=self._run,
             name="storyrig-chromium-raster",
@@ -82,17 +111,34 @@ class _ChromiumRasterWorker:
             from playwright.sync_api import sync_playwright
 
             launch_args = ["--disable-dev-shm-usage"]
+            gpu_requested = _env_enabled("STORYRIG_CHROMIUM_GPU")
+            require_nvidia = _env_enabled("STORYRIG_CHROMIUM_REQUIRE_GPU")
+            if gpu_requested:
+                launch_args.extend(["--enable-gpu", "--ignore-gpu-blocklist"])
             if sys.platform.startswith("linux"):
                 launch_args.append("--no-sandbox")
-            if os.environ.get("STORYRIG_CHROMIUM_GPU", "").strip().lower() in {
-                "1",
-                "true",
-                "yes",
-                "on",
-            }:
-                launch_args.extend(["--enable-gpu", "--ignore-gpu-blocklist"])
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch(headless=True, args=launch_args)
+                if gpu_requested:
+                    try:
+                        cdp = browser.new_browser_cdp_session()
+                        details = cdp.send("SystemInfo.getInfo")
+                        renderer, is_nvidia = _chromium_gpu_renderer(details)
+                        self.renderer = f"Chromium ({renderer})"
+                    except Exception as exc:
+                        renderer, is_nvidia = "GPU details unavailable", False
+                        self.renderer = f"Chromium ({renderer})"
+                        if require_nvidia:
+                            raise RuntimeError(
+                                "Chromium GPU verification failed; "
+                                "SystemInfo.getInfo was unavailable."
+                            ) from exc
+                    if require_nvidia and not is_nvidia:
+                        raise RuntimeError(
+                            "STORYRIG_CHROMIUM_REQUIRE_GPU is enabled, but Chromium "
+                            f"is not using a verified NVIDIA renderer ({renderer}). "
+                            "Check the GPU driver and Chromium launch environment."
+                        )
                 page = browser.new_page(viewport={"width": 1280, "height": 720})
                 page.route("http://**/*", lambda route: route.abort())
                 page.route("https://**/*", lambda route: route.abort())
@@ -167,7 +213,7 @@ class _ChromiumRasterWorker:
             raise RuntimeError(
                 f"Chromium SVG rasterization failed: {task.error}"
             ) from task.error
-        return "Chromium"
+        return self.renderer
 
     def close(self) -> None:
         if self._thread.is_alive():
