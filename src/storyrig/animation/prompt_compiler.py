@@ -16,7 +16,7 @@ class PromptAnimationCompilation(BaseModel):
     prompt: str = Field(min_length=3, max_length=2000)
     duration_seconds: float = Field(gt=0, le=120)
     form: Literal["skin", "puppet"]
-    actions: list[CharAIActionKeyframe] = Field(min_length=1, max_length=20)
+    actions: list[CharAIActionKeyframe] = Field(min_length=1, max_length=40)
     interpretation: list[str] = Field(min_length=1, max_length=20)
 
     @field_validator("prompt")
@@ -33,38 +33,72 @@ _ACTIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("run", ("runs", "run", "sprints", "sprinting", "rushes")),
     ("walk", ("walks", "walk", "strolls", "stroll", "approaches", "approach")),
     ("jump", ("jumps", "jump", "leaps", "leap", "hops", "hop")),
-    ("wave", ("waves", "wave", "waves hello", "greets", "greet", "says hello")),
+    ("wave", ("waves hello", "waves", "wave", "greets", "greet", "says hello")),
     ("clap", ("claps", "clap", "applauds", "applaud")),
     ("bow", ("bows", "bow", "curtsies", "curtsy")),
     ("celebrate", ("celebrates", "celebrate", "cheers", "cheer", "rejoices")),
     ("think", ("thinks", "think", "ponders", "ponder", "considers")),
     ("look", ("looks around", "look around", "searches", "search")),
     ("cry", ("cries", "cry", "weeps", "weep", "sobs", "sob")),
-    ("fight", ("punches", "punch", "blocks", "block", "fights", "fight")),
+    ("fight", ("fights", "fight", "attacks", "attack")),
+    ("block", ("blocks", "block", "deflects", "deflect")),
+    ("punch", ("punches", "punch", "strikes", "strike")),
+    ("dodge", ("dodges", "dodge", "evades", "evade")),
     ("reach", ("reaches", "reach", "offers a hand", "offer a hand")),
     ("pickup", ("picks up", "pick up", "grabs", "grab", "lifts", "lift")),
     ("push", ("pushes", "push", "shoves", "shove")),
     ("fall", ("falls", "fall", "trips", "trip", "collapses", "collapse")),
+    ("stumble", ("stumbles", "stumble", "staggers", "stagger")),
+    ("backaway", ("backs away", "back away", "retreats", "retreat")),
+    ("sit", ("sits down", "sits", "sit down", "sit", "takes a seat")),
+    ("lie_down", ("lies down", "lie down", "lays down", "lay down")),
+    ("get_up", ("gets up", "get up", "stands up", "stand up", "rises")),
+    ("cower", ("cowers", "cower", "hides in fear")),
+    ("meditate", ("meditates", "meditate")),
+    ("stomp", ("stomps", "stomp")),
     ("shrug", ("shrugs", "shrug")),
-    ("sleep", ("sleeps", "sleep", "lies down", "lie down", "rests", "rest")),
+    ("handshake", ("shakes hands", "shake hands", "handshakes", "handshake")),
+    ("hug", ("hugs", "hug", "embraces", "embrace")),
+    ("highfive", ("high-fives", "high five", "highfive")),
+    ("salute", ("salutes", "salute")),
+    ("tantrum", ("throws a tantrum", "has a tantrum", "tantrum")),
+    ("throw", ("throws", "throw", "hurls", "hurl")),
+    ("angry", ("angry", "furious", "enraged")),
+    ("sad", ("sad", "sorrowful", "heartbroken")),
+    ("happy", ("happy", "joyful", "cheerful")),
+    ("shocked", ("shocked", "surprised", "astonished")),
+    ("scared", ("scared", "afraid", "frightened", "terrified")),
+    ("dizzy", ("dizzy", "disoriented")),
+    ("tired", ("tired", "exhausted", "sleepy")),
+    ("sleep", ("sleeps", "sleep", "rests", "rest")),
 )
 
 _HUMAN_ACTIONS = {
     "run": "run()", "walk": "walk()", "jump": "jump()", "wave": "hi()",
     "clap": "clap()", "bow": "bow()", "celebrate": "dance()",
     "think": "think()", "look": "lookaround()", "cry": "cry()",
-    "fight": "punchblock()", "reach": "offerhand()", "pickup": "pickup()",
-    "push": "push()", "fall": "tripfall()", "shrug": "shrug()",
-    "sleep": "liedown()",
+    "fight": "swing(times=2, hands=1)", "block": "punchblock()", "punch": "swing(times=1, hands=1)",
+    "dodge": "stepback(dist=1)", "reach": "offerhand()", "pickup": "pickup()",
+    "push": "push()", "fall": "tripfall()", "stumble": "stumble()",
+    "backaway": "backaway()", "sit": "sit()", "lie_down": "liedown()",
+    "get_up": "standup()", "cower": "cower()", "meditate": "meditate()",
+    "stomp": "stomp()", "handshake": "handshake()", "hug": "hug()",
+    "highfive": "highfive()", "salute": "salute()", "tantrum": "tantrum()",
+    "throw": "throw()", "sleep": "liedown()", "shrug": "shrug()",
 }
 _PUPPET_ACTIONS = {
     "run": "run()", "walk": "walk()", "jump": "jump()", "wave": "hi()",
     "clap": "clap()", "bow": "bow()", "celebrate": "dance()",
-    "think": "stand()", "look": "stand()", "cry": "stand()",
-    "fight": "stand()", "reach": "stand()", "pickup": "stand()",
-    "push": "stand()", "fall": "jump()", "shrug": "stand()",
-    "sleep": "stand()",
+    "look": "look()", "handshake": "handshake()", "hug": "hug()",
 }
+_FACE_MOODS = {
+    "angry": "angry",
+    "sad": "sad",
+    "happy": "happy",
+    "scared": "scared",
+    "tired": "tired",
+}
+
 
 
 def _find_beats(prompt: str) -> list[tuple[int, int, str]]:
@@ -94,9 +128,10 @@ def compile_prompt_animation(
 ) -> PromptAnimationCompilation:
     """Compile a prompt into a timed, species-safe sequence of CharAI actions.
 
-    This first compiler is deterministic and intentionally bounded: it composes
-    existing CharAI actions into a custom performance. It does not claim to
-    synthesize new skeletal poses that are absent from the CharAI engine.
+    The compiler is deterministic and intentionally bounded: it composes
+    existing CharAI actions into a custom performance, layers facial expression
+    calls with body actions where supported, and rejects motions unavailable to
+    the selected rig instead of silently substituting an unrelated idle pose.
     """
     if not 0 < duration_seconds <= 120:
         raise ValueError("Animation duration must be greater than zero and at most 120 seconds.")
@@ -111,7 +146,7 @@ def compile_prompt_animation(
     if not beats:
         raise ValueError(
             "I could not identify a supported movement. Try actions such as walk, run, "
-            "jump, wave, clap, bow, celebrate, think, look around, or fall."
+            "jump, wave, clap, bow, sit, lie down, stumble, fight, or express an emotion."
         )
     if len(beats) > 20:
         raise ValueError("A prompt animation can contain at most 20 distinct action beats.")
@@ -119,21 +154,59 @@ def compile_prompt_animation(
     action_map = _HUMAN_ACTIONS if form == "skin" else _PUPPET_ACTIONS
     actions: list[CharAIActionKeyframe] = []
     interpretation: list[str] = []
+    unsupported: list[str] = []
     for index, (_, _, semantic_action) in enumerate(beats):
         start = round(index * duration_seconds / max(len(beats), 1), 3)
-        if semantic_action in {"walk", "run"}:
+        calls: list[str]
+        if semantic_action in _FACE_MOODS:
+            if form != "skin":
+                unsupported.append(semantic_action)
+                continue
+            calls = [f"face(mood={_FACE_MOODS[semantic_action]})"]
+        elif semantic_action == "dizzy":
+            if form != "skin":
+                unsupported.append(semantic_action)
+                continue
+            calls = ["wobble()", "face(mood=surprised)"]
+        elif semantic_action == "shocked":
+            if form != "skin":
+                unsupported.append(semantic_action)
+                continue
+            calls = ["gasp()", "face(mood=surprised)"]
+        elif semantic_action == "cower":
+            if form != "skin":
+                unsupported.append(semantic_action)
+                continue
+            calls = ["cower()", "face(mood=scared)"]
+        elif semantic_action in {"walk", "run"}:
             target_x = min(7680, max(0, 640 + 160))
-            action = (
+            calls = [
                 f"trot(to={target_x:g})"
                 if form == "puppet"
                 else f"{semantic_action}(to={target_x:g})"
-            )
+            ]
+        elif semantic_action in action_map:
+            calls = [action_map[semantic_action]]
         else:
-            action = action_map[semantic_action]
-        if actions and actions[-1].action == action:
+            unsupported.append(semantic_action)
             continue
-        actions.append(CharAIActionKeyframe(time_seconds=start, action=action))
+
+        for action_call in calls:
+            actions.append(
+                CharAIActionKeyframe(time_seconds=start, action=action_call)
+            )
         interpretation.append(semantic_action.replace("_", " ").title())
+
+    if unsupported:
+        names = ", ".join(sorted(set(unsupported)))
+        form_name = "animal/creature puppets" if form == "puppet" else "human skins"
+        raise ValueError(
+            f"The current CharAI {form_name} cannot perform: {names}. "
+            "Choose a supported action for this character type."
+        )
+    if not actions:
+        raise ValueError("The prompt did not produce a supported CharAI action sequence.")
+
 
     return PromptAnimationCompilation(
         prompt=prompt,
