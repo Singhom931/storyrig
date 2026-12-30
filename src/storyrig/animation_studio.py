@@ -162,7 +162,8 @@ document.querySelector("#preview-manual").addEventListener("click",async()=>{
  }catch(error){manualStatus.textContent=error.message}
  finally{previewButton.disabled=false}
 });
-\nvoid loadActors();\nvoid loadActionCatalog();
+void loadActors();
+void loadActionCatalog();
 </script>
 </body></html>"""
     )
