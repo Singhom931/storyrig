@@ -4,8 +4,6 @@ import os
 
 from fastapi import APIRouter, HTTPException, Response
 
-from storyrig.render.charai_renderer import charai_action_catalog_details
-
 from storyrig.core.charai_library import (
     CharAICharacterDefinition,
     CharAICharacterDeleteRequest,
@@ -13,26 +11,36 @@ from storyrig.core.charai_library import (
     CharAICharacterUpdateRequest,
     CharAILibraryConflict,
 )
+from storyrig.render.charai_renderer import charai_action_catalog_details
 
 router = APIRouter(prefix="/api/v1/library/charai-characters", tags=["CharAI characters"])
 
 
 @router.get("/actions", tags=["CharAI actions"])
-def list_charai_actions(q: str | None = None, category: str | None = None) -> dict[str, object]:
+def list_charai_actions(
+    q: str | None = None, category: str | None = None
+) -> dict[str, object]:
     """List the validated CharAI action library and parameter metadata."""
     actions = list(charai_action_catalog_details())
     if q:
         needle = q.casefold().strip()
         actions = [
-            item for item in actions
+            item
+            for item in actions
             if needle in str(item["name"]).casefold()
             or needle in str(item["category"]).casefold()
             or needle in str(item["example"]).casefold()
         ]
     if category:
         selected_category = category.casefold().strip()
-        actions = [item for item in actions if item["category"] == selected_category]
-    return {"count": len(actions), "categories": sorted({str(item["category"]) for item in actions}), "actions": actions}
+        actions = [
+            item for item in actions if item["category"] == selected_category
+        ]
+    return {
+        "count": len(actions),
+        "categories": sorted({str(item["category"]) for item in actions}),
+        "actions": actions,
+    }
 
 
 def _store() -> CharAICharacterLibrary:
