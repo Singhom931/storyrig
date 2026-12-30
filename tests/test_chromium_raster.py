@@ -137,7 +137,7 @@ def test_real_charai_actor_survives_chromium_production_rasterization(
         width=1280,
         height=720,
         camera_mode="manual",
-        camera_x=640,
+        camera_x=0,
         camera_y=360,
         camera_zoom=1,
         charai_characters=[character],
