@@ -142,6 +142,11 @@ _ACTION_ARGUMENTS = {
 }
 
 
+def charai_action_catalog() -> tuple[str, ...]:
+    """Return the stable, sorted set of safe human CharAI action names."""
+    return tuple(sorted(_CHARAI_HUMAN_ACTIONS))
+
+
 def is_supported_charai_skin_action(name: str) -> bool:
     """Return whether an authored CharAI action module is available for human skins."""
     return name in _CHARAI_ACTION_MODULES

@@ -8,6 +8,7 @@ from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
 from storyrig.core.catalog import motion_catalog
+from storyrig.render.charai_renderer import charai_action_catalog
 from storyrig.core.director import DirectorProvider, StoryBrief
 
 _ACTION_FIELD_RULES = (
@@ -27,6 +28,19 @@ _SCENE_BLOCKING_RULES = (
     "starting_facings ('left' or 'right') to make characters face the person or story "
     "focus they are addressing. Keep blocking consistent with each scene's summary and "
     "actions; do not place characters outside the frame."
+)
+
+_CHARAI_ACTION_RULES = (
+    "CharAI acting: when a scene needs a distinctive performance and the character "
+    "uses a saved CharAI skin, you may set the optional charai_action field on that "
+    "SceneAction. Use only a call from the supplied safe CharAI action catalogue; "
+    "named arguments must follow the action module grammar, for example bow(deep=1.4), "
+    "clap(times=3, beat=0.25), swing(times=2, hands=1), or "
+    "walk(to=1100, speed=1.2, gait=stroll). Keep start_seconds aligned with the "
+    "dramatic beat. Do not invent action names, add code, or use charai_action for "
+    "characters that are not using CharAI. Keep the required motion field set to a "
+    "valid registered motion as a fallback for the procedural rig. Prefer a short "
+    "sequence of distinct actions over repeating one generic gesture."
 )
 
 _CAST_CONTINUITY_RULES = (
@@ -202,6 +216,8 @@ class OpenAICompatibleDirectorProvider:
             "put natural-language acting instructions in description, never in motion. "
             "Registered motions: " + json.dumps(motion_catalog(), ensure_ascii=False)
             + " " + _ACTION_FIELD_RULES + " " + _SCENE_BLOCKING_RULES + " " + _CAST_CONTINUITY_RULES
+            + " " + _CHARAI_ACTION_RULES + " Safe CharAI action names: "
+            + json.dumps(charai_action_catalog(), ensure_ascii=False)
         )
         return self.generate_structured(
             system_prompt=system_prompt,
