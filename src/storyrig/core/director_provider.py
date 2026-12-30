@@ -315,6 +315,10 @@ class ChatGPTWebDirectorProvider:
             + _SCENE_BLOCKING_RULES
             + "\n"
             + _CAST_CONTINUITY_RULES
+            + "\\n"
+            + _CHARAI_ACTION_RULES
+            + "\\nSafe CharAI action names: "
+            + json.dumps(charai_action_catalog(), ensure_ascii=False)
         )
         return self.generate_structured(
             system_prompt=system_prompt,
