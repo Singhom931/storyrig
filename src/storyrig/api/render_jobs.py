@@ -250,6 +250,18 @@ def _validate_audio_track_files(tracks: list[AudioTrack]) -> None:
 
 
 
+def _charai_diagnostic_positions(scene: ScenePreviewRequest) -> list[dict[str, object]]:
+    """Describe CharAI placement without reading a nonexistent per-actor y field.
+
+    CharAI actors are positioned horizontally; their vertical anchor is the
+    scene ground line shared by the rendered CharAI stage.
+    """
+    return [
+        {"id": item.id, "x": item.x, "ground_y": scene.ground_y}
+        for item in scene.charai_characters
+    ]
+
+
 def _serialize_job(job: RenderJob) -> dict[str, object]:
     return {
         "id": job.id,
@@ -342,10 +354,7 @@ def _execute_render_job(job_id: str) -> None:
                         for layer in request.scene.environment_layers
                     ],
                     "rig_characters": [item.definition.id for item in request.scene.characters],
-                    "charai_characters": [
-                        {"id": item.id, "x": item.x, "y": item.y}
-                        for item in request.scene.charai_characters
-                    ],
+                    "charai_characters": _charai_diagnostic_positions(request.scene),
                     "props": [item.definition.id for item in request.scene.loose_props],
                     "timeline_offset_seconds": request.timeline_offset_seconds,
                     "render_duration_seconds": request.duration_seconds,
