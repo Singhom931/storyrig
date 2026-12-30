@@ -729,7 +729,7 @@ def test_frame_inspector_replays_camera_state_at_production_frame_cadence(
 
     observed = []
 
-    def fake_render_scene_frame(frame_request):
+    def fake_render_scene_frame(frame_request, *, charai_svg=None):
         observed.append(frame_request)
         camera_x = float(len(observed))
         return {
