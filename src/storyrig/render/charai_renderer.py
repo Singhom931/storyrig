@@ -63,6 +63,10 @@ def _identifier():
     return ("identifier", None, None, None)
 
 
+def _place():
+    return ("place", 0, 7680, None)
+
+
 # Named argument schemas mirror the pinned CharAI authoring catalogue. Values
 # are deliberately scalar and bounded; arbitrary script fragments are rejected.
 _ACTION_ARGUMENTS = {
@@ -90,11 +94,11 @@ _ACTION_ARGUMENTS = {
     "swing": {"times": _number(1, 10, integer=True), "hands": _enum("1", "2")},
     "tantrum": {"times": _number(1, 10, integer=True), "for": _number(0, 30)},
     "throwto": {"prop": _identifier()},
-    "walk": {"to": _number(0, 7680), "speed": _number(0.5, 2), "gait": _enum("stroll", "hurry", "trudge", "carry"), "stride": _number(0.2, 3), "cadence": _number(0.2, 3), "swing": _number(0, 3), "bounce": _number(0, 3), "lean": _number(-45, 45)},
-    "run": {"to": _number(0, 7680), "speed": _number(0.5, 2.5), "end": _enum("stop", "skid")},
-    "sneak": {"to": _number(0, 7680), "speed": _number(0.5, 2)},
+    "walk": {"to": _place(), "speed": _number(0.5, 2), "gait": _enum("stroll", "hurry", "trudge", "carry"), "stride": _number(0.2, 3), "cadence": _number(0.2, 3), "swing": _number(0, 3), "bounce": _number(0, 3), "lean": _number(-45, 45)},
+    "run": {"to": _place(), "speed": _number(0.5, 2.5), "end": _enum("stop", "skid")},
+    "sneak": {"to": _place(), "speed": _number(0.5, 2)},
     "enter": {"from": _enum("left", "right"), "speed": _number(0.5, 2)},
-    "jump": {"to": _number(0, 7680), "height": _number(0.2, 3)},
+    "jump": {"to": _place(), "height": _number(0.2, 3)},
     "bounce": {"times": _number(1, 20, integer=True)},
     "turn": {"to": _enum("front", "threequarter", "side")},
     "face": {"mood": _enum("neutral", "happy", "scared", "determined", "surprised", "sad", "excited", "angry", "tired", "proud", "shy")},
@@ -107,7 +111,7 @@ _ACTION_ARGUMENTS = {
     "drop": {"quiet": _number(0, 1, integer=True)},
     "pickup": {"prop": _identifier()},
     "knock": {"on": _identifier()},
-    "sit": {"on": _number(0, 1000)},
+    "sit": {"on": _place()},
 }
 
 
@@ -155,6 +159,13 @@ def _validate_action_call(value: str) -> str:
         elif kind == "identifier":
             if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,63}", scalar):
                 raise ValueError(f"Argument '{key}' must be a safe identifier")
+        elif kind == "place":
+            is_number = re.fullmatch(r"-?\d+(?:\.\d+)?", scalar)
+            if is_number:
+                if not minimum <= float(scalar) <= maximum:
+                    raise ValueError(f"Argument '{key}' is outside its supported range")
+            elif not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,63}", scalar):
+                raise ValueError(f"Argument '{key}' must be a safe place name")
     return value.strip()
 
 class CharAIActionKeyframe(BaseModel):

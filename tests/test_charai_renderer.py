@@ -310,6 +310,8 @@ def test_charai_action_catalog_covers_combat_stunts_and_reactions():
         "mood(name=angry, strength=1.5)",
         "turn(to=threequarter)",
         "run(to=1200, speed=2.2, end=skid)",
+        "walk(to=right, gait=stroll, speed=1.2)",
+        "sit(on=chair)",
         "give(prop=parcel)",
     ],
 )
