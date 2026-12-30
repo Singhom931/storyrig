@@ -51,7 +51,13 @@ from storyrig.render.production import (
     export_production_video,
 )
 from storyrig.render.profiles import RenderProfileName, apply_render_profile
-from storyrig.render.scene_svg import AudioTrack, ScenePreviewRequest, SceneRenderRequest
+from storyrig.render.scene_svg import (
+    AudioTrack,
+    SceneFrameRequest,
+    ScenePreviewRequest,
+    SceneRenderRequest,
+    render_scene_frame,
+)
 from storyrig.render.video import export_scene_video
 
 router = APIRouter(prefix="/api/v1/render-jobs", tags=["render-jobs"])
@@ -598,6 +604,74 @@ def submit_production_render_job(
             detail="Render worker queue is full. Retry the submission shortly.",
         )
     return _serialize_job(job)
+
+
+@router.get("/{job_id}/inspect-frame")
+def inspect_render_job_frame(
+    job_id: str,
+    scene_id: str,
+    time_seconds: float = 0.0,
+) -> dict[str, object]:
+    """Render one on-demand diagnostic frame using the production timeline."""
+    import math
+
+    if not math.isfinite(time_seconds) or time_seconds < 0:
+        raise HTTPException(status_code=422, detail="time_seconds must be finite and non-negative.")
+    try:
+        job = _store().get(job_id)
+    except RenderJobNotFound as exc:
+        raise HTTPException(status_code=404, detail="Render job not found.") from exc
+    if job.status not in {"completed", "failed"}:
+        raise HTTPException(status_code=409, detail="Frame inspection is available after rendering finishes.")
+
+    try:
+        if "production_manifest" in job.request:
+            manifest = ProductionManifest.model_validate(job.request["production_manifest"])
+            scene_requests = {
+                key: ScenePreviewRequest.model_validate(value)
+                for key, value in job.request["scene_requests"].items()
+            }
+            requests = build_production_render_requests(manifest, scene_requests)
+            requests, _ = apply_render_profile(
+                requests, job.request.get("render_profile", "source")
+            )
+        else:
+            request = SceneRenderRequest.model_validate(job.request)
+            requests = [request]
+
+        selected = next((item for item in requests if item.scene.id == scene_id), None)
+        if selected is None:
+            raise HTTPException(status_code=404, detail="Scene not found in this render job.")
+        if time_seconds > selected.duration_seconds:
+            raise HTTPException(
+                status_code=422,
+                detail=f"time_seconds must not exceed this scene's duration ({selected.duration_seconds:.3f}).",
+            )
+        absolute_time = selected.timeline_offset_seconds + time_seconds
+        frame = render_scene_frame(
+            SceneFrameRequest(
+                scene=selected.scene,
+                timeline=selected.timeline,
+                time_seconds=absolute_time,
+                previous_time_seconds=-1,
+            )
+        )
+        return {
+            "job_id": job_id,
+            "scene_id": scene_id,
+            "local_time_seconds": time_seconds,
+            "timeline_time_seconds": absolute_time,
+            "width": selected.scene.width,
+            "height": selected.scene.height,
+            "camera_state": frame["camera_state"],
+            "camera_viewport": frame["camera_viewport"],
+            "character_positions": frame["character_positions"],
+            "svg": frame["svg"],
+        }
+    except HTTPException:
+        raise
+    except (ValueError, TypeError, KeyError) as exc:
+        raise HTTPException(status_code=422, detail=f"Could not inspect frame: {exc}") from exc
 
 
 @router.get("/{job_id}/diagnostics")
