@@ -1,0 +1,91 @@
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import pytest
+from pydantic import ValidationError
+
+from storyrig.core.models import SceneAction
+from storyrig.core.scene_composer import (
+    _charai_action_for_scene,
+    _charai_actions_for_scene,
+)
+
+
+def test_scene_action_accepts_validated_parameterized_charai_call() -> None:
+    action = SceneAction(
+        actor_id="hero",
+        motion="wave",
+        charai_action="clap(times=3, beat=0.25)",
+    )
+    scene = SimpleNamespace(actions=[action])
+
+    assert _charai_action_for_scene(
+        scene, "hero", "skin", 640, "right", scene_action=action
+    ) == "clap(times=3, beat=0.25)"
+
+
+@pytest.mark.parametrize(
+    "action_call",
+    [
+        "execute(command=rm)",
+        "bow(deep=999)",
+        "clap(times=2); process.exit(1)",
+        "wave(hand=teleport)",
+    ],
+)
+def test_scene_action_rejects_unsafe_or_invalid_charai_calls(action_call: str) -> None:
+    with pytest.raises(ValidationError):
+        SceneAction(
+            actor_id="hero",
+            motion="wave",
+            charai_action=action_call,
+        )
+
+
+def test_director_charai_calls_keep_authored_timeline_order() -> None:
+    scene = SimpleNamespace(
+        actions=[
+            SceneAction(
+                actor_id="hero",
+                motion="wave",
+                start_seconds=0.5,
+                charai_action="bow(deep=1.4)",
+            ),
+            SceneAction(
+                actor_id="hero",
+                motion="clap",
+                start_seconds=2.0,
+                charai_action="clap(times=3, beat=0.25)",
+            ),
+        ]
+    )
+
+    actions = _charai_actions_for_scene(scene, "hero", "skin", 640, "right")
+
+    assert [(item.time_seconds, item.action) for item in actions] == [
+        (0.5, "bow(deep=1.4)"),
+        (2.0, "clap(times=3, beat=0.25)"),
+    ]
+
+
+def test_target_reaction_uses_motion_mapping_not_source_charai_call() -> None:
+    scene = SimpleNamespace(
+        actions=[
+            SceneAction(
+                actor_id="hero",
+                motion="combat_push",
+                start_seconds=1.0,
+                duration_seconds=2.0,
+                target_actor_id="guard",
+                target_reaction="recoil",
+                charai_action="push()",
+            )
+        ]
+    )
+
+    actions = _charai_actions_for_scene(scene, "guard", "skin", 800, "left")
+
+    assert len(actions) == 1
+    assert actions[0].time_seconds == pytest.approx(1.4)
+    assert actions[0].action == "backaway()"
