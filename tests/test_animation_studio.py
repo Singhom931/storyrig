@@ -122,10 +122,10 @@ def test_animation_studio_manual_action_catalogue_previews_timeline() -> None:
             return new Response(JSON.stringify({
                 count: 2, categories: ["movement", "social"],
                 actions: [
-                    {name: "bow", category: "social", channel: "body", kind: "module",
+                    {name: "bow", category: "social", channel: "body", kind: "module", forms: ["skin", "puppet"],
                      parameters: [{name: "deep", type: "number", min: 0.5, max: 2}],
                      example: "bow(deep=1.4)"},
-                    {name: "walk", category: "movement", channel: "body", kind: "builtin",
+                    {name: "walk", category: "movement", channel: "body", kind: "builtin", forms: ["skin", "puppet"],
                      parameters: [{name: "to", type: "place", min: 0, max: 7680}],
                      example: "walk(to=900, speed=1.2, gait=stroll)"}
                 ]
