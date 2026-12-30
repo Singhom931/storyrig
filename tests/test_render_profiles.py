@@ -136,3 +136,23 @@ def test_profile_scales_camera_and_environment_geometry_without_mutating_source(
     shape = scaled.environment_layers[0].shapes[0]
     assert (shape.x, shape.y, shape.width, shape.height) == (50, 100, 150, 40)
     assert (scene.width, scene.height) == (1280, 720)
+
+
+def test_charai_actor_size_stays_in_logical_stage_units_at_draft_resolution():
+    from storyrig.render.charai_renderer import _build_film_script
+
+    character = CharAIRenderCharacter(
+        id="hero", form="skin", base_character="kai", x=320
+    )
+
+    draft = _build_film_script(
+        [character], duration_seconds=2, width=640, ground_y=280
+    )
+    source = _build_film_script(
+        [character], duration_seconds=2, width=1280, ground_y=560
+    )
+
+    assert "stage width=1280 ground=280.000 scale=68" in draft
+    assert "stage width=1280 ground=560.000 scale=68" in source
+    assert "actor Actor0 = skin hero at 640" in draft
+    assert "actor Actor0 = skin hero at 320" in source

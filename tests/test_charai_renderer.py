@@ -28,7 +28,7 @@ def test_charai_film_script_scales_draft_scene_coordinates_to_native_stage():
         width=640,
         ground_y=560,
     )
-    assert "stage width=1280 ground=560.000 scale=136.000" in script
+    assert "stage width=1280 ground=560.000 scale=68" in script
     assert "actor Actor0 = skin draft_kai at 640" in script
 
 
