@@ -156,3 +156,11 @@ def test_charai_actor_size_stays_in_logical_stage_units_at_draft_resolution():
     assert "stage width=1280 ground=560.000 scale=68" in source
     assert "actor Actor0 = skin hero at 640" in draft
     assert "actor Actor0 = skin hero at 320" in source
+
+
+
+def test_production_render_submission_defaults_to_standard_quality():
+    from storyrig.api.render_jobs import ProductionRenderJobSubmission
+
+    submission = ProductionRenderJobSubmission(story_id="quality-default")
+    assert submission.render_profile == "standard"
