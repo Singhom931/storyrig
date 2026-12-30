@@ -248,7 +248,7 @@ def test_real_charai_skin_survives_chromium_production_mp4_export(
     )
 
     assert result["frame_count"] == 2
-    assert result["renderer"].startswith("Chromium")
+    assert result["raster_renderer"].startswith("Chromium")
     decoded = tmp_path / "real-charai-chromium-decoded.png"
     subprocess.run(
         [
