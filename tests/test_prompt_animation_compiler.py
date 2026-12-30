@@ -153,3 +153,16 @@ def test_prompt_compiler_supports_puppet_flight_and_slithering() -> None:
     )
 
     assert [item.action for item in result.actions] == ["fly()", "slither()"]
+
+
+def test_prompt_compiler_supports_larger_bounded_repetition_counts() -> None:
+    result = compile_prompt_animation(
+        "The hero claps 12 times, then celebrates 3 times.",
+        form="skin",
+        duration_seconds=4,
+    )
+
+    assert [item.action for item in result.actions] == [
+        "clap(times=12)",
+        "dance(times=3)",
+    ]
