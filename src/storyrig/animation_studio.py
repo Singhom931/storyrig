@@ -134,7 +134,7 @@ function renderActionCatalog(){
  filtered.forEach(item=>{
   const card=document.createElement("div");card.className="frame";
   const heading=document.createElement("strong");heading.textContent=item.name+" · "+item.category;
-  const detail=document.createElement("small");detail.textContent=item.channel+" channel · "+item.kind;
+  const detail=document.createElement("small");detail.textContent=item.channel+" channel · "+item.kind+" · "+item.forms.join("/");
   const example=document.createElement("code");example.style.display="block";example.style.padding="8px";example.textContent=item.example;
   const params=document.createElement("small");params.textContent=item.parameters.length?"Parameters: "+item.parameters.map(p=>p.name+" ("+p.type+(p.min!==undefined?", "+p.min+"–"+p.max:"")+(p.choices?", "+p.choices.join("/"):"")+")").join(", "):"No parameters";
   const add=document.createElement("button");add.type="button";add.textContent="Add example";
