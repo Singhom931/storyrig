@@ -279,3 +279,18 @@ def test_charai_idle_body_layers_under_arm_only_performances():
     )
     assert "0.000 Actor0: hi()" in script
     assert "0.000 Actor0: idle()" in script
+
+
+def test_charai_action_catalog_covers_combat_stunts_and_reactions():
+    for action in (
+        "punchblock()", "punchfall()", "push()", "shove()", "throw()",
+        "liedown()", "getup()", "tripfall()", "tantrum()", "gasp()",
+    ):
+        character = CharAIRenderCharacter(
+            id="actor", form="skin", base_character="kai",
+            actions=[{"time_seconds": 0, "action": action}],
+        )
+        script = _build_film_script(
+            [character], duration_seconds=3, width=1280, ground_y=560
+        )
+        assert action in script

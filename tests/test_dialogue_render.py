@@ -238,3 +238,25 @@ def test_motion_clip_rejects_keyframes_materially_beyond_duration():
                 )
             ],
         )
+
+
+def test_scene_caption_cue_is_timed_and_escaped_in_svg():
+    from storyrig.render.scene_svg import CaptionCue, ScenePreviewRequest, render_scene_svg
+
+    request = ScenePreviewRequest(
+        id="caption-scene",
+        title="Caption test",
+        captions=[
+            CaptionCue(
+                start_seconds=1, end_seconds=2, speaker="Mara",
+                text="Watch out <now>!",
+            )
+        ],
+    )
+    before = render_scene_svg(request, time_seconds=0.9)
+    active = render_scene_svg(request, time_seconds=1.5)
+    after = render_scene_svg(request, time_seconds=2.0)
+    assert 'data-caption="true"' not in before
+    assert 'data-caption="true"' in active
+    assert "Mara: Watch out &lt;now&gt;!" in active
+    assert 'data-caption="true"' not in after

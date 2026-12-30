@@ -28,6 +28,7 @@ from storyrig.render.charai_renderer import (
     is_supported_charai_skin_action,
 )
 from storyrig.render.scene_svg import (
+    CaptionCue,
     EnvironmentLayer,
     EnvironmentShape,
     ScenePreviewCharacter,
@@ -97,12 +98,18 @@ def _charai_action_for_scene(
             "jump": "jump()",
         }.get(motion)
     skin_actions = {
-        "idle": "stand()",
-        "jump": "jump()",
-        "wave": "hi()",
-        "clap": "clap()",
-        "bow": "bow()",
-        "celebrate": "dance()",
+        "idle": "stand()", "jump": "jump()", "wave": "hi()",
+        "greet": "hi()", "clap": "clap()", "bow": "bow()",
+        "celebrate": "dance()", "happy": "dance()", "dance": "dance()",
+        "sad": "cry()", "angry": "tantrum()", "shocked": "gasp()",
+        "dizzy": "stumble()", "lie_down": "liedown()", "get_up": "getup()",
+        "backaway": "backaway()", "cower": "cower()", "cry": "cry()",
+        "gasp": "gasp()", "stumble": "stumble()", "tripfall": "tripfall()",
+        "combat_block": "punchblock()", "combat_hit": "punchfall()",
+        "combat_push": "push()", "combat_shove": "shove()",
+        "combat_throw": "throw()", "stunt_jump": "jumpjoy()",
+        "tantrum": "tantrum()", "meditate": "meditate()",
+        "sit": "meditate()", "combat_dodge": "backaway()", "funny": "tantrum()",
     }
     return skin_actions.get(motion) or (
         f"{motion}()" if is_supported_charai_skin_action(motion) else None
@@ -790,6 +797,19 @@ def compose_story_scenes(
                 environment_layers=environment_layers,
                 characters=characters,
                 charai_characters=charai_characters,
+                captions=[
+                    CaptionCue(
+                        start_seconds=line.start_seconds,
+                        end_seconds=line.end_seconds,
+                        speaker=(
+                            charai_by_id[line.speaker_id].name
+                            if line.speaker_id in charai_by_id
+                            else line.speaker_id.replace("_", " ").title()
+                        ),
+                        text=line.text,
+                    )
+                    for line in scene.dialogue
+                ],
                 loose_props=scene_props,
             )
     return compositions
