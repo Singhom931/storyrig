@@ -224,7 +224,7 @@ def test_charai_script_applies_authored_facing_and_timed_dialogue_acting():
         facing="right",
     )
     script = _build_film_script(
-        [character, listener], duration_seconds=3, width=1280, ground_y=560
+        [character, listener], duration_seconds=5, width=1280, ground_y=560
     )
     assert "0.000 Actor0: turn()" in script
     assert "0.500 Actor0: storyrig_talk()" in script

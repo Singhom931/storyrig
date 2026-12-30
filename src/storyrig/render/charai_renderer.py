@@ -205,14 +205,19 @@ def _build_film_script(
 
             if not character.actions and character.action is None:
                 cursor = 0.0
+                idle_duration = 2.6
                 for conversation_start, conversation_end in merged_conversations:
-                    while cursor < conversation_start - 1e-6:
-                        events.append((max(cursor, initial_delay), 3, "storyrig_idle()"))
+                    idle_time = max(cursor, initial_delay)
+                    while idle_time + idle_duration <= conversation_start + 1e-6:
+                        events.append((idle_time, 3, "storyrig_idle()"))
                         cursor += 2.7
+                        idle_time = max(cursor, initial_delay)
                     cursor = conversation_end
-                while cursor < duration_seconds - 1e-6:
-                    events.append((max(cursor, initial_delay), 3, "storyrig_idle()"))
+                idle_time = max(cursor, initial_delay)
+                while idle_time + idle_duration <= duration_seconds + 1e-6:
+                    events.append((idle_time, 3, "storyrig_idle()"))
                     cursor += 2.7
+                    idle_time = max(cursor, initial_delay)
 
         for time_seconds, _, action_call in sorted(events, key=lambda item: (item[0], item[1])):
             if time_seconds <= duration_seconds:
