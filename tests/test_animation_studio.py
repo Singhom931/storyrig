@@ -175,9 +175,16 @@ def test_animation_studio_manual_action_catalogue_previews_timeline() -> None:
             page.locator("#clear-manual").click()
             page.locator("#manual-action-time").fill("1.5")
             card = page.locator("#action-catalog .frame").filter(has_text="bow")
-            card.get_by_role("button", name="Add example").click()
+            card.get_by_role("button", name="Customize").click()
+            depth = card.locator(".action-customizer input[aria-label='deep']")
+            depth.fill("3")
+            card.get_by_role("button", name="Add customized action").click()
+            assert "outside its allowed range" in page.locator("#manual-status").inner_text()
+            assert page.locator("#manual-keyframes tr").count() == 0
+            depth.fill("1.6")
+            card.get_by_role("button", name="Add customized action").click()
             assert page.locator("#manual-keyframes tr").count() == 1
-            assert "bow(deep=1.4)" in page.locator("#manual-keyframes").inner_text()
+            assert "bow(deep=1.6)" in page.locator("#manual-keyframes").inner_text()
             page.locator("#preview-manual").click()
             page.get_by_text("Manual preview ready.", exact=False).wait_for(
                 state="visible", timeout=10000
@@ -185,7 +192,7 @@ def test_animation_studio_manual_action_catalogue_previews_timeline() -> None:
             request = page.evaluate("window.__manualPreviewRequest")
             assert request["character_id"] == "mara"
             assert request["actions"] == [
-                {"time_seconds": 1.5, "action": "bow(deep=1.4)"}
+                {"time_seconds": 1.5, "action": "bow(deep=1.6)"}
             ]
             assert page.locator("#frames img").count() == 3
             page.locator("#manual-performance-id").fill("manual_greeting")
@@ -196,7 +203,7 @@ def test_animation_studio_manual_action_catalogue_previews_timeline() -> None:
             )
             saved = page.evaluate("window.__manualSaveRequest")
             assert saved["performance_id"] == "manual_greeting"
-            assert saved["actions"][0]["action"] == "bow(deep=1.4)"
+            assert saved["actions"][0]["action"] == "bow(deep=1.6)"
             assert page.locator("#timelineEditor").is_visible()
             assert errors == []
         finally:
