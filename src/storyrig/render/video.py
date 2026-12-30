@@ -370,7 +370,7 @@ def export_scene_video(
                         option_index = fallback_command.index(option)
                         del fallback_command[option_index : option_index + 2]
                 actual_encoder = "libx264"
-                fallback_command.extend(["-preset", "medium", "-crf", "18"])
+                fallback_command[-1:-1] = ["-preset", "medium", "-crf", "18"]
                 _run_ffmpeg(
                     fallback_command,
                     timeout_seconds=timeout_seconds,

@@ -1275,8 +1275,8 @@ def test_real_approved_workflow_renders_and_downloads_multiscene_mp4(
     assert video_path.stat().st_size > 0
     assert len(video_streams) == 1
     assert video_streams[0]["codec_name"] == "h264"
-    assert (video_streams[0]["width"], video_streams[0]["height"]) == (640, 360)
-    assert int(video_streams[0]["nb_frames"]) == 48
+    assert (video_streams[0]["width"], video_streams[0]["height"]) == (1280, 720)
+    assert int(video_streams[0]["nb_frames"]) == 96
     assert len(audio_streams) == 1
     assert audio_streams[0]["codec_name"] == "aac"
     assert 3.9 <= float(metadata["format"]["duration"]) <= 4.1
