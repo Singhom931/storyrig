@@ -711,3 +711,49 @@ def test_single_scene_mp4_render_job_progress_matches_encoded_frames(
     assert completed["total_units"] == 3
     assert completed["progress"] == 1
 
+def test_frame_inspector_replays_camera_state_at_production_frame_cadence(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "jobs.sqlite3"
+    monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(database))
+    request = make_request()
+    store = RenderJobStore(database)
+    store.create("zip", request.model_dump(mode="json"), job_id="camera-replay")
+    store.claim("camera-replay")
+    store.complete(
+        "camera-replay",
+        result_path=str(tmp_path / "camera-replay.zip"),
+        result_sha256="camera-replay-hash",
+        result_size_bytes=1,
+    )
+
+    observed = []
+
+    def fake_render_scene_frame(frame_request):
+        observed.append(frame_request)
+        camera_x = float(len(observed))
+        return {
+            "camera_state": {"x": camera_x, "y": 90.0, "zoom": 1.0},
+            "camera_viewport": {"x": camera_x, "y": 0.0, "width": 320.0,
+                                "height": 180.0, "zoom": 1.0},
+            "character_positions": {},
+            "svg": f"<svg>{camera_x}</svg>",
+        }
+
+    monkeypatch.setattr(render_jobs, "render_scene_frame", fake_render_scene_frame)
+
+    result = render_jobs.inspect_render_job_frame(
+        "camera-replay", scene_id="job_scene", time_seconds=0.75
+    )
+
+    assert len(observed) == 3
+    assert [item.time_seconds for item in observed] == [0.0, 0.5, 0.75]
+    assert [item.previous_time_seconds for item in observed] == [-1, 0.0, 0.5]
+    assert observed[0].previous_camera is None
+    assert observed[1].previous_camera.x == 1.0
+    assert observed[2].previous_camera.x == 2.0
+    assert all(item.camera_smoothing_seconds == 0.35 for item in observed)
+    assert all(item.camera_dead_zone == 0.06 for item in observed)
+    assert result["camera_replay_frames"] == 3
+    assert result["camera_state"]["x"] == 3.0
+    assert result["svg"] == "<svg>3.0</svg>"
