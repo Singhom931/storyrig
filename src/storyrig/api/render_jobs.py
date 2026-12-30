@@ -903,3 +903,42 @@ async def stream_render_job_events(job_id: str, request: Request) -> StreamingRe
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+@router.get("/{job_id}/download")
+def download_render_job(job_id: str) -> FileResponse:
+    # Re-read the job while holding the same lock used by cleanup. This closes
+    # the race where cleanup removes an artifact between lookup and registration.
+    with _download_lock:
+        try:
+            job = _store().get(job_id)
+        except RenderJobNotFound as exc:
+            raise HTTPException(status_code=404, detail="Render job not found.") from exc
+        if job.status != "completed" or not job.result_path:
+            raise HTTPException(status_code=409, detail="Render job is not completed.")
+        root = _output_root()
+        path = Path(job.result_path).resolve()
+        if root not in path.parents or not path.is_file():
+            raise HTTPException(
+                status_code=404, detail="Render output is no longer available."
+            )
+        _active_downloads[job_id] = _active_downloads.get(job_id, 0) + 1
+        try:
+            return FileResponse(
+                path,
+                media_type="application/zip" if job.kind == "zip" else "video/mp4",
+                filename=f"{job.id}.{job.kind}",
+                headers={
+                    "ETag": f'"{job.result_sha256}"',
+                    "Cache-Control": "private, no-store",
+                    "X-StoryRig-Export-Bytes": str(job.result_size_bytes),
+                },
+                background=BackgroundTask(_release_download, job_id),
+            )
+        except Exception:
+            active = _active_downloads.get(job_id, 0)
+            if active <= 1:
+                _active_downloads.pop(job_id, None)
+            else:
+                _active_downloads[job_id] = active - 1
+            raise
