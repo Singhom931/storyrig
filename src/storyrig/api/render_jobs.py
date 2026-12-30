@@ -4,6 +4,9 @@ import asyncio
 import json
 import logging
 import os
+import shutil
+import subprocess
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -623,7 +626,7 @@ def inspect_render_job_frame(
     job_id: str,
     scene_id: str,
     time_seconds: float = 0.0,
-    output_format: Literal["svg", "png"] = "svg",
+    output_format: Literal["svg", "png", "mp4"] = "svg",
 ) -> dict[str, object] | FileResponse:
     """Render one on-demand diagnostic frame using the production timeline."""
     import math
@@ -726,6 +729,62 @@ def inspect_render_job_frame(
                 status_code=422, detail="Could not resolve the requested frame."
             )
         absolute_time = selected.timeline_offset_seconds + time_seconds
+        if output_format == "mp4":
+            if job.kind != "mp4" or not job.result_path:
+                raise HTTPException(
+                    status_code=409,
+                    detail="The selected render job has no completed MP4 artifact.",
+                )
+            video_path = Path(job.result_path).resolve()
+            if not video_path.is_file():
+                raise HTTPException(
+                    status_code=404,
+                    detail="The completed MP4 artifact is no longer available.",
+                )
+            ffmpeg = os.environ.get("STORYRIG_FFMPEG_PATH") or shutil.which("ffmpeg")
+            if not ffmpeg:
+                raise HTTPException(
+                    status_code=503,
+                    detail="FFmpeg is required to inspect an encoded MP4 frame.",
+                )
+            temporary = tempfile.NamedTemporaryFile(
+                prefix="storyrig-mp4-inspect-", suffix=".png", delete=False
+            )
+            frame_path = Path(temporary.name)
+            temporary.close()
+            try:
+                completed = subprocess.run(
+                    [
+                        str(ffmpeg), "-hide_banner", "-loglevel", "error", "-y",
+                        "-i", str(video_path),
+                        "-ss", f"{absolute_time:.6f}",
+                        "-frames:v", "1",
+                        "-f", "image2", str(frame_path),
+                    ],
+                    capture_output=True,
+                    text=True,
+                    timeout=30,
+                    check=False,
+                )
+                if completed.returncode != 0 or not frame_path.is_file() or frame_path.stat().st_size == 0:
+                    detail = (completed.stderr or "FFmpeg did not produce an inspection frame.")[-1200:]
+                    raise HTTPException(status_code=422, detail=detail)
+                return FileResponse(
+                    frame_path,
+                    media_type="image/png",
+                    filename=f"{job_id}-{scene_id}-{time_seconds:.3f}-mp4.png",
+                    headers={"X-StoryRig-Frame-Source": "encoded-mp4"},
+                    background=BackgroundTask(frame_path.unlink, missing_ok=True),
+                )
+            except subprocess.TimeoutExpired as exc:
+                frame_path.unlink(missing_ok=True)
+                raise HTTPException(
+                    status_code=504,
+                    detail="Extracting a frame from the encoded MP4 exceeded 30 seconds.",
+                ) from exc
+            except BaseException:
+                frame_path.unlink(missing_ok=True)
+                raise
         if output_format == "png":
             resolved_svg = _resolve_asset_urls(str(frame["svg"]), _asset_root())
             rasterized = rasterize_svg(
