@@ -130,7 +130,7 @@ function renderManualTimeline(){
 
 
 function exampleParameters(example) {
- const match = example.match(/\\((.*)\\)/), values = {};
+ const match = example.match(/\((.*)\)/), values = {};
  if (!match || !match[1]) return values;
  match[1].split(",").forEach(part => {
   const split = part.indexOf("=");
