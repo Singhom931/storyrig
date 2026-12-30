@@ -229,7 +229,7 @@ def test_charai_script_applies_authored_facing_and_timed_dialogue_acting():
     assert "0.000 Actor0: turn()" in script
     assert "0.200 Actor0: idle()" in script
     assert "0.500 Actor0: face(mood=excited)" in script
-    assert "0.740 Actor0: face(mood=neutral)" in script
+    assert "0.850 Actor0: face(mood=neutral)" in script
     assert "0.500 Actor0: look(at=Actor1)" in script
     assert "0.500 Actor1: look(at=Actor0)" in script
     assert "1.400 Actor1: nod()" in script

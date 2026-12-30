@@ -184,7 +184,7 @@ def _build_film_script(
             )
             merged_intervals: list[tuple[float, float]] = []
             for interval_start, interval_end in own_intervals:
-                if merged_intervals and interval_start <= merged_intervals[-1][1]:
+                if merged_intervals and interval_start <= merged_intervals[-1][1] + 0.3:
                     old_start, old_end = merged_intervals[-1]
                     merged_intervals[-1] = (old_start, max(old_end, interval_end))
                 else:
@@ -206,15 +206,21 @@ def _build_film_script(
             for interval_start, interval_end in merged_intervals:
                 cursor = interval_start
                 mouth_open = True
-                while cursor < interval_end - 1e-6:
+                emitted = False
+                while cursor + 0.3 <= interval_end + 1e-6:
                     mood = "excited" if mouth_open else "neutral"
                     events.append(
                         (max(cursor, initial_delay), 2, f"face(mood={mood})")
                     )
-                    cursor += 0.24
+                    emitted = True
+                    cursor += 0.35
                     mouth_open = not mouth_open
+                if not emitted:
+                    events.append(
+                        (max(interval_start, initial_delay), 2, "face(mood=excited)")
+                    )
                 events.append(
-                    (max(interval_end, initial_delay), 2, "face(mood=happy)")
+                    (max(interval_end, initial_delay), 2, "face(mood=neutral)")
                 )
                 if nearest_index is not None:
                     target = f"Actor{nearest_index}"
