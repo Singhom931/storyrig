@@ -93,7 +93,7 @@ document.getElementById("inspectButton").addEventListener("click",async()=>{
   frameUrl=URL.createObjectURL(new Blob([data.svg],{type:"image/svg+xml"}));
   const image=document.createElement("img");image.alt="Rendered SVG frame at "+data.local_time_seconds+" seconds";image.src=frameUrl;
   const view=document.getElementById("frameView");view.replaceChildren(image);
-  document.getElementById("cameraInfo").textContent="Resolved camera state\n"+JSON.stringify(data.camera_state,null,2)+"\n\nWorld-space viewport\n"+JSON.stringify(data.camera_viewport,null,2)+"\n\nCharacter positions\n"+JSON.stringify(data.character_positions,null,2);
+  document.getElementById("cameraInfo").textContent="Resolved camera state\\n"+JSON.stringify(data.camera_state,null,2)+"\\n\\nWorld-space viewport\\n"+JSON.stringify(data.camera_viewport,null,2)+"\\n\\nCharacter positions\\n"+JSON.stringify(data.character_positions,null,2);
   status.textContent="Frame rendered at scene time "+data.local_time_seconds+"s (timeline time "+data.timeline_time_seconds+"s).";
  }catch(error){status.textContent=error.message;}
 });
