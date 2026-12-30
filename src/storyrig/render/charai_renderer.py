@@ -202,7 +202,7 @@ class CharAIActionKeyframe(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     time_seconds: float = Field(ge=0, le=900)
-    action: str = Field(min_length=1, max_length=80)
+    action: str = Field(min_length=1, max_length=256)
 
     @field_validator("action")
     @classmethod
@@ -237,7 +237,7 @@ class CharAIRenderCharacter(BaseModel):
     definition: dict[str, Any] = Field(default_factory=dict)
     x: float = Field(default=640, ge=0, le=7680)
     facing: Literal["left", "right"] = "right"
-    action: str | None = Field(default=None, max_length=80)
+    action: str | None = Field(default=None, max_length=256)
     actions: list[CharAIActionKeyframe] = Field(default_factory=list, max_length=40)
     speech_intervals: list[CharAISpeechInterval] = Field(default_factory=list, max_length=40)
 

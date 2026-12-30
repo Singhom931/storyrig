@@ -364,3 +364,18 @@ def test_charai_renderer_executes_parameterized_charai_action_modules() -> None:
     )
     assert len(frames) == 4
     assert all(frame.startswith("<svg") for frame in frames)
+
+
+
+def test_charai_renderer_accepts_composed_parameter_rich_movement() -> None:
+    action = (
+        "walk(to=right, speed=1.2, gait=stroll, stride=1.2, cadence=1.1, "
+        "swing=1.3, bounce=0.8, lean=5)"
+    )
+    character = CharAIRenderCharacter(
+        id="parameter_rich_actor",
+        form="skin",
+        base_character="kai",
+        actions=[CharAIActionKeyframe(time_seconds=0, action=action)],
+    )
+    assert character.actions[0].action == action
