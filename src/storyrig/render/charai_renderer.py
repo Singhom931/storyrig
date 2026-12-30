@@ -117,12 +117,12 @@ def is_supported_charai_skin_action(name: str) -> bool:
 
 
 def _charai_action_name(action_call: str) -> str | None:
-    match = re.match(r"([a-z][a-z0-9_]*)\\(", action_call)
+    match = re.match(r"([a-z][a-z0-9_]*)\(", action_call)
     return match.group(1) if match else None
 
 
 def _validate_action_call(value: str) -> str:
-    match = re.fullmatch(r"([a-z][a-z0-9_]*)\\((.*)\\)", value.strip())
+    match = re.fullmatch(r"([a-z][a-z0-9_]*)\((.*)\\)", value.strip())
     if not match or match.group(1) not in _CHARAI_HUMAN_ACTIONS:
         raise ValueError("CharAI action is not in the supported safe action library")
     name, raw_arguments = match.groups()
@@ -144,7 +144,7 @@ def _validate_action_call(value: str) -> str:
         scalar = quoted.group(1) if quoted else raw
         kind, minimum, maximum, choices = schema[key]
         if kind in {"number", "integer"}:
-            if not re.fullmatch(r"-?\\d+(?:\\.\\d+)?", scalar):
+            if not re.fullmatch(r"-?\d+(?:\.\d+)?", scalar):
                 raise ValueError(f"Argument '{key}' must be numeric")
             number = float(scalar)
             if not minimum <= number <= maximum or (kind == "integer" and not number.is_integer()):
