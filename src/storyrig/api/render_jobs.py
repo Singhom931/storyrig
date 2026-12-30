@@ -40,7 +40,8 @@ from storyrig.core.render_jobs import (
     RenderJobNotFound,
     RenderJobStore,
 )
-from storyrig.render.archive import export_scene_zip
+from storyrig.render.archive import _resolve_asset_urls, export_scene_zip
+from storyrig.render.raster import rasterize_svg
 from storyrig.render.cancellation import RenderCancelledError
 from storyrig.render.dialogue import (
     compile_dialogue_audio_tracks,
@@ -622,7 +623,8 @@ def inspect_render_job_frame(
     job_id: str,
     scene_id: str,
     time_seconds: float = 0.0,
-) -> dict[str, object]:
+    output_format: Literal["svg", "png"] = "svg",
+) -> dict[str, object] | FileResponse:
     """Render one on-demand diagnostic frame using the production timeline."""
     import math
 
@@ -724,6 +726,24 @@ def inspect_render_job_frame(
                 status_code=422, detail="Could not resolve the requested frame."
             )
         absolute_time = selected.timeline_offset_seconds + time_seconds
+        if output_format == "png":
+            resolved_svg = _resolve_asset_urls(str(frame["svg"]), _asset_root())
+            rasterized = rasterize_svg(
+                resolved_svg,
+                _render_cache_root(),
+                width=selected.scene.width,
+                height=selected.scene.height,
+            )
+            return FileResponse(
+                rasterized.path,
+                media_type="image/png",
+                filename=f"{job_id}-{scene_id}-{time_seconds:.3f}.png",
+                headers={
+                    "X-StoryRig-Raster-Backend": rasterized.backend,
+                    "X-StoryRig-Raster-Renderer": rasterized.renderer,
+                    "X-StoryRig-Raster-Cache": "hit" if rasterized.cache_hit else "miss",
+                },
+            )
         return {
             "job_id": job_id,
             "scene_id": scene_id,
