@@ -156,7 +156,7 @@ class VideoRenderInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     story_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
-    render_profile: Literal["source", "draft", "standard", "high"] = "draft"
+    render_profile: Literal["source", "draft", "standard", "high"] = "standard"
 
 
 class VideoRenderOutput(BaseModel):
