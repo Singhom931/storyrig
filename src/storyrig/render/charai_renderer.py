@@ -29,8 +29,12 @@ _CHARAI_ACTION_MODULES = frozenset({
     "throwball", "throwto", "thumbsup", "tripfall", "yawn",
 })
 _CHARAI_BUILTIN_ACTIONS = frozenset({
-    "hi", "stand", "idle", "walk", "run", "jump", "trot", "slither", "fly",
-    "dance", "clap", "bow", "hug", "handshake", "turn", "look", "nod",
+    "hi", "stand", "idle", "walk", "run", "sneak", "enter", "jump", "trot",
+    "slither", "fly", "dance", "clap", "bow", "hug", "handshake", "turn",
+    "look", "nod", "skid", "bounce", "kneel", "crouch", "recoil", "sit",
+    "peer", "breathe", "wobble", "fallsit", "backstep", "face", "mood",
+    "wave", "point", "reach", "cheer", "hold", "drop", "clench", "pet",
+    "hesitate", "tug", "shield", "laugh",
 })
 _CHARAI_ARM_ONLY_ACTIONS = frozenset({
     "armscrossed", "beckon", "bless", "checkwatch", "clap", "count",
@@ -41,35 +45,117 @@ _CHARAI_ARM_ONLY_ACTIONS = frozenset({
 })
 _CHARAI_FACE_LOOK_ACTIONS = frozenset({"face", "look", "nod"})
 _CHARAI_HUMAN_ACTIONS = _CHARAI_ACTION_MODULES | _CHARAI_BUILTIN_ACTIONS
-_CHARAI_PUPPET_ACTIONS = _CHARAI_BUILTIN_ACTIONS
+_CHARAI_PUPPET_ACTIONS = frozenset({
+    "hi", "stand", "idle", "walk", "run", "jump", "trot", "slither", "fly",
+    "dance", "clap", "bow", "hug", "handshake", "turn", "look", "nod",
+})
+
+
+def _number(minimum: float, maximum: float, *, integer: bool = False):
+    return ("integer" if integer else "number", minimum, maximum, None)
+
+
+def _enum(*values: str):
+    return ("enum", None, None, frozenset(values))
+
+
+def _identifier():
+    return ("identifier", None, None, None)
+
+
+# Named argument schemas mirror the pinned CharAI authoring catalogue. Values
+# are deliberately scalar and bounded; arbitrary script fragments are rejected.
+_ACTION_ARGUMENTS = {
+    "beckon": {"times": _number(1, 10, integer=True), "for": _number(0, 30)},
+    "bless": {"for": _number(0, 30)},
+    "bow": {"deep": _number(0.5, 2)},
+    "clap": {"times": _number(1, 20, integer=True), "for": _number(0, 30), "beat": _number(0.1, 2)},
+    "count": {"n": _number(1, 5, integer=True)},
+    "dance": {"times": _number(1, 32, integer=True), "for": _number(0, 120)},
+    "dribble": {"for": _number(0, 30)},
+    "examine": {"times": _number(1, 20, integer=True), "for": _number(0, 30)},
+    "explain": {"times": _number(1, 20, integer=True), "for": _number(0, 30)},
+    "give": {"prop": _identifier()},
+    "namaste": {"deep": _number(0.5, 2)},
+    "playflute": {"for": _number(0, 30)},
+    "playtrumpet": {"for": _number(0, 30)},
+    "pluck": {"ahead": _number(-5, 5), "up": _number(-5, 5), "lean": _number(-5, 5)},
+    "pointbeckon": {"times": _number(1, 10, integer=True), "for": _number(0, 30)},
+    "ready": {"for": _number(0, 30), "hands": _enum("1", "2")},
+    "shakehead": {"times": _number(1, 10, integer=True), "for": _number(0, 30)},
+    "shiver": {"times": _number(1, 20, integer=True), "for": _number(0, 30)},
+    "stepback": {"dist": _number(-5, 5), "v2": _number(0, 1)},
+    "stepup": {"height": _number(0.05, 3)},
+    "sweep": {"for": _number(0, 30)},
+    "swing": {"times": _number(1, 10, integer=True), "hands": _enum("1", "2")},
+    "tantrum": {"times": _number(1, 10, integer=True), "for": _number(0, 30)},
+    "throwto": {"prop": _identifier()},
+    "walk": {"to": _number(0, 7680), "speed": _number(0.5, 2), "gait": _enum("stroll", "hurry", "trudge", "carry"), "stride": _number(0.2, 3), "cadence": _number(0.2, 3), "swing": _number(0, 3), "bounce": _number(0, 3), "lean": _number(-45, 45)},
+    "run": {"to": _number(0, 7680), "speed": _number(0.5, 2.5), "end": _enum("stop", "skid")},
+    "sneak": {"to": _number(0, 7680), "speed": _number(0.5, 2)},
+    "enter": {"from": _enum("left", "right"), "speed": _number(0.5, 2)},
+    "jump": {"to": _number(0, 7680), "height": _number(0.2, 3)},
+    "bounce": {"times": _number(1, 20, integer=True)},
+    "turn": {"to": _enum("front", "threequarter", "side")},
+    "face": {"mood": _enum("neutral", "happy", "scared", "determined", "surprised", "sad", "excited", "angry", "tired", "proud", "shy")},
+    "look": {"at": _enum("front", "back", "up", "down", *(f"Actor{i}" for i in range(20)))},
+    "mood": {"name": _enum("neutral", "happy", "sad", "angry", "scared", "tired", "proud", "shy"), "strength": _number(0, 2)},
+    "wave": {"hand": _enum("near", "far", "both")},
+    "point": {"at": _identifier(), "for": _number(0.1, 30)},
+    "reach": {"at": _identifier(), "for": _number(0.1, 30)},
+    "hold": {"prop": _identifier(), "how": _enum("up", "front", "side"), "weight": _number(0, 10), "quick": _number(0, 1)},
+    "drop": {"quiet": _number(0, 1, integer=True)},
+    "pickup": {"prop": _identifier()},
+    "knock": {"on": _identifier()},
+    "sit": {"on": _number(0, 1000)},
+}
 
 
 def is_supported_charai_skin_action(name: str) -> bool:
-    """Return whether a no-argument action module is available for CharAI skins."""
+    """Return whether an authored CharAI action module is available for human skins."""
     return name in _CHARAI_ACTION_MODULES
 
 
 def _charai_action_name(action_call: str) -> str | None:
-    match = re.match(r"([a-z][a-z0-9_]*)\(", action_call)
+    match = re.match(r"([a-z][a-z0-9_]*)\\(", action_call)
     return match.group(1) if match else None
 
 
 def _validate_action_call(value: str) -> str:
-    match = re.fullmatch(r"([a-z][a-z0-9_]*)\(\)", value)
-    if match and match.group(1) in _CHARAI_HUMAN_ACTIONS:
-        return value
-    if re.fullmatch(
-        r"face\(mood=(?:neutral|happy|scared|determined|surprised|sad|excited|angry|tired|proud|shy)\)",
-        value,
-    ):
-        return value
-    if re.fullmatch(r"look\(at=(?:front|Actor\d+)\)", value):
-        return value
-    match = re.fullmatch(r"(?:walk|run|trot)\(to=(-?\d+(?:\.\d+)?)\)", value)
-    if match and -7680 <= float(match.group(1)) <= 7680:
-        return value
-    raise ValueError("CharAI action is not in the supported safe action library")
+    match = re.fullmatch(r"([a-z][a-z0-9_]*)\\((.*)\\)", value.strip())
+    if not match or match.group(1) not in _CHARAI_HUMAN_ACTIONS:
+        raise ValueError("CharAI action is not in the supported safe action library")
+    name, raw_arguments = match.groups()
+    if not raw_arguments.strip():
+        return value.strip()
 
+    schema = _ACTION_ARGUMENTS.get(name)
+    if schema is None:
+        raise ValueError(f"CharAI action '{name}' does not accept arguments")
+    seen: set[str] = set()
+    for item in raw_arguments.split(","):
+        if "=" not in item:
+            raise ValueError("CharAI action arguments must use named key=value pairs")
+        key, raw = (part.strip() for part in item.split("=", 1))
+        if key not in schema or key in seen:
+            raise ValueError(f"Unsupported or duplicate argument '{key}' for CharAI action '{name}'")
+        seen.add(key)
+        quoted = re.fullmatch(r"['\"]([A-Za-z][A-Za-z0-9_-]{0,63})['\"]", raw)
+        scalar = quoted.group(1) if quoted else raw
+        kind, minimum, maximum, choices = schema[key]
+        if kind in {"number", "integer"}:
+            if not re.fullmatch(r"-?\\d+(?:\\.\\d+)?", scalar):
+                raise ValueError(f"Argument '{key}' must be numeric")
+            number = float(scalar)
+            if not minimum <= number <= maximum or (kind == "integer" and not number.is_integer()):
+                raise ValueError(f"Argument '{key}' is outside its supported range")
+        elif kind == "enum":
+            if scalar not in choices:
+                raise ValueError(f"Argument '{key}' must be one of the supported values")
+        elif kind == "identifier":
+            if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,63}", scalar):
+                raise ValueError(f"Argument '{key}' must be a safe identifier")
+    return value.strip()
 
 class CharAIActionKeyframe(BaseModel):
     """One timestamped, validated action in a CharAI character performance."""
