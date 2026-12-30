@@ -12,6 +12,7 @@ from storyrig.core.production_runtime import create_production_runtime_from_env
 from storyrig.core.production_specialists import (
     SceneComposeInput,
     StoryGenerateInput,
+    VideoRenderInput,
     create_core_specialist_registry,
 )
 from storyrig.core.production_tasks import ProductionTaskGraphStore, ProductionTaskSpec
@@ -20,6 +21,11 @@ from storyrig.core.scene_compositions import SceneCompositionStore
 from storyrig.core.scene_library import SceneTemplateDefinition
 from storyrig.core.specialist_dispatcher import ProductionTaskDispatcher
 from storyrig.render.scene_svg import ScenePreviewRequest
+
+
+def test_video_render_input_defaults_to_standard_quality() -> None:
+    request = VideoRenderInput(story_id="quality-check")
+    assert request.render_profile == "standard"
 
 
 class FakeDirectorProvider:
