@@ -617,7 +617,7 @@ def _build_film_script(
             # resolved per time segment so a group looks toward the active
             # speaker nearest to each listener instead of cycling through every
             # speaker in the scene.
-            for interval_start, interval_end in merged_intervals:
+            for interval_start, _interval_end in merged_intervals:
                 if nearest_index is not None:
                     target = f"Actor{nearest_index}"
                     events.append(
@@ -639,7 +639,7 @@ def _build_film_script(
                 {point for start, end, _ in speaker_intervals for point in (start, end)}
             )
             listener_segments: list[tuple[float, float, int]] = []
-            for segment_start, segment_end in zip(boundaries, boundaries[1:]):
+            for segment_start, segment_end in zip(boundaries, boundaries[1:], strict=False):
                 if segment_end <= segment_start:
                     continue
                 midpoint = (segment_start + segment_end) / 2
