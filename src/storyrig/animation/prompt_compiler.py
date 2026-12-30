@@ -129,9 +129,12 @@ def _find_beats(prompt: str) -> list[tuple[int, int, str]]:
 
 
 
-def _beat_context(prompt: str, start: int, end: int) -> str:
-    """Return a small context window used only for bounded style parameters."""
-    return prompt[max(0, start - 40) : min(len(prompt), end + 40)].casefold()
+def _beat_context(
+    prompt: str, start: int, end: int, next_start: int | None
+) -> str:
+    """Keep style cues with their beat rather than leaking from nearby actions."""
+    context_end = next_start if next_start is not None else min(len(prompt), end + 32)
+    return prompt[start:context_end].casefold()
 
 
 def _movement_call(
@@ -195,7 +198,8 @@ def compile_prompt_animation(
     unsupported: list[str] = []
     for index, (beat_start, beat_end, semantic_action) in enumerate(beats):
         start = round(index * duration_seconds / max(len(beats), 1), 3)
-        context = _beat_context(prompt, beat_start, beat_end)
+        next_start = beats[index + 1][0] if index + 1 < len(beats) else None
+        context = _beat_context(prompt, beat_start, beat_end, next_start)
         calls: list[str]
         if semantic_action in _FACE_MOODS:
             if form != "skin":
