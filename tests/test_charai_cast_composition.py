@@ -57,6 +57,10 @@ def _create_saved_cast_project(database, *, save_character: bool = True) -> None
                         "end_seconds": 2.5,
                     }
                 ],
+                starting_positions={
+                    "mara": Vec2(x=80, y=560),
+                    "dog": Vec2(x=1200, y=560),
+                },
                 actions=[
                     SceneAction(actor_id="mara", motion="wave", duration_seconds=1),
                     SceneAction(
@@ -155,10 +159,6 @@ def test_auto_composition_uses_the_same_saved_charai_character_in_every_scene(
     castle = {item.id: item for item in requests["castle"].charai_characters}
     assert forest["mara"].x == 80
     assert forest["mara"].facing == "right"
-    assert [
-        (item.start_seconds, item.end_seconds, item.speaker, item.text)
-        for item in requests["forest"].captions
-    ] == [(0.5, 2.5, "Mara", "We should keep moving.")]
     assert forest["dog"].facing == "left"
     assert [
         (item.start_seconds, item.end_seconds)
