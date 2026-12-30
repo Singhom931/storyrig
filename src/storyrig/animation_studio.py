@@ -128,65 +128,116 @@ function renderManualTimeline(){
  manualStatus.textContent=manualTimeline.length+" action(s) in the manual timeline. Calls are validated by the server before rendering.";
 }
 
-function exampleParameters(example){
- const match=example.match(/\((.*)\)/),values={};
- if(!match||!match[1])return values;
- match[1].split(",").forEach(part=>{const split=part.indexOf("=");if(split>0)values[part.slice(0,split).trim()]=part.slice(split+1).trim()});
+
+function exampleParameters(example) {
+ const match = example.match(/\\((.*)\\)/), values = {};
+ if (!match || !match[1]) return values;
+ match[1].split(",").forEach(part => {
+  const split = part.indexOf("=");
+  if (split > 0) {
+   values[part.slice(0, split).trim()] = part.slice(split + 1).trim();
+  }
+ });
  return values;
 }
-function showActionCustomizer(item,card){
- const previous=card.querySelector(".action-customizer");if(previous){previous.remove();return}
- const editor=document.createElement("div");editor.className="action-customizer";
- const defaults=exampleParameters(item.example),controls=[];
- item.parameters.forEach(parameter=>{
-  const wrapper=document.createElement("label");wrapper.textContent=parameter.name+" · "+parameter.type;
+function outsideParameterRange(value, parameter) {
+ return (parameter.min !== undefined && value < parameter.min)
+  || (parameter.max !== undefined && value > parameter.max);
+}
+function showActionCustomizer(item, card) {
+ const previous = card.querySelector(".action-customizer");
+ if (previous) {
+  previous.remove();
+  return;
+ }
+ const editor = document.createElement("div");
+ editor.className = "action-customizer";
+ const defaults = exampleParameters(item.example), controls = [];
+ item.parameters.forEach(parameter => {
+  const wrapper = document.createElement("label");
+  wrapper.textContent = parameter.name + " · " + parameter.type;
   let control;
-  if(parameter.choices&&parameter.choices.length){
-   control=document.createElement("select");
-   parameter.choices.forEach(choice=>control.add(new Option(choice,choice)));
-   control.value=defaults[parameter.name]||parameter.choices[0];
-  }else{
-   control=document.createElement("input");
-   control.type=parameter.type==="number"||parameter.type==="integer"?"number":"text";
-   if(parameter.min!==undefined)control.min=String(parameter.min);
-   if(parameter.max!==undefined)control.max=String(parameter.max);
-   if(parameter.type==="integer")control.step="1";
-   control.value=defaults[parameter.name]??(parameter.type==="place"?"800":parameter.type==="identifier"?"item":parameter.min??"");
+  if (parameter.choices && parameter.choices.length) {
+   control = document.createElement("select");
+   parameter.choices.forEach(choice => control.add(new Option(choice, choice)));
+   control.value = defaults[parameter.name] || parameter.choices[0];
+  } else {
+   control = document.createElement("input");
+   control.type = parameter.type === "number" || parameter.type === "integer"
+    ? "number" : "text";
+   if (parameter.min !== undefined) control.min = String(parameter.min);
+   if (parameter.max !== undefined) control.max = String(parameter.max);
+   if (parameter.type === "integer") control.step = "1";
+   const fallback = parameter.type === "place" ? "800"
+    : parameter.type === "identifier" ? "item" : parameter.min ?? "";
+   control.value = defaults[parameter.name] ?? fallback;
   }
-  control.setAttribute("aria-label",parameter.name);wrapper.append(control);editor.append(wrapper);controls.push({parameter,control});
+  control.setAttribute("aria-label", parameter.name);
+  wrapper.append(control);
+  editor.append(wrapper);
+  controls.push({parameter, control});
  });
- const add=document.createElement("button");add.type="button";add.textContent="Add customized action";
- add.addEventListener("click",()=>{
-  try{
-   const args=controls.map(({parameter,control})=>{
-    const raw=String(control.value).trim();if(!raw)throw new Error("Enter a value for "+parameter.name+".");
-    let value=raw;
-    if(parameter.choices){if(!parameter.choices.includes(raw))throw new Error("Invalid "+parameter.name+" choice.");}
-    else if(parameter.type==="number"||parameter.type==="integer"){
-     const numeric=Number(raw);if(!Number.isFinite(numeric))throw new Error("Enter a valid number for "+parameter.name+".");
-     if(parameter.min!==undefined&&numeric<parameter.min||parameter.max!==undefined&&numeric>parameter.max)throw new Error(parameter.name+" is outside its allowed range.");
-     if(parameter.type==="integer"&&!Number.isInteger(numeric))throw new Error(parameter.name+" must be a whole number.");
-     value=String(numeric);
-    }else if(parameter.type==="identifier"){
-     if(!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(raw))throw new Error(parameter.name+" must be a simple identifier.");
-    }else if(parameter.type==="place"){
-     const numeric=Number(raw);
-     if(Number.isFinite(numeric)&&raw!==""){
-      if(parameter.min!==undefined&&numeric<parameter.min||parameter.max!==undefined&&numeric>parameter.max)throw new Error(parameter.name+" is outside its allowed range.");
-      value=String(numeric);
-     }else if(!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(raw))throw new Error(parameter.name+" must be a coordinate or simple identifier.");
+ const add = document.createElement("button");
+ add.type = "button";
+ add.textContent = "Add customized action";
+ add.addEventListener("click", () => {
+  try {
+   const args = controls.map(({parameter, control}) => {
+    const raw = String(control.value).trim();
+    if (!raw) throw new Error("Enter a value for " + parameter.name + ".");
+    let value = raw;
+    if (parameter.choices) {
+     if (!parameter.choices.includes(raw)) {
+      throw new Error("Invalid " + parameter.name + " choice.");
+     }
+    } else if (parameter.type === "number" || parameter.type === "integer") {
+     const numeric = Number(raw);
+     if (!Number.isFinite(numeric)) {
+      throw new Error("Enter a valid number for " + parameter.name + ".");
+     }
+     if (outsideParameterRange(numeric, parameter)) {
+      throw new Error(parameter.name + " is outside its allowed range.");
+     }
+     if (parameter.type === "integer" && !Number.isInteger(numeric)) {
+      throw new Error(parameter.name + " must be a whole number.");
+     }
+     value = String(numeric);
+    } else if (parameter.type === "identifier") {
+     if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(raw)) {
+      throw new Error(parameter.name + " must be a simple identifier.");
+     }
+    } else if (parameter.type === "place") {
+     const numeric = Number(raw);
+     if (Number.isFinite(numeric) && raw !== "") {
+      if (outsideParameterRange(numeric, parameter)) {
+       throw new Error(parameter.name + " is outside its allowed range.");
+      }
+      value = String(numeric);
+     } else if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(raw)) {
+      throw new Error(parameter.name + " must be a coordinate or simple identifier.");
+     }
     }
-    return parameter.name+"="+value;
+    return parameter.name + "=" + value;
    });
-   const time=Number(document.querySelector("#manual-action-time").value);
-   if(!Number.isFinite(time)||time<0||time>Number(duration.value))throw new Error("Action time must be within the preview duration.");
-   if(manualTimeline.length>=40)throw new Error("The manual timeline is limited to 40 actions.");
-   const call=item.name+"("+args.join(", ")+")";
-   manualTimeline.push({time_seconds:time,action:call});manualTimeline.sort((a,b)=>a.time_seconds-b.time_seconds);renderManualTimeline();
-   manualStatus.textContent="Added "+call+" at "+time.toFixed(2)+" seconds.";editor.remove();
-  }catch(error){manualStatus.textContent=error.message}
+   const time = Number(document.querySelector("#manual-action-time").value);
+   if (!Number.isFinite(time) || time < 0 || time > Number(duration.value)) {
+    throw new Error("Action time must be within the preview duration.");
+   }
+   if (manualTimeline.length >= 40) {
+    throw new Error("The manual timeline is limited to 40 actions.");
+   }
+   const call = item.name + "(" + args.join(", ") + ")";
+   manualTimeline.push({time_seconds: time, action: call});
+   manualTimeline.sort((a, b) => a.time_seconds - b.time_seconds);
+   renderManualTimeline();
+   manualStatus.textContent = "Added " + call + " at " + time.toFixed(2) + " seconds.";
+   editor.remove();
+  } catch (error) {
+   manualStatus.textContent = error.message;
+  }
  });
- editor.append(add);card.append(editor);
+ editor.append(add);
+ card.append(editor);
 }
 function renderActionCatalog(){
  const query=actionSearch.value.trim().toLowerCase(),category=actionCategory.value;
