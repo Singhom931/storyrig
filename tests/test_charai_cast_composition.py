@@ -67,6 +67,14 @@ def _create_saved_cast_project(database, *, save_character: bool = True) -> None
                     ),
                     SceneAction(actor_id="mara", motion="shrug", start_seconds=3),
                     SceneAction(actor_id="dog", motion="walk"),
+                    SceneAction(
+                        actor_id="mara",
+                        motion="punch",
+                        start_seconds=4,
+                        duration_seconds=1,
+                        target_actor_id="dog",
+                        target_reaction="recoil",
+                    ),
                 ],
             ),
             DirectorSceneDraft(
@@ -156,6 +164,14 @@ def test_auto_composition_uses_the_same_saved_charai_character_in_every_scene(
     assert forest["mara"].x == 80
     assert forest["mara"].facing == "right"
     assert forest["dog"].facing == "left"
+    assert any(
+        item.action == "backaway()" and item.time_seconds == 4.2
+        for item in forest["dog"].actions
+    )
+    assert any(
+        item.action == "swing()" and item.time_seconds == 4
+        for item in forest["mara"].actions
+    )
     assert [
         (item.start_seconds, item.end_seconds)
         for item in forest["mara"].speech_intervals

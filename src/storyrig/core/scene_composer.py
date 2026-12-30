@@ -99,6 +99,8 @@ def _charai_action_for_scene(
         }.get(motion)
     skin_actions = {
         "idle": "stand()", "jump": "jump()", "wave": "hi()",
+        "punch": "swing()", "kick": "swing()", "recoil": "backaway()",
+        "fall": "tripfall()",
         "greet": "hi()", "clap": "clap()", "bow": "bow()",
         "celebrate": "dance()", "happy": "dance()", "dance": "dance()",
         "sad": "cry()", "angry": "tantrum()", "shocked": "gasp()",
@@ -123,20 +125,39 @@ def _charai_actions_for_scene(
     position_x: float,
     facing: str,
 ) -> list[CharAIActionKeyframe]:
-    """Translate every timed director action for one saved CharAI actor."""
+    """Translate actor actions and paired target reactions into CharAI keyframes."""
     result = []
     for scene_action in scene.actions:
-        if scene_action.actor_id != character_id:
+        if scene_action.actor_id == character_id:
+            translated = _charai_action_for_scene(
+                scene, character_id, form, position_x, facing, scene_action=scene_action
+            )
+            action_time = scene_action.start_seconds
+        elif (
+            scene_action.target_actor_id == character_id
+            and scene_action.target_reaction is not None
+        ):
+            reaction = scene_action.model_copy(
+                update={
+                    "motion": scene_action.target_reaction,
+                    "target": None,
+                    "target_actor_id": None,
+                    "target_reaction": None,
+                    "prop_id": None,
+                    "prop_action": None,
+                }
+            )
+            translated = _charai_action_for_scene(
+                scene, character_id, form, position_x, facing, scene_action=reaction
+            )
+            action_time = scene_action.start_seconds + min(
+                0.25, scene_action.duration_seconds * 0.2
+            )
+        else:
             continue
-        translated = _charai_action_for_scene(
-            scene, character_id, form, position_x, facing, scene_action=scene_action
-        )
         if translated is not None:
             result.append(
-                CharAIActionKeyframe(
-                    time_seconds=scene_action.start_seconds,
-                    action=translated,
-                )
+                CharAIActionKeyframe(time_seconds=action_time, action=translated)
             )
     return sorted(result, key=lambda item: item.time_seconds)
 
