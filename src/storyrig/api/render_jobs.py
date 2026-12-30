@@ -766,8 +766,15 @@ def inspect_render_job_frame(
                     timeout=30,
                     check=False,
                 )
-                if completed.returncode != 0 or not frame_path.is_file() or frame_path.stat().st_size == 0:
-                    detail = (completed.stderr or "FFmpeg did not produce an inspection frame.")[-1200:]
+                if (
+                    completed.returncode != 0
+                    or not frame_path.is_file()
+                    or frame_path.stat().st_size == 0
+                ):
+                    detail = (
+                        completed.stderr
+                        or "FFmpeg did not produce an inspection frame."
+                    )[-1200:]
                     raise HTTPException(status_code=422, detail=detail)
                 return FileResponse(
                     frame_path,
