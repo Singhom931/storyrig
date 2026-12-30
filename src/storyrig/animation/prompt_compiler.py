@@ -238,10 +238,18 @@ def compile_prompt_animation(
         elif semantic_action == "wave" and re.search(r"\bboth hands\b", context):
             calls = ["wave(hand=both)"]
         elif semantic_action == "clap":
-            count_match = re.search(r"\b([2-9])\s+times\b", context)
+            count_match = re.search(r"\b(1[0-9]|20|[2-9])\s+times\b", context)
             calls = [f"clap(times={count_match.group(1)})" if count_match else "clap()"]
-        elif semantic_action == "celebrate" and re.search(r"\b(twice|two times)\b", context):
-            calls = ["dance(times=2)"]
+        elif semantic_action == "celebrate":
+            count_match = re.search(
+                r"\b(1[0-9]|20|[2-9])\s+times\b", context
+            )
+            if count_match:
+                calls = [f"dance(times={count_match.group(1)})"]
+            elif re.search(r"\b(twice|two times)\b", context):
+                calls = ["dance(times=2)"]
+            else:
+                calls = ["dance()"]
         elif semantic_action in {"slither", "fly"} and form != "puppet":
             unsupported.append(semantic_action)
             continue
