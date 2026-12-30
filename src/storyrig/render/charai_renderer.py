@@ -446,6 +446,30 @@ class CharAISpeechInterval(BaseModel):
             raise ValueError("Speech interval end must be after its start.")
         return self
 
+class CharAISpeechCue(BaseModel):
+    """A timed text cue compiled into CharAI's native speech/viseme channel."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    start_seconds: float = Field(ge=0, le=900)
+    end_seconds: float = Field(gt=0, le=900)
+    text: str = Field(min_length=1, max_length=5000)
+    style: Literal["plain", "calm", "excited", "whisper", "firm"] = "calm"
+
+    @field_validator("text")
+    @classmethod
+    def validate_text(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Speech cue text must not be blank.")
+        return value
+
+    @model_validator(mode="after")
+    def validate_interval(self) -> CharAISpeechCue:
+        if self.end_seconds <= self.start_seconds:
+            raise ValueError("Speech cue end must be after its start.")
+        return self
+
 
 class CharAIRenderCharacter(BaseModel):
     """A saved CharAI character placed on a transparent render layer."""
@@ -462,6 +486,7 @@ class CharAIRenderCharacter(BaseModel):
     action: str | None = Field(default=None, max_length=256)
     actions: list[CharAIActionKeyframe] = Field(default_factory=list, max_length=40)
     speech_intervals: list[CharAISpeechInterval] = Field(default_factory=list, max_length=40)
+    speech_cues: list[CharAISpeechCue] = Field(default_factory=list, max_length=40)
 
     @field_validator("base_character")
     @classmethod
@@ -574,25 +599,20 @@ def _build_film_script(
                 if other_indices
                 else None
             )
-            for interval_start, interval_end in merged_intervals:
-                cursor = interval_start
-                mouth_open = True
-                emitted = False
-                while cursor + 0.3 <= interval_end + 1e-6:
-                    mood = "excited" if mouth_open else "neutral"
-                    events.append(
-                        (max(cursor, initial_delay), 2, f"face(mood={mood})")
-                    )
-                    emitted = True
-                    cursor += 0.35
-                    mouth_open = not mouth_open
-                if not emitted:
-                    events.append(
-                        (max(interval_start, initial_delay), 2, "face(mood=excited)")
-                    )
+            for cue in character.speech_cues:
+                speech_duration = cue.end_seconds - cue.start_seconds
+                # JSON string encoding keeps quotes, punctuation, Unicode and line breaks
+                # safe inside CharAI's native say("text", for=..., style=...) DSL.
+                speech_text = json.dumps(cue.text, ensure_ascii=False)
                 events.append(
-                    (max(interval_end, initial_delay), 2, "face(mood=neutral)")
+                    (
+                        max(cue.start_seconds, initial_delay),
+                        2,
+                        f"say({speech_text}, for={speech_duration:.3f}, style={cue.style})",
+                    )
                 )
+
+            for interval_start, interval_end in merged_intervals:
                 if nearest_index is not None:
                     target = f"Actor{nearest_index}"
                     events.append(
