@@ -51,6 +51,11 @@ a{color:#9db4ff}@media(max-width:640px){.row{grid-template-columns:1fr}body{padd
 <div><label for="action-category">Category</label><select id="action-category"><option value="">All categories</option></select></div>
 </div>
 <div id="action-catalog" class="beats" aria-live="polite"></div>
+<div class="row">
+<div><label for="choreography-template">Curated choreography</label><select id="choreography-template"><option value="">Choose a sequence…</option></select></div>
+<div><label>&nbsp;</label><button id="insert-choreography-template" type="button">Insert sequence</button></div>
+</div>
+<p class="muted" id="choreography-description" aria-live="polite">Choose a character to load compatible choreography templates.</p>
 <label for="manual-action-time">Add action at time (seconds)</label>
 <input id="manual-action-time" type="number" min="0" step="0.1" value="0">
 <h3>Manual performance timeline</h3>
@@ -70,6 +75,7 @@ const story=document.querySelector("#story"),scene=document.querySelector("#scen
 function clearFrames(){for(const url of objectUrls)URL.revokeObjectURL(url);objectUrls=[];frames.replaceChildren()}
 async function loadActors(){try{const response=await fetch("/api/v1/library/charai-characters");if(!response.ok)throw new Error("Could not load the CharAI library.");
 const data=await response.json();actor.replaceChildren(new Option("Choose a saved character…",""),...data.characters.map(item=>new Option(item.definition.name+" · "+item.definition.kind,item.definition.id)));
+void loadChoreographyTemplates();
 status.textContent=data.count?"Select a character and describe its performance.":"No saved CharAI characters yet. Create one in Character Studio.";
 }catch(error){status.textContent=error.message;actor.replaceChildren(new Option("Character library unavailable",""))}}
 button.addEventListener("click",async()=>{if(!actor.value){status.textContent="Select a saved CharAI character first.";return}
@@ -152,6 +158,36 @@ document.querySelector("#save-manual").addEventListener("click",async()=>{
   manualStatus.textContent="Saved "+data.definition.name+". It is now available under Saved performances and can be attached to a scene.";
  }catch(error){manualStatus.textContent=error.message}
  finally{saveButton.disabled=false}
+});
+
+const choreographyTemplateSelect=document.querySelector("#choreography-template");
+const choreographyDescription=document.querySelector("#choreography-description");
+let availableChoreographyTemplates=[];
+async function loadChoreographyTemplates(){
+ availableChoreographyTemplates=[];choreographyTemplateSelect.replaceChildren(new Option("Choose a sequence…",""));
+ if(!actor.value){choreographyDescription.textContent="Choose a saved character to load compatible templates.";return}
+ try{
+  const characterResponse=await fetch("/api/v1/library/charai-characters/"+encodeURIComponent(actor.value));
+  const characterData=await characterResponse.json();if(!characterResponse.ok)throw new Error(characterData.detail||"Could not load character form.");
+  const form=characterData.definition.form;
+  const response=await fetch("/api/v1/library/charai-characters/actions/templates?form="+encodeURIComponent(form));
+  const data=await response.json();if(!response.ok)throw new Error(data.detail||"Could not load choreography templates.");
+  availableChoreographyTemplates=data.templates;
+  choreographyTemplateSelect.replaceChildren(new Option("Choose a sequence…",""),...data.templates.map(item=>new Option(item.name,item.id)));
+  choreographyDescription.textContent=data.count+" compatible choreography template(s) for this "+form+".";
+ }catch(error){choreographyDescription.textContent=error.message}
+}
+actor.addEventListener("change",loadChoreographyTemplates);
+document.querySelector("#insert-choreography-template").addEventListener("click",()=>{
+ const template=availableChoreographyTemplates.find(item=>item.id===choreographyTemplateSelect.value);
+ if(!template){choreographyDescription.textContent="Choose a choreography template first.";return}
+ const offset=Number(document.querySelector("#manual-action-time").value);
+ const shifted=template.actions.map(item=>({time_seconds:Number((offset+item.time_seconds).toFixed(3)),action:item.action}));
+ const lastTime=shifted.reduce((latest,item)=>Math.max(latest,item.time_seconds),0);
+ if(manualTimeline.length+shifted.length>40){choreographyDescription.textContent="The manual timeline is limited to 40 actions.";return}
+ if(lastTime>Number(duration.value)){choreographyDescription.textContent="This sequence would extend beyond the current preview duration.";return}
+ manualTimeline.push(...shifted);manualTimeline.sort((a,b)=>a.time_seconds-b.time_seconds);renderManualTimeline();
+ choreographyDescription.textContent="Inserted "+template.name+": "+template.description;
 });
 async function loadActionCatalog(){
  try{
