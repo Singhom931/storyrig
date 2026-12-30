@@ -757,3 +757,57 @@ def test_frame_inspector_replays_camera_state_at_production_frame_cadence(
     assert result["camera_replay_frames"] == 3
     assert result["camera_state"]["x"] == 3.0
     assert result["svg"] == "<svg>3.0</svg>"
+
+
+def test_frame_inspector_can_return_production_raster_png(tmp_path, monkeypatch):
+    database = tmp_path / "jobs.sqlite3"
+    monkeypatch.setenv("STORYRIG_RENDER_JOB_DB", str(database))
+    request = make_request()
+    store = RenderJobStore(database)
+    store.create("zip", request.model_dump(mode="json"), job_id="png-inspector")
+    store.claim("png-inspector")
+    store.complete(
+        "png-inspector",
+        result_path=str(tmp_path / "png-inspector.zip"),
+        result_sha256="png-inspector-hash",
+        result_size_bytes=1,
+    )
+
+    from storyrig.api import render_jobs
+
+    png_path = tmp_path / "frame.png"
+    png_path.write_bytes(b"\\x89PNG\\r\\n\\x1a\\nfixture")
+    captured = {}
+
+    def fake_rasterize(svg, cache_root, *, width, height):
+        captured.update(svg=svg, width=width, height=height)
+        return render_jobs.rasterize_svg.__class__ if False else type(
+            "Rasterized", (), {
+                "path": png_path,
+                "backend": "chromium",
+                "renderer": "Chromium",
+                "cache_hit": False,
+            }
+        )()
+
+    monkeypatch.setattr(render_jobs, "render_scene_frame", lambda *args, **kwargs: {
+        "camera_state": {"x": 0.0, "y": 90.0, "zoom": 1.0},
+        "camera_viewport": {"x": 0.0, "y": 0.0, "width": 320.0,
+                            "height": 180.0, "zoom": 1.0},
+        "character_positions": {},
+        "svg": '<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>',
+    })
+    monkeypatch.setattr(render_jobs, "rasterize_svg", fake_rasterize)
+    monkeypatch.setattr(render_jobs, "_resolve_asset_urls", lambda svg, root: svg)
+
+    response = render_jobs.inspect_render_job_frame(
+        "png-inspector", scene_id="job_scene", time_seconds=0.0,
+        output_format="png",
+    )
+
+    assert response.path == png_path
+    assert response.media_type == "image/png"
+    assert response.headers["X-StoryRig-Raster-Backend"] == "chromium"
+    assert captured["width"] == request.scene.width
+    assert captured["height"] == request.scene.height
+    assert "<rect/>" in captured["svg"]
