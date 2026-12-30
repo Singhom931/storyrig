@@ -350,6 +350,11 @@ def charai_action_catalog_details() -> tuple[dict[str, object], ...]:
             "category": category,
             "channel": _CHARAI_ACTION_CHANNELS.get(name, "body"),
             "kind": "module" if name in _CHARAI_ACTION_MODULES else "builtin",
+            "forms": (
+                ["skin", "puppet"]
+                if name in _CHARAI_PUPPET_ACTIONS
+                else ["skin"]
+            ),
             "parameters": parameters,
             "example": _CHARAI_ACTION_EXAMPLES.get(name, f"{name}()"),
         })
