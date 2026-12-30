@@ -203,7 +203,7 @@ function showActionCustomizer(item, card) {
      }
      value = String(numeric);
     } else if (parameter.type === "identifier") {
-     if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(raw)) {
+     if (!/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(raw)) {
       throw new Error(parameter.name + " must be a simple identifier.");
      }
     } else if (parameter.type === "place") {
@@ -213,7 +213,7 @@ function showActionCustomizer(item, card) {
        throw new Error(parameter.name + " is outside its allowed range.");
       }
       value = String(numeric);
-     } else if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(raw)) {
+     } else if (!/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(raw)) {
       throw new Error(parameter.name + " must be a coordinate or simple identifier.");
      }
     }
