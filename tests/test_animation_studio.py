@@ -131,7 +131,11 @@ def test_animation_studio_manual_action_catalogue_previews_timeline() -> None:
                     {
                         name: "walk", category: "movement", channel: "body", kind: "builtin",
                         forms: ["skin", "puppet"],
-                        parameters: [{name: "to", type: "place", min: 0, max: 7680}],
+                        parameters: [
+                            {name: "to", type: "place", min: 0, max: 7680},
+                            {name: "speed", type: "number", min: 0.5, max: 2},
+                            {name: "gait", type: "enum", choices: ["stroll", "stride", "trot"]}
+                        ],
                         example: "walk(to=900, speed=1.2, gait=stroll)"
                     }
                 ]
@@ -173,6 +177,11 @@ def test_animation_studio_manual_action_catalogue_previews_timeline() -> None:
             assert page.locator("#manual-keyframes tr").count() == 3
             assert "Greeting" in page.locator("#choreography-description").inner_text()
             page.locator("#clear-manual").click()
+            walk_card = page.locator("#action-catalog .frame").filter(has_text="walk")
+            walk_card.get_by_role("button", name="Customize").click()
+            assert walk_card.locator("input[aria-label='to']").get_attribute("type") == "text"
+            assert walk_card.locator("input[aria-label='speed']").get_attribute("type") == "number"
+            assert walk_card.locator("select[aria-label='gait'] option").count() == 3
             page.locator("#manual-action-time").fill("1.5")
             card = page.locator("#action-catalog .frame").filter(has_text="bow")
             card.get_by_role("button", name="Customize").click()
