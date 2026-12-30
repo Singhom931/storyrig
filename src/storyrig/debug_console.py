@@ -44,11 +44,21 @@ async function loadJobs(){
   const response=await fetch("/api/v1/render-jobs/recent?limit=40",{cache:"no-store"});
   if(!response.ok)throw new Error("Could not load render jobs ("+response.status+").");
   const data=await response.json();
-  jobsEl.innerHTML=data.jobs.length?data.jobs.map(job=>'<button class="job" data-id="'+esc(job.id)+'" aria-current="'+(job.id===selected)+'"><strong>'+esc(job.kind.toUpperCase())+' · '+esc(job.status)+'</strong><small>'+esc(job.id)+'<br>'+esc(job.created_at)+'</small></button>').join(""):'<div class="empty">No render jobs found.</div>';
+  const jobs=Array.isArray(data.jobs)?data.jobs:[];
+  jobsEl.innerHTML=jobs.length?jobs.map(job=>{
+   const id=String(job?.id??"");
+   const kind=String(job?.kind??"render").toUpperCase();
+   const state=String(job?.status??"unknown");
+   return '<button class="job" data-id="'+esc(id)+'" aria-current="'+(id===selected)+'"><strong>'+esc(kind)+' · '+esc(state)+'</strong><small>'+esc(id||"Job ID unavailable")+'<br>'+esc(job?.created_at??"Date unavailable")+'</small></button>';
+  }).join(""):'<div class="empty">No render jobs found.</div>';
   jobsEl.querySelectorAll("[data-id]").forEach(button=>button.addEventListener("click",()=>{selected=button.dataset.id;loadJobs();loadTrace();}));
-  statusEl.textContent="Updated "+new Date().toLocaleTimeString();
-  if(!selected&&data.jobs.length){selected=data.jobs[0].id;loadJobs();loadTrace();}
- }catch(error){statusEl.textContent=error.message;}finally{refreshing=false;}
+  statusEl.textContent="Updated "+new Date().toLocaleTimeString()+" · "+jobs.length+" jobs";
+  if(!selected&&jobs.length){selected=jobs[0].id;loadTrace();}
+ }catch(error){
+  const message=error instanceof Error?error.message:String(error);
+  jobsEl.innerHTML='<div class="empty bad">Unable to display render jobs: '+esc(message)+'</div>';
+  statusEl.textContent="Job list error";
+ }finally{refreshing=false;}
 }
 async function loadTrace(){
  if(!selected)return;
