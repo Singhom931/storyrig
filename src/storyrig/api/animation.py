@@ -312,6 +312,43 @@ class SavePromptPerformanceRequest(PromptAnimationRequest):
     name: str = Field(min_length=1, max_length=120)
 
 
+
+class ManualActionSaveRequest(ManualActionPreviewRequest):
+    performance_id: str = Field(
+        min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$"
+    )
+    name: str = Field(min_length=1, max_length=120)
+
+
+@router.post("/library/actions", status_code=201)
+def save_manual_charai_performance(
+    request: ManualActionSaveRequest,
+) -> dict[str, object]:
+    """Persist a manually authored and validated CharAI action timeline."""
+    character = _library().get(request.character_id)
+    if character is None:
+        raise HTTPException(status_code=404, detail="Saved CharAI character not found.")
+    try:
+        definition = CharAIPerformanceDefinition(
+            id=request.performance_id,
+            name=request.name,
+            form=character.definition.form,
+            prompt="Manually authored CharAI action timeline.",
+            duration_seconds=request.duration_seconds,
+            interpretation=[
+                item.action.split("(", 1)[0].replace("_", " ")
+                for item in request.actions
+            ],
+            actions=request.actions,
+        )
+        stored = _performance_store().save(definition)
+    except CharAIPerformanceConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return _stored_performance_payload(stored)
+
+
 class DeletePerformanceRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     expected_version: int = Field(ge=1)
