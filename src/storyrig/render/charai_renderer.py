@@ -606,7 +606,7 @@ def _build_film_script(
                 speech_text = json.dumps(cue.text, ensure_ascii=False)
                 events.append(
                     (
-                        max(cue.start_seconds, initial_delay),
+                        cue.start_seconds,
                         2,
                         f"say({speech_text}, for={speech_duration:.3f}, style={cue.style})",
                     )
