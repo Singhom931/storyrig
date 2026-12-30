@@ -56,6 +56,7 @@ _ACTIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("cower", ("cowers", "cower", "hides in fear")),
     ("meditate", ("meditates", "meditate")),
     ("stomp", ("stomps", "stomp")),
+    ("shrug", ("shrugs", "shrug")),
     ("handshake", ("shakes hands", "shake hands", "handshakes", "handshake")),
     ("hug", ("hugs", "hug", "embraces", "embrace")),
     ("highfive", ("high-fives", "high five", "highfive")),
@@ -83,7 +84,7 @@ _HUMAN_ACTIONS = {
     "get_up": "standup()", "cower": "cower()", "meditate": "meditate()",
     "stomp": "stomp()", "handshake": "handshake()", "hug": "hug()",
     "highfive": "highfive()", "salute": "salute()", "tantrum": "tantrum()",
-    "throw": "throw()", "sleep": "liedown()",
+    "throw": "throw()", "sleep": "liedown()", "shrug": "shrug()",
 }
 _PUPPET_ACTIONS = {
     "run": "run()", "walk": "walk()", "jump": "jump()", "wave": "hi()",
