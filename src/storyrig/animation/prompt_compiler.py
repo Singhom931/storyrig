@@ -49,7 +49,13 @@ _ACTIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("push", ("pushes", "push", "shoves", "shove")),
     ("fall", ("falls", "fall", "trips", "trip", "collapses", "collapse")),
     ("stumble", ("stumbles", "stumble", "staggers", "stagger")),
-    ("backaway", ("backs away", "back away", "retreats", "retreat")),
+    ("backaway", (
+        "backs away", "back away", "walks away", "walk away",
+        "runs away", "run away", "retreats", "retreat",
+    )),
+    ("sneak", ("sneaks", "sneak", "creeps", "creep", "tiptoes", "tiptoe")),
+    ("slither", ("slithers", "slither")),
+    ("fly", ("flies", "fly", "soars", "soar")),
     ("sit", ("sits down", "sits", "sit down", "sit", "takes a seat")),
     ("lie_down", ("lies down", "lie down", "lays down", "lay down")),
     ("get_up", ("gets up", "get up", "stands up", "stand up", "rises")),
@@ -85,11 +91,13 @@ _HUMAN_ACTIONS = {
     "stomp": "stomp()", "handshake": "handshake()", "hug": "hug()",
     "highfive": "highfive()", "salute": "salute()", "tantrum": "tantrum()",
     "throw": "throw()", "sleep": "liedown()", "shrug": "shrug()",
+    "sneak": "sneak()",
 }
 _PUPPET_ACTIONS = {
     "run": "run()", "walk": "walk()", "jump": "jump()", "wave": "hi()",
     "clap": "clap()", "bow": "bow()", "celebrate": "dance()",
     "look": "look()", "handshake": "handshake()", "hug": "hug()",
+    "slither": "slither()", "fly": "fly()",
 }
 _FACE_MOODS = {
     "angry": "angry",
@@ -118,6 +126,31 @@ def _find_beats(prompt: str) -> list[tuple[int, int, str]]:
         if not beats or item[2] != beats[-1][2]:
             beats.append(item)
     return beats
+
+
+
+def _beat_context(prompt: str, start: int, end: int) -> str:
+    """Return a small context window used only for bounded style parameters."""
+    return prompt[max(0, start - 40) : min(len(prompt), end + 40)].casefold()
+
+
+def _movement_call(
+    semantic_action: str, context: str, *, form: Literal["skin", "puppet"]
+) -> str:
+    """Choose a bounded destination and optional pace from nearby plain language."""
+    target_x = (
+        480
+        if re.search(r"\\b(left|west|backward|backwards)\\b", context)
+        else 800
+    )
+    if form == "puppet":
+        return f"trot(to={target_x})"
+    slow = re.search(r"\\b(slowly|carefully|cautiously|gently)\\b", context)
+    fast = re.search(r"\\b(quickly|fast|rapidly|swiftly)\\b", context)
+    speed = 0.7 if slow else (1.7 if fast and semantic_action == "run" else 1.35 if fast else None)
+    if speed is None:
+        return f"{semantic_action}(to={target_x})"
+    return f"{semantic_action}(to={target_x}, speed={speed:g})"
 
 
 def compile_prompt_animation(
@@ -155,8 +188,9 @@ def compile_prompt_animation(
     actions: list[CharAIActionKeyframe] = []
     interpretation: list[str] = []
     unsupported: list[str] = []
-    for index, (_, _, semantic_action) in enumerate(beats):
+    for index, (beat_start, beat_end, semantic_action) in enumerate(beats):
         start = round(index * duration_seconds / max(len(beats), 1), 3)
+        context = _beat_context(prompt, beat_start, beat_end)
         calls: list[str]
         if semantic_action in _FACE_MOODS:
             if form != "skin":
@@ -178,13 +212,28 @@ def compile_prompt_animation(
                 unsupported.append(semantic_action)
                 continue
             calls = ["cower()", "face(mood=scared)"]
-        elif semantic_action in {"walk", "run"}:
-            target_x = min(7680, max(0, 640 + 160))
-            calls = [
-                f"trot(to={target_x:g})"
-                if form == "puppet"
-                else f"{semantic_action}(to={target_x:g})"
-            ]
+        elif semantic_action in {"walk", "run", "sneak"}:
+            if semantic_action == "sneak" and form == "puppet":
+                unsupported.append(semantic_action)
+                continue
+            calls = [_movement_call(semantic_action, context, form=form)]
+        elif semantic_action == "jump":
+            height = 1.8 if re.search(r"\\b(high|higher|highly)\\b", context) else (
+                0.6 if re.search(r"\\b(low|lower)\\b", context) else None
+            )
+            calls = [f"jump(height={height:g})" if height is not None else "jump()"]
+        elif semantic_action == "bow" and re.search(r"\\b(deep|deeply)\\b", context):
+            calls = ["bow(deep=1.6)"]
+        elif semantic_action == "wave" and re.search(r"\\bboth hands\\b", context):
+            calls = ["wave(hand=both)"]
+        elif semantic_action == "clap":
+            count_match = re.search(r"\\b([2-9])\\s+times\\b", context)
+            calls = [f"clap(times={count_match.group(1)})" if count_match else "clap()"]
+        elif semantic_action == "celebrate" and re.search(r"\\b(twice|two times)\\b", context):
+            calls = ["dance(times=2)"]
+        elif semantic_action in {"slither", "fly"} and form != "puppet":
+            unsupported.append(semantic_action)
+            continue
         elif semantic_action in action_map:
             calls = [action_map[semantic_action]]
         else:
