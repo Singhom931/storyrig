@@ -172,9 +172,16 @@ def _build_film_script(
         initial_delay = 0.2 if character.facing == "left" else 0.0
         if character.facing == "left":
             events.append((0.0, 0, "turn()"))
-        scheduled = character.actions or [
-            CharAIActionKeyframe(time_seconds=0, action=default_action)
-        ]
+        if character.actions:
+            scheduled = character.actions
+        elif character.action is not None or character.form == "puppet":
+            scheduled = [
+                CharAIActionKeyframe(time_seconds=0, action=default_action)
+            ]
+        else:
+            # The generated idle performance is the skin's default standing
+            # state; don't overlap it with a redundant stand() action.
+            scheduled = []
         events.extend(
             (max(item.time_seconds, initial_delay), 1, item.action)
             for item in scheduled
