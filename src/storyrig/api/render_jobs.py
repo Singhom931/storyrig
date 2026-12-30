@@ -618,13 +618,13 @@ def submit_production_render_job(
     return _serialize_job(job)
 
 
-@router.get("/{job_id}/inspect-frame")
+@router.get("/{job_id}/inspect-frame", response_model=None)
 def inspect_render_job_frame(
     job_id: str,
     scene_id: str,
     time_seconds: float = 0.0,
     output_format: Literal["svg", "png"] = "svg",
-) -> dict[str, object] | FileResponse:
+) -> Any:
     """Render one on-demand diagnostic frame using the production timeline."""
     import math
 
