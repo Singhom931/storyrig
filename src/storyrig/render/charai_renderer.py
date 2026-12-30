@@ -94,20 +94,46 @@ _ACTION_ARGUMENTS = {
     "swing": {"times": _number(1, 10, integer=True), "hands": _enum("1", "2")},
     "tantrum": {"times": _number(1, 10, integer=True), "for": _number(0, 30)},
     "throwto": {"prop": _identifier()},
-    "walk": {"to": _place(), "speed": _number(0.5, 2), "gait": _enum("stroll", "hurry", "trudge", "carry"), "stride": _number(0.2, 3), "cadence": _number(0.2, 3), "swing": _number(0, 3), "bounce": _number(0, 3), "lean": _number(-45, 45)},
-    "run": {"to": _place(), "speed": _number(0.5, 2.5), "end": _enum("stop", "skid")},
+    "walk": {
+        "to": _place(),
+        "speed": _number(0.5, 2),
+        "gait": _enum("stroll", "hurry", "trudge", "carry"),
+        "stride": _number(0.2, 3),
+        "cadence": _number(0.2, 3),
+        "swing": _number(0, 3),
+        "bounce": _number(0, 3),
+        "lean": _number(-45, 45),
+    },
+    "run": {
+        "to": _place(), "speed": _number(0.5, 2.5), "end": _enum("stop", "skid"),
+    },
     "sneak": {"to": _place(), "speed": _number(0.5, 2)},
     "enter": {"from": _enum("left", "right"), "speed": _number(0.5, 2)},
     "jump": {"to": _place(), "height": _number(0.2, 3)},
     "bounce": {"times": _number(1, 20, integer=True)},
     "turn": {"to": _enum("front", "threequarter", "side")},
-    "face": {"mood": _enum("neutral", "happy", "scared", "determined", "surprised", "sad", "excited", "angry", "tired", "proud", "shy")},
+    "face": {
+        "mood": _enum(
+            "neutral", "happy", "scared", "determined", "surprised",
+            "sad", "excited", "angry", "tired", "proud", "shy",
+        ),
+    },
     "look": {"at": _enum("front", "back", "up", "down", *(f"Actor{i}" for i in range(20)))},
-    "mood": {"name": _enum("neutral", "happy", "sad", "angry", "scared", "tired", "proud", "shy"), "strength": _number(0, 2)},
+    "mood": {
+        "name": _enum(
+            "neutral", "happy", "sad", "angry", "scared", "tired", "proud", "shy",
+        ),
+        "strength": _number(0, 2),
+    },
     "wave": {"hand": _enum("near", "far", "both")},
     "point": {"at": _identifier(), "for": _number(0.1, 30)},
     "reach": {"at": _identifier(), "for": _number(0.1, 30)},
-    "hold": {"prop": _identifier(), "how": _enum("up", "front", "side"), "weight": _number(0, 10), "quick": _number(0, 1)},
+    "hold": {
+        "prop": _identifier(),
+        "how": _enum("up", "front", "side"),
+        "weight": _number(0, 10),
+        "quick": _number(0, 1),
+    },
     "drop": {"quiet": _number(0, 1, integer=True)},
     "pickup": {"prop": _identifier()},
     "knock": {"on": _identifier()},
@@ -142,7 +168,9 @@ def _validate_action_call(value: str) -> str:
             raise ValueError("CharAI action arguments must use named key=value pairs")
         key, raw = (part.strip() for part in item.split("=", 1))
         if key not in schema or key in seen:
-            raise ValueError(f"Unsupported or duplicate argument '{key}' for CharAI action '{name}'")
+            raise ValueError(
+                f"Unsupported or duplicate argument '{key}' for CharAI action '{name}'"
+            )
         seen.add(key)
         quoted = re.fullmatch(r"['\"]([A-Za-z][A-Za-z0-9_-]{0,63})['\"]", raw)
         scalar = quoted.group(1) if quoted else raw
