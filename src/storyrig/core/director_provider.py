@@ -8,8 +8,8 @@ from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
 from storyrig.core.catalog import motion_catalog
-from storyrig.render.charai_renderer import charai_action_catalog
 from storyrig.core.director import DirectorProvider, StoryBrief
+from storyrig.render.charai_renderer import charai_action_catalog
 
 _ACTION_FIELD_RULES = (
     "Action field constraints: never set both target_actor_id and target; choose exactly "
