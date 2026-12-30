@@ -332,6 +332,8 @@ class ChatGPTWebDirectorProvider:
             + "\n"
             + _ACTION_FIELD_RULES
             + "\n"
+            + _PROP_ACTION_RULES
+            + "\n"
             + _SCENE_BLOCKING_RULES
             + "\n"
             + _CAST_CONTINUITY_RULES
