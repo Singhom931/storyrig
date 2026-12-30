@@ -571,6 +571,11 @@ def render_scene_svg(
         # scene-space X positions and actor size into this logical frame so
         # the nested SVG's output scaling preserves scene coordinates.
         charai_root.set("preserveAspectRatio", "xMidYMid meet")
+        # Keep SVG elements in the default SVG namespace when serializing the
+        # nested CharAI document. ElementTree otherwise rewrites every SVG tag
+        # to an ns0: prefix; although valid XML, Chromium's nested-SVG
+        # production raster path can drop that prefixed subtree entirely.
+        ElementTree.register_namespace("", "http://www.w3.org/2000/svg")
         drawables.append(
             (0, 1, ElementTree.tostring(charai_root, encoding="unicode"))
         )
