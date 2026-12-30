@@ -629,3 +629,72 @@ def test_video_frame_times_exclude_the_scene_end_boundary():
     )
     assert fractional.frame_times == [0.0, 0.5, 1.0, 1.1]
     assert fractional.video_frame_times == [0.0, 0.5, 1.0]
+
+
+
+def test_real_mp4_keeps_nested_charai_actor_visible(tmp_path, monkeypatch):
+    """Exercise SVG -> production PNG -> H.264 -> decoded MP4 pixels."""
+    ffmpeg = shutil.which("ffmpeg")
+    if ffmpeg is None:
+        pytest.skip("FFmpeg is not installed on this test runner.")
+
+    encoders = subprocess.run(
+        [ffmpeg, "-hide_banner", "-encoders"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    if "libx264" not in encoders:
+        pytest.skip("The available FFmpeg build does not include libx264.")
+
+    monkeypatch.setenv("STORYRIG_RASTER_BACKEND", "cpu")
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="321" height="181" '
+        'viewBox="0 0 321 181">'
+        '<rect width="321" height="181" fill="#ffffff"/>'
+        '<g data-camera-framing="true" transform="translate(0 0) scale(1)">'
+        '<ns0:svg xmlns:ns0="http://www.w3.org/2000/svg" '
+        'data-charai-layer="true" x="130" y="20" width="60" height="120" '
+        'viewBox="0 0 60 120" preserveAspectRatio="xMidYMid meet">'
+        '<ns0:rect x="10" y="10" width="40" height="100" fill="#ff0000"/>'
+        '</ns0:svg></g></svg>'
+    )
+    frames = [
+        {"index": index, "time_seconds": index / 2, "svg": svg}
+        for index in range(2)
+    ]
+    monkeypatch.setattr(
+        "storyrig.render.video.render_scene_sequence",
+        lambda request: {
+            "duration_seconds": 1.0,
+            "frames": frames,
+        },
+    )
+
+    output = tmp_path / "nested-charai.mp4"
+    export_scene_video(
+        make_request(),
+        output,
+        cache_root=tmp_path / "cache",
+        asset_root=tmp_path / "assets",
+        ffmpeg_path=ffmpeg,
+        max_bytes=10_000_000,
+        timeout_seconds=30,
+    )
+
+    decoded = tmp_path / "decoded.png"
+    subprocess.run(
+        [
+            ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
+            "-i", str(output), "-frames:v", "1", str(decoded),
+        ],
+        capture_output=True,
+        check=True,
+    )
+    from PIL import Image
+
+    with Image.open(decoded) as image:
+        red, green, blue = image.convert("RGB").getpixel((160, 70))
+        assert red > 180
+        assert green < 80
+        assert blue < 80
