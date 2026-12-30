@@ -147,6 +147,86 @@ def charai_action_catalog() -> tuple[str, ...]:
     return tuple(sorted(_CHARAI_HUMAN_ACTIONS))
 
 
+
+_CHARAI_ACTION_CATEGORIES = {
+    "movement": frozenset({
+        "backaway", "jump", "run", "sneak", "skip", "stepback", "stepup",
+        "stumble", "trot", "walk", "enter", "backstep", "skid", "wobble",
+        "slither", "fly",
+    }),
+    "combat": frozenset({
+        "punchblock", "punchfall", "push", "shove", "swing", "throw",
+        "throwball", "throwto", "ready", "recoil", "shield",
+    }),
+    "emotion": frozenset({
+        "cower", "cry", "gasp", "face", "mood", "shiver", "sigh",
+        "slump", "tantrum", "yawn", "laugh", "cheer",
+    }),
+    "social": frozenset({
+        "beckon", "bless", "bow", "give", "handshake", "highfive", "hug",
+        "hi", "namaste", "offerhand", "pat", "salute", "thumbsup", "wave",
+    }),
+    "props": frozenset({
+        "carry", "dribble", "give", "hold", "pickup", "pluck", "putdown",
+        "throwball", "throwto", "drop", "knock", "pet",
+    }),
+    "pose": frozenset({
+        "armscrossed", "checkwatch", "count", "examine", "explain", "facepalm",
+        "fistpump", "handsonhips", "lean", "liedown", "lookaround", "meditate",
+        "scratchhead", "shakehead", "shrug", "sit", "stand", "kneel", "crouch",
+        "getup", "standup", "fallsit",
+    }),
+}
+_CHARAI_ACTION_CHANNELS = {
+    "armscrossed": "arms", "beckon": "arms", "bless": "arms", "checkwatch": "arms",
+    "clap": "arms", "count": "arms", "dismiss": "arms", "dribble": "arms",
+    "examine": "arms", "explain": "arms", "facepalm": "arms", "fistpump": "arms",
+    "handsonhips": "arms", "hi": "arms", "namaste": "arms", "offerhand": "arms",
+    "playflute": "arms", "playtrumpet": "arms", "pointbeckon": "arms", "ready": "arms",
+    "salute": "arms", "scratchhead": "arms", "shakehead": "head", "shrug": "arms",
+    "sweep": "arms", "swing": "arms", "thumbsup": "arms", "wave": "arms",
+    "face": "face", "mood": "face", "look": "gaze", "lookaround": "gaze", "nod": "head",
+}
+_CHARAI_ACTION_EXAMPLES = {
+    "bow": "bow(deep=1.4)", "clap": "clap(times=3, beat=0.25)",
+    "dance": "dance(times=2)", "walk": "walk(to=900, speed=1.2, gait=stroll)",
+    "run": "run(to=1050, speed=1.5, end=skid)", "jump": "jump(height=1.2)",
+    "face": "face(mood=happy)", "mood": "mood(name=angry, strength=1.2)",
+    "wave": "wave(hand=both)", "swing": "swing(times=2, hands=1)",
+    "sit": "sit(on=chair)", "pickup": "pickup(prop=box)",
+}
+
+
+def charai_action_catalog_details() -> tuple[dict[str, object], ...]:
+    """Return UI-safe action metadata derived from the same schemas as validation."""
+    records: list[dict[str, object]] = []
+    for name in charai_action_catalog():
+        category = next(
+            (label for label, names in _CHARAI_ACTION_CATEGORIES.items() if name in names),
+            "performance",
+        )
+        parameters: list[dict[str, object]] = []
+        for argument, schema in sorted(_ACTION_ARGUMENTS.get(name, {}).items()):
+            kind, minimum, maximum, choices = schema
+            parameter: dict[str, object] = {"name": argument, "type": kind}
+            if minimum is not None:
+                parameter["min"] = minimum
+            if maximum is not None:
+                parameter["max"] = maximum
+            if choices is not None:
+                parameter["choices"] = sorted(choices)
+            parameters.append(parameter)
+        records.append({
+            "name": name,
+            "category": category,
+            "channel": _CHARAI_ACTION_CHANNELS.get(name, "body"),
+            "kind": "module" if name in _CHARAI_ACTION_MODULES else "builtin",
+            "parameters": parameters,
+            "example": _CHARAI_ACTION_EXAMPLES.get(name, f"{name}()"),
+        })
+    return tuple(records)
+
+
 def is_supported_charai_skin_action(name: str) -> bool:
     """Return whether an authored CharAI action module is available for human skins."""
     return name in _CHARAI_ACTION_MODULES
