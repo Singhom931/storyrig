@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 
 from fastapi import APIRouter, HTTPException, Response
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from storyrig.animation.prompt_compiler import compile_prompt_animation
 from storyrig.core.charai_library import CharAICharacterLibrary
@@ -19,6 +19,7 @@ from storyrig.core.director_store import (
 )
 from storyrig.core.scene_compositions import SceneCompositionStore
 from storyrig.render.charai_renderer import (
+    CharAIActionKeyframe,
     CharAIRenderCharacter,
     render_charai_svg_frames,
 )
@@ -111,6 +112,63 @@ def preview_animation_prompt(request: PromptAnimationRequest) -> dict[str, objec
         "engine": "CharAI",
     }
 
+
+
+
+class ManualActionPreviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    character_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    duration_seconds: float = Field(default=6, gt=0, le=120)
+    actions: list[CharAIActionKeyframe] = Field(min_length=1, max_length=40)
+
+    @model_validator(mode="after")
+    def validate_action_times(self) -> ManualActionPreviewRequest:
+        if any(item.time_seconds > self.duration_seconds for item in self.actions):
+            raise ValueError("Every action time must fall within the preview duration.")
+        return self
+
+
+@router.post("/actions/preview")
+def preview_manual_charai_actions(
+    request: ManualActionPreviewRequest,
+) -> dict[str, object]:
+    """Render a manually authored, schema-validated CharAI action timeline."""
+    character = _library().get(request.character_id)
+    if character is None:
+        raise HTTPException(status_code=404, detail="Saved CharAI character not found.")
+    try:
+        render_character = CharAIRenderCharacter(
+            id=character.definition.id,
+            form=character.definition.form,
+            name=character.definition.name,
+            base_character=character.definition.base_character,
+            definition=character.definition.definition,
+            actions=request.actions,
+        )
+        sample_count = min(12, max(3, int(request.duration_seconds * 2) + 1))
+        times = [
+            round(index * request.duration_seconds / (sample_count - 1), 3)
+            for index in range(sample_count)
+        ]
+        frames = render_charai_svg_frames(
+            [render_character],
+            times,
+            duration_seconds=request.duration_seconds,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {
+        "character_id": character.definition.id,
+        "character_name": character.definition.name,
+        "actions": [item.model_dump(mode="json") for item in request.actions],
+        "times": times,
+        "frames": frames,
+        "engine": "CharAI",
+        "mode": "manual_action_timeline",
+    }
 
 
 class AttachPromptAnimationRequest(PromptAnimationRequest):
