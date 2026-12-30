@@ -42,16 +42,31 @@ def test_frame_render_workers_are_bounded_and_configurable(monkeypatch):
         _frame_render_workers(100)
 
 
-def test_nvenc_preset_defaults_to_speed_and_accepts_override(monkeypatch):
+def test_nvenc_preset_defaults_to_balanced_quality_and_accepts_override(monkeypatch):
     from storyrig.render.video import _nvenc_preset
 
     monkeypatch.delenv("STORYRIG_NVENC_PRESET", raising=False)
-    assert _nvenc_preset() == "p1"
+    assert _nvenc_preset() == "p4"
     monkeypatch.setenv("STORYRIG_NVENC_PRESET", "p1")
     assert _nvenc_preset() == "p1"
     monkeypatch.setenv("STORYRIG_NVENC_PRESET", "fastest")
     with pytest.raises(ValueError, match="p1 through p7"):
         _nvenc_preset()
+
+
+def test_nvenc_quality_is_bounded_and_defaults_to_high_quality(monkeypatch):
+    from storyrig.render.video import _nvenc_quality
+
+    monkeypatch.delenv("STORYRIG_NVENC_CQ", raising=False)
+    assert _nvenc_quality() == 18
+    monkeypatch.setenv("STORYRIG_NVENC_CQ", "21")
+    assert _nvenc_quality() == 21
+    monkeypatch.setenv("STORYRIG_NVENC_CQ", "52")
+    with pytest.raises(ValueError, match="between 0 and 51"):
+        _nvenc_quality()
+    monkeypatch.setenv("STORYRIG_NVENC_CQ", "best")
+    with pytest.raises(ValueError, match="between 0 and 51"):
+        _nvenc_quality()
 
 
 def test_video_export_encodes_png_sequence_with_bounded_h264_settings(
@@ -104,6 +119,8 @@ def test_video_export_encodes_png_sequence_with_bounded_h264_settings(
     assert result["stage_throughput_fps"]["ffmpeg_encode"] > 0
     assert command[command.index("-framerate") + 1] == "2"
     assert command[command.index("-c:v") + 1] == "libx264"
+    assert command[command.index("-preset") + 1] == "medium"
+    assert command[command.index("-crf") + 1] == "18"
     assert command[command.index("-pix_fmt") + 1] == "yuv420p"
     assert command[command.index("-frames:v") + 1] == "2"
     assert command[command.index("-fs") + 1] == str(512 * 1024 * 1024)
@@ -152,7 +169,11 @@ def test_video_export_automatically_falls_back_when_nvenc_fails(tmp_path, monkey
 
     assert result["path"] == output.resolve()
     assert commands[0][commands[0].index("-c:v") + 1] == "h264_nvenc"
+    assert commands[0][commands[0].index("-preset") + 1] == "p4"
+    assert commands[0][commands[0].index("-cq") + 1] == "18"
     assert commands[1][commands[1].index("-c:v") + 1] == "libx264"
+    assert commands[1][commands[1].index("-preset") + 1] == "medium"
+    assert commands[1][commands[1].index("-crf") + 1] == "18"
 
 
 

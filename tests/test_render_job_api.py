@@ -389,8 +389,8 @@ def test_production_render_job_api_queues_multiscene_mp4_and_downloads(
         assert completed["kind"] == "mp4"
         assert completed["progress"] == 1
         assert completed["result"]["scene_count"] == 1
-        assert captured["fps"] == 12
-        assert captured["dimensions"] == {(640, 360)}
+        assert captured["fps"] == 24
+        assert captured["dimensions"] == {(1280, 720)}
         assert completed["result"]["quality"]["peak_level_dbfs"] == -2.0
         assert completed["result"]["quality"]["warnings"] == []
         download = client.get(completed["download_url"])
