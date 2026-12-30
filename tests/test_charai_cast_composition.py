@@ -49,6 +49,14 @@ def _create_saved_cast_project(database, *, save_character: bool = True) -> None
                 dramatic_purpose="Introduce the protagonist.",
                 duration_seconds=6,
                 character_ids=["mara", "dog"],
+                dialogue=[
+                    {
+                        "speaker_id": "mara",
+                        "text": "We should keep moving.",
+                        "start_seconds": 0.5,
+                        "end_seconds": 2.5,
+                    }
+                ],
                 actions=[
                     SceneAction(actor_id="mara", motion="wave", duration_seconds=1),
                     SceneAction(
@@ -146,6 +154,13 @@ def test_auto_composition_uses_the_same_saved_charai_character_in_every_scene(
     forest = {item.id: item for item in requests["forest"].charai_characters}
     castle = {item.id: item for item in requests["castle"].charai_characters}
     assert forest["mara"].x == 80
+    assert forest["mara"].facing == "right"
+    assert forest["dog"].facing == "left"
+    assert [
+        (item.start_seconds, item.end_seconds)
+        for item in forest["mara"].speech_intervals
+    ] == [(0.5, 2.5)]
+    assert forest["dog"].speech_intervals == []
     assert castle["mara"].x == 360
     assert forest["mara"].action == "hi()"
     assert [

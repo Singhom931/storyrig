@@ -202,3 +202,59 @@ def test_real_charai_actor_survives_camera_translation_and_rasterization(tmp_pat
             "The real CharAI actor did not survive camera translation and "
             "production SVG rasterization."
         )
+
+
+
+def test_charai_script_applies_authored_facing_and_timed_dialogue_acting():
+    character = CharAIRenderCharacter(
+        id="dialogue_kai",
+        form="skin",
+        base_character="kai",
+        x=900,
+        facing="left",
+        speech_intervals=[
+            {"start_seconds": 0.5, "end_seconds": 2.0},
+        ],
+    )
+    listener = CharAIRenderCharacter(
+        id="dialogue_listener",
+        form="skin",
+        base_character="kai",
+        x=300,
+        facing="right",
+    )
+    script = _build_film_script(
+        [character, listener], duration_seconds=3, width=1280, ground_y=560
+    )
+    assert "0.000 Actor0: turn()" in script
+    assert "0.500 Actor0: storyrig_talk()" in script
+    assert "1.220 Actor0: storyrig_talk()" in script
+    assert "0.500 Actor1: storyrig_listen()" in script
+    assert "2.000 Actor0: storyrig_idle()" in script
+
+
+def test_charai_renderer_uses_real_face_motion_for_dialogue_and_idle():
+    if shutil.which("node") is None:
+        pytest.skip("Node.js is required for the CharAI renderer integration test.")
+
+    talking = CharAIRenderCharacter(
+        id="talking_kai",
+        form="skin",
+        base_character="kai",
+        facing="left",
+        speech_intervals=[
+            {"start_seconds": 0.0, "end_seconds": 1.6},
+        ],
+    )
+    frames = render_charai_svg_frames(
+        [talking], [0.1, 0.3, 0.5, 0.7, 1.0], duration_seconds=2
+    )
+    assert len(set(frames)) > 1
+
+    idle = CharAIRenderCharacter(
+        id="idle_kai", form="skin", base_character="kai"
+    )
+    idle_frames = render_charai_svg_frames(
+        [idle], [0.1, 0.7, 1.2, 1.9, 2.4], duration_seconds=3
+    )
+    assert len(set(idle_frames)) > 1

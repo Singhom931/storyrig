@@ -30,9 +30,12 @@ _CHARAI_ACTION_MODULES = frozenset({
 })
 _CHARAI_BUILTIN_ACTIONS = frozenset({
     "hi", "stand", "walk", "run", "jump", "trot", "slither", "fly",
-    "dance", "clap", "bow", "hug", "handshake",
+    "dance", "clap", "bow", "hug", "handshake", "turn",
 })
-_CHARAI_HUMAN_ACTIONS = _CHARAI_ACTION_MODULES | _CHARAI_BUILTIN_ACTIONS
+_CHARAI_STORYRIG_ACTIONS = frozenset({
+    "storyrig_idle", "storyrig_talk", "storyrig_listen",
+})
+_CHARAI_HUMAN_ACTIONS = _CHARAI_ACTION_MODULES | _CHARAI_BUILTIN_ACTIONS | _CHARAI_STORYRIG_ACTIONS
 _CHARAI_PUPPET_ACTIONS = _CHARAI_BUILTIN_ACTIONS
 
 
@@ -65,6 +68,21 @@ class CharAIActionKeyframe(BaseModel):
         return _validate_action_call(value)
 
 
+class CharAISpeechInterval(BaseModel):
+    """One dialogue interval during which a CharAI actor should visibly speak."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    start_seconds: float = Field(ge=0, le=900)
+    end_seconds: float = Field(gt=0, le=900)
+
+    @model_validator(mode="after")
+    def validate_interval(self) -> CharAISpeechInterval:
+        if self.end_seconds <= self.start_seconds:
+            raise ValueError("Speech interval end must be after its start.")
+        return self
+
+
 class CharAIRenderCharacter(BaseModel):
     """A saved CharAI character placed on a transparent render layer."""
 
@@ -76,8 +94,10 @@ class CharAIRenderCharacter(BaseModel):
     base_character: str | None = Field(default=None, max_length=80)
     definition: dict[str, Any] = Field(default_factory=dict)
     x: float = Field(default=640, ge=0, le=7680)
+    facing: Literal["left", "right"] = "right"
     action: str | None = Field(default=None, max_length=80)
     actions: list[CharAIActionKeyframe] = Field(default_factory=list, max_length=40)
+    speech_intervals: list[CharAISpeechInterval] = Field(default_factory=list, max_length=40)
 
     @field_validator("base_character")
     @classmethod
@@ -118,29 +138,74 @@ def _build_film_script(
     ground_y: float,
 ) -> str:
     # CharAI's frame() is fixed at 1280x720. Actor positions are converted
-    # into that logical coordinate system, but actor size must stay in logical
-    # stage units: the parent SVG already scales the complete 1280x720 layer
-    # to the requested output dimensions. Scaling actor size by 1280/width
-    # here cancels that downscale and makes draft-profile characters too large.
+    # into that logical coordinate system, but actor size stays in logical
+    # stage units: the parent SVG scales the complete CharAI layer.
     coordinate_scale = 1280 / width
     lines = [
         f'film "StoryRig CharAI render" {duration_seconds:.3f}s',
         f"stage width=1280 ground={ground_y:.3f} scale=68",
     ]
+    conversations = sorted(
+        (interval.start_seconds, interval.end_seconds)
+        for character in characters
+        for interval in character.speech_intervals
+    )
+    merged_conversations: list[tuple[float, float]] = []
+    for start_time, end_time in conversations:
+        if merged_conversations and start_time <= merged_conversations[-1][1]:
+            previous_start, previous_end = merged_conversations[-1]
+            merged_conversations[-1] = (previous_start, max(previous_end, end_time))
+        else:
+            merged_conversations.append((start_time, end_time))
+
     for index, character in enumerate(characters):
         actor = f"Actor{index}"
         x = round(character.x * coordinate_scale, 3)
         if character.form == "skin":
             lines.append(f"actor {actor} = skin {character.id} at {x}")
-            action = character.action or "stand()"
+            default_action = character.action or "stand()"
         else:
             lines.append(f"puppet {actor} = {character.id} at {x}")
-            action = character.action or "stand()"
+            default_action = character.action or "stand()"
+
+        events: list[tuple[float, int, str]] = []
+        if character.facing == "left":
+            events.append((0.0, 0, "turn()"))
         scheduled = character.actions or [
-            CharAIActionKeyframe(time_seconds=0, action=action)
+            CharAIActionKeyframe(time_seconds=0, action=default_action)
         ]
-        for keyframe in sorted(scheduled, key=lambda item: item.time_seconds):
-            lines.append(f"{keyframe.time_seconds:g} {actor}: {keyframe.action}")
+        events.extend((item.time_seconds, 1, item.action) for item in scheduled)
+
+        if character.form == "skin":
+            for interval in character.speech_intervals:
+                cursor = interval.start_seconds
+                while cursor < interval.end_seconds - 1e-6:
+                    events.append((cursor, 2, "storyrig_talk()"))
+                    cursor += 0.72
+
+            for other_index, other in enumerate(characters):
+                if other_index == index:
+                    continue
+                for interval in other.speech_intervals:
+                    cursor = interval.start_seconds
+                    while cursor < interval.end_seconds - 1e-6:
+                        events.append((cursor, 2, "storyrig_listen()"))
+                        cursor += 1.8
+
+            if not character.actions and character.action is None:
+                cursor = 0.0
+                for conversation_start, conversation_end in merged_conversations:
+                    while cursor < conversation_start - 1e-6:
+                        events.append((cursor, 3, "storyrig_idle()"))
+                        cursor += 2.7
+                    cursor = conversation_end
+                while cursor < duration_seconds - 1e-6:
+                    events.append((cursor, 3, "storyrig_idle()"))
+                    cursor += 2.7
+
+        for time_seconds, _, action_call in sorted(events, key=lambda item: (item[0], item[1])):
+            if time_seconds <= duration_seconds:
+                lines.append(f"{time_seconds:.3f} {actor}: {action_call}")
     return "\n".join(lines) + "\n"
 
 
