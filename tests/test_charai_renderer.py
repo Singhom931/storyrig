@@ -243,6 +243,27 @@ def test_charai_script_applies_authored_facing_and_native_speech_acting():
     assert "1.400 Actor1: nod()" in script
 
 
+
+def test_charai_speech_starts_on_time_while_actor_turns():
+    character = CharAIRenderCharacter(
+        id="early_dialogue",
+        form="skin",
+        base_character="kai",
+        facing="left",
+        speech_cues=[
+            {
+                "start_seconds": 0.0,
+                "end_seconds": 1.5,
+                "text": "Good morning.",
+            },
+        ],
+    )
+    script = _build_film_script(
+        [character], duration_seconds=2, width=1280, ground_y=560
+    )
+    assert "0.000 Actor0: turn()" in script
+    assert '0.000 Actor0: say("Good morning.", for=1.500, style=calm)' in script
+
 def test_charai_speech_text_is_escaped_in_native_say_calls():
     character = CharAIRenderCharacter(
         id="quoted_dialogue",
