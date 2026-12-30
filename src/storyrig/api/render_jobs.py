@@ -41,7 +41,6 @@ from storyrig.core.render_jobs import (
     RenderJobStore,
 )
 from storyrig.render.archive import _resolve_asset_urls, export_scene_zip
-from storyrig.render.raster import rasterize_svg
 from storyrig.render.cancellation import RenderCancelledError
 from storyrig.render.dialogue import (
     compile_dialogue_audio_tracks,
@@ -52,6 +51,7 @@ from storyrig.render.production import (
     export_production_video,
 )
 from storyrig.render.profiles import RenderProfileName, apply_render_profile
+from storyrig.render.raster import rasterize_svg
 from storyrig.render.scene_svg import (
     AudioTrack,
     CameraState,
