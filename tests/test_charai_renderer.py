@@ -227,10 +227,12 @@ def test_charai_script_applies_authored_facing_and_timed_dialogue_acting():
         [character, listener], duration_seconds=5, width=1280, ground_y=560
     )
     assert "0.000 Actor0: turn()" in script
-    assert "0.500 Actor0: storyrig_talk()" in script
-    assert "1.220 Actor0: storyrig_talk()" in script
-    assert "0.500 Actor1: storyrig_listen()" in script
-    assert "2.000 Actor0: storyrig_idle()" in script
+    assert "0.200 Actor0: idle()" in script
+    assert "0.500 Actor0: face(mood=excited)" in script
+    assert "0.740 Actor0: face(mood=neutral)" in script
+    assert "0.500 Actor0: look(at=Actor1)" in script
+    assert "0.500 Actor1: look(at=Actor0)" in script
+    assert "1.400 Actor1: nod()" in script
 
 
 def test_charai_renderer_uses_real_face_motion_for_dialogue_and_idle():

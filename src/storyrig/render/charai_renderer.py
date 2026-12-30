@@ -29,13 +29,10 @@ _CHARAI_ACTION_MODULES = frozenset({
     "throwball", "throwto", "thumbsup", "tripfall", "yawn",
 })
 _CHARAI_BUILTIN_ACTIONS = frozenset({
-    "hi", "stand", "walk", "run", "jump", "trot", "slither", "fly",
-    "dance", "clap", "bow", "hug", "handshake", "turn",
+    "hi", "stand", "idle", "walk", "run", "jump", "trot", "slither", "fly",
+    "dance", "clap", "bow", "hug", "handshake", "turn", "look", "nod",
 })
-_CHARAI_STORYRIG_ACTIONS = frozenset({
-    "storyrig_idle", "storyrig_talk", "storyrig_listen",
-})
-_CHARAI_HUMAN_ACTIONS = _CHARAI_ACTION_MODULES | _CHARAI_BUILTIN_ACTIONS | _CHARAI_STORYRIG_ACTIONS
+_CHARAI_HUMAN_ACTIONS = _CHARAI_ACTION_MODULES | _CHARAI_BUILTIN_ACTIONS
 _CHARAI_PUPPET_ACTIONS = _CHARAI_BUILTIN_ACTIONS
 
 
@@ -47,6 +44,13 @@ def is_supported_charai_skin_action(name: str) -> bool:
 def _validate_action_call(value: str) -> str:
     match = re.fullmatch(r"([a-z][a-z0-9_]*)\(\)", value)
     if match and match.group(1) in _CHARAI_HUMAN_ACTIONS:
+        return value
+    if re.fullmatch(
+        r"face\(mood=(?:neutral|happy|scared|determined|surprised|sad|excited|angry|tired|proud|shy)\)",
+        value,
+    ):
+        return value
+    if re.fullmatch(r"look\(at=(?:front|Actor\d+)\)", value):
         return value
     match = re.fullmatch(r"(?:walk|run|trot)\(to=(-?\d+(?:\.\d+)?)\)", value)
     if match and -7680 <= float(match.group(1)) <= 7680:
@@ -145,19 +149,6 @@ def _build_film_script(
         f'film "StoryRig CharAI render" {duration_seconds:.3f}s',
         f"stage width=1280 ground={ground_y:.3f} scale=68",
     ]
-    conversations = sorted(
-        (interval.start_seconds, interval.end_seconds)
-        for character in characters
-        for interval in character.speech_intervals
-    )
-    merged_conversations: list[tuple[float, float]] = []
-    for start_time, end_time in conversations:
-        if merged_conversations and start_time <= merged_conversations[-1][1]:
-            previous_start, previous_end = merged_conversations[-1]
-            merged_conversations[-1] = (previous_start, max(previous_end, end_time))
-        else:
-            merged_conversations.append((start_time, end_time))
-
     for index, character in enumerate(characters):
         actor = f"Actor{index}"
         x = round(character.x * coordinate_scale, 3)
@@ -172,6 +163,7 @@ def _build_film_script(
         initial_delay = 0.2 if character.facing == "left" else 0.0
         if character.facing == "left":
             events.append((0.0, 0, "turn()"))
+
         if character.actions:
             scheduled = character.actions
         elif character.action is not None or character.form == "puppet":
@@ -179,47 +171,85 @@ def _build_film_script(
                 CharAIActionKeyframe(time_seconds=0, action=default_action)
             ]
         else:
-            # The generated idle performance is the skin's default standing
-            # state; don't overlap it with a redundant stand() action.
-            scheduled = []
+            scheduled = [CharAIActionKeyframe(time_seconds=0, action="idle()")]
         events.extend(
             (max(item.time_seconds, initial_delay), 1, item.action)
             for item in scheduled
         )
 
         if character.form == "skin":
-            for interval in character.speech_intervals:
-                cursor = interval.start_seconds
-                while cursor < interval.end_seconds - 1e-6:
-                    events.append((max(cursor, initial_delay), 2, "storyrig_talk()"))
-                    cursor += 0.72
+            own_intervals = sorted(
+                (item.start_seconds, item.end_seconds)
+                for item in character.speech_intervals
+            )
+            merged_intervals: list[tuple[float, float]] = []
+            for interval_start, interval_end in own_intervals:
+                if merged_intervals and interval_start <= merged_intervals[-1][1]:
+                    old_start, old_end = merged_intervals[-1]
+                    merged_intervals[-1] = (old_start, max(old_end, interval_end))
+                else:
+                    merged_intervals.append((interval_start, interval_end))
+
+            other_indices = [
+                other_index
+                for other_index, other in enumerate(characters)
+                if other_index != index
+            ]
+            nearest_index = (
+                min(
+                    other_indices,
+                    key=lambda other_index: abs(characters[other_index].x - character.x),
+                )
+                if other_indices
+                else None
+            )
+            for interval_start, interval_end in merged_intervals:
+                cursor = interval_start
+                mouth_open = True
+                while cursor < interval_end - 1e-6:
+                    mood = "excited" if mouth_open else "neutral"
+                    events.append(
+                        (max(cursor, initial_delay), 2, f"face(mood={mood})")
+                    )
+                    cursor += 0.24
+                    mouth_open = not mouth_open
+                events.append(
+                    (max(interval_end, initial_delay), 2, "face(mood=happy)")
+                )
+                if nearest_index is not None:
+                    target = f"Actor{nearest_index}"
+                    events.append(
+                        (max(interval_start, initial_delay), 3, f"look(at={target})")
+                    )
+                    nod_time = interval_start + 0.9
+                    if nod_time < interval_end:
+                        events.append(
+                            (max(nod_time, initial_delay), 3, "nod()")
+                        )
+                        events.append(
+                            (max(nod_time + 0.35, initial_delay), 3, f"look(at={target})")
+                        )
 
             for other_index, other in enumerate(characters):
                 if other_index == index:
                     continue
                 for interval in other.speech_intervals:
-                    cursor = interval.start_seconds
-                    while cursor < interval.end_seconds - 1e-6:
-                        events.append((max(cursor, initial_delay), 2, "storyrig_listen()"))
-                        cursor += 1.8
+                    target = f"Actor{other_index}"
+                    events.append(
+                        (max(interval.start_seconds, initial_delay), 3, f"look(at={target})")
+                    )
+                    nod_time = interval.start_seconds + 0.9
+                    if nod_time < interval.end_seconds:
+                        events.append(
+                            (max(nod_time, initial_delay), 3, "nod()")
+                        )
+                        events.append(
+                            (max(nod_time + 0.35, initial_delay), 3, f"look(at={target})")
+                        )
 
-            if not character.actions and character.action is None:
-                cursor = 0.0
-                idle_duration = 2.6
-                for conversation_start, conversation_end in merged_conversations:
-                    idle_time = max(cursor, initial_delay)
-                    while idle_time + idle_duration <= conversation_start + 1e-6:
-                        events.append((idle_time, 3, "storyrig_idle()"))
-                        cursor += 2.7
-                        idle_time = max(cursor, initial_delay)
-                    cursor = conversation_end
-                idle_time = max(cursor, initial_delay)
-                while idle_time + idle_duration <= duration_seconds + 1e-6:
-                    events.append((idle_time, 3, "storyrig_idle()"))
-                    cursor += 2.7
-                    idle_time = max(cursor, initial_delay)
-
-        for time_seconds, _, action_call in sorted(events, key=lambda item: (item[0], item[1])):
+        for time_seconds, _, action_call in sorted(
+            events, key=lambda item: (item[0], item[1])
+        ):
             if time_seconds <= duration_seconds:
                 lines.append(f"{time_seconds:.3f} {actor}: {action_call}")
     return "\n".join(lines) + "\n"

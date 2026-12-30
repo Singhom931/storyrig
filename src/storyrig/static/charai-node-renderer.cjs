@@ -20,7 +20,6 @@ for (const file of [
   "charai-library-humans.js",
   "charai-library-puppets.js",
   "charai-actions.js",
-  "charai-storyrig-actions.js",
 ]) {
   runBundle(path.join(assetRoot, file));
 }
