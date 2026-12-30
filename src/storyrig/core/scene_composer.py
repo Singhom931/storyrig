@@ -795,6 +795,19 @@ def compose_story_scenes(
                     "title": scene.title,
                     "characters": characters,
                     "charai_characters": charai_characters,
+                    "captions": [
+                        CaptionCue(
+                            start_seconds=line.start_seconds,
+                            end_seconds=line.end_seconds,
+                            speaker=(
+                                charai_by_id[line.speaker_id].name
+                                if line.speaker_id in charai_by_id
+                                else line.speaker_id.replace("_", " ").title()
+                            ),
+                            text=line.text,
+                        )
+                        for line in scene.dialogue
+                    ],
                     "loose_props": [
                         *template_scene.loose_props,
                         *[
