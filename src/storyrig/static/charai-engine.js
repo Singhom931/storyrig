@@ -3596,6 +3596,9 @@ function gearWear(w) {   // the clothes as written, plus what the gear needs; un
 }
 // ---------- which hand has the thing, 0..1 each: a busy hand passes it to the other one; if both are busy it is put away
 function gearHands(smp, pose, wear, up) {
+  // Characters without a held prop (or with an unsupported prop type) still
+  // pass through this shared path; leave their hands to the normal pose rig.
+  if (!wear.hold || !GEAR_HOLD[wear.hold.type]) return null;
   const U = usaHands(smp, pose, wear, up); if (U) return U;   // 7-america.js
   const H = wear.hold, K = GEAR_HOLD[H.type], gs = pose.gest || {}, gb = pose.grab || {}, A = pose.arms, dg = s => (A[s].shoulder || 0) / D, eb = s => (A[s].elbow || 0) / D, n = dg('near'), f = dg('far'), lo = Math.min(n, f);
   const stoop = smooth((Math.atan2(up[0], up[1]) / D - 26) / 14), both = Math.max(gs.cross || 0, gs.palms || 0, H.type === 'bow' ? gs.lotus || 0 : 0, ...['near', 'far'].map(s => gb[s] && gb[s].off > 0.13 ? smooth(gb[s].w * 2) : 0),   // arms round somebody
@@ -3974,7 +3977,8 @@ function usaNames(o) {   // umbrella with open: true and sack with carry: 'hand'
 const usaMain = H => H.hand || GEAR_HOLD[H.type].main || (/^(shield|skateboard)$/.test(H.type) ? 'near' : 'far');
 // ---------- who holds what, 0..1 per hand (null: the usual rules of 7-gear.js)
 function usaHands(smp, pose, wear, up) {
-  if (wear.raw_) return null; const H = wear.hold, K = GEAR_HOLD[H.type], gs = pose.gest || {}, raw = h => gearHands(smp, pose, Object.assign({}, wear, { hold: h, hold2: undefined, raw_: 1 }), up);
+  if (wear.raw_ || !wear.hold || !GEAR_HOLD[wear.hold.type]) return null;
+  const H = wear.hold, K = GEAR_HOLD[H.type], gs = pose.gest || {}, raw = h => gearHands(smp, pose, Object.assign({}, wear, { hold: h, hold2: undefined, raw_: 1 }), up);
   if (wear.hold2) { const one = h => { const m = usaMain(h) === 'near' ? 0 : 1; return [m, gearHands(smp, pose, Object.assign({}, wear, { hold: h, hold2: undefined }), up)[m]]; }, a = one(H), b = one(wear.hold2), r = [0, 0]; r[a[0]] = a[1]; r[b[0]] = b[1] * (1 - smooth((gs.two || 0) * 3)); return r; }
   if (K.ball && gs.toss) return [Math.max(0.05, 1 - smooth(gs.toss.t / 0.35), 1 - smooth(gs.toss.end / 0.35)), 0]; if (H.type === 'basketball' && gs.drib) return [1, 0];
   if (K.usa === 'worn') { const r = raw(H); return [0, 1].map(i => K.both || usaMain(H) === (i ? 'far' : 'near') ? K.both ? 0.05 : Math.max(0.05, r[i]) : 0); }
