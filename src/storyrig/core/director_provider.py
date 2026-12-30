@@ -19,6 +19,26 @@ _ACTION_FIELD_RULES = (
     "Do not include pickup or handover reach fields on other prop actions."
 )
 
+_PROP_ACTION_RULES = (
+    "Physical prop direction: whenever a character visibly picks up, carries, uses, "
+    "throws, drops, releases, catches, or hands another character a physical object, "
+    "represent that interaction with explicit prop fields on the relevant scene action; "
+    "do not leave it only in prose. Assign a stable, descriptive prop_id such as "
+    "'golden_key' or 'basketball' and reuse that exact ID for the same object throughout "
+    "the story, including later scenes. Use prop_action='pickup' when the actor acquires "
+    "the object, 'throw' when the actor throws it, 'release' when the actor deliberately "
+    "lets it go without throwing, and 'handover' when transferring it to another actor. "
+    "A catch is a pickup by the receiving actor. For a pickup, use reach_target when the "
+    "object is not already at the hand, and set prop_socket_id to the intended hand socket. "
+    "For a handover, set target_actor_id and handover_socket_id; use "
+    "handover_reach_target when the receiver must reach for it. Keep prop actions in "
+    "chronological order and include the action duration needed for the reach, grip, "
+    "transfer, or throw. Do not invent props for objects that are merely mentioned or "
+    "not visible in the scene. A character who starts a scene already carrying an object "
+    "should retain the same prop_id used in the preceding scene rather than creating a "
+    "duplicate."
+)
+
 _SCENE_BLOCKING_RULES = (
     "Scene blocking: author deliberate starting_positions and starting_facings for "
     "every character in every scene, not just scenes with character interactions. "
@@ -215,7 +235,7 @@ class OpenAICompatibleDirectorProvider:
             "For each action, set motion to exactly one registered motion ID; "
             "put natural-language acting instructions in description, never in motion. "
             "Registered motions: " + json.dumps(motion_catalog(), ensure_ascii=False)
-            + " " + _ACTION_FIELD_RULES + " " + _SCENE_BLOCKING_RULES + " " + _CAST_CONTINUITY_RULES
+            + " " + _ACTION_FIELD_RULES + " " + _PROP_ACTION_RULES + " " + _SCENE_BLOCKING_RULES + " " + _CAST_CONTINUITY_RULES
             + " " + _CHARAI_ACTION_RULES + " Safe CharAI action names: "
             + json.dumps(charai_action_catalog(), ensure_ascii=False)
         )
