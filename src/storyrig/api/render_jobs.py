@@ -624,7 +624,7 @@ def inspect_render_job_frame(
     scene_id: str,
     time_seconds: float = 0.0,
     output_format: Literal["svg", "png"] = "svg",
-) -> Any:
+) -> dict[str, object] | FileResponse:
     """Render one on-demand diagnostic frame using the production timeline."""
     import math
 
