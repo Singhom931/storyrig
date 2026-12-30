@@ -56,3 +56,58 @@ def test_prompt_compiler_rejects_excessive_duration_and_action_count() -> None:
     prompt = " then ".join(["waves", "jumps"] * 11)
     with pytest.raises(ValueError, match="20 distinct"):
         compile_prompt_animation(prompt)
+
+
+def test_prompt_compiler_layers_emotion_and_body_actions() -> None:
+    result = compile_prompt_animation(
+        "The hero is shocked, gets dizzy, then lies down and gets up.",
+        form="skin",
+        duration_seconds=6,
+    )
+
+    assert result.interpretation == ["Shocked", "Dizzy", "Lie Down", "Get Up"]
+    assert [(item.time_seconds, item.action) for item in result.actions] == [
+        (0, "gasp()"),
+        (0, "face(mood=surprised)"),
+        (1.5, "wobble()"),
+        (1.5, "face(mood=surprised)"),
+        (3, "liedown()"),
+        (4.5, "standup()"),
+    ]
+
+
+def test_prompt_compiler_supports_combat_and_social_action_vocabulary() -> None:
+    result = compile_prompt_animation(
+        "The guard blocks, dodges, punches, then high-fives the hero.",
+        form="skin",
+        duration_seconds=8,
+    )
+
+    assert result.interpretation == ["Block", "Dodge", "Punch", "Highfive"]
+    assert [item.action for item in result.actions] == [
+        "punchblock()",
+        "stepback(dist=1)",
+        "swing(times=1, hands=1)",
+        "highfive()",
+    ]
+
+
+def test_prompt_compiler_rejects_actions_not_supported_by_puppet_rig() -> None:
+    with pytest.raises(ValueError, match="cannot perform: angry, punch"):
+        compile_prompt_animation(
+            "The animal is angry and punches.",
+            form="puppet",
+        )
+
+
+def test_prompt_compiler_keeps_puppet_interactions_that_are_supported() -> None:
+    result = compile_prompt_animation(
+        "The creature runs forward and hugs its friend.",
+        form="puppet",
+        duration_seconds=6,
+    )
+
+    assert [item.action for item in result.actions] == [
+        "trot(to=800)",
+        "hug()",
+    ]
