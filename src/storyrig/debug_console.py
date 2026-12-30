@@ -33,7 +33,7 @@ button{cursor:pointer}button:hover{border-color:#8daeff}
 <header><div><h1>Render Debug Console</h1><p>Follow a render from saved project inputs to the final encoded video.</p></div><a href="/">← StoryRig home</a></header>
 <div class="toolbar"><button id="refresh">Refresh jobs</button><label class="muted"><input id="auto" type="checkbox" checked> Live refresh every 2 seconds</label><span id="status" class="muted">Loading…</span></div>
 <div class="layout"><section class="panel"><h2>Recent render jobs</h2><div id="jobs" class="muted">Loading jobs…</div></section>
-<section class="panel"><div id="summary" class="muted">Select a render job to inspect its pipeline.</div><div id="events"></div><section class="inspector"><h2>Frame inspector</h2><p class="muted">Render one selected frame through the same timeline sampler used by export. This is on-demand and does not add work to normal renders.</p><div class="inspect-controls"><label>Scene <select id="inspectScene"><option value="">Select a scene</option></select></label><label>Scene time (s) <input id="inspectTime" type="number" min="0" step="0.1" value="0"></label><button id="inspectButton" disabled>Inspect SVG frame</button><button id="rasterButton" disabled>Inspect production PNG</button></div><p id="inspectStatus" class="muted">Select a completed render job.</p><div id="frameView" class="frame-view"><span class="muted">SVG frame preview appears here.</span></div><pre id="cameraInfo" class="camera"></pre></section></section></div>
+<section class="panel"><div id="summary" class="muted">Select a render job to inspect its pipeline.</div><div id="events"></div><section class="inspector"><h2>Frame inspector</h2><p class="muted">Render one selected frame through the same timeline sampler used by export. This is on-demand and does not add work to normal renders.</p><div class="inspect-controls"><label>Scene <select id="inspectScene"><option value="">Select a scene</option></select></label><label>Scene time (s) <input id="inspectTime" type="number" min="0" step="0.1" value="0"></label><button id="inspectButton" disabled>Inspect SVG frame</button><button id="rasterButton" disabled>Inspect production PNG</button><button id="mp4Button" disabled>Inspect encoded MP4 frame</button></div><p id="inspectStatus" class="muted">Select a completed render job.</p><div id="frameView" class="frame-view"><span class="muted">SVG frame preview appears here.</span></div><pre id="cameraInfo" class="camera"></pre></section></section></div>
 </main><script>
 const jobsEl=document.getElementById("jobs"),summaryEl=document.getElementById("summary"),eventsEl=document.getElementById("events"),statusEl=document.getElementById("status");
 let selected=null,refreshing=false,frameUrl=null;
@@ -75,7 +75,7 @@ async function loadTrace(){
   const scenes=composition?.details?.scenes||[];
   const sceneSelect=document.getElementById("inspectScene");
   sceneSelect.innerHTML='<option value="">Select a scene</option>'+scenes.map(scene=>'<option value="'+esc(scene.scene_id)+'">'+esc(scene.scene_id)+'</option>').join("");
-  document.getElementById("inspectButton").disabled=!scenes.length||!["completed","failed"].includes(job.status);document.getElementById("rasterButton").disabled=!scenes.length||!["completed","failed"].includes(job.status);
+  document.getElementById("inspectButton").disabled=!scenes.length||!["completed","failed"].includes(job.status);document.getElementById("rasterButton").disabled=!scenes.length||!["completed","failed"].includes(job.status);document.getElementById("mp4Button").disabled=job.kind!=="mp4"||job.status!=="completed"||!scenes.length;
   document.getElementById("inspectStatus").textContent=scenes.length?"Choose a scene and local timestamp.":"Scene metadata is unavailable for this job (older jobs may not have it).";
   eventsEl.innerHTML=events.length?'<h3>Pipeline events ('+events.length+')</h3>'+events.map((event,index)=>'<details class="stage" '+(index===events.length-1?'open':'')+'><summary><span><strong>'+esc(event.stage)+'</strong> <span class="'+(event.status==="failed"?"bad":"ok")+'">· '+esc(event.status)+'</span></span><small>'+esc(event.timestamp)+'</small></summary><pre>'+esc(JSON.stringify(event.details,null,2))+'</pre></details>').join(""):'<div class="empty">No diagnostics captured for this job. New render submissions record compact stage diagnostics automatically.</div>';
  }catch(error){summaryEl.textContent=error.message;}
@@ -115,6 +115,23 @@ document.getElementById("rasterButton").addEventListener("click",async()=>{
   const cache=response.headers.get("X-StoryRig-Raster-Cache")||"unknown";
   document.getElementById("cameraInfo").textContent="Production raster\nBackend: "+backend+"\nRenderer: "+renderer+"\nCache: "+cache+"\nPNG bytes: "+blob.size;
   status.textContent="Production PNG rendered at "+time+"s. Compare this with the SVG frame; this uses the same raster backend as MP4 export.";
+ }catch(error){status.textContent=error.message;}
+});
+document.getElementById("mp4Button").addEventListener("click",async()=>{
+ const sceneId=document.getElementById("inspectScene").value,time=Number(document.getElementById("inspectTime").value),status=document.getElementById("inspectStatus");
+ if(!selected||!sceneId||!Number.isFinite(time)||time<0)return;
+ status.textContent="Extracting this timestamp from the final encoded MP4…";
+ try{
+  const url="/api/v1/render-jobs/"+encodeURIComponent(selected)+"/inspect-frame?scene_id="+encodeURIComponent(sceneId)+"&time_seconds="+encodeURIComponent(time)+"&output_format=mp4";
+  const response=await fetch(url,{cache:"no-store"});
+  if(!response.ok){const data=await response.json();throw new Error(data.detail||"Encoded MP4 frame extraction failed.");}
+  const blob=await response.blob();
+  if(frameUrl)URL.revokeObjectURL(frameUrl);
+  frameUrl=URL.createObjectURL(blob);
+  const image=document.createElement("img");image.alt="Frame decoded from final MP4 at "+time+" seconds";image.src=frameUrl;
+  document.getElementById("frameView").replaceChildren(image);
+  document.getElementById("cameraInfo").textContent="Final encoded MP4 frame\nSource: "+(response.headers.get("X-StoryRig-Frame-Source")||"unknown")+"\nPNG bytes: "+blob.size;
+  status.textContent="Decoded from the final MP4 at timeline time "+time+"s. Compare against the production PNG.";
  }catch(error){status.textContent=error.message;}
 });
 document.getElementById("refresh").addEventListener("click",()=>{loadJobs();loadTrace();});
