@@ -111,8 +111,8 @@ class _ChromiumRasterWorker:
             from playwright.sync_api import sync_playwright
 
             launch_args = ["--disable-dev-shm-usage"]
-            gpu_requested = _env_enabled("STORYRIG_CHROMIUM_GPU")
             require_nvidia = _env_enabled("STORYRIG_CHROMIUM_REQUIRE_GPU")
+            gpu_requested = _env_enabled("STORYRIG_CHROMIUM_GPU") or require_nvidia
             if gpu_requested:
                 launch_args.extend(["--enable-gpu", "--ignore-gpu-blocklist"])
             if sys.platform.startswith("linux"):
