@@ -149,12 +149,33 @@ def charai_action_catalog() -> tuple[str, ...]:
 
 
 _CHARAI_ACTION_CATEGORIES = {
-    "movement": frozenset({"backaway", "jump", "run", "sneak", "skip", "stepback", "stepup", "stumble", "trot", "walk", "enter", "backstep", "skid", "wobble", "slither", "fly"}),
-    "combat": frozenset({"punchblock", "punchfall", "push", "shove", "swing", "throw", "throwball", "throwto", "ready", "recoil", "shield"}),
-    "emotion": frozenset({"cower", "cry", "gasp", "face", "mood", "shiver", "sigh", "slump", "tantrum", "yawn", "laugh", "cheer"}),
-    "social": frozenset({"beckon", "bless", "bow", "give", "handshake", "highfive", "hug", "hi", "namaste", "offerhand", "pat", "salute", "thumbsup", "wave"}),
-    "props": frozenset({"carry", "dribble", "give", "hold", "pickup", "pluck", "putdown", "throwball", "throwto", "drop", "knock", "pet"}),
-    "pose": frozenset({"armscrossed", "checkwatch", "count", "examine", "explain", "facepalm", "fistpump", "handsonhips", "lean", "liedown", "lookaround", "meditate", "scratchhead", "shakehead", "shrug", "sit", "stand", "kneel", "crouch", "getup", "standup", "fallsit"}),
+    "movement": frozenset({
+        "backaway", "jump", "run", "sneak", "skip", "stepback", "stepup",
+        "stumble", "trot", "walk", "enter", "backstep", "skid", "wobble",
+        "slither", "fly",
+    }),
+    "combat": frozenset({
+        "punchblock", "punchfall", "push", "shove", "swing", "throw",
+        "throwball", "throwto", "ready", "recoil", "shield",
+    }),
+    "emotion": frozenset({
+        "cower", "cry", "gasp", "face", "mood", "shiver", "sigh",
+        "slump", "tantrum", "yawn", "laugh", "cheer",
+    }),
+    "social": frozenset({
+        "beckon", "bless", "bow", "give", "handshake", "highfive", "hug",
+        "hi", "namaste", "offerhand", "pat", "salute", "thumbsup", "wave",
+    }),
+    "props": frozenset({
+        "carry", "dribble", "give", "hold", "pickup", "pluck", "putdown",
+        "throwball", "throwto", "drop", "knock", "pet",
+    }),
+    "pose": frozenset({
+        "armscrossed", "checkwatch", "count", "examine", "explain", "facepalm",
+        "fistpump", "handsonhips", "lean", "liedown", "lookaround", "meditate",
+        "scratchhead", "shakehead", "shrug", "sit", "stand", "kneel", "crouch",
+        "getup", "standup", "fallsit",
+    }),
 }
 _CHARAI_ACTION_CHANNELS = {
     "armscrossed": "arms", "beckon": "arms", "bless": "arms", "checkwatch": "arms",
