@@ -24,6 +24,7 @@ from storyrig.core.rig import build_default_rig
 from storyrig.render.charai_renderer import (
     CharAIActionKeyframe,
     CharAIRenderCharacter,
+    CharAISpeechCue,
     CharAISpeechInterval,
     is_supported_charai_skin_action,
 )
@@ -742,6 +743,16 @@ def compose_story_scenes(
                                 CharAISpeechInterval(
                                     start_seconds=line.start_seconds,
                                     end_seconds=line.end_seconds,
+                                )
+                                for line in scene.dialogue
+                                if line.speaker_id == character_id
+                            ] if definition.form == "skin" else [],
+                            speech_cues=[
+                                CharAISpeechCue(
+                                    start_seconds=line.start_seconds,
+                                    end_seconds=line.end_seconds,
+                                    text=line.text,
+                                    style="calm",
                                 )
                                 for line in scene.dialogue
                                 if line.speaker_id == character_id
