@@ -42,6 +42,22 @@ a{color:#9db4ff}@media(max-width:640px){.row{grid-template-columns:1fr}body{padd
 <div class="row"><div><label for="duration">Duration (seconds)</label><input id="duration" type="number" min="0.5" max="120" step="0.5" value="6"></div><div><label>&nbsp;</label><button id="preview">Generate preview</button></div></div>
 <div class="row"><div><label for="performanceId">Reusable performance ID</label><input id="performanceId" placeholder="friendly_wave"></div><div><label for="performanceName">Performance name</label><input id="performanceName" placeholder="Friendly wave"></div></div><button id="savePerformance" disabled>Save reusable performance</button><label for="savedPerformance">Saved performances</label><select id="savedPerformance"><option value="">Loading saved performances…</option></select><section id="timelineEditor" hidden><h3>Edit saved performance timeline</h3><p>Adjust keyframe times and CharAI actions. Changes are versioned and validated before saving.</p><label for="editName">Performance name</label><input id="editName" maxlength="120"><label for="editDuration">Duration (seconds)</label><input id="editDuration" type="number" min="0.1" max="120" step="0.1"><table style="width:100%;border-collapse:collapse"><thead><tr><th align="left">Time (seconds)</th><th align="left">CharAI action</th><th></th></tr></thead><tbody id="keyframes"></tbody></table><button id="addKeyframe" type="button">Add keyframe</button><button id="saveTimeline" type="button">Save timeline edits</button></section><div class="row"><div><label for="story">Project/story ID (optional, to attach)</label><input id="story" placeholder="story_id"></div><div><label for="scene">Scene ID</label><input id="scene" placeholder="scene_id"></div><div><label for="start">Start time in scene (seconds)</label><input id="start" type="number" min="0" step="0.1" value="0"></div></div><button id="attach" disabled>Attach new performance to scene</button><button id="applySaved" disabled>Apply selected saved performance to scene</button><div id="status" role="status">Choose a saved CharAI character to begin.</div>
 </section>
+
+<section class="panel">
+<h2>CharAI action library · manual timeline</h2>
+<p>Browse validated actions, inspect their supported parameters, add example calls to a timed sequence, edit the calls, and preview the exact sequence with the CharAI renderer.</p>
+<div class="row">
+<div><label for="action-search">Search actions</label><input id="action-search" type="search" placeholder="Search walk, combat, emotion…"></div>
+<div><label for="action-category">Category</label><select id="action-category"><option value="">All categories</option></select></div>
+</div>
+<div id="action-catalog" class="beats" aria-live="polite"></div>
+<label for="manual-action-time">Add action at time (seconds)</label>
+<input id="manual-action-time" type="number" min="0" step="0.1" value="0">
+<h3>Manual performance timeline</h3>
+<table style="width:100%;border-collapse:collapse"><thead><tr><th align="left">Time</th><th align="left">Validated CharAI call</th><th></th></tr></thead><tbody id="manual-keyframes"></tbody></table>
+<div class="row"><button id="preview-manual" type="button">Preview manual timeline</button><button id="clear-manual" type="button">Clear timeline</button></div>
+<p class="muted" id="manual-status" aria-live="polite">Load the action catalogue to begin.</p>
+</section>
 <section class="panel"><h2>Compiled performance</h2><p id="hint">Your interpreted action beats will appear here.</p><div class="beats" id="beats"></div><div class="frames" id="frames"></div></section>
 </main>
 <script>
@@ -82,7 +98,71 @@ savedPerformance.addEventListener("change",loadSelectedPerformance);
 document.querySelector("#addKeyframe").addEventListener("click",()=>{if(!selectedPerformance)return;const rows=[...document.querySelectorAll("#keyframes tr")];const last=rows.length?Number(rows[rows.length-1].querySelector("td input").value):0;addKeyframeRow(Math.min(Number(document.querySelector("#editDuration").value),last+0.5),"stand()")});
 document.querySelector("#saveTimeline").addEventListener("click",async()=>{if(!selectedPerformance)return;const durationValue=Number(document.querySelector("#editDuration").value);const actions=[...document.querySelectorAll("#keyframes tr")].map(row=>({time_seconds:Number(row.children[0].querySelector("input").value),action:row.children[1].querySelector("input").value.trim()})).sort((a,b)=>a.time_seconds-b.time_seconds);if(!actions.length){status.textContent="A performance needs at least one keyframe.";return}const save=document.querySelector("#saveTimeline");save.disabled=true;status.textContent="Validating and saving timeline…";try{const response=await fetch("/api/v1/animation/library/"+encodeURIComponent(selectedPerformance.definition.id),{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({expected_version:selectedPerformance.version,name:document.querySelector("#editName").value,prompt:selectedPerformance.definition.prompt,duration_seconds:durationValue,interpretation:selectedPerformance.definition.interpretation,actions})});const data=await response.json();if(!response.ok)throw new Error(data.detail||"Could not save timeline.");selectedPerformance=data;status.textContent="Saved "+data.definition.name+" as version "+data.version+".";await loadPerformances();savedPerformance.value=data.definition.id;await loadSelectedPerformance()}catch(error){status.textContent=error.message}finally{save.disabled=false}});
 
-\nvoid loadActors();
+\n
+const actionCatalogElement=document.querySelector("#action-catalog");
+const actionSearch=document.querySelector("#action-search");
+const actionCategory=document.querySelector("#action-category");
+const manualRows=document.querySelector("#manual-keyframes");
+const manualStatus=document.querySelector("#manual-status");
+let availableActions=[],manualTimeline=[];
+function renderManualTimeline(){
+ manualRows.replaceChildren();
+ manualTimeline.forEach((item,index)=>{
+  const row=document.createElement("tr");
+  const timeCell=document.createElement("td"),callCell=document.createElement("td"),removeCell=document.createElement("td");
+  const timeInput=document.createElement("input");timeInput.type="number";timeInput.min="0";timeInput.max=duration.value;timeInput.step="0.01";timeInput.value=String(item.time_seconds);timeInput.setAttribute("aria-label","Manual action time");
+  timeInput.addEventListener("change",()=>{manualTimeline[index].time_seconds=Number(timeInput.value)});
+  const callInput=document.createElement("input");callInput.maxLength=256;callInput.value=item.action;callInput.setAttribute("aria-label","Manual CharAI action call");
+  callInput.addEventListener("change",()=>{manualTimeline[index].action=callInput.value.trim()});
+  const remove=document.createElement("button");remove.type="button";remove.textContent="Remove";remove.addEventListener("click",()=>{manualTimeline.splice(index,1);renderManualTimeline()});
+  timeCell.append(timeInput);callCell.append(callInput);removeCell.append(remove);row.append(timeCell,callCell,removeCell);manualRows.append(row);
+ });
+ manualStatus.textContent=manualTimeline.length+" action(s) in the manual timeline. Calls are validated by the server before rendering.";
+}
+function renderActionCatalog(){
+ const query=actionSearch.value.trim().toLowerCase(),category=actionCategory.value;
+ const filtered=availableActions.filter(item=>(!category||item.category===category)&&(!query||[item.name,item.category,item.channel,item.example].some(value=>String(value).toLowerCase().includes(query))));
+ actionCatalogElement.replaceChildren();
+ filtered.forEach(item=>{
+  const card=document.createElement("div");card.className="frame";
+  const heading=document.createElement("strong");heading.textContent=item.name+" · "+item.category;
+  const detail=document.createElement("small");detail.textContent=item.channel+" channel · "+item.kind;
+  const example=document.createElement("code");example.style.display="block";example.style.padding="8px";example.textContent=item.example;
+  const params=document.createElement("small");params.textContent=item.parameters.length?"Parameters: "+item.parameters.map(p=>p.name+" ("+p.type+(p.min!==undefined?", "+p.min+"–"+p.max:"")+(p.choices?", "+p.choices.join("/"):"")+")").join(", "):"No parameters";
+  const add=document.createElement("button");add.type="button";add.textContent="Add example";
+  add.addEventListener("click",()=>{if(manualTimeline.length>=40){manualStatus.textContent="The manual timeline is limited to 40 actions.";return}manualTimeline.push({time_seconds:Number(document.querySelector("#manual-action-time").value),action:item.example});manualTimeline.sort((a,b)=>a.time_seconds-b.time_seconds);renderManualTimeline()});
+  card.append(heading,detail,example,params,add);actionCatalogElement.append(card);
+ });
+ if(!filtered.length){const empty=document.createElement("p");empty.textContent="No actions match this search.";actionCatalogElement.append(empty)}
+}
+async function loadActionCatalog(){
+ try{
+  const response=await fetch("/api/v1/library/charai-characters/actions");const data=await response.json();
+  if(!response.ok)throw new Error(data.detail||"Could not load action catalogue.");
+  availableActions=data.actions;
+  actionCategory.replaceChildren(new Option("All categories",""),...data.categories.map(value=>new Option(value,value)));
+  renderActionCatalog();manualStatus.textContent="Loaded "+data.count+" validated CharAI actions.";
+ }catch(error){manualStatus.textContent=error.message}
+}
+actionSearch.addEventListener("input",renderActionCatalog);
+actionCategory.addEventListener("change",renderActionCatalog);
+document.querySelector("#clear-manual").addEventListener("click",()=>{manualTimeline=[];renderManualTimeline();clearFrames();beats.replaceChildren()});
+document.querySelector("#preview-manual").addEventListener("click",async()=>{
+ if(!actor.value){manualStatus.textContent="Choose a saved CharAI character first.";return}
+ if(!manualTimeline.length){manualStatus.textContent="Add at least one action to the manual timeline.";return}
+ const previewButton=document.querySelector("#preview-manual");previewButton.disabled=true;manualStatus.textContent="Rendering the exact manual action sequence…";clearFrames();beats.replaceChildren();
+ try{
+  const actions=manualTimeline.map(item=>({time_seconds:Number(item.time_seconds),action:item.action.trim()})).sort((a,b)=>a.time_seconds-b.time_seconds);
+  const response=await fetch("/api/v1/animation/actions/preview",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({character_id:actor.value,duration_seconds:Number(duration.value),actions})});
+  const data=await response.json();if(!response.ok)throw new Error(data.detail||"Manual action preview failed.");
+  data.actions.forEach(item=>{const chip=document.createElement("span");chip.className="beat";chip.textContent=item.time_seconds.toFixed(2)+"s · "+item.action;beats.append(chip)});
+  data.frames.forEach((svg,index)=>{const url=URL.createObjectURL(new Blob([svg],{type:"image/svg+xml"}));objectUrls.push(url);const card=document.createElement("div");card.className="frame";const image=document.createElement("img");image.src=url;image.alt=data.character_name+" manual action preview at "+data.times[index]+" seconds";const caption=document.createElement("small");caption.textContent=data.times[index].toFixed(2)+"s";card.append(image,caption);frames.append(card)});
+  document.querySelector("#hint").textContent="Manual CharAI timeline preview for "+data.character_name+". These frames were rendered from the exact validated calls shown above.";
+  manualStatus.textContent="Manual preview ready. "+data.actions.length+" actions validated and rendered.";
+ }catch(error){manualStatus.textContent=error.message}
+ finally{previewButton.disabled=false}
+});
+\nvoid loadActors();\nvoid loadActionCatalog();
 </script>
 </body></html>"""
     )
