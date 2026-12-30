@@ -871,6 +871,7 @@ def render_scene_frame(
     request: SceneFrameRequest,
     *,
     charai_svg: str | None = None,
+    caption_time_seconds: float | None = None,
 ) -> dict[str, object]:
     """Sample a timeline, apply actor-scoped channels, and render one SVG frame.
 
@@ -1368,7 +1369,11 @@ def render_scene_frame(
             frame_scene,
             environment_channels=channels,
             charai_svg=charai_svg,
-            time_seconds=request.time_seconds,
+            time_seconds=(
+                request.time_seconds
+                if caption_time_seconds is None
+                else caption_time_seconds
+            ),
         ),
     }
     if request.include_collision_report:
@@ -1434,6 +1439,7 @@ def render_scene_sequence(request: SceneRenderRequest) -> dict[str, object]:
                 camera_dead_zone=0.06,
             ),
             charai_svg=charai_frames[index] if charai_frames else None,
+            caption_time_seconds=time_seconds,
         )
         camera_state = frame.get("camera_state")
         previous_camera = (
