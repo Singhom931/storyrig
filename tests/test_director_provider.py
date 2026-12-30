@@ -85,6 +85,10 @@ def test_provider_sends_json_schema_and_parses_structured_content(monkeypatch):
     assert captured["payload"]["max_tokens"] == 900
     assert captured["payload"]["response_format"]["type"] == "json_schema"
     assert captured["payload"]["response_format"]["json_schema"]["strict"] is True
+    system_prompt = captured["payload"]["messages"][0]["content"]
+    assert "charai_action" in system_prompt
+    assert "bow(deep=1.4)" in system_prompt
+    assert "punchblock" in system_prompt
 
 def test_provider_accepts_json_object_content_from_compatible_gateway(monkeypatch):
     payload = {"story_id": "demo", "scenes": []}
@@ -208,6 +212,8 @@ def test_chatgpt_web_provider_uses_authenticated_client_and_parses_json(monkeypa
     assert captured["reasoning_effort"] == "high"
     assert "JSON Schema:" in captured["prompt"]
     assert "Story brief:" in captured["prompt"]
+    assert "charai_action" in captured["prompt"]
+    assert "bow(deep=1.4)" in captured["prompt"]
 
 def test_chatgpt_web_provider_does_not_retry_uncertain_sends(monkeypatch):
     calls = []
