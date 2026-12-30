@@ -698,3 +698,84 @@ def test_real_mp4_keeps_nested_charai_actor_visible(tmp_path, monkeypatch):
         assert red > 180
         assert green < 80
         assert blue < 80
+
+
+
+def test_real_charai_skin_survives_production_mp4_export(tmp_path, monkeypatch):
+    """Exercise the bundled CharAI engine through the full production MP4 path."""
+    if shutil.which("node") is None:
+        pytest.skip("Node.js is required for the CharAI renderer integration test.")
+
+    ffmpeg = shutil.which("ffmpeg")
+    if ffmpeg is None:
+        pytest.skip("FFmpeg is required for the production video integration test.")
+
+    encoders = subprocess.run(
+        [ffmpeg, "-hide_banner", "-encoders"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    if "libx264" not in encoders:
+        pytest.skip("The available FFmpeg build does not include libx264.")
+
+    from PIL import Image
+
+    from storyrig.render.charai_renderer import CharAIRenderCharacter
+
+    monkeypatch.setenv("STORYRIG_RASTER_BACKEND", "cpu")
+    request = SceneRenderRequest(
+        scene=ScenePreviewRequest(
+            id="real_charai_mp4",
+            title="Real CharAI MP4 export",
+            width=1280,
+            height=720,
+            camera_mode="manual",
+            camera_x=640,
+            camera_y=360,
+            camera_zoom=1,
+            charai_characters=[
+                CharAIRenderCharacter(
+                    id="mp4_kai",
+                    form="skin",
+                    base_character="kai",
+                    x=640,
+                )
+            ],
+        ),
+        timeline=AnimationTimeline(id="real_charai_mp4_timeline", duration_seconds=1),
+        fps=2,
+    )
+    output = tmp_path / "real-charai.mp4"
+    export_scene_video(
+        request,
+        output,
+        cache_root=tmp_path / "real-charai-cache",
+        asset_root=tmp_path / "assets",
+        ffmpeg_path=ffmpeg,
+        max_bytes=20_000_000,
+        timeout_seconds=90,
+    )
+
+    decoded = tmp_path / "real-charai-decoded.png"
+    subprocess.run(
+        [
+            ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
+            "-i", str(output), "-frames:v", "1", str(decoded),
+        ],
+        capture_output=True,
+        check=True,
+    )
+    with Image.open(decoded) as image:
+        image = image.convert("RGB")
+        background = (220, 232, 242)
+        visible_pixels = sum(
+            1
+            for y in range(150, 680)
+            for x in range(350, 930)
+            if image.getpixel((x, y)) != background
+        )
+        assert visible_pixels > 500, (
+            "The bundled CharAI skin disappeared before or during production "
+            "MP4 encoding."
+        )
