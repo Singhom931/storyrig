@@ -147,3 +147,44 @@ def test_manual_charai_action_timeline_save_rejects_invalid_calls(
     )
 
     assert response.status_code == 422
+
+
+def test_manual_action_preview_endpoint_uses_real_charai_renderer(
+    tmp_path, monkeypatch
+) -> None:
+    import shutil
+
+    import pytest
+
+    if shutil.which("node") is None:
+        pytest.skip("Node.js is required for the CharAI renderer integration test.")
+    database = tmp_path / "director.sqlite3"
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    CharAICharacterLibrary(database).save(
+        CharAICharacterDefinition(
+            id="real_mara",
+            name="Mara",
+            kind="human",
+            form="skin",
+            base_character="kai",
+        )
+    )
+
+    response = TestClient(app).post(
+        "/api/v1/animation/actions/preview",
+        json={
+            "character_id": "real_mara",
+            "duration_seconds": 2,
+            "actions": [
+                {"time_seconds": 0, "action": "bow(deep=1.2)"},
+                {"time_seconds": 1, "action": "wave(hand=both)"},
+            ],
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["engine"] == "CharAI"
+    assert len(payload["frames"]) >= 3
+    assert all(frame.startswith("<svg") for frame in payload["frames"])
+    assert all('viewBox="0 0 1280 720"' in frame for frame in payload["frames"])
