@@ -41,3 +41,86 @@ def test_animation_api_registers_compile_and_preview_routes() -> None:
         "/api/v1/animation/library/{performance_id}",
         "/api/v1/animation/projects/{story_id}/scenes/{scene_id}/characters/{character_id}/attach-saved/{performance_id}",
     }
+
+
+def test_animation_studio_manual_action_catalogue_previews_timeline() -> None:
+    import pytest
+
+    playwright_api = pytest.importorskip("playwright.sync_api")
+    html = animation_studio_page().body.decode("utf-8")
+    fixture = """
+    <script>
+    window.fetch = async (input, options = {}) => {
+        const url = String(input);
+        if (url === "/api/v1/library/charai-characters") {
+            return new Response(JSON.stringify({
+                count: 1,
+                characters: [{definition: {id: "mara", name: "Mara", kind: "human"}}]
+            }), {status: 200, headers: {"Content-Type": "application/json"}});
+        }
+        if (url === "/api/v1/animation/library") {
+            return new Response(JSON.stringify({count: 0, performances: []}), {
+                status: 200, headers: {"Content-Type": "application/json"}
+            });
+        }
+        if (url === "/api/v1/library/charai-characters/actions") {
+            return new Response(JSON.stringify({
+                count: 2, categories: ["movement", "social"],
+                actions: [
+                    {name: "bow", category: "social", channel: "body", kind: "module",
+                     parameters: [{name: "deep", type: "number", min: 0.5, max: 2}],
+                     example: "bow(deep=1.4)"},
+                    {name: "walk", category: "movement", channel: "body", kind: "builtin",
+                     parameters: [{name: "to", type: "place", min: 0, max: 7680}],
+                     example: "walk(to=900, speed=1.2, gait=stroll)"}
+                ]
+            }), {status: 200, headers: {"Content-Type": "application/json"}});
+        }
+        if (url === "/api/v1/animation/actions/preview" && options.method === "POST") {
+            const request = JSON.parse(options.body);
+            window.__manualPreviewRequest = request;
+            return new Response(JSON.stringify({
+                character_id: "mara", character_name: "Mara",
+                actions: request.actions, times: [0, 1, 2],
+                frames: ["<svg xmlns='http://www.w3.org/2000/svg'/>",
+                         "<svg xmlns='http://www.w3.org/2000/svg'/>",
+                         "<svg xmlns='http://www.w3.org/2000/svg'/>"],
+                engine: "CharAI", mode: "manual_action_timeline"
+            }), {status: 200, headers: {"Content-Type": "application/json"}});
+        }
+        return new Response(JSON.stringify({detail: "Unexpected URL: " + url}), {
+            status: 404, headers: {"Content-Type": "application/json"}
+        });
+    };
+    </script>
+    """
+    html = html.replace("<script>", fixture + "<script>", 1)
+
+    with playwright_api.sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        try:
+            page = browser.new_page()
+            errors: list[str] = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.set_content(html)
+            page.locator("#action-catalog").get_by_text("bow · social").wait_for(
+                state="visible", timeout=10000
+            )
+            page.locator("#manual-action-time").fill("1.5")
+            card = page.locator("#action-catalog .frame").filter(has_text="bow")
+            card.get_by_role("button", name="Add example").click()
+            assert page.locator("#manual-keyframes tr").count() == 1
+            assert "bow(deep=1.4)" in page.locator("#manual-keyframes").inner_text()
+            page.locator("#preview-manual").click()
+            page.get_by_text("Manual preview ready.", exact=False).wait_for(
+                state="visible", timeout=10000
+            )
+            request = page.evaluate("window.__manualPreviewRequest")
+            assert request["character_id"] == "mara"
+            assert request["actions"] == [
+                {"time_seconds": 1.5, "action": "bow(deep=1.4)"}
+            ]
+            assert page.locator("#frames img").count() == 3
+            assert errors == []
+        finally:
+            browser.close()
