@@ -96,6 +96,12 @@ def test_video_export_encodes_png_sequence_with_bounded_h264_settings(
     assert result["fps"] == 2
     assert result["size_bytes"] == len(b"fake-mp4")
     assert output.read_bytes() == b"fake-mp4"
+    assert result["raster_workers"] >= 1
+    assert result["raster_cache"]["hits"] + result["raster_cache"]["misses"] == 2
+    assert 0 <= result["raster_cache"]["hit_rate"] <= 1
+    assert result["stage_throughput_fps"]["scene_svg_generation"] > 0
+    assert result["stage_throughput_fps"]["svg_rasterization_and_png_cache"] > 0
+    assert result["stage_throughput_fps"]["ffmpeg_encode"] > 0
     assert command[command.index("-framerate") + 1] == "2"
     assert command[command.index("-c:v") + 1] == "libx264"
     assert command[command.index("-pix_fmt") + 1] == "yuv420p"
