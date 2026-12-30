@@ -800,8 +800,8 @@ def compose_story_scenes(
                             start_seconds=line.start_seconds,
                             end_seconds=line.end_seconds,
                             speaker=(
-                                charai_by_id[line.speaker_id].name
-                                if line.speaker_id in charai_by_id
+                                charai_by_id[line.speaker_id].definition.name
+                                if charai_by_id.get(line.speaker_id) is not None
                                 else line.speaker_id.replace("_", " ").title()
                             ),
                             text=line.text,
@@ -836,8 +836,8 @@ def compose_story_scenes(
                         start_seconds=line.start_seconds,
                         end_seconds=line.end_seconds,
                         speaker=(
-                            charai_by_id[line.speaker_id].name
-                            if line.speaker_id in charai_by_id
+                            charai_by_id[line.speaker_id].definition.name
+                            if charai_by_id.get(line.speaker_id) is not None
                             else line.speaker_id.replace("_", " ").title()
                         ),
                         text=line.text,

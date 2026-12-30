@@ -166,6 +166,7 @@ def build_motion_clip(
     Curves are normalized and scaled to the requested duration. Walk and run
     loop; all other actions settle at their final keyframe.
     """
+    requested_motion = motion
     aliases = {
         "greet": "wave", "happy": "celebrate", "sad": "kneel",
         "angry": "recoil", "shocked": "recoil", "dizzy": "look_around",
@@ -197,10 +198,10 @@ def build_motion_clip(
         for channel, curve in _MOTION_CURVES[motion].items()
     ]
     return MotionClip(
-        id=f"{motion}_motion",
+        id=f"{requested_motion}_motion",
         duration_seconds=duration_seconds,
         tracks=tracks,
-        loop=motion in {"walk", "run", "idle", "sneak"},
+        loop=requested_motion in {"walk", "run", "idle", "sneak"},
     )
 
 
