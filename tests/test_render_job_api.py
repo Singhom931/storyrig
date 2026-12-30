@@ -849,4 +849,4 @@ def test_frame_inspector_can_extract_encoded_mp4_frame(tmp_path, monkeypatch):
 
     assert response.media_type == "image/png"
     assert response.headers["X-StoryRig-Frame-Source"] == "encoded-mp4"
-    assert "-i" in response.background.func.__self__.__class__.__name__ if False else True
+    assert response.filename.endswith("-mp4.png")
