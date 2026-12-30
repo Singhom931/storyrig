@@ -56,6 +56,8 @@ a{color:#9db4ff}@media(max-width:640px){.row{grid-template-columns:1fr}body{padd
 <h3>Manual performance timeline</h3>
 <table style="width:100%;border-collapse:collapse"><thead><tr><th align="left">Time</th><th align="left">Validated CharAI call</th><th></th></tr></thead><tbody id="manual-keyframes"></tbody></table>
 <div class="row"><button id="preview-manual" type="button">Preview manual timeline</button><button id="clear-manual" type="button">Clear timeline</button></div>
+<div class="row"><div><label for="manual-performance-id">Reusable performance ID</label><input id="manual-performance-id" maxlength="64" placeholder="guarded_entrance"></div><div><label for="manual-performance-name">Performance name</label><input id="manual-performance-name" maxlength="120" placeholder="Guarded entrance"></div></div>
+<button id="save-manual" type="button">Save manual performance</button>
 <p class="muted" id="manual-status" aria-live="polite">Load the action catalogue to begin.</p>
 </section>
 <section class="panel"><h2>Compiled performance</h2><p id="hint">Your interpreted action beats will appear here.</p><div class="beats" id="beats"></div><div class="frames" id="frames"></div></section>
@@ -135,6 +137,22 @@ function renderActionCatalog(){
  });
  if(!filtered.length){const empty=document.createElement("p");empty.textContent="No actions match this search.";actionCatalogElement.append(empty)}
 }
+
+document.querySelector("#save-manual").addEventListener("click",async()=>{
+ if(!actor.value||!manualTimeline.length){manualStatus.textContent="Choose a character and add at least one action.";return}
+ const performanceId=document.querySelector("#manual-performance-id").value.trim();
+ const performanceName=document.querySelector("#manual-performance-name").value.trim();
+ if(!/^[a-zA-Z0-9_-]{1,64}$/.test(performanceId)||!performanceName){manualStatus.textContent="Enter a valid performance ID and name.";return}
+ const saveButton=document.querySelector("#save-manual");saveButton.disabled=true;manualStatus.textContent="Validating and saving manual performance…";
+ try{
+  const actions=manualTimeline.map(item=>({time_seconds:Number(item.time_seconds),action:item.action.trim()})).sort((a,b)=>a.time_seconds-b.time_seconds);
+  const response=await fetch("/api/v1/animation/library/actions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({character_id:actor.value,duration_seconds:Number(duration.value),performance_id:performanceId,name:performanceName,actions})});
+  const data=await response.json();if(!response.ok)throw new Error(data.detail||"Could not save manual performance.");
+  await loadPerformances();savedPerformance.value=data.definition.id;await loadSelectedPerformance();
+  manualStatus.textContent="Saved "+data.definition.name+". It is now available under Saved performances and can be attached to a scene.";
+ }catch(error){manualStatus.textContent=error.message}
+ finally{saveButton.disabled=false}
+});
 async function loadActionCatalog(){
  try{
   const response=await fetch("/api/v1/library/charai-characters/actions");const data=await response.json();
