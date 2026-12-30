@@ -15,7 +15,7 @@ from storyrig.render.scene_svg import (
 client = TestClient(app)
 
 
-def make_request(*, max_frames: int = 600) -> SceneRenderRequest:
+def make_request(*, max_frames: int = 36000) -> SceneRenderRequest:
     return SceneRenderRequest(
         scene=ScenePreviewRequest(id="sequence", title="Sequence", width=640, height=360),
         timeline=AnimationTimeline(
@@ -56,6 +56,19 @@ def test_scene_sequence_is_deterministic():
     second = render_scene_sequence(request)
 
     assert first == second
+
+
+def test_default_frame_budget_accepts_30_second_24fps_render():
+    request = make_request().model_copy(
+        update={
+            "timeline": make_request().timeline.model_copy(
+                update={"duration_seconds": 30}
+            ),
+            "fps": 24,
+        }
+    )
+
+    assert len(request.frame_times) == 721
 
 
 def test_scene_sequence_rejects_excessive_frame_count():

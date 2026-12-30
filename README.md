@@ -127,7 +127,7 @@ Workflow state is stored in `STORYRIG_PRODUCTION_WORKFLOW_DB` (default `.storyri
 - `POST /api/v1/scenes/contact-sheet.png` renders a bounded, labeled PNG sheet of evenly spaced or explicitly selected timeline moments for fast visual review (up to 16 samples).
 - `POST /api/v1/worlds/validate` validates a world graph and reports entity counts.
 
-The sequence request contains a `scene`, an `AnimationTimeline`, optional `fps` (1–60, default 24), and `max_frames` (default 600, hard limit 3,600). The response includes dimensions, duration, frame count, timestamps, per-frame events, and each SVG frame. The frame budget is validated before rendering starts.
+The sequence request contains a `scene`, an `AnimationTimeline`, optional `fps` (1–60, default 24), and `max_frames` (default and hard limit 36,000). The response includes dimensions, duration, frame count, timestamps, per-frame events, and each SVG frame. The frame budget is validated before rendering starts.
 
 World payloads use typed region, location, interior, NPC, quest, interactable, and character records. Validation checks unique IDs, bidirectional region/location membership, all cross-entity references, and cycles in quest prerequisites. Location connections are directed; scene IDs remain references for the scene registry to resolve.
 
