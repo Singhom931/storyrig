@@ -11,6 +11,8 @@ def test_charai_action_catalog_exposes_validated_metadata() -> None:
     assert "bow" in by_name
     assert by_name["bow"]["category"] == "social"
     assert by_name["bow"]["example"] == "bow(deep=1.4)"
+    assert by_name["bow"]["forms"] == ["skin", "puppet"]
+    assert by_name["face"]["forms"] == ["skin"]
     assert by_name["bow"]["parameters"] == [
         {"name": "deep", "type": "number", "min": 0.5, "max": 2}
     ]
