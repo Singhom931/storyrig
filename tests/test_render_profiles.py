@@ -105,3 +105,47 @@ def test_profile_scaled_charai_positions_pass_scene_bounds_validation():
     profiled, _ = apply_render_profile([request], "draft")
 
     assert profiled[0].scene.charai_characters[0].x == profiled[0].scene.width
+
+def test_profile_scales_scene_space_positions_and_environment_geometry():
+    from storyrig.render.scene_svg import EnvironmentLayer, EnvironmentShape, ScenePreviewCharacter
+    from storyrig.core.models import Vec2
+
+    scene = ScenePreviewRequest(
+        id="scaled-scene",
+        title="Scaled scene",
+        width=1280,
+        height=720,
+        camera_x=120,
+        camera_y=360,
+        environment_layers=[
+            EnvironmentLayer(
+                id="foreground",
+                shapes=[EnvironmentShape(kind="rect", x=100, y=200, width=300, height=80)],
+            )
+        ],
+        characters=[
+            ScenePreviewCharacter(
+                definition=__import__("storyrig.core.models", fromlist=["CharacterDefinition"]).CharacterDefinition(
+                    id="actor", name="Actor"
+                ),
+                rig=__import__("storyrig.core.rig", fromlist=["CharacterRig"]).CharacterRig(
+                    character_id="actor"
+                ),
+                position=Vec2(x=800, y=500),
+            )
+        ],
+    )
+    request = SceneRenderRequest(
+        scene=scene,
+        timeline=AnimationTimeline(id="scaled-timeline", duration_seconds=2),
+    )
+
+    profiled, _ = apply_render_profile([request], "draft")
+    scaled = profiled[0].scene
+
+    assert (scaled.width, scaled.height) == (640, 360)
+    assert (scaled.camera_x, scaled.camera_y) == (60, 180)
+    shape = scaled.environment_layers[0].shapes[0]
+    assert (shape.x, shape.y, shape.width, shape.height) == (50, 100, 150, 40)
+    assert (scaled.characters[0].position.x, scaled.characters[0].position.y) == (400, 250)
+    assert (scene.width, scene.height) == (1280, 720)
