@@ -90,3 +90,60 @@ def test_manual_charai_action_preview_rejects_actions_after_duration(
     )
 
     assert response.status_code == 422
+
+
+def test_manual_charai_action_timeline_can_be_saved_and_reused(
+    tmp_path, monkeypatch
+) -> None:
+    database = tmp_path / "director.sqlite3"
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    _save_character(database)
+    client = TestClient(app)
+    response = client.post(
+        "/api/v1/animation/library/actions",
+        json={
+            "character_id": "mara",
+            "duration_seconds": 4,
+            "performance_id": "manual_greeting",
+            "name": "Manual greeting",
+            "actions": [
+                {"time_seconds": 0, "action": "bow(deep=1.2)"},
+                {"time_seconds": 1.5, "action": "wave(hand=both)"},
+            ],
+        },
+    )
+
+    assert response.status_code == 201, response.text
+    payload = response.json()
+    assert payload["definition"]["id"] == "manual_greeting"
+    assert payload["definition"]["form"] == "skin"
+    assert [item["action"] for item in payload["definition"]["actions"]] == [
+        "bow(deep=1.2)",
+        "wave(hand=both)",
+    ]
+    listed = client.get("/api/v1/animation/library")
+    assert listed.status_code == 200
+    assert listed.json()["count"] == 1
+    assert listed.json()["performances"][0]["definition"]["id"] == "manual_greeting"
+
+
+def test_manual_charai_action_timeline_save_rejects_invalid_calls(
+    tmp_path, monkeypatch
+) -> None:
+    database = tmp_path / "director.sqlite3"
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    _save_character(database)
+    response = TestClient(app).post(
+        "/api/v1/animation/library/actions",
+        json={
+            "character_id": "mara",
+            "duration_seconds": 4,
+            "performance_id": "unsafe_timeline",
+            "name": "Unsafe timeline",
+            "actions": [
+                {"time_seconds": 0, "action": "execute(command=rm)"}
+            ],
+        },
+    )
+
+    assert response.status_code == 422
