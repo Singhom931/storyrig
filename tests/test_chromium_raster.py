@@ -111,3 +111,53 @@ def test_chromium_inlines_local_image_assets(tmp_path, monkeypatch) -> None:
     image = Image.open(rendered.path).convert("RGBA")
     assert image.getpixel((10, 10))[:3] == (25, 180, 90)
     assert image.getpixel((1, 1))[3] == 0
+
+
+def test_real_charai_actor_survives_chromium_production_rasterization(
+    tmp_path, monkeypatch
+) -> None:
+    """Verify the real CharAI SVG survives the Chromium production raster path."""
+    pytest.importorskip("playwright.sync_api")
+    from storyrig.render.charai_renderer import (
+        CharAIRenderCharacter,
+        render_charai_svg_frames,
+    )
+    from storyrig.render.scene_svg import ScenePreviewRequest, render_scene_svg
+
+    monkeypatch.setenv("STORYRIG_RASTER_BACKEND", "chromium")
+    character = CharAIRenderCharacter(
+        id="chromium_visible_kai",
+        form="skin",
+        base_character="kai",
+        x=640,
+    )
+    request = ScenePreviewRequest(
+        id="real_charai_chromium",
+        title="Real CharAI Chromium raster",
+        width=1280,
+        height=720,
+        camera_mode="manual",
+        camera_x=640,
+        camera_y=360,
+        camera_zoom=1,
+        charai_characters=[character],
+    )
+    charai_svg = render_charai_svg_frames(
+        [character], [0.0], duration_seconds=1.0, width=1280, ground_y=560
+    )[0]
+    svg = render_scene_svg(request, charai_svg=charai_svg)
+    rendered = rasterize_svg(
+        svg, tmp_path / "real-charai-chromium-cache", width=1280, height=720
+    )
+    image = Image.open(rendered.path).convert("RGB")
+    background = (220, 232, 242)
+    visible_pixels = sum(
+        1
+        for y in range(150, 680)
+        for x in range(350, 930)
+        if image.getpixel((x, y)) != background
+    )
+    assert rendered.renderer.startswith("Chromium")
+    assert visible_pixels > 500, (
+        "The bundled CharAI actor did not survive Chromium production rasterization."
+    )
