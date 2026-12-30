@@ -648,7 +648,10 @@ def inspect_render_job_frame(
         if time_seconds > selected.duration_seconds:
             raise HTTPException(
                 status_code=422,
-                detail=f"time_seconds must not exceed this scene's duration ({selected.duration_seconds:.3f}).",
+                detail=(
+                    f"time_seconds must not exceed this scene's duration "
+                    f"({selected.duration_seconds:.3f})."
+                ),
             )
         absolute_time = selected.timeline_offset_seconds + time_seconds
         frame = render_scene_frame(
