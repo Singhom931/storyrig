@@ -622,7 +622,10 @@ def inspect_render_job_frame(
     except RenderJobNotFound as exc:
         raise HTTPException(status_code=404, detail="Render job not found.") from exc
     if job.status not in {"completed", "failed"}:
-        raise HTTPException(status_code=409, detail="Frame inspection is available after rendering finishes.")
+        raise HTTPException(
+            status_code=409,
+            detail="Frame inspection is available after rendering finishes.",
+        )
 
     try:
         if "production_manifest" in job.request:
