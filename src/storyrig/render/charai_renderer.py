@@ -612,37 +612,75 @@ def _build_film_script(
                     )
                 )
 
-            for interval_start, interval_end in merged_intervals:
+            # Speakers address the nearest scene partner, but should not nod
+            # automatically while delivering every line. Listener attention is
+            # resolved per time segment so a group looks toward the active
+            # speaker nearest to each listener instead of cycling through every
+            # speaker in the scene.
+            for interval_start, _interval_end in merged_intervals:
                 if nearest_index is not None:
                     target = f"Actor{nearest_index}"
                     events.append(
                         (max(interval_start, initial_delay), 3, f"look(at={target})")
                     )
-                    nod_time = interval_start + 0.9
-                    if nod_time < interval_end:
-                        events.append(
-                            (max(nod_time, initial_delay), 3, "nod()")
-                        )
-                        events.append(
-                            (max(nod_time + 0.35, initial_delay), 3, f"look(at={target})")
-                        )
 
-            for other_index, other in enumerate(characters):
-                if other_index == index:
+            speaker_intervals = sorted(
+                (
+                    max(0.0, interval.start_seconds),
+                    min(duration_seconds, interval.end_seconds),
+                    other_index,
+                )
+                for other_index, other in enumerate(characters)
+                if other_index != index
+                for interval in other.speech_intervals
+                if interval.end_seconds > interval.start_seconds
+            )
+            boundaries = sorted(
+                {point for start, end, _ in speaker_intervals for point in (start, end)}
+            )
+            listener_segments: list[tuple[float, float, int]] = []
+            for segment_start, segment_end in zip(boundaries, boundaries[1:], strict=False):
+                if segment_end <= segment_start:
                     continue
-                for interval in other.speech_intervals:
-                    target = f"Actor{other_index}"
-                    events.append(
-                        (max(interval.start_seconds, initial_delay), 3, f"look(at={target})")
+                midpoint = (segment_start + segment_end) / 2
+                if any(start <= midpoint < end for start, end in merged_intervals):
+                    continue
+                active_speakers = [
+                    other_index
+                    for start, end, other_index in speaker_intervals
+                    if start <= midpoint < end
+                ]
+                if not active_speakers:
+                    continue
+                target_index = min(
+                    active_speakers,
+                    key=lambda other_index: abs(
+                        characters[other_index].x - character.x
+                    ),
+                )
+                if (
+                    listener_segments
+                    and listener_segments[-1][2] == target_index
+                    and abs(listener_segments[-1][1] - segment_start) < 1e-6
+                ):
+                    old_start, _, old_target = listener_segments[-1]
+                    listener_segments[-1] = (old_start, segment_end, old_target)
+                else:
+                    listener_segments.append(
+                        (segment_start, segment_end, target_index)
                     )
-                    nod_time = interval.start_seconds + 0.9
-                    if nod_time < interval.end_seconds:
-                        events.append(
-                            (max(nod_time, initial_delay), 3, "nod()")
-                        )
-                        events.append(
-                            (max(nod_time + 0.35, initial_delay), 3, f"look(at={target})")
-                        )
+
+            for interval_start, interval_end, target_index in listener_segments:
+                target = f"Actor{target_index}"
+                events.append(
+                    (max(interval_start, initial_delay), 3, f"look(at={target})")
+                )
+                nod_time = interval_start + 0.9
+                if interval_end - interval_start > 1.2 and nod_time < interval_end:
+                    events.append((max(nod_time, initial_delay), 3, "nod()"))
+                    events.append(
+                        (max(nod_time + 0.35, initial_delay), 3, f"look(at={target})")
+                    )
 
         for time_seconds, _, action_call in sorted(
             events, key=lambda item: (item[0], item[1])

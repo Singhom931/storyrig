@@ -244,6 +244,41 @@ def test_charai_script_applies_authored_facing_and_native_speech_acting():
 
 
 
+
+
+def test_charai_group_listener_tracks_nearest_active_speaker_without_gaze_cycling():
+    actors = [
+        CharAIRenderCharacter(
+            id="speaker_left",
+            form="skin",
+            base_character="kai",
+            x=100,
+            speech_intervals=[{"start_seconds": 0.5, "end_seconds": 2.0}],
+        ),
+        CharAIRenderCharacter(
+            id="speaker_right",
+            form="skin",
+            base_character="kai",
+            x=600,
+            speech_intervals=[{"start_seconds": 3.0, "end_seconds": 4.5}],
+        ),
+        CharAIRenderCharacter(
+            id="listener",
+            form="skin",
+            base_character="kai",
+            x=700,
+        ),
+    ]
+
+    script = _build_film_script(
+        actors, duration_seconds=5, width=1280, ground_y=560
+    )
+
+    assert "0.500 Actor2: look(at=Actor0)" in script
+    assert "3.000 Actor2: look(at=Actor1)" in script
+    assert "3.000 Actor2: look(at=Actor0)" not in script
+    assert "0.500 Actor0: nod()" not in script
+
 def test_charai_speech_starts_on_time_while_actor_turns():
     character = CharAIRenderCharacter(
         id="early_dialogue",
