@@ -53,6 +53,7 @@ from storyrig.render.production import (
 from storyrig.render.profiles import RenderProfileName, apply_render_profile
 from storyrig.render.scene_svg import (
     AudioTrack,
+    CameraState,
     SceneFrameRequest,
     ScenePreviewRequest,
     SceneRenderRequest,
@@ -653,15 +654,47 @@ def inspect_render_job_frame(
                     f"({selected.duration_seconds:.3f})."
                 ),
             )
-        absolute_time = selected.timeline_offset_seconds + time_seconds
-        frame = render_scene_frame(
-            SceneFrameRequest(
-                scene=selected.scene,
-                timeline=selected.timeline,
-                time_seconds=absolute_time,
-                previous_time_seconds=-1,
+        # Reproduce the production camera's temporal state. A single isolated
+        # frame has no previous camera and can therefore disagree with the MP4.
+        frame_times = [
+            index / selected.fps
+            for index in range(int(time_seconds * selected.fps) + 1)
+        ]
+        if not frame_times or frame_times[-1] < time_seconds - 1e-9:
+            frame_times.append(time_seconds)
+
+        previous_time = -1.0
+        previous_camera: CameraState | None = None
+        frame: dict[str, object] | None = None
+        for local_time in frame_times:
+            absolute_time = selected.timeline_offset_seconds + local_time
+            frame = render_scene_frame(
+                SceneFrameRequest(
+                    scene=selected.scene,
+                    timeline=selected.timeline,
+                    time_seconds=absolute_time,
+                    previous_time_seconds=(
+                        selected.timeline_offset_seconds + previous_time
+                        if previous_time >= 0 else -1
+                    ),
+                    previous_camera=previous_camera,
+                    camera_smoothing_seconds=0.35,
+                    camera_dead_zone=0.06,
+                )
             )
-        )
+            camera_state = frame.get("camera_state")
+            previous_camera = (
+                CameraState.model_validate(camera_state)
+                if isinstance(camera_state, dict)
+                else None
+            )
+            previous_time = local_time
+
+        if frame is None:
+            raise HTTPException(
+                status_code=422, detail="Could not resolve the requested frame."
+            )
+        absolute_time = selected.timeline_offset_seconds + time_seconds
         return {
             "job_id": job_id,
             "scene_id": scene_id,
@@ -673,6 +706,7 @@ def inspect_render_job_frame(
             "camera_viewport": frame["camera_viewport"],
             "character_positions": frame["character_positions"],
             "svg": frame["svg"],
+            "camera_replay_frames": len(frame_times),
         }
     except HTTPException:
         raise
