@@ -179,3 +179,94 @@ def test_real_charai_actor_survives_chromium_production_rasterization(
     assert visible_pixels > 500, (
         "The bundled CharAI actor did not survive Chromium production rasterization."
     )
+
+
+
+def test_real_charai_skin_survives_chromium_production_mp4_export(
+    tmp_path, monkeypatch
+) -> None:
+    """Exercise real CharAI SVG through Chromium PNG rasterization and H.264."""
+    import shutil
+    import subprocess
+
+    pytest.importorskip("playwright.sync_api")
+    if shutil.which("node") is None:
+        pytest.skip("Node.js is required for the CharAI renderer integration test.")
+
+    ffmpeg = shutil.which("ffmpeg")
+    if ffmpeg is None:
+        pytest.skip("FFmpeg is required for the production video integration test.")
+
+    encoders = subprocess.run(
+        [ffmpeg, "-hide_banner", "-encoders"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    if "libx264" not in encoders:
+        pytest.skip("The available FFmpeg build does not include libx264.")
+
+    from storyrig.animation.timeline import AnimationTimeline
+    from storyrig.render.charai_renderer import CharAIRenderCharacter
+    from storyrig.render.scene_svg import ScenePreviewRequest, SceneRenderRequest
+    from storyrig.render.video import export_scene_video
+
+    monkeypatch.setenv("STORYRIG_RASTER_BACKEND", "chromium")
+    request = SceneRenderRequest(
+        scene=ScenePreviewRequest(
+            id="real_charai_chromium_mp4",
+            title="Real CharAI Chromium MP4 export",
+            width=1280,
+            height=720,
+            camera_mode="manual",
+            camera_x=0,
+            camera_y=360,
+            camera_zoom=1,
+            charai_characters=[
+                CharAIRenderCharacter(
+                    id="chromium_mp4_kai",
+                    form="skin",
+                    base_character="kai",
+                    x=640,
+                )
+            ],
+        ),
+        timeline=AnimationTimeline(
+            id="real_charai_chromium_mp4_timeline", duration_seconds=1
+        ),
+        fps=2,
+    )
+    output = tmp_path / "real-charai-chromium.mp4"
+    result = export_scene_video(
+        request,
+        output,
+        cache_root=tmp_path / "real-charai-chromium-cache",
+        asset_root=tmp_path / "assets",
+        ffmpeg_path=ffmpeg,
+        max_bytes=20_000_000,
+        timeout_seconds=90,
+    )
+
+    assert result["frame_count"] == 2
+    assert result["raster_renderer"].startswith("Chromium")
+    decoded = tmp_path / "real-charai-chromium-decoded.png"
+    subprocess.run(
+        [
+            ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
+            "-i", str(output), "-frames:v", "1", str(decoded),
+        ],
+        capture_output=True,
+        check=True,
+    )
+    image = Image.open(decoded).convert("RGB")
+    background = (220, 232, 242)
+    visible_pixels = sum(
+        1
+        for y in range(150, 680)
+        for x in range(350, 930)
+        if image.getpixel((x, y)) != background
+    )
+    assert visible_pixels > 500, (
+        "The bundled CharAI skin disappeared during Chromium production "
+        "rasterization or MP4 encoding."
+    )
