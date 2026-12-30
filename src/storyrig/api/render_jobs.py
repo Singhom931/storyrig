@@ -57,6 +57,7 @@ from storyrig.render.scene_svg import (
     SceneFrameRequest,
     ScenePreviewRequest,
     SceneRenderRequest,
+    render_charai_svg_frames,
     render_scene_frame,
 )
 from storyrig.render.video import export_scene_video
@@ -663,11 +664,29 @@ def inspect_render_job_frame(
         if not frame_times or frame_times[-1] < time_seconds - 1e-9:
             frame_times.append(time_seconds)
 
+        absolute_frame_times = [
+            selected.timeline_offset_seconds + local_time
+            for local_time in frame_times
+        ]
+        charai_frames = (
+            render_charai_svg_frames(
+                selected.scene.charai_characters,
+                absolute_frame_times,
+                duration_seconds=selected.timeline.duration_seconds,
+                width=selected.scene.width,
+                ground_y=(
+                    selected.scene.ground_y
+                    if selected.scene.ground_y is not None else 560.0
+                ),
+            )
+            if selected.scene.charai_characters
+            else []
+        )
         previous_time = -1.0
         previous_camera: CameraState | None = None
         frame: dict[str, object] | None = None
-        for local_time in frame_times:
-            absolute_time = selected.timeline_offset_seconds + local_time
+        for index, local_time in enumerate(frame_times):
+            absolute_time = absolute_frame_times[index]
             frame = render_scene_frame(
                 SceneFrameRequest(
                     scene=selected.scene,
@@ -680,7 +699,8 @@ def inspect_render_job_frame(
                     previous_camera=previous_camera,
                     camera_smoothing_seconds=0.35,
                     camera_dead_zone=0.06,
-                )
+                ),
+                charai_svg=charai_frames[index] if charai_frames else None,
             )
             camera_state = frame.get("camera_state")
             previous_camera = (
