@@ -28,6 +28,7 @@ from storyrig.render.charai_renderer import (
     is_supported_charai_skin_action,
 )
 from storyrig.render.scene_svg import (
+    CaptionCue,
     EnvironmentLayer,
     EnvironmentShape,
     ScenePreviewCharacter,
@@ -97,12 +98,20 @@ def _charai_action_for_scene(
             "jump": "jump()",
         }.get(motion)
     skin_actions = {
-        "idle": "stand()",
-        "jump": "jump()",
-        "wave": "hi()",
-        "clap": "clap()",
-        "bow": "bow()",
-        "celebrate": "dance()",
+        "idle": "stand()", "jump": "jump()", "wave": "hi()",
+        "punch": "swing()", "kick": "swing()", "recoil": "backaway()",
+        "fall": "tripfall()",
+        "greet": "hi()", "clap": "clap()", "bow": "bow()",
+        "celebrate": "dance()", "happy": "dance()", "dance": "dance()",
+        "sad": "cry()", "angry": "tantrum()", "shocked": "gasp()",
+        "dizzy": "stumble()", "lie_down": "liedown()", "get_up": "getup()",
+        "backaway": "backaway()", "cower": "cower()", "cry": "cry()",
+        "gasp": "gasp()", "stumble": "stumble()", "tripfall": "tripfall()",
+        "combat_block": "punchblock()", "combat_hit": "punchfall()",
+        "combat_push": "push()", "combat_shove": "shove()",
+        "combat_throw": "throw()", "stunt_jump": "jumpjoy()",
+        "tantrum": "tantrum()", "meditate": "meditate()",
+        "sit": "meditate()", "combat_dodge": "backaway()", "funny": "tantrum()",
     }
     return skin_actions.get(motion) or (
         f"{motion}()" if is_supported_charai_skin_action(motion) else None
@@ -116,20 +125,39 @@ def _charai_actions_for_scene(
     position_x: float,
     facing: str,
 ) -> list[CharAIActionKeyframe]:
-    """Translate every timed director action for one saved CharAI actor."""
+    """Translate actor actions and paired target reactions into CharAI keyframes."""
     result = []
     for scene_action in scene.actions:
-        if scene_action.actor_id != character_id:
+        if scene_action.actor_id == character_id:
+            translated = _charai_action_for_scene(
+                scene, character_id, form, position_x, facing, scene_action=scene_action
+            )
+            action_time = scene_action.start_seconds
+        elif (
+            scene_action.target_actor_id == character_id
+            and scene_action.target_reaction is not None
+        ):
+            reaction = scene_action.model_copy(
+                update={
+                    "motion": scene_action.target_reaction,
+                    "target": None,
+                    "target_actor_id": None,
+                    "target_reaction": None,
+                    "prop_id": None,
+                    "prop_action": None,
+                }
+            )
+            translated = _charai_action_for_scene(
+                scene, character_id, form, position_x, facing, scene_action=reaction
+            )
+            action_time = scene_action.start_seconds + min(
+                0.25, scene_action.duration_seconds * 0.2
+            )
+        else:
             continue
-        translated = _charai_action_for_scene(
-            scene, character_id, form, position_x, facing, scene_action=scene_action
-        )
         if translated is not None:
             result.append(
-                CharAIActionKeyframe(
-                    time_seconds=scene_action.start_seconds,
-                    action=translated,
-                )
+                CharAIActionKeyframe(time_seconds=action_time, action=translated)
             )
     return sorted(result, key=lambda item: item.time_seconds)
 
@@ -767,6 +795,19 @@ def compose_story_scenes(
                     "title": scene.title,
                     "characters": characters,
                     "charai_characters": charai_characters,
+                    "captions": [
+                        CaptionCue(
+                            start_seconds=line.start_seconds,
+                            end_seconds=line.end_seconds,
+                            speaker=(
+                                charai_by_id[line.speaker_id].definition.name
+                                if charai_by_id.get(line.speaker_id) is not None
+                                else line.speaker_id.replace("_", " ").title()
+                            ),
+                            text=line.text,
+                        )
+                        for line in scene.dialogue
+                    ],
                     "loose_props": [
                         *template_scene.loose_props,
                         *[
@@ -790,6 +831,19 @@ def compose_story_scenes(
                 environment_layers=environment_layers,
                 characters=characters,
                 charai_characters=charai_characters,
+                captions=[
+                    CaptionCue(
+                        start_seconds=line.start_seconds,
+                        end_seconds=line.end_seconds,
+                        speaker=(
+                            charai_by_id[line.speaker_id].definition.name
+                            if charai_by_id.get(line.speaker_id) is not None
+                            else line.speaker_id.replace("_", " ").title()
+                        ),
+                        text=line.text,
+                    )
+                    for line in scene.dialogue
+                ],
                 loose_props=scene_props,
             )
     return compositions

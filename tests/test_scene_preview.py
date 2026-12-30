@@ -1630,7 +1630,7 @@ def test_auto_camera_zoom_out_is_immediate_and_zoom_in_is_smoothed():
 def test_scene_sequence_carries_camera_state_between_exported_frames(monkeypatch):
     previous_cameras = []
 
-    def fake_render_scene_frame(request, *, charai_svg=None):
+    def fake_render_scene_frame(request, *, charai_svg=None, caption_time_seconds=None):
         previous_cameras.append(request.previous_camera)
         return {
             "camera_state": {

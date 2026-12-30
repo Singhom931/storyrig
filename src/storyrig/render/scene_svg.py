@@ -146,6 +146,21 @@ class ScenePreviewProp(BaseModel):
     z_index: int = 0
 
 
+class CaptionCue(BaseModel):
+    """Timed, safe text caption rendered into scene frames."""
+
+    start_seconds: Annotated[float, Field(ge=0, le=86_400)]
+    end_seconds: Annotated[float, Field(gt=0, le=86_400)]
+    text: str = Field(min_length=1, max_length=500)
+    speaker: str | None = Field(default=None, max_length=100)
+
+    @model_validator(mode="after")
+    def validate_caption_interval(self) -> CaptionCue:
+        if self.end_seconds <= self.start_seconds:
+            raise ValueError("Caption end must be after its start.")
+        return self
+
+
 class ScenePreviewRequest(BaseModel):
     """Self-contained, deterministic scene input for the preview renderer."""
 
@@ -169,6 +184,7 @@ class ScenePreviewRequest(BaseModel):
     charai_characters: list[CharAIRenderCharacter] = Field(
         default_factory=list, max_length=20
     )
+    captions: list[CaptionCue] = Field(default_factory=list, max_length=200)
 
     @field_validator("background_color", "ground_color")
     @classmethod
@@ -496,6 +512,7 @@ def render_scene_svg(
     *,
     environment_channels: dict[str, float] | None = None,
     charai_svg: str | None = None,
+    time_seconds: float = 0.0,
 ) -> str:
     """Compose environment depth layers and character rigs into one SVG scene.
 
@@ -638,6 +655,24 @@ def render_scene_svg(
         f"translate({camera_translate_x:.3f} {camera_translate_y:.3f}) "
         f"scale({zoom:.4f})"
     )
+    active_captions = [
+        cue for cue in request.captions
+        if cue.start_seconds <= time_seconds < cue.end_seconds
+    ]
+    caption_markup = ""
+    if active_captions:
+        cue = active_captions[-1]
+        caption_text = f"{cue.speaker}: {cue.text}" if cue.speaker else cue.text
+        caption_markup = (
+            f'<g data-caption="true" aria-label="{escape(caption_text, quote=True)}">'
+            f'<rect x="{request.width * 0.07:.1f}" y="{request.height - 92:.1f}" '
+            f'width="{request.width * 0.86:.1f}" height="62" rx="12" '
+            'fill="#101318" fill-opacity="0.82"/>'
+            f'<text x="{request.width / 2:.1f}" y="{request.height - 53:.1f}" '
+            'text-anchor="middle" font-family="Arial, sans-serif" font-size="28" '
+            'font-weight="600" fill="#FFFFFF">'
+            f'{escape(caption_text)}</text></g>'
+        )
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" '
         f'width="{request.width}" height="{request.height}" '
@@ -647,7 +682,7 @@ def render_scene_svg(
         f'fill="{request.background_color}"/>'
         f'<g data-scene-id="{escape(request.id, quote=True)}">'
         f'<g data-camera-framing="true" transform="{camera_transform}">{"".join(elements)}</g>'
-        '</g></svg>'
+        f'{caption_markup}</g></svg>'
     )
 
 
@@ -836,6 +871,7 @@ def render_scene_frame(
     request: SceneFrameRequest,
     *,
     charai_svg: str | None = None,
+    caption_time_seconds: float | None = None,
 ) -> dict[str, object]:
     """Sample a timeline, apply actor-scoped channels, and render one SVG frame.
 
@@ -1333,6 +1369,11 @@ def render_scene_frame(
             frame_scene,
             environment_channels=channels,
             charai_svg=charai_svg,
+            time_seconds=(
+                request.time_seconds
+                if caption_time_seconds is None
+                else caption_time_seconds
+            ),
         ),
     }
     if request.include_collision_report:
@@ -1398,6 +1439,7 @@ def render_scene_sequence(request: SceneRenderRequest) -> dict[str, object]:
                 camera_dead_zone=0.06,
             ),
             charai_svg=charai_frames[index] if charai_frames else None,
+            caption_time_seconds=time_seconds,
         )
         camera_state = frame.get("camera_state")
         previous_camera = (

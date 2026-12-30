@@ -57,6 +57,10 @@ def _create_saved_cast_project(database, *, save_character: bool = True) -> None
                         "end_seconds": 2.5,
                     }
                 ],
+                starting_positions={
+                    "mara": Vec2(x=80, y=560),
+                    "dog": Vec2(x=1200, y=560),
+                },
                 actions=[
                     SceneAction(actor_id="mara", motion="wave", duration_seconds=1),
                     SceneAction(
