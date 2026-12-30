@@ -5,7 +5,44 @@ import io
 import pytest
 from PIL import Image
 
+from storyrig.render.chromium_raster import _chromium_gpu_renderer
 from storyrig.render.raster import rasterize_svg
+
+
+def test_chromium_gpu_renderer_reports_nvidia_hardware() -> None:
+    renderer, verified = _chromium_gpu_renderer(
+        {
+            "gpu": {
+                "auxAttributes": {
+                    "glRenderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3050 Laptop GPU)",
+                    "glVendor": "Google Inc. (NVIDIA)",
+                }
+            }
+        }
+    )
+    assert verified is True
+    assert "NVIDIA" in renderer
+
+
+@pytest.mark.parametrize(
+    "renderer_name",
+    ["Google SwiftShader", "llvmpipe (LLVM 18.1.0)", "Software Rasterizer"],
+)
+def test_chromium_gpu_renderer_rejects_software_renderers(renderer_name: str) -> None:
+    renderer, verified = _chromium_gpu_renderer(
+        {"gpu": {"auxAttributes": {"glRenderer": renderer_name}}}
+    )
+    assert verified is False
+    assert renderer.startswith("software:")
+
+
+def test_chromium_gpu_renderer_reports_unknown_or_other_hardware() -> None:
+    renderer, verified = _chromium_gpu_renderer(
+        {"gpu": {"auxAttributes": {"glRenderer": "ANGLE (Intel, Intel UHD Graphics)"}}}
+    )
+    assert verified is False
+    assert "Intel" in renderer
+    assert _chromium_gpu_renderer({}) == ("GPU details unavailable", False)
 
 
 def test_chromium_rasterizes_nested_svg_camera_transform_and_floor(
@@ -30,7 +67,7 @@ def test_chromium_rasterizes_nested_svg_camera_transform_and_floor(
     """
 
     rendered = rasterize_svg(svg, tmp_path / "cache", width=320, height=180)
-    assert rendered.renderer == "Chromium"
+    assert rendered.renderer.startswith("Chromium")
     assert rendered.backend == "chromium"
     assert rendered.width == 320
     assert rendered.height == 180
@@ -56,7 +93,7 @@ def test_chromium_raster_cache_is_keyed_separately_from_cairosvg(
     assert first.sha256 == second.sha256
     assert first.cache_hit is False
     assert second.cache_hit is True
-    assert second.renderer == "Chromium (cached)"
+    assert second.renderer.startswith("Chromium")
 
 
 def test_chromium_inlines_local_image_assets(tmp_path, monkeypatch) -> None:
