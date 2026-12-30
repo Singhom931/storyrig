@@ -205,7 +205,7 @@ def test_real_charai_actor_survives_camera_translation_and_rasterization(tmp_pat
 
 
 
-def test_charai_script_applies_authored_facing_and_timed_dialogue_acting():
+def test_charai_script_applies_authored_facing_and_native_speech_acting():
     character = CharAIRenderCharacter(
         id="dialogue_kai",
         form="skin",
@@ -214,6 +214,14 @@ def test_charai_script_applies_authored_facing_and_timed_dialogue_acting():
         facing="left",
         speech_intervals=[
             {"start_seconds": 0.5, "end_seconds": 2.0},
+        ],
+        speech_cues=[
+            {
+                "start_seconds": 0.5,
+                "end_seconds": 2.0,
+                "text": "Hello there.",
+                "style": "calm",
+            },
         ],
     )
     listener = CharAIRenderCharacter(
@@ -228,11 +236,51 @@ def test_charai_script_applies_authored_facing_and_timed_dialogue_acting():
     )
     assert "0.000 Actor0: turn()" in script
     assert "0.200 Actor0: idle()" in script
-    assert "0.500 Actor0: face(mood=excited)" in script
-    assert "0.850 Actor0: face(mood=neutral)" in script
+    assert '0.500 Actor0: say("Hello there.", for=1.500, style=calm)' in script
+    assert "face(mood=excited)" not in script
     assert "0.500 Actor0: look(at=Actor1)" in script
     assert "0.500 Actor1: look(at=Actor0)" in script
     assert "1.400 Actor1: nod()" in script
+
+
+
+def test_charai_speech_starts_on_time_while_actor_turns():
+    character = CharAIRenderCharacter(
+        id="early_dialogue",
+        form="skin",
+        base_character="kai",
+        facing="left",
+        speech_cues=[
+            {
+                "start_seconds": 0.0,
+                "end_seconds": 1.5,
+                "text": "Good morning.",
+            },
+        ],
+    )
+    script = _build_film_script(
+        [character], duration_seconds=2, width=1280, ground_y=560
+    )
+    assert "0.000 Actor0: turn()" in script
+    assert '0.000 Actor0: say("Good morning.", for=1.500, style=calm)' in script
+
+def test_charai_speech_text_is_escaped_in_native_say_calls():
+    character = CharAIRenderCharacter(
+        id="quoted_dialogue",
+        form="skin",
+        base_character="kai",
+        speech_cues=[
+            {
+                "start_seconds": 0,
+                "end_seconds": 2,
+                "text": 'She said, "hello"\\nand smiled.',
+            },
+        ],
+    )
+    script = _build_film_script(
+        [character], duration_seconds=3, width=1280, ground_y=560
+    )
+    assert r'say("She said, \"hello\"\\nand smiled.", for=2.000, style=calm)' in script
 
 
 def test_charai_renderer_uses_real_face_motion_for_dialogue_and_idle():
@@ -244,8 +292,13 @@ def test_charai_renderer_uses_real_face_motion_for_dialogue_and_idle():
         form="skin",
         base_character="kai",
         facing="left",
-        speech_intervals=[
-            {"start_seconds": 0.0, "end_seconds": 1.6},
+        speech_cues=[
+            {
+                "start_seconds": 0.0,
+                "end_seconds": 1.6,
+                "text": "Hello there, how are you?",
+                "style": "calm",
+            },
         ],
     )
     frames = render_charai_svg_frames(
