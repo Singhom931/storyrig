@@ -259,7 +259,7 @@ def test_charai_speech_text_is_escaped_in_native_say_calls():
     script = _build_film_script(
         [character], duration_seconds=3, width=1280, ground_y=560
     )
-    assert r'say("She said, \\"hello\\"\\nand smiled.", for=2.000, style=calm)' in script
+    assert r'say("She said, \"hello\"\\nand smiled.", for=2.000, style=calm)' in script
 
 
 def test_charai_renderer_uses_real_face_motion_for_dialogue_and_idle():
