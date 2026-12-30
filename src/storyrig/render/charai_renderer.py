@@ -29,9 +29,17 @@ _CHARAI_ACTION_MODULES = frozenset({
     "throwball", "throwto", "thumbsup", "tripfall", "yawn",
 })
 _CHARAI_BUILTIN_ACTIONS = frozenset({
-    "hi", "stand", "walk", "run", "jump", "trot", "slither", "fly",
-    "dance", "clap", "bow", "hug", "handshake",
+    "hi", "stand", "idle", "walk", "run", "jump", "trot", "slither", "fly",
+    "dance", "clap", "bow", "hug", "handshake", "turn", "look", "nod",
 })
+_CHARAI_ARM_ONLY_ACTIONS = frozenset({
+    "armscrossed", "beckon", "bless", "checkwatch", "clap", "count",
+    "dismiss", "dribble", "examine", "explain", "facepalm", "handsonhips",
+    "hi", "namaste", "offerhand", "playflute", "playtrumpet", "pointbeckon",
+    "ready", "salute", "scratchhead", "shakehead", "shrug", "sweep", "swing",
+    "thumbsup", "wave", "point", "reach", "cheer", "hold", "drop",
+})
+_CHARAI_FACE_LOOK_ACTIONS = frozenset({"face", "look", "nod"})
 _CHARAI_HUMAN_ACTIONS = _CHARAI_ACTION_MODULES | _CHARAI_BUILTIN_ACTIONS
 _CHARAI_PUPPET_ACTIONS = _CHARAI_BUILTIN_ACTIONS
 
@@ -41,9 +49,21 @@ def is_supported_charai_skin_action(name: str) -> bool:
     return name in _CHARAI_ACTION_MODULES
 
 
+def _charai_action_name(action_call: str) -> str | None:
+    match = re.match(r"([a-z][a-z0-9_]*)\(", action_call)
+    return match.group(1) if match else None
+
+
 def _validate_action_call(value: str) -> str:
     match = re.fullmatch(r"([a-z][a-z0-9_]*)\(\)", value)
     if match and match.group(1) in _CHARAI_HUMAN_ACTIONS:
+        return value
+    if re.fullmatch(
+        r"face\(mood=(?:neutral|happy|scared|determined|surprised|sad|excited|angry|tired|proud|shy)\)",
+        value,
+    ):
+        return value
+    if re.fullmatch(r"look\(at=(?:front|Actor\d+)\)", value):
         return value
     match = re.fullmatch(r"(?:walk|run|trot)\(to=(-?\d+(?:\.\d+)?)\)", value)
     if match and -7680 <= float(match.group(1)) <= 7680:
@@ -65,6 +85,21 @@ class CharAIActionKeyframe(BaseModel):
         return _validate_action_call(value)
 
 
+class CharAISpeechInterval(BaseModel):
+    """One dialogue interval during which a CharAI actor should visibly speak."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    start_seconds: float = Field(ge=0, le=900)
+    end_seconds: float = Field(gt=0, le=900)
+
+    @model_validator(mode="after")
+    def validate_interval(self) -> CharAISpeechInterval:
+        if self.end_seconds <= self.start_seconds:
+            raise ValueError("Speech interval end must be after its start.")
+        return self
+
+
 class CharAIRenderCharacter(BaseModel):
     """A saved CharAI character placed on a transparent render layer."""
 
@@ -76,8 +111,10 @@ class CharAIRenderCharacter(BaseModel):
     base_character: str | None = Field(default=None, max_length=80)
     definition: dict[str, Any] = Field(default_factory=dict)
     x: float = Field(default=640, ge=0, le=7680)
+    facing: Literal["left", "right"] = "right"
     action: str | None = Field(default=None, max_length=80)
     actions: list[CharAIActionKeyframe] = Field(default_factory=list, max_length=40)
+    speech_intervals: list[CharAISpeechInterval] = Field(default_factory=list, max_length=40)
 
     @field_validator("base_character")
     @classmethod
@@ -118,10 +155,8 @@ def _build_film_script(
     ground_y: float,
 ) -> str:
     # CharAI's frame() is fixed at 1280x720. Actor positions are converted
-    # into that logical coordinate system, but actor size must stay in logical
-    # stage units: the parent SVG already scales the complete 1280x720 layer
-    # to the requested output dimensions. Scaling actor size by 1280/width
-    # here cancels that downscale and makes draft-profile characters too large.
+    # into that logical coordinate system, but actor size stays in logical
+    # stage units: the parent SVG scales the complete CharAI layer.
     coordinate_scale = 1280 / width
     lines = [
         f'film "StoryRig CharAI render" {duration_seconds:.3f}s',
@@ -132,15 +167,121 @@ def _build_film_script(
         x = round(character.x * coordinate_scale, 3)
         if character.form == "skin":
             lines.append(f"actor {actor} = skin {character.id} at {x}")
-            action = character.action or "stand()"
+            default_action = character.action or "stand()"
         else:
             lines.append(f"puppet {actor} = {character.id} at {x}")
-            action = character.action or "stand()"
-        scheduled = character.actions or [
-            CharAIActionKeyframe(time_seconds=0, action=action)
-        ]
-        for keyframe in sorted(scheduled, key=lambda item: item.time_seconds):
-            lines.append(f"{keyframe.time_seconds:g} {actor}: {keyframe.action}")
+            default_action = character.action or "stand()"
+
+        events: list[tuple[float, int, str]] = []
+        initial_delay = 0.2 if character.facing == "left" else 0.0
+        if character.facing == "left":
+            events.append((0.0, 0, "turn()"))
+
+        if character.actions:
+            scheduled = character.actions
+        elif character.action is not None or character.form == "puppet":
+            scheduled = [
+                CharAIActionKeyframe(time_seconds=0, action=default_action)
+            ]
+        else:
+            scheduled = [CharAIActionKeyframe(time_seconds=0, action="idle()")]
+        events.extend(
+            (max(item.time_seconds, initial_delay), 1, item.action)
+            for item in scheduled
+        )
+        if (
+            character.form == "skin"
+            and all(
+                _charai_action_name(item.action)
+                in _CHARAI_ARM_ONLY_ACTIONS | _CHARAI_FACE_LOOK_ACTIONS
+                for item in scheduled
+            )
+            and not any(item.action == "idle()" for item in scheduled)
+        ):
+            # Arms/face/gaze performances can layer over the body's natural idle.
+            events.append((initial_delay, 1, "idle()"))
+
+        if character.form == "skin":
+            own_intervals = sorted(
+                (item.start_seconds, item.end_seconds)
+                for item in character.speech_intervals
+            )
+            merged_intervals: list[tuple[float, float]] = []
+            for interval_start, interval_end in own_intervals:
+                if merged_intervals and interval_start <= merged_intervals[-1][1] + 0.3:
+                    old_start, old_end = merged_intervals[-1]
+                    merged_intervals[-1] = (old_start, max(old_end, interval_end))
+                else:
+                    merged_intervals.append((interval_start, interval_end))
+
+            other_indices = [
+                other_index
+                for other_index, other in enumerate(characters)
+                if other_index != index
+            ]
+            nearest_index = (
+                min(
+                    other_indices,
+                    key=lambda other_index: abs(characters[other_index].x - character.x),
+                )
+                if other_indices
+                else None
+            )
+            for interval_start, interval_end in merged_intervals:
+                cursor = interval_start
+                mouth_open = True
+                emitted = False
+                while cursor + 0.3 <= interval_end + 1e-6:
+                    mood = "excited" if mouth_open else "neutral"
+                    events.append(
+                        (max(cursor, initial_delay), 2, f"face(mood={mood})")
+                    )
+                    emitted = True
+                    cursor += 0.35
+                    mouth_open = not mouth_open
+                if not emitted:
+                    events.append(
+                        (max(interval_start, initial_delay), 2, "face(mood=excited)")
+                    )
+                events.append(
+                    (max(interval_end, initial_delay), 2, "face(mood=neutral)")
+                )
+                if nearest_index is not None:
+                    target = f"Actor{nearest_index}"
+                    events.append(
+                        (max(interval_start, initial_delay), 3, f"look(at={target})")
+                    )
+                    nod_time = interval_start + 0.9
+                    if nod_time < interval_end:
+                        events.append(
+                            (max(nod_time, initial_delay), 3, "nod()")
+                        )
+                        events.append(
+                            (max(nod_time + 0.35, initial_delay), 3, f"look(at={target})")
+                        )
+
+            for other_index, other in enumerate(characters):
+                if other_index == index:
+                    continue
+                for interval in other.speech_intervals:
+                    target = f"Actor{other_index}"
+                    events.append(
+                        (max(interval.start_seconds, initial_delay), 3, f"look(at={target})")
+                    )
+                    nod_time = interval.start_seconds + 0.9
+                    if nod_time < interval.end_seconds:
+                        events.append(
+                            (max(nod_time, initial_delay), 3, "nod()")
+                        )
+                        events.append(
+                            (max(nod_time + 0.35, initial_delay), 3, f"look(at={target})")
+                        )
+
+        for time_seconds, _, action_call in sorted(
+            events, key=lambda item: (item[0], item[1])
+        ):
+            if time_seconds <= duration_seconds:
+                lines.append(f"{time_seconds:.3f} {actor}: {action_call}")
     return "\n".join(lines) + "\n"
 
 

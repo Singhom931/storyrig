@@ -269,9 +269,9 @@ def test_auto_composition_uses_deterministic_fallback_for_unblocked_characters()
     assert characters["guide"].facing == "right"
     assert characters["scout"].position.x == 980
     assert characters["scout"].position.y == 540
-    # Explicitly positioned actors default to the same right-facing state
-    # used by the production timeline unless the director specifies a facing.
-    assert characters["scout"].facing == "right"
+    # Without an explicit facing, actors on opposite halves of the stage
+    # default toward one another, including explicitly positioned actors.
+    assert characters["scout"].facing == "left"
 
 
 
