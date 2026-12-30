@@ -781,13 +781,14 @@ def test_frame_inspector_can_return_production_raster_png(tmp_path, monkeypatch)
 
     def fake_rasterize(svg, cache_root, *, width, height):
         captured.update(svg=svg, width=width, height=height)
-        return render_jobs.rasterize_svg.__class__ if False else type(
-            "Rasterized", (), {
+        return type(
+            "Rasterized", (),
+            {
                 "path": png_path,
                 "backend": "chromium",
                 "renderer": "Chromium",
                 "cache_hit": False,
-            }
+            },
         )()
 
     monkeypatch.setattr(render_jobs, "render_scene_frame", lambda *args, **kwargs: {
