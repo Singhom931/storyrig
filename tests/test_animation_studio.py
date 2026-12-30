@@ -65,21 +65,23 @@ def test_animation_studio_manual_action_catalogue_previews_timeline() -> None:
             });
         }
         if (url === "/api/v1/animation/library") {
-            return new Response(JSON.stringify({count: 0, performances: []}), {
+            const performances = window.__savedManualDefinition
+                ? [{version: 1, definition: window.__savedManualDefinition}] : [];
+            return new Response(JSON.stringify({count: performances.length, performances}), {
                 status: 200, headers: {"Content-Type": "application/json"}
             });
         }
         if (url === "/api/v1/animation/library/actions" && options.method === "POST") {
             const request = JSON.parse(options.body);
             window.__manualSaveRequest = request;
+            window.__savedManualDefinition = {
+                id: request.performance_id, name: request.name, form: "skin",
+                prompt: "Manually authored CharAI action timeline.",
+                duration_seconds: request.duration_seconds,
+                interpretation: ["bow", "wave"], actions: request.actions
+            };
             return new Response(JSON.stringify({
-                version: 1,
-                definition: {
-                    id: request.performance_id, name: request.name, form: "skin",
-                    prompt: "Manually authored CharAI action timeline.",
-                    duration_seconds: request.duration_seconds,
-                    interpretation: ["bow", "wave"], actions: request.actions
-                }
+                version: 1, definition: window.__savedManualDefinition
             }), {status: 201, headers: {"Content-Type": "application/json"}});
         }
         if (url === "/api/v1/animation/library/manual_greeting") {
