@@ -140,13 +140,13 @@ def _movement_call(
     """Choose a bounded destination and optional pace from nearby plain language."""
     target_x = (
         480
-        if re.search(r"\b(left|west|backward|backwards)\\b", context)
+        if re.search(r"\b(left|west|backward|backwards)\b", context)
         else 800
     )
     if form == "puppet":
         return f"trot(to={target_x})"
-    slow = re.search(r"\b(slowly|carefully|cautiously|gently)\\b", context)
-    fast = re.search(r"\b(quickly|fast|rapidly|swiftly)\\b", context)
+    slow = re.search(r"\b(slowly|carefully|cautiously|gently)\b", context)
+    fast = re.search(r"\b(quickly|fast|rapidly|swiftly)\b", context)
     if slow:
         speed = 0.7
     elif fast:
@@ -223,18 +223,20 @@ def compile_prompt_animation(
                 continue
             calls = [_movement_call(semantic_action, context, form=form)]
         elif semantic_action == "jump":
-            height = 1.8 if re.search(r"\b(high|higher|highly)\\b", context) else (
-                0.6 if re.search(r"\b(low|lower)\\b", context) else None
-            )
-            calls = [f"jump(height={height:g})" if height is not None else "jump()"]
-        elif semantic_action == "bow" and re.search(r"\b(deep|deeply)\\b", context):
+            if re.search(r"\b(high|higher|highly)\b", context):
+                calls = ["jump(height=1.8)"]
+            elif re.search(r"\b(low|lower)\b", context):
+                calls = ["jump(height=0.6)"]
+            else:
+                calls = ["jump()"]
+        elif semantic_action == "bow" and re.search(r"\b(deep|deeply)\b", context):
             calls = ["bow(deep=1.6)"]
-        elif semantic_action == "wave" and re.search(r"\bboth hands\\b", context):
+        elif semantic_action == "wave" and re.search(r"\bboth hands\b", context):
             calls = ["wave(hand=both)"]
         elif semantic_action == "clap":
-            count_match = re.search(r"\b([2-9])\\s+times\\b", context)
+            count_match = re.search(r"\b([2-9])\s+times\b", context)
             calls = [f"clap(times={count_match.group(1)})" if count_match else "clap()"]
-        elif semantic_action == "celebrate" and re.search(r"\b(twice|two times)\\b", context):
+        elif semantic_action == "celebrate" and re.search(r"\b(twice|two times)\b", context):
             calls = ["dance(times=2)"]
         elif semantic_action in {"slither", "fly"} and form != "puppet":
             unsupported.append(semantic_action)
