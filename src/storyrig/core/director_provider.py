@@ -235,7 +235,10 @@ class OpenAICompatibleDirectorProvider:
             "For each action, set motion to exactly one registered motion ID; "
             "put natural-language acting instructions in description, never in motion. "
             "Registered motions: " + json.dumps(motion_catalog(), ensure_ascii=False)
-            + " " + _ACTION_FIELD_RULES + " " + _PROP_ACTION_RULES + " " + _SCENE_BLOCKING_RULES + " " + _CAST_CONTINUITY_RULES
+            + " " + _ACTION_FIELD_RULES
+            + " " + _PROP_ACTION_RULES
+            + " " + _SCENE_BLOCKING_RULES
+            + " " + _CAST_CONTINUITY_RULES
             + " " + _CHARAI_ACTION_RULES + " Safe CharAI action names: "
             + json.dumps(charai_action_catalog(), ensure_ascii=False)
         )
