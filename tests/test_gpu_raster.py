@@ -50,7 +50,8 @@ def test_gpu_backend_is_selected_and_cached_separately(tmp_path, monkeypatch):
     assert first.backend == "skia-opengl"
     assert first.renderer == "NVIDIA Test Renderer"
     assert second.cache_hit is True
-    assert second.renderer == "Skia OpenGL (cached)"
+    assert second.renderer == first.renderer
+    assert second.renderer == "NVIDIA Test Renderer"
 
 
 def test_raster_backend_rejects_unknown_value(tmp_path, monkeypatch):

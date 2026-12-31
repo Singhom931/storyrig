@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import tempfile
 from pathlib import Path
@@ -36,7 +37,7 @@ def rasterize_svg(
 
     payload = svg.encode("utf-8")
     digest = hashlib.sha256(
-        b"storyrig-raster-v3\0"
+        b"storyrig-raster-v4\0"
         + backend.encode("ascii")
         + b"\0"
         + width.to_bytes(4, "big")
@@ -47,14 +48,14 @@ def rasterize_svg(
     root.mkdir(parents=True, exist_ok=True)
     destination = root / f"{digest}.png"
 
-    if destination.is_file():
-        with destination.open("rb") as stream:
-            if stream.read(8) == b"\x89PNG\r\n\x1a\n":
-                cached_renderers = {
-                    "cpu": "CairoSVG (cached)",
-                    "skia-opengl": "Skia OpenGL (cached)",
-                    "chromium": "Chromium (cached)",
-                }
+    metadata_path = root / f"{digest}.json"
+    if destination.is_file() and metadata_path.is_file():
+        try:
+            with destination.open("rb") as stream:
+                valid_png = stream.read(8) == b"\x89PNG\r\n\x1a\n"
+            metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+            cached_renderer = metadata.get("renderer")
+            if valid_png and isinstance(cached_renderer, str) and cached_renderer:
                 return RasterizedFrame(
                     destination,
                     digest,
@@ -62,9 +63,14 @@ def rasterize_svg(
                     width,
                     height,
                     backend,
-                    cached_renderers[backend],
+                    cached_renderer,
                 )
-        destination.unlink(missing_ok=True)
+        except (OSError, ValueError, TypeError):
+            pass
+    # A PNG without matching renderer metadata cannot provide truthful
+    # device diagnostics, so regenerate it instead of inventing a label.
+    destination.unlink(missing_ok=True)
+    metadata_path.unlink(missing_ok=True)
 
     renderer = "CairoSVG"
     temporary_path: Path | None = None
@@ -111,6 +117,22 @@ def rasterize_svg(
             if stream.read(8) != b"\x89PNG\r\n\x1a\n":
                 raise RuntimeError("SVG rasterizer did not produce a valid PNG.")
         os.replace(temporary_path, destination)
+        metadata_temp: Path | None = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                dir=root,
+                prefix=f".{metadata_path.name}.",
+                suffix=".tmp",
+                mode="w",
+                encoding="utf-8",
+                delete=False,
+            ) as metadata_file:
+                metadata_temp = Path(metadata_file.name)
+                metadata_file.write(json.dumps({"renderer": renderer}, sort_keys=True))
+            os.replace(metadata_temp, metadata_path)
+        finally:
+            if metadata_temp is not None:
+                metadata_temp.unlink(missing_ok=True)
     finally:
         if temporary_path is not None:
             temporary_path.unlink(missing_ok=True)
