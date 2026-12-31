@@ -7,9 +7,9 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from storyrig.animation.prop_interactions import PropInteractionTimeline
 from storyrig.core.dialogue_store import DialogueTrackStore
 from storyrig.core.director_provider import create_director_provider_from_env
-from storyrig.animation.prop_interactions import PropInteractionTimeline
 from storyrig.core.director_store import (
     DirectorDraftConflict,
     DirectorDraftNotFound,
