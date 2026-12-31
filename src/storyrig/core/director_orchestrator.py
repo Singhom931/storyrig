@@ -169,6 +169,14 @@ class DirectorOrchestrator:
                     "missing dependencies: " + ", ".join(missing_asset_dependencies)
                 )
         world_tasks = [task for task in plan.tasks if task.kind == "world.build"]
+        if (
+            self.dispatcher.specialists.get("world.build") is not None
+            and any(task.kind == "story.generate" for task in plan.tasks)
+            and not world_tasks
+        ):
+            raise DirectorPlanningError(
+                "Story production requires a world.build task."
+            )
         if world_tasks:
             story_tasks = [task for task in plan.tasks if task.kind == "story.generate"]
             if len(world_tasks) != 1 or len(story_tasks) != 1:
@@ -182,7 +190,8 @@ class DirectorOrchestrator:
                     "world.build must depend on story.generate."
                 )
             for task in plan.tasks:
-                if task.kind in {"asset.resolve", "scene.compose"} and world_task.id not in task.dependencies:
+                requires_world = task.kind in {"asset.resolve", "scene.compose"}
+                if requires_world and world_task.id not in task.dependencies:
                     raise DirectorPlanningError(
                         f"{task.kind} task {task.id!r} must depend on world.build."
                     )
