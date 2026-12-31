@@ -42,6 +42,54 @@ class FakeDirectorProvider:
                 return PropDefinition(
                     id=stable_id, name=name, material="metal"
                 ).model_dump(mode="json")
+        if schema_name == "storyrig_world_definition":
+            from storyrig.core.models import CharacterDefinition
+            from storyrig.core.world import (
+                WorldDefinition,
+                WorldLocation,
+                WorldRegion,
+                WorldSceneDefinition,
+            )
+
+            brief_json = user_prompt.split("Story brief:\\n", 1)[1].split(
+                "\\n\\nStory draft:", 1
+            )[0]
+            draft_json = user_prompt.split("Story draft:\\n", 1)[1].split(
+                "\\n\\nReturn", 1
+            )[0]
+            brief = json.loads(brief_json)
+            draft = json.loads(draft_json)
+            location_ids = brief["location_ids"]
+            region_id = "story-region"
+            return WorldDefinition(
+                id=brief["story_id"],
+                name=brief["title"],
+                characters=[
+                    CharacterDefinition(id=item, name=item.title())
+                    for item in brief["cast_ids"]
+                ],
+                regions=[WorldRegion(
+                    id=region_id,
+                    name="Story Region",
+                    location_ids=location_ids,
+                )],
+                locations=[
+                    WorldLocation(
+                        id=location_id,
+                        name=location_id.replace("_", " ").title(),
+                        region_id=region_id,
+                    )
+                    for location_id in location_ids
+                ],
+                scenes=[
+                    WorldSceneDefinition(
+                        scene_id=scene["scene_id"],
+                        location_id=scene.get("location_id") or location_ids[0],
+                        environment_description=scene["summary"],
+                    )
+                    for scene in draft["scenes"]
+                ],
+            ).model_dump(mode="json")
         if schema_name == "director_production_plan":
             prompt = json.loads(user_prompt)["creative_prompt"]
             return {
@@ -60,7 +108,21 @@ class FakeDirectorProvider:
                         "input": {
                             "prompt": prompt,
                             "story_id": "lantern-fox",
+                            "scene_ids": ["opening"],
                         },
+                    },
+                    {
+                        "id": "world",
+                        "kind": "world.build",
+                        "input": {
+                            "story_id": {
+                                "$task_output": {
+                                    "task_id": "story",
+                                    "path": "story_id",
+                                }
+                            }
+                        },
+                        "dependencies": ["story"],
                     },
                     {
                         "id": "scenes",
@@ -73,7 +135,7 @@ class FakeDirectorProvider:
                                 }
                             }
                         },
-                        "dependencies": ["story"],
+                        "dependencies": ["story", "world"],
                     },
                 ],
             }
@@ -138,8 +200,9 @@ def test_autonomous_production_endpoint_runs_story_and_scene_specialists(
         payload = response.json()
         assert payload["title"] == "The Lantern Fox"
         assert payload["status"] == "completed"
-        assert payload["progress"]["succeeded"] == 2
+        assert payload["progress"]["succeeded"] == 3
         assert [task["status"] for task in payload["tasks"]] == [
+            "succeeded",
             "succeeded",
             "succeeded",
         ]
