@@ -617,3 +617,53 @@ def test_charai_renderer_draws_and_animates_native_storyrig_prop():
     assert len(frames) == 5
     assert all("#A87942" in frame for frame in frames)
     assert len(set(frames)) > 1
+
+def test_charai_renderer_repairs_overlapping_action_timing(monkeypatch):
+    from storyrig.render import charai_renderer
+
+    monkeypatch.setattr(charai_renderer.shutil, "which", lambda _binary: "node")
+    calls = []
+
+    def fake_run(_args, *, input, **_kwargs):
+        calls.append(json.loads(input)["script"])
+        if len(calls) == 1:
+            return SimpleNamespace(
+                returncode=1,
+                stdout="",
+                stderr=json.dumps([{
+                    "code": "overlap",
+                    "line": 5,
+                    "severity": "error",
+                    "message": (
+                        "Actor0's backaway from line 4 runs until 2.97s, "
+                        "but this line starts run at 2.80s and cuts it short."
+                    ),
+                    "timing": True,
+                }]),
+            )
+        return SimpleNamespace(
+            returncode=0,
+            stdout=json.dumps({"frames": ["<svg></svg>"]}),
+            stderr="",
+        )
+
+    monkeypatch.setattr(charai_renderer.subprocess, "run", fake_run)
+    actor = CharAIRenderCharacter(
+        id="overlap_repair",
+        form="skin",
+        base_character="kai",
+        actions=[
+            CharAIActionKeyframe(time_seconds=2.0, action="backaway()"),
+            CharAIActionKeyframe(time_seconds=2.8, action="run(to=420)"),
+        ],
+    )
+
+    frames = charai_renderer.render_charai_svg_frames(
+        [actor], [2.9], duration_seconds=4
+    )
+
+    assert frames == ["<svg></svg>"]
+    assert len(calls) == 2
+    assert "2.800 Actor0: run(to=420)" in calls[0]
+    assert "2.970 Actor0: run(to=420)" in calls[1]
+
