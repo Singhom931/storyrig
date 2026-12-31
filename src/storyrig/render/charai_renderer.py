@@ -710,7 +710,9 @@ def render_charai_svg_frames(
     if not times:
         return []
     if len(characters) > 20 or len(times) > 36000:
-        raise ValueError("CharAI renders are limited to 20 characters and 36,000 frames per request.")
+        raise ValueError(
+            "CharAI renders are limited to 20 characters and 36,000 frames per request."
+        )
     if len({character.id for character in characters}) != len(characters):
         raise ValueError("CharAI render character IDs must be unique.")
     if not 0 < duration_seconds <= 120:
