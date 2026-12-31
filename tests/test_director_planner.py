@@ -68,10 +68,15 @@ def test_model_backed_planner_requests_a_schema_constrained_dynamic_plan():
     assert "Do not request human approval" in call["system_prompt"]
     assert "scene_ids array of unique stable IDs" in call["system_prompt"]
     assert "asset.resolve tasks" in call["system_prompt"]
+    assert "world.build task after story.generate" in call["system_prompt"]
+    assert "pass the world_definition output" in call["system_prompt"]
     assert (
-        "scene.compose depend on story.generate plus every asset.resolve task"
+        "scene.compose depend on world.build plus every asset.resolve task"
         in call["system_prompt"]
     )
+    assert "one scene-independent asset.resolve task" in call["system_prompt"]
+    assert "scene_id omitted" in call["system_prompt"]
+    assert "canonical interactable ID from world.build" in call["system_prompt"]
 
 
 def test_model_backed_planner_rejects_empty_prompt_before_calling_provider():

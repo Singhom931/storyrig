@@ -207,6 +207,21 @@ class WorldDefinition(BaseModel):
                     "in a scene at a different location."
                 )
 
+        for scene in self.scenes:
+            placed_interactables = {
+                placement.interactable_id
+                for placement in self.object_placements
+                if placement.scene_id == scene.scene_id
+            }
+            missing_placements = sorted(
+                set(scene.required_interactable_ids) - placed_interactables
+            )
+            if missing_placements:
+                raise ValueError(
+                    f"Scene '{scene.scene_id}' is missing placements for required "
+                    "interactables: " + ", ".join(missing_placements)
+                )
+
         for interactable in self.interactables:
             self._require_ref(interactable.location_id, known["location"], "interactable location")
             if interactable.target_location_id:

@@ -134,6 +134,19 @@ def test_world_scene_and_object_placement_share_canonical_location():
     assert world.object_placements[0].x == 720
 
 
+def test_world_rejects_required_interactable_without_scene_placement():
+    with pytest.raises(ValidationError, match="missing placements for required interactables"):
+        make_world(
+            scenes=[
+                WorldSceneDefinition(
+                    scene_id="cave_reveal",
+                    location_id="cave",
+                    required_interactable_ids=["chest"],
+                )
+            ]
+        )
+
+
 def test_world_rejects_object_placed_in_scene_at_another_location():
     with pytest.raises(ValidationError, match="different location"):
         make_world(

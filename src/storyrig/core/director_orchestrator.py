@@ -168,6 +168,41 @@ class DirectorOrchestrator:
                     "scene.compose tasks must depend on every asset.resolve task; "
                     "missing dependencies: " + ", ".join(missing_asset_dependencies)
                 )
+        world_tasks = [task for task in plan.tasks if task.kind == "world.build"]
+        if (
+            self.dispatcher.specialists.get("world.build") is not None
+            and any(task.kind == "story.generate" for task in plan.tasks)
+            and not world_tasks
+        ):
+            raise DirectorPlanningError(
+                "Story production requires a world.build task."
+            )
+        if world_tasks:
+            story_tasks = [task for task in plan.tasks if task.kind == "story.generate"]
+            if len(world_tasks) != 1 or len(story_tasks) != 1:
+                raise DirectorPlanningError(
+                    "world.build requires exactly one world.build and story.generate task."
+                )
+            world_task = world_tasks[0]
+            story_task = story_tasks[0]
+            if story_task.id not in world_task.dependencies:
+                raise DirectorPlanningError(
+                    "world.build must depend on story.generate."
+                )
+            expected_story_reference = {
+                "$task_output": {"task_id": story_task.id, "path": "story_id"}
+            }
+            if world_task.input.get("story_id") != expected_story_reference:
+                raise DirectorPlanningError(
+                    "world.build must use the story_id output from story.generate."
+                )
+            for task in plan.tasks:
+                requires_world = task.kind in {"asset.resolve", "scene.compose"}
+                if requires_world and world_task.id not in task.dependencies:
+                    raise DirectorPlanningError(
+                        f"{task.kind} task {task.id!r} must depend on world.build."
+                    )
+
         # Validate the semantic production chain before any task is persisted.
         # A task graph can be acyclic yet still omit a required production stage.
         required_predecessors = {
@@ -276,6 +311,13 @@ class DirectorOrchestrator:
                     }
                     for dependency_id in asset_dependencies
                 ]
+            if task.kind in {"asset.resolve", "scene.compose"} and world_tasks:
+                task_input["world_definition"] = {
+                    "$task_output": {
+                        "task_id": world_tasks[0].id,
+                        "path": "world_definition",
+                    }
+                }
             if task.kind == "asset.resolve":
                 asset_kind = task_input.get("kind")
                 policy_field = (
