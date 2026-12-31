@@ -204,6 +204,32 @@ class RevisionCameraApplyInput(BaseModel):
     edits: list[CameraSceneEdit] = Field(min_length=1, max_length=80)
 
 
+class DialogueCueEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    cue_id: str = Field(min_length=1, max_length=64)
+    text: str = Field(min_length=1, max_length=5000)
+    start_seconds: float | None = Field(default=None, ge=0, le=86_400)
+    end_seconds: float | None = Field(default=None, gt=0, le=86_400)
+
+
+class RevisionDialogueApplyInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    story_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    expected_project_version: int = Field(ge=1)
+    expected_dialogue_version: int = Field(ge=0)
+    edits: list[DialogueCueEdit] = Field(min_length=1, max_length=500)
+
+
+class RevisionDialogueApplyOutput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    story_id: str
+    dialogue_version: int = Field(ge=1)
+    updated_cue_ids: list[str]
+
+
 class RevisionCameraApplyOutput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -1151,6 +1177,67 @@ def create_core_specialist_registry(
             "scene_composition_version": saved["version"],
             "updated_scene_ids": updated_ids,
         }
+
+    def apply_revision_dialogue_edits(request: BaseModel) -> dict[str, Any]:
+        value = RevisionDialogueApplyInput.model_validate(request.model_dump())
+        project = director_store.get(value.story_id)
+        if project.version != value.expected_project_version:
+            raise DirectorDraftConflict(
+                "Project changed before dialogue revision execution; re-plan the revision."
+            )
+        current = dialogue_store.get(value.story_id)
+        if current["version"] != value.expected_dialogue_version:
+            raise DirectorDraftConflict(
+                "Dialogue changed before revision execution; re-plan the revision."
+            )
+        if current["track"] is None:
+            raise ValueError("Dialogue revision targets a project without a dialogue track.")
+        track = DialogueTrack.model_validate(current["track"])
+        cue_map = {cue.id: cue for cue in track.cues}
+        updated_ids: list[str] = []
+        updated_cues = []
+        edits = {edit.cue_id: edit for edit in value.edits}
+        if len(edits) != len(value.edits):
+            raise ValueError("Dialogue revision contains duplicate cue IDs.")
+        unknown = sorted(set(edits) - set(cue_map))
+        if unknown:
+            raise ValueError(f"Dialogue revision targets unknown cue IDs: {unknown}.")
+        for cue in track.cues:
+            edit = edits.get(cue.id)
+            if edit is None:
+                updated_cues.append(cue)
+                continue
+            changes = edit.model_dump(exclude={"cue_id"}, exclude_none=True)
+            updated = cue.model_copy(
+                update={
+                    **changes,
+                    "audio_file": None,
+                    "audio_duration_seconds": None,
+                }
+            )
+            updated_cues.append(updated)
+            updated_ids.append(cue.id)
+        updated_track = track.model_copy(update={"cues": updated_cues})
+        saved = dialogue_store.save(
+            value.story_id,
+            updated_track,
+            expected_version=value.expected_dialogue_version,
+            actor="approved-director-revision",
+        )
+        return {
+            "story_id": value.story_id,
+            "dialogue_version": saved["version"],
+            "updated_cue_ids": updated_ids,
+        }
+
+    registry.register(
+        SpecialistCapability(
+            kind="revision.dialogue.apply",
+            input_model=RevisionDialogueApplyInput,
+            output_model=RevisionDialogueApplyOutput,
+            handler=apply_revision_dialogue_edits,
+        )
+    )
 
     registry.register(
         SpecialistCapability(
