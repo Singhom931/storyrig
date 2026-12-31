@@ -908,6 +908,5 @@ def compose_story_scenes(
                     prop for prop in scene_props
                     if prop.definition.id not in native_prop_ids
                 ],
-                charai_props=charai_props,
             )
     return compositions
