@@ -189,6 +189,13 @@ class DirectorOrchestrator:
                 raise DirectorPlanningError(
                     "world.build must depend on story.generate."
                 )
+            expected_story_reference = {
+                "$task_output": {"task_id": story_task.id, "path": "story_id"}
+            }
+            if world_task.input.get("story_id") != expected_story_reference:
+                raise DirectorPlanningError(
+                    "world.build must use the story_id output from story.generate."
+                )
             for task in plan.tasks:
                 requires_world = task.kind in {"asset.resolve", "scene.compose"}
                 if requires_world and world_task.id not in task.dependencies:
