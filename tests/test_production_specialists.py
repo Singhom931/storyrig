@@ -1162,3 +1162,60 @@ def test_world_object_placements_position_resolved_story_props(tmp_path):
     assert result["scene_ids"] == ["opening"]
     assert placed["position"] == {"x": 472.0, "y": 518.0}
     assert placed["z_index"] == 11
+
+
+
+def test_prop_asset_resolution_reuses_world_interactable_id(tmp_path):
+    database = tmp_path / "world-asset-id.sqlite3"
+    registry = create_core_specialist_registry(
+        FakeDirectorProvider(), database_path=database
+    )
+    story = registry.get("story.generate")
+    asset = registry.get("asset.resolve")
+    assert story is not None
+    assert asset is not None
+    story.handler(
+        story.input_model.model_validate({
+            "prompt": "A fox finds a lantern in a winter forest.",
+            "story_id": "lantern-fox",
+        })
+    )
+    world = WorldDefinition(
+        id="lantern-fox",
+        name="The Lantern Fox",
+        characters=[CharacterDefinition(id="fox", name="Fox")],
+        regions=[{
+            "id": "winterwood",
+            "name": "Winterwood",
+            "location_ids": ["forest"],
+        }],
+        locations=[{
+            "id": "forest",
+            "name": "Winter Forest",
+            "region_id": "winterwood",
+        }],
+        interactables=[{
+            "id": "lantern",
+            "name": "Lantern",
+            "kind": "custom",
+            "location_id": "forest",
+        }],
+        scenes=[{
+            "scene_id": "opening",
+            "location_id": "forest",
+        }],
+    )
+
+    result = asset.handler(
+        asset.input_model.model_validate({
+            "kind": "prop",
+            "policy": "generate_new",
+            "name": "Lantern",
+            "stable_id": "planner-generated-id",
+            "scene_id": "opening",
+            "world_definition": world.model_dump(mode="json"),
+        })
+    )
+
+    assert result["asset_id"] == "prop:lantern"
+    assert result["payload"]["id"] == "lantern"
