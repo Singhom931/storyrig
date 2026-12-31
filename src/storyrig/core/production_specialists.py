@@ -192,7 +192,7 @@ class CameraSceneEdit(BaseModel):
     camera_mode: Literal["auto", "manual"] | None = None
     camera_x: float | None = Field(default=None, ge=-10000, le=10000)
     camera_y: float | None = Field(default=None, ge=-10000, le=10000)
-    camera_zoom: float | None = Field(default=None, gt=0, le=10)
+    camera_zoom: float | None = Field(default=None, ge=0.5, le=2)
 
 
 class RevisionCameraApplyInput(BaseModel):
