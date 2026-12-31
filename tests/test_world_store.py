@@ -4,7 +4,12 @@ import pytest
 
 from storyrig.core.director import DirectorSceneDraft, StoryBrief, StoryDraft
 from storyrig.core.director_store import DirectorDraftConflict, DirectorDraftStore
-from storyrig.core.world import WorldDefinition, WorldLocation, WorldRegion, WorldSceneDefinition
+from storyrig.core.world import (
+    WorldDefinition,
+    WorldLocation,
+    WorldRegion,
+    WorldSceneDefinition,
+)
 from storyrig.core.world_store import WorldDefinitionStore
 
 
