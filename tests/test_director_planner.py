@@ -74,6 +74,9 @@ def test_model_backed_planner_requests_a_schema_constrained_dynamic_plan():
         "scene.compose depend on world.build plus every asset.resolve task"
         in call["system_prompt"]
     )
+    assert "one scene-independent asset.resolve task" in call["system_prompt"]
+    assert "scene_id omitted" in call["system_prompt"]
+    assert "canonical interactable ID from world.build" in call["system_prompt"]
 
 
 def test_model_backed_planner_rejects_empty_prompt_before_calling_provider():
