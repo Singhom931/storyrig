@@ -15,12 +15,12 @@ from storyrig.api.dialogue_jobs import recover_and_schedule_dialogue_jobs
 from storyrig.api.dialogue_jobs import router as dialogue_jobs_router
 from storyrig.api.production_workflows import recover_and_schedule_production_workflows
 from storyrig.api.production_workflows import router as production_workflows_router
-from storyrig.api.revisions import router as revisions_router
 from storyrig.api.render_jobs import (
     recover_and_schedule_render_jobs,
     run_retention_sweeper,
 )
 from storyrig.api.render_jobs import router as render_jobs_router
+from storyrig.api.revisions import router as revisions_router
 from storyrig.api.routes import router
 from storyrig.api.scene_template_application import (
     router as scene_template_application_router,
