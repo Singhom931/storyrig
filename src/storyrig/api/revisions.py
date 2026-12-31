@@ -15,6 +15,8 @@ from storyrig.core.director_store import (
     DirectorDraftStore,
 )
 from storyrig.core.production_audio import ProductionAudioMixStore
+from storyrig.core.production_tasks import ProductionTaskSpec
+from storyrig.core.production_runtime import create_production_runtime_from_env
 from storyrig.core.revision_store import RevisionPlanNotFound, RevisionPlanStore
 from storyrig.core.scene_compositions import SceneCompositionStore
 from storyrig.core.world_store import WorldDefinitionStore
@@ -398,4 +400,152 @@ def approve_project_revision(
     return {
         **approved,
         "execution_status": "not_started",
+    }
+
+
+@router.post("/{story_id}/revisions/{revision_id}/execute")
+def execute_approved_project_revision(
+    story_id: str,
+    revision_id: str,
+    request: RevisionApprovalRequest,
+) -> dict[str, object]:
+    """Compile and dispatch an approved, allowlisted incremental revision graph."""
+    try:
+        stored = RevisionPlanStore(_database_path()).get(story_id, revision_id)
+    except RevisionPlanNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    if stored["status"] != "approved":
+        raise HTTPException(
+            status_code=409,
+            detail="Only explicitly approved revision plans can be executed.",
+        )
+    plan = DirectorRevisionPlan.model_validate(stored["plan"])
+    if plan.requires_clarification or any(
+        operation.kind == "clarification" for operation in plan.operations
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="A revision requiring clarification cannot be executed.",
+        )
+    unsupported = sorted({
+        operation.kind for operation in plan.operations
+        if operation.kind != "camera.edit"
+    })
+    if unsupported:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "This revision contains operations without safe incremental handlers: "
+                + ", ".join(unsupported)
+            ),
+        )
+
+    workflow_id = f"revision_{revision_id}"
+    try:
+        runtime = create_production_runtime_from_env(database_path=_database_path())
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    existing_tasks = runtime.task_store.list(workflow_id)
+    if not existing_tasks:
+        try:
+            snapshot = _project_snapshot(story_id)
+        except DirectorDraftNotFound as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        current_versions = {
+            "project": snapshot["project"]["version"],
+            "scene_compositions": snapshot["scene_compositions"]["version"],
+            "animation_timeline": snapshot["animation_timeline"]["version"],
+            "dialogue_track": snapshot["dialogue_track"]["version"],
+            "production_audio_mix": snapshot["production_audio_mix"]["version"],
+            "world": snapshot["world"]["version"],
+        }
+        if (
+            current_versions != request.expected_context_versions
+            or current_versions != stored["context_versions"]
+            or request.expected_project_version != stored["project_version"]
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="Project artifacts changed after approval; re-plan the revision.",
+            )
+
+        edits_by_scene: dict[str, dict[str, object]] = {}
+        for operation in plan.operations:
+            assert operation.camera is not None
+            changes = operation.camera.model_dump(exclude_none=True)
+            for scene_id in operation.target_ids:
+                scene_changes = edits_by_scene.setdefault(scene_id, {})
+                conflicts = {
+                    key for key, value in changes.items()
+                    if key in scene_changes and scene_changes[key] != value
+                }
+                if conflicts:
+                    raise HTTPException(
+                        status_code=422,
+                        detail=(
+                            f"Revision contains conflicting camera values for scene "
+                            f"{scene_id!r}: {', '.join(sorted(conflicts))}."
+                        ),
+                    )
+                scene_changes.update(changes)
+        edits = [
+            {"scene_id": scene_id, **changes}
+            for scene_id, changes in sorted(edits_by_scene.items())
+        ]
+        try:
+            runtime.task_store.create_graph(
+                workflow_id,
+                [
+                    ProductionTaskSpec(
+                        id="apply_camera_edits",
+                        kind="revision.camera.apply",
+                        input={
+                            "story_id": story_id,
+                            "expected_project_version": stored["project_version"],
+                            "expected_scene_composition_version": stored["context_versions"][
+                                "scene_compositions"
+                            ],
+                            "edits": edits,
+                        },
+                        idempotency_key=f"{workflow_id}:apply_camera_edits",
+                    )
+                ],
+            )
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Revision task graph could not be persisted: {exc}",
+            ) from exc
+
+    try:
+        runtime.director.run_until_quiescent(workflow_id, max_dispatches=10)
+        tasks = runtime.task_store.list(workflow_id)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Revision task dispatch failed: {type(exc).__name__}: {exc}",
+        ) from exc
+    applied = bool(tasks) and all(task.status == "succeeded" for task in tasks)
+    if any(task.status == "failed" or task.status == "blocked" for task in tasks):
+        execution_status = "failed"
+    elif applied:
+        execution_status = "completed"
+    else:
+        execution_status = "queued"
+    return {
+        "revision_id": revision_id,
+        "workflow_id": workflow_id,
+        "execution_status": execution_status,
+        "applied": applied,
+        "tasks": [
+            {
+                "id": task.id,
+                "kind": task.kind,
+                "status": task.status,
+                "attempts": task.attempts,
+                "output": task.output,
+                "error": task.error,
+            }
+            for task in tasks
+        ],
     }
