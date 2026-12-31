@@ -14,8 +14,8 @@ from storyrig.core.director_store import (
     DirectorDraftNotFound,
     DirectorDraftStore,
 )
-from storyrig.core.production_audio import ProductionAudioMixStore
 from storyrig.animation.prop_interactions import PropInteractionTimeline
+from storyrig.core.production_audio import ProductionAudioMixStore
 from storyrig.core.production_runtime import create_production_runtime_from_env
 from storyrig.core.production_tasks import ProductionTaskSpec
 from storyrig.core.revision_store import RevisionPlanNotFound, RevisionPlanStore
@@ -186,6 +186,15 @@ class RevisionOperation(BaseModel):
             raise ValueError("Prop values are only valid for prop.edit operations.")
         if self.kind == "prop.interaction" and self.prop_interaction is None:
             raise ValueError("prop.interaction operations require structured interaction values.")
+        if self.kind == "prop.interaction" and self.prop_interaction is not None:
+            required_targets = {
+                self.prop_interaction.scene_id,
+                self.prop_interaction.prop_id,
+            }
+            if not required_targets.issubset(set(self.target_ids)):
+                raise ValueError(
+                    "prop.interaction target_ids must include the scene and prop IDs."
+                )
         if self.kind != "prop.interaction" and self.prop_interaction is not None:
             raise ValueError("Prop interaction values are only valid for prop.interaction operations.")
         if self.kind == "dialogue.rewrite" and self.dialogue is None:
