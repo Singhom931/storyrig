@@ -646,13 +646,15 @@ def test_charai_renderer_draws_and_animates_native_storyrig_prop(tmp_path):
         x=360,
         actions=[
             CharAIActionKeyframe(time_seconds=0.2, action="pickup(prop=srp0)"),
-            CharAIActionKeyframe(time_seconds=2.0, action="drop()"),
+            CharAIActionKeyframe(time_seconds=4.5, action="drop()"),
         ],
     )
+    # Native pickup first approaches the prop, then performs its reach and
+    # attaches it at the action's grab key. Sample after that full sequence.
     frames = render_charai_svg_frames(
         [actor],
-        [0.1, 0.8, 1.5, 2.2, 2.8],
-        duration_seconds=3,
+        [0.1, 3.0, 4.0, 5.2, 5.8],
+        duration_seconds=6,
         props=[prop],
     )
     assert len(frames) == 5
