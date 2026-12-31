@@ -521,13 +521,13 @@ class CharAIRenderCharacter(BaseModel):
 
 def _with_default_action_destination(action_call: str, initial_x: float) -> str:
     """Fill missing movement destinations with the actor's position at action start."""
-    match = re.fullmatch(r"([a-z][a-z0-9_]*)\\((.*)\\)", action_call.strip())
+    match = re.fullmatch(r"([a-z][a-z0-9_]*)\((.*)\)", action_call.strip())
     if match is None:
         return action_call
     name, arguments = match.groups()
     if name not in {"jump", "walk", "run", "sneak", "trot"}:
         return action_call
-    if re.search(r"(?:^|,)\\s*to\\s*=", arguments):
+    if re.search(r"(?:^|,)\s*to\s*=", arguments):
         return action_call
     destination = f"{initial_x:g}"
     if arguments.strip():
