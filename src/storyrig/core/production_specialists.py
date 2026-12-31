@@ -344,8 +344,8 @@ def create_core_specialist_registry(
                 "because it is small or only used briefly. Use stable IDs and no duplicates."
             ),
             user_prompt=(
-                f"Story brief:\\n{brief.model_dump_json()}\\n\\n"
-                f"Story draft:\\n{draft.model_dump_json()}\\n\\n"
+                f"Story brief:\n{brief.model_dump_json()}\n\n"
+                f"Story draft:\n{draft.model_dump_json()}\n\n"
                 "Return the complete canonical world definition."
             ),
             output_schema=WorldDefinition.model_json_schema(),
@@ -640,11 +640,11 @@ def create_core_specialist_registry(
                     stable_id = matching_interactables[0].id
             if matching_scene is not None:
                 description = (
-                    f"{description}\\nCanonical scene environment: "
-                    f"{matching_scene.environment_description}\\n"
-                    f"Architecture: {matching_scene.architecture_description}\\n"
-                    f"Terrain: {matching_scene.terrain_description}\\n"
-                    f"Lighting: {matching_scene.lighting_description}\\n"
+                    f"{description}\nCanonical scene environment: "
+                    f"{matching_scene.environment_description}\n"
+                    f"Architecture: {matching_scene.architecture_description}\n"
+                    f"Terrain: {matching_scene.terrain_description}\n"
+                    f"Lighting: {matching_scene.lighting_description}\n"
                     f"Set dressing: {', '.join(matching_scene.set_dressing)}"
                 )
         result = asset_resolver.resolve(
