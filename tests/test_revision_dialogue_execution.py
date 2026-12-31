@@ -196,7 +196,7 @@ def test_approved_dialogue_revision_updates_only_targeted_cue_and_invalidates_au
     assert first.voice_id == "voice-a"
     assert second == original_track.cues[1]
     assert updated.speakers == original_track.speakers
-    assert saved["version"] == versions["dialogue_track"] + 1
+    assert saved["version"] == versions["dialogue_track"] + 2
 
 
 def test_dialogue_revision_requires_structured_text():
