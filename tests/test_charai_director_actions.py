@@ -13,6 +13,7 @@ from storyrig.core.models import SceneAction
 from storyrig.core.scene_composer import (
     _charai_action_for_scene,
     _charai_actions_for_scene,
+    _scene_actions_with_prop_interactions,
 )
 
 
@@ -233,4 +234,16 @@ def test_prop_interaction_timeline_compiles_to_native_charai_actions() -> None:
     ]
     assert [(item.time_seconds, item.action) for item in oren_actions] == [
         (3.5, "drop()"),
+    ]
+
+    compiled = _scene_actions_with_prop_interactions(scene)
+    assert [item.prop_socket_id for item in compiled] == [
+        "right_hand",
+        "right_hand",
+        "left_hand",
+    ]
+    assert [item.handover_socket_id for item in compiled] == [
+        "right_hand",
+        "left_hand",
+        "right_hand",
     ]
