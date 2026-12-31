@@ -129,6 +129,14 @@ class DirectorSceneDraft(BaseModel):
                     f"Prop interaction timeline '{timeline.id}' exceeds its scene duration."
                 )
             for event in timeline.events:
+                if (
+                    event.action in {"pickup", "drop", "handover"}
+                    and event.time_seconds >= self.duration_seconds
+                ):
+                    raise ValueError(
+                        f"Prop interaction event '{event.id}' must leave time "
+                        "for its native scene action."
+                    )
                 if event.actor_id not in self.character_ids:
                     raise ValueError(
                         f"Prop interaction actor '{event.actor_id}' must be present "
