@@ -318,6 +318,7 @@ def test_runtime_factory_exposes_registered_contracts_to_model_planner(
         "story.generate",
         "video.render",
         "voice.assign",
+        "world.build",
     )
     assert set(runtime.planner.specialist_contracts) == {
         "asset.resolve",
@@ -327,6 +328,7 @@ def test_runtime_factory_exposes_registered_contracts_to_model_planner(
         "voice.assign",
         "story.generate",
         "video.render",
+        "world.build",
     }
     assert "story_id" in runtime.planner.specialist_contracts["scene.compose"]["input"][
         "properties"
