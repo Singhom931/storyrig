@@ -1141,19 +1141,26 @@ def test_world_object_placements_position_resolved_story_props(tmp_path):
         material="metal",
     )
 
+    resolved_assets = [{
+        "kind": "prop",
+        "asset_id": "prop:generated-lantern-asset",
+        "name": "Lantern",
+        "version": 1,
+        "reused": False,
+        "payload": lantern.model_dump(mode="json"),
+        "scene_id": "opening",
+    }]
+    compose.handler(
+        compose.input_model.model_validate({
+            "story_id": "lantern-fox",
+            "resolved_assets": resolved_assets,
+        })
+    )
     result = compose.handler(
         compose.input_model.model_validate({
             "story_id": "lantern-fox",
             "world_definition": world.model_dump(mode="json"),
-            "resolved_assets": [{
-                "kind": "prop",
-                "asset_id": "prop:generated-lantern-asset",
-                "name": "Lantern",
-                "version": 1,
-                "reused": False,
-                "payload": lantern.model_dump(mode="json"),
-                "scene_id": "opening",
-            }],
+            "resolved_assets": resolved_assets,
         })
     )
     saved = SceneCompositionStore(database).get("lantern-fox")
