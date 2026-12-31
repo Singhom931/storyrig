@@ -8,7 +8,12 @@ from storyrig.api.revisions import (
 )
 from storyrig.core.director import DirectorSceneDraft, StoryBrief, StoryDraft
 from storyrig.core.director_store import DirectorDraftStore
-from storyrig.core.world import WorldDefinition, WorldLocation, WorldRegion, WorldSceneDefinition
+from storyrig.core.world import (
+    WorldDefinition,
+    WorldLocation,
+    WorldRegion,
+    WorldSceneDefinition,
+)
 from storyrig.core.world_store import WorldDefinitionStore
 
 
@@ -125,7 +130,6 @@ def test_revision_plan_requires_questions_when_clarification_is_needed():
                 "requires_clarification": True,
             }
         )
-
 
 
 def test_revision_snapshot_includes_versioned_canonical_world(tmp_path, monkeypatch):
