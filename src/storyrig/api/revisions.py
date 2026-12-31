@@ -12,6 +12,7 @@ from storyrig.core.director_provider import create_director_provider_from_env
 from storyrig.core.director_store import DirectorDraftNotFound, DirectorDraftStore
 from storyrig.core.production_audio import ProductionAudioMixStore
 from storyrig.core.scene_compositions import SceneCompositionStore
+from storyrig.core.world_store import WorldDefinitionStore
 
 router = APIRouter(prefix="/api/v1/director/projects", tags=["director", "revisions"])
 
@@ -106,6 +107,7 @@ def _project_snapshot(story_id: str) -> dict[str, Any]:
     dialogue = DialogueTrackStore(database).get(story_id)
     audio = ProductionAudioMixStore(database).get(story_id)
     timeline = projects.get_timeline(story_id)
+    world = WorldDefinitionStore(database).get(story_id)
     return {
         "project": {
             "story_id": record.story_id,
@@ -118,6 +120,7 @@ def _project_snapshot(story_id: str) -> dict[str, Any]:
         "animation_timeline": timeline,
         "dialogue_track": dialogue,
         "production_audio_mix": audio,
+        "world": world,
     }
 
 
@@ -236,6 +239,7 @@ def plan_project_revision(
             "animation_timeline": snapshot["animation_timeline"]["version"],
             "dialogue_track": snapshot["dialogue_track"]["version"],
             "production_audio_mix": snapshot["production_audio_mix"]["version"],
+            "world": snapshot["world"]["version"],
         },
         "plan": plan.model_dump(mode="json"),
         "applied": False,
