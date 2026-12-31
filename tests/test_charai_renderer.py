@@ -623,9 +623,13 @@ def test_charai_renderer_starts_with_carried_prop_already_held():
     assert all("#A87942" in frame for frame in frames)
 
 
-def test_charai_renderer_draws_and_animates_native_storyrig_prop():
+def test_charai_renderer_draws_and_animates_native_storyrig_prop(tmp_path):
     if shutil.which("node") is None:
         pytest.skip("Node.js is required for the CharAI renderer integration test.")
+
+    from PIL import Image
+
+    from storyrig.render.raster import rasterize_svg
 
     prop = CharAIRenderProp(
         id="srp0",
@@ -642,18 +646,55 @@ def test_charai_renderer_draws_and_animates_native_storyrig_prop():
         x=360,
         actions=[
             CharAIActionKeyframe(time_seconds=0.2, action="pickup(prop=srp0)"),
-            CharAIActionKeyframe(time_seconds=2.0, action="drop()"),
+            CharAIActionKeyframe(time_seconds=4.5, action="drop()"),
         ],
     )
+    # Native pickup first approaches the prop, then performs its reach and
+    # attaches it at the action's grab key. Sample after that full sequence.
     frames = render_charai_svg_frames(
         [actor],
-        [0.1, 0.8, 1.5, 2.2, 2.8],
-        duration_seconds=3,
+        [0.1, 3.0, 4.0, 5.2, 5.8],
+        duration_seconds=6,
         props=[prop],
     )
     assert len(frames) == 5
-    assert any("#A87942" in frame for frame in frames)
-    assert len(set(frames)) > 1
+    assert all("#A87942" in frame for frame in frames)
+
+    def prop_center(frame: str, index: int) -> tuple[float, float]:
+        rendered = rasterize_svg(
+            frame,
+            tmp_path / f"prop-frame-{index}",
+            width=1280,
+            height=720,
+        )
+        with Image.open(rendered.path) as image:
+            pixels = image.convert("RGB")
+            prop_points = [
+                (pixel_index % pixels.width, pixel_index // pixels.width)
+                for pixel_index, pixel in enumerate(pixels.getdata())
+                if pixel == (168, 121, 66)
+            ]
+        assert prop_points, "The native prop fill must remain visible in the rasterized frame."
+        return (
+            sum(point[0] for point in prop_points) / len(prop_points),
+            sum(point[1] for point in prop_points) / len(prop_points),
+        )
+
+    initial_x, initial_y = prop_center(frames[0], 0)
+    held_x, held_y = prop_center(frames[2], 2)
+    dropped_x, dropped_y = prop_center(frames[4], 4)
+    pickup_distance = ((initial_x - held_x) ** 2 + (initial_y - held_y) ** 2) ** 0.5
+    assert pickup_distance > 60, (
+        "Picking up the prop should move its rendered pixels from the authored "
+        "ground position to the character's hand."
+    )
+    assert abs(held_x - dropped_x) < 80, (
+        "Dropping the prop should leave it near the character rather than "
+        "snapping it back to its original authored position."
+    )
+    assert dropped_y > held_y + 40, (
+        "Dropping the prop should move it down from the character's hand."
+    )
 
 def test_charai_renderer_repairs_overlapping_action_timing(monkeypatch):
     from storyrig.render import charai_renderer
