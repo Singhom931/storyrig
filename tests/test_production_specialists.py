@@ -1205,6 +1205,8 @@ def test_world_object_placements_position_resolved_story_props(tmp_path):
 
 
 def test_world_placement_requires_a_resolved_prop_even_when_not_marked_required(tmp_path):
+    import pytest
+
     database = tmp_path / "world-placement-missing-prop.sqlite3"
     registry = create_core_specialist_registry(
         FakeDirectorProvider(), database_path=database
