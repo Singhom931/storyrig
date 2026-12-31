@@ -5,10 +5,15 @@ from types import SimpleNamespace
 import pytest
 from pydantic import ValidationError
 
+from storyrig.animation.prop_interactions import (
+    PropInteractionEvent,
+    PropInteractionTimeline,
+)
 from storyrig.core.models import SceneAction
 from storyrig.core.scene_composer import (
     _charai_action_for_scene,
     _charai_actions_for_scene,
+    _scene_actions_with_prop_interactions,
 )
 
 
@@ -170,3 +175,75 @@ def test_charai_paired_prop_actions_require_a_partner() -> None:
     assert CharAIActionKeyframe(
         time_seconds=0, action="throwto(with=Actor1, prop=parcel)"
     ).action == "throwto(with=Actor1, prop=parcel)"
+
+
+
+def test_prop_interaction_timeline_compiles_to_native_charai_actions() -> None:
+    timeline = PropInteractionTimeline(
+        id="key_exchange",
+        prop_id="brass_key",
+        duration_seconds=4,
+        events=[
+            PropInteractionEvent(
+                id="pickup",
+                time_seconds=0.5,
+                action="pickup",
+                actor_id="mira",
+                socket_id="right_hand",
+            ),
+            PropInteractionEvent(
+                id="handover",
+                time_seconds=1.5,
+                action="handover",
+                actor_id="mira",
+                target_actor_id="oren",
+                socket_id="left_hand",
+            ),
+            PropInteractionEvent(
+                id="drop",
+                time_seconds=3.5,
+                action="drop",
+                actor_id="oren",
+            ),
+        ],
+    )
+    scene = SimpleNamespace(actions=[], prop_interactions=[timeline])
+
+    mira_actions = _charai_actions_for_scene(
+        scene,
+        "mira",
+        "skin",
+        420,
+        "right",
+        prop_aliases={"brass_key": "StoryProp0"},
+        actor_aliases={"oren": "Actor1"},
+    )
+    oren_actions = _charai_actions_for_scene(
+        scene,
+        "oren",
+        "skin",
+        800,
+        "left",
+        prop_aliases={"brass_key": "StoryProp0"},
+        actor_aliases={"mira": "Actor0"},
+    )
+
+    assert [(item.time_seconds, item.action) for item in mira_actions] == [
+        (0.5, "pickup(prop=StoryProp0)"),
+        (1.5, "give(with=Actor1, prop=StoryProp0)"),
+    ]
+    assert [(item.time_seconds, item.action) for item in oren_actions] == [
+        (3.5, "drop()"),
+    ]
+
+    compiled = _scene_actions_with_prop_interactions(scene)
+    assert [item.prop_socket_id for item in compiled] == [
+        "right_hand",
+        "right_hand",
+        "left_hand",
+    ]
+    assert [item.handover_socket_id for item in compiled] == [
+        "right_hand",
+        "left_hand",
+        "right_hand",
+    ]

@@ -2085,3 +2085,66 @@ def test_director_approval_does_not_allow_remote_or_cross_origin_bypass(
     assert dns_rebinding.status_code == 503
     current = client.get("/api/v1/director/projects/lantern-quest").json()["project"]
     assert current["status"] == "pending_approval"
+
+
+
+def test_director_scene_validates_prop_timeline_cast_and_duration() -> None:
+    from storyrig.animation.prop_interactions import (
+        PropInteractionEvent,
+        PropInteractionTimeline,
+    )
+
+    timeline = PropInteractionTimeline(
+        id="lantern_carry",
+        prop_id="lantern",
+        duration_seconds=8,
+        events=[
+            PropInteractionEvent(
+                id="take_lantern",
+                time_seconds=1,
+                action="pickup",
+                actor_id="courier",
+                socket_id="right_hand",
+            ),
+            PropInteractionEvent(
+                id="handover",
+                time_seconds=4,
+                action="handover",
+                actor_id="courier",
+                target_actor_id="keeper",
+                socket_id="left_hand",
+            ),
+        ],
+    )
+    scene = DirectorSceneDraft(
+        scene_id="lantern_scene",
+        title="Lantern handoff",
+        summary="The courier passes the lantern to the keeper.",
+        dramatic_purpose="Transfer the important object.",
+        duration_seconds=10,
+        character_ids=["courier", "keeper"],
+        prop_interactions=[timeline],
+    )
+    assert scene.prop_interactions == [timeline]
+
+    with pytest.raises(ValidationError, match="must be present in the scene cast"):
+        DirectorSceneDraft(
+            scene_id="bad_prop_actor",
+            title="Invalid prop actor",
+            summary="A prop event references an absent actor.",
+            dramatic_purpose="Reject invalid actor references.",
+            duration_seconds=10,
+            character_ids=["courier"],
+            prop_interactions=[timeline],
+        )
+
+    with pytest.raises(ValidationError, match="exceeds its scene duration"):
+        DirectorSceneDraft(
+            scene_id="long_prop_timeline",
+            title="Long prop timeline",
+            summary="The timeline exceeds the scene.",
+            dramatic_purpose="Reject invalid timeline duration.",
+            duration_seconds=5,
+            character_ids=["courier", "keeper"],
+            prop_interactions=[timeline],
+        )

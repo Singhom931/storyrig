@@ -121,6 +121,45 @@ def _charai_action_for_scene(
     )
 
 
+def _scene_actions_with_prop_interactions(scene) -> list[SceneAction]:
+    """Merge timeline events into the existing native CharAI prop-action contract."""
+    actions = list(scene.actions)
+    for timeline in getattr(scene, "prop_interactions", ()):
+        current_socket = None
+        for event in timeline.events:
+            prop_action = {
+                "pickup": "pickup",
+                "drop": "release",
+                "handover": "handover",
+            }.get(event.action)
+            if prop_action is not None:
+                actions.append(
+                    SceneAction(
+                        actor_id=event.actor_id,
+                        motion="idle",
+                        start_seconds=event.time_seconds,
+                        duration_seconds=min(
+                            1.0, timeline.duration_seconds - event.time_seconds
+                        ),
+                        prop_id=timeline.prop_id,
+                        prop_action=prop_action,
+                        target_actor_id=event.target_actor_id,
+                        prop_socket_id=(
+                            event.socket_id if event.action == "pickup"
+                            else current_socket or "right_hand"
+                        ),
+                        handover_socket_id=(
+                            event.socket_id if event.action == "handover"
+                            else "right_hand"
+                        ),
+                    )
+                )
+            if event.action in {"pickup", "equip", "attach", "handover"}:
+                current_socket = event.socket_id
+            elif event.action == "drop":
+                current_socket = None
+    return sorted(actions, key=lambda item: item.start_seconds)
+
 def _charai_actions_for_scene(
     scene,
     character_id: str,
@@ -140,7 +179,7 @@ def _charai_actions_for_scene(
         for prop_id in sorted(initially_held_props or set())
         if prop_id in (prop_aliases or {})
     ]
-    for scene_action in scene.actions:
+    for scene_action in _scene_actions_with_prop_interactions(scene):
         if scene_action.actor_id == character_id:
             alias = (prop_aliases or {}).get(scene_action.prop_id or "")
             recipient = (actor_aliases or {}).get(scene_action.target_actor_id or "")
@@ -633,7 +672,7 @@ def compose_story_scenes(
 
     first_action_by_prop: dict[str, SceneAction] = {}
     for drafted_scene in draft.scenes:
-        for drafted_action in drafted_scene.actions:
+        for drafted_action in _scene_actions_with_prop_interactions(drafted_scene):
             if drafted_action.prop_id:
                 first_action_by_prop.setdefault(drafted_action.prop_id, drafted_action)
 
@@ -642,7 +681,8 @@ def compose_story_scenes(
     for drafted_scene in draft.scenes:
         carried_into_scene[drafted_scene.scene_id] = dict(prop_holders)
         for drafted_action in sorted(
-            drafted_scene.actions, key=lambda item: item.start_seconds
+            _scene_actions_with_prop_interactions(drafted_scene),
+            key=lambda item: item.start_seconds,
         ):
             prop_id = drafted_action.prop_id
             if not prop_id:
@@ -659,7 +699,7 @@ def compose_story_scenes(
     ) -> list[ScenePreviewProp]:
         """Place props used locally or carried into this scene by an actor."""
         actions_by_prop: dict[str, SceneAction] = {}
-        for action in sorted(scene.actions, key=lambda item: item.start_seconds):
+        for action in _scene_actions_with_prop_interactions(scene):
             if action.prop_id:
                 actions_by_prop.setdefault(action.prop_id, action)
         for prop_id in sorted(carried_props or {}):
@@ -783,7 +823,7 @@ def compose_story_scenes(
         native_prop_ids = list(dict.fromkeys([
             *(
                 action.prop_id
-                for action in scene.actions
+                for action in _scene_actions_with_prop_interactions(scene)
                 if action.actor_id in charai_actor_ids
                 and action.prop_id
                 and action.prop_action in {"pickup", "release", "throw", "handover"}
