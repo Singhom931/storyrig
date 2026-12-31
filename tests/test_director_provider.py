@@ -89,6 +89,10 @@ def test_provider_sends_json_schema_and_parses_structured_content(monkeypatch):
     assert "charai_action" in system_prompt
     assert "bow(deep=1.4)" in system_prompt
     assert "punchblock" in system_prompt
+    assert "Physical prop direction" in system_prompt
+    assert "prop_action='pickup'" in system_prompt
+    assert "A catch is a pickup" in system_prompt
+    assert "stable, descriptive prop_id" in system_prompt
 
 def test_provider_accepts_json_object_content_from_compatible_gateway(monkeypatch):
     payload = {"story_id": "demo", "scenes": []}
