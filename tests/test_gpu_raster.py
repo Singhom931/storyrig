@@ -7,7 +7,7 @@ import types
 import pytest
 
 from storyrig.render.gpu_raster import embed_local_svg_images
-from storyrig.render.raster import rasterize_svg
+from storyrig.render.raster import _verified_nvidia_device, rasterize_svg
 
 
 def test_embed_local_svg_image_as_data_uri(tmp_path):
@@ -64,3 +64,21 @@ def test_raster_backend_rejects_unknown_value(tmp_path, monkeypatch):
         ValueError, match="must be cpu, skia-opengl, or chromium"
     ):
         rasterize_svg("<svg/>", tmp_path, width=320, height=180)
+
+
+
+def test_gpu_device_is_only_reported_for_verified_nvidia_renderers():
+    assert (
+        _verified_nvidia_device("skia-opengl", "NVIDIA GeForce RTX 3050 Laptop GPU")
+        == "NVIDIA GeForce RTX 3050 Laptop GPU"
+    )
+    assert (
+        _verified_nvidia_device(
+            "chromium", "Chromium (ANGLE (NVIDIA, NVIDIA GeForce RTX 3050))"
+        )
+        == "ANGLE (NVIDIA, NVIDIA GeForce RTX 3050)"
+    )
+    assert _verified_nvidia_device("chromium", "Chromium") is None
+    assert _verified_nvidia_device("skia-opengl", "llvmpipe (LLVM 18.1.0)") is None
+    assert _verified_nvidia_device("skia-opengl", "Intel UHD Graphics") is None
+    assert _verified_nvidia_device("cpu", "CairoSVG") is None
