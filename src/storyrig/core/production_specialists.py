@@ -252,7 +252,7 @@ class ScenePropInteractionRevisionEdit(BaseModel):
     timeline: PropInteractionTimeline
 
     @model_validator(mode="after")
-    def validate_timeline_target(self) -> "ScenePropInteractionRevisionEdit":
+    def validate_timeline_target(self) -> ScenePropInteractionRevisionEdit:
         if self.timeline.prop_id != self.prop_id:
             raise ValueError("Interaction timeline prop_id must match the revision target.")
         return self
@@ -1450,7 +1450,9 @@ def create_core_specialist_registry(
         updated: list[str] = []
         for edit in value.edits:
             if edit.scene_id not in requests:
-                raise ValueError(f"Prop interaction revision targets missing scene {edit.scene_id!r}.")
+                raise ValueError(
+                    f"Prop interaction revision targets missing scene {edit.scene_id!r}."
+                )
             scene = ScenePreviewRequest.model_validate(requests[edit.scene_id])
             known_props = {
                 prop.definition.id for prop in scene.loose_props
