@@ -113,10 +113,10 @@ def test_charai_prop_pickup_and_release_actions_use_native_prop_aliases() -> Non
     )
 
     actions = _charai_actions_for_scene(
-        scene, "hero", "skin", 640, "right", prop_aliases={"lantern": "srp0"}
+        scene, "hero", "skin", 640, "right", prop_aliases={"lantern": "StoryProp0"}
     )
 
     assert [(item.time_seconds, item.action) for item in actions] == [
-        (0.75, "pickup(prop=srp0)"),
+        (0.75, "pickup(prop=StoryProp0)"),
         (2.5, "drop()"),
     ]
