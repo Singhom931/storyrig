@@ -348,7 +348,7 @@ def test_moving_charai_pixel_output_matches_cpu_and_chromium(
             1 for left, right in zip(cpu_pixels, chromium_pixels, strict=True) if left and right
         )
         union = sum(
-            1 for left, right in zip(cpu_pixels, chromium_pixels) if left or right
+            1 for left, right in zip(cpu_pixels, chromium_pixels, strict=True) if left or right
         )
         overlap = intersection / union if union else 0.0
         assert overlap >= 0.72, (
