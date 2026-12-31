@@ -696,3 +696,185 @@ def test_silent_video_plan_can_render_without_dialogue_tasks(tmp_path):
     submitted = director.submit_prompt(prompt, workflow_id="silent-fox")
     assert {task.id for task in submitted.tasks} == {"scene", "render"}
     assert store.list("silent-fox")
+
+
+
+def test_world_builder_is_required_and_shared_with_assets_and_composition(tmp_path):
+    class WorldInput(BaseModel):
+        story_id: str
+
+    class WorldOutput(BaseModel):
+        story_id: str
+        world_definition: dict
+
+    class AssetInput(BaseModel):
+        kind: str
+        policy: str
+        stable_id: str
+        scene_id: str | None = None
+        world_definition: dict
+
+    class AssetOutput(BaseModel):
+        kind: str
+        asset_id: str
+        name: str
+        version: int
+        reused: bool
+        payload: dict
+        scene_id: str | None = None
+
+    class ComposeInput(BaseModel):
+        story_id: str
+        asset_policies: dict = {}
+        resolved_assets: list[dict] = []
+        world_definition: dict
+
+    class ComposeOutput(BaseModel):
+        story_id: str
+
+    class StoryInput(BaseModel):
+        prompt: str
+        story_id: str
+        scene_ids: list[str] = []
+
+    class StoryOutput(BaseModel):
+        story_id: str
+
+    store = ProductionTaskGraphStore(tmp_path / "world-tasks.sqlite3")
+    registry = SpecialistRegistry()
+    registry.register(SpecialistCapability(
+        kind="story.generate",
+        input_model=StoryInput,
+        output_model=StoryOutput,
+        handler=lambda value: {"story_id": value.story_id},
+    ))
+    registry.register(SpecialistCapability(
+        kind="world.build",
+        input_model=WorldInput,
+        output_model=WorldOutput,
+        handler=lambda value: {
+            "story_id": value.story_id,
+            "world_definition": {"id": value.story_id},
+        },
+    ))
+    registry.register(SpecialistCapability(
+        kind="asset.resolve",
+        input_model=AssetInput,
+        output_model=AssetOutput,
+        handler=lambda value: {
+            "kind": value.kind,
+            "asset_id": value.stable_id,
+            "name": value.stable_id,
+            "version": 1,
+            "reused": False,
+            "payload": {"id": value.stable_id},
+            "scene_id": value.scene_id,
+        },
+    ))
+    registry.register(SpecialistCapability(
+        kind="scene.compose",
+        input_model=ComposeInput,
+        output_model=ComposeOutput,
+        handler=lambda value: {"story_id": value.story_id},
+    ))
+    director = DirectorOrchestrator(
+        planner=lambda prompt: {
+            "title": "World-bound story",
+            "source_prompt": prompt,
+            "tasks": [
+                {
+                    "id": "story",
+                    "kind": "story.generate",
+                    "input": {
+                        "prompt": prompt,
+                        "story_id": "world-bound",
+                        "scene_ids": ["opening"],
+                    },
+                },
+                {
+                    "id": "world",
+                    "kind": "world.build",
+                    "input": {
+                        "story_id": {
+                            "$task_output": {"task_id": "story", "path": "story_id"}
+                        }
+                    },
+                    "dependencies": ["story"],
+                },
+                {
+                    "id": "environment",
+                    "kind": "asset.resolve",
+                    "input": {
+                        "kind": "scene",
+                        "name": "Forest",
+                        "stable_id": "forest",
+                        "scene_id": "opening",
+                    },
+                    "dependencies": ["world"],
+                },
+                {
+                    "id": "compose",
+                    "kind": "scene.compose",
+                    "input": {
+                        "story_id": {
+                            "$task_output": {"task_id": "story", "path": "story_id"}
+                        }
+                    },
+                    "dependencies": ["story", "world", "environment"],
+                },
+            ],
+        },
+        task_store=store,
+        dispatcher=ProductionTaskDispatcher(store, registry),
+    )
+
+    submitted = director.submit_prompt(
+        "A fox enters a winter forest.", workflow_id="world-bound-workflow"
+    )
+    tasks = {task.id: task for task in submitted.tasks}
+
+    assert tasks["world"].dependencies == ("story",)
+    assert tasks["environment"].input["world_definition"] == {
+        "$task_output": {"task_id": "world", "path": "world_definition"}
+    }
+    assert tasks["compose"].input["world_definition"] == {
+        "$task_output": {"task_id": "world", "path": "world_definition"}
+    }
+    assert tasks["compose"].input["resolved_assets"][0]["payload"] == {
+        "$task_output": {"task_id": "environment", "path": "payload"}
+    }
+
+
+def test_world_builder_task_must_precede_asset_and_scene_work(tmp_path):
+    class Input(BaseModel):
+        story_id: str
+
+    class Output(BaseModel):
+        story_id: str
+
+    store = ProductionTaskGraphStore(tmp_path / "missing-world-dependency.sqlite3")
+    registry = SpecialistRegistry()
+    for kind in ("story.generate", "world.build", "asset.resolve", "scene.compose"):
+        registry.register(SpecialistCapability(
+            kind=kind,
+            input_model=Input,
+            output_model=Output,
+            handler=lambda value: {"story_id": value.story_id},
+        ))
+    director = DirectorOrchestrator(
+        planner=lambda prompt: {
+            "title": "Missing world edge",
+            "source_prompt": prompt,
+            "tasks": [
+                {"id": "story", "kind": "story.generate", "input": {"story_id": "missing-world"}},
+                {"id": "world", "kind": "world.build", "input": {"story_id": "missing-world"}, "dependencies": ["story"]},
+                {"id": "asset", "kind": "asset.resolve", "input": {"story_id": "missing-world"}},
+            ],
+        },
+        task_store=store,
+        dispatcher=ProductionTaskDispatcher(store, registry),
+    )
+
+    with pytest.raises(DirectorPlanningError, match="must depend on world.build"):
+        director.submit_prompt("A story", workflow_id="missing-world-edge")
+    assert store.list("missing-world-edge") == []
