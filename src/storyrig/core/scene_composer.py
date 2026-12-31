@@ -125,31 +125,40 @@ def _scene_actions_with_prop_interactions(scene) -> list[SceneAction]:
     """Merge timeline events into the existing native CharAI prop-action contract."""
     actions = list(scene.actions)
     for timeline in getattr(scene, "prop_interactions", ()):
+        current_socket = None
         for event in timeline.events:
             prop_action = {
                 "pickup": "pickup",
                 "drop": "release",
                 "handover": "handover",
             }.get(event.action)
-            if prop_action is None:
-                # Equip, attach, and use remain represented in the canonical
-                # timeline until the CharAI engine exposes matching native calls.
-                continue
-            actions.append(
-                SceneAction(
-                    actor_id=event.actor_id,
-                    motion="idle",
-                    start_seconds=event.time_seconds,
-                    duration_seconds=min(1.0, timeline.duration_seconds - event.time_seconds),
-                    prop_id=timeline.prop_id,
-                    prop_action=prop_action,
-                    target_actor_id=event.target_actor_id,
-                    prop_socket_id=event.socket_id or "right_hand",
-                    handover_socket_id=event.socket_id or "right_hand",
+            if prop_action is not None:
+                actions.append(
+                    SceneAction(
+                        actor_id=event.actor_id,
+                        motion="idle",
+                        start_seconds=event.time_seconds,
+                        duration_seconds=min(
+                            1.0, timeline.duration_seconds - event.time_seconds
+                        ),
+                        prop_id=timeline.prop_id,
+                        prop_action=prop_action,
+                        target_actor_id=event.target_actor_id,
+                        prop_socket_id=(
+                            event.socket_id if event.action == "pickup"
+                            else current_socket or "right_hand"
+                        ),
+                        handover_socket_id=(
+                            event.socket_id if event.action == "handover"
+                            else "right_hand"
+                        ),
+                    )
                 )
-            )
+            if event.action in {"pickup", "equip", "attach", "handover"}:
+                current_socket = event.socket_id
+            elif event.action == "drop":
+                current_socket = None
     return sorted(actions, key=lambda item: item.start_seconds)
-
 
 def _charai_actions_for_scene(
     scene,
