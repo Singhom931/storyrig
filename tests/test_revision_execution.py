@@ -1,5 +1,8 @@
 from types import SimpleNamespace
 
+import pytest
+from pydantic import ValidationError
+
 from storyrig.api import revisions as revisions_api
 from storyrig.api.revisions import (
     DirectorRevisionPlan,
@@ -152,9 +155,6 @@ def test_approved_camera_revision_executes_incrementally_and_preserves_scene(
 
 
 def test_revision_plan_requires_structured_camera_values():
-    import pytest
-    from pydantic import ValidationError
-
     with pytest.raises(ValidationError, match="structured camera values"):
         DirectorRevisionPlan.model_validate(
             {
