@@ -58,6 +58,36 @@ class InteractableDefinition(BaseModel):
     description: str = ""
 
 
+class WorldSceneDefinition(BaseModel):
+    """Canonical visual brief for one story scene in the production world."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    scene_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    location_id: str
+    environment_description: str = Field(default="", max_length=2000)
+    architecture_description: str = Field(default="", max_length=1200)
+    terrain_description: str = Field(default="", max_length=1200)
+    lighting_description: str = Field(default="", max_length=1200)
+    palette: list[str] = Field(default_factory=list, max_length=12)
+    set_dressing: list[str] = Field(default_factory=list, max_length=40)
+    required_interactable_ids: list[str] = Field(default_factory=list, max_length=40)
+
+
+class WorldObjectPlacement(BaseModel):
+    """A canonical scene-space placement for a world interactable."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(min_length=1, max_length=80, pattern=r"^[a-zA-Z0-9_-]+$")
+    interactable_id: str
+    scene_id: str
+    x: float
+    y: float
+    z_index: int = 0
+    purpose: str = Field(default="", max_length=500)
+
+
 class WorldDefinition(BaseModel):
     """Serializable world graph with validated IDs and cross-collection references."""
 
@@ -74,6 +104,8 @@ class WorldDefinition(BaseModel):
     npcs: list[NPCDefinition] = Field(default_factory=list)
     quests: list[QuestDefinition] = Field(default_factory=list)
     interactables: list[InteractableDefinition] = Field(default_factory=list)
+    scenes: list[WorldSceneDefinition] = Field(default_factory=list, max_length=40)
+    object_placements: list[WorldObjectPlacement] = Field(default_factory=list, max_length=200)
 
     @model_validator(mode="after")
     def validate_graph(self) -> WorldDefinition:
@@ -85,6 +117,8 @@ class WorldDefinition(BaseModel):
             "NPC": [item.id for item in self.npcs],
             "quest": [item.id for item in self.quests],
             "interactable": [item.id for item in self.interactables],
+            "scene": [item.scene_id for item in self.scenes],
+            "object placement": [item.id for item in self.object_placements],
         }
         for label, identifiers in collections.items():
             if len(identifiers) != len(set(identifiers)):
@@ -137,6 +171,38 @@ class WorldDefinition(BaseModel):
             self._require_refs(
                 quest.target_interactable_ids, known["interactable"], "quest target interactable"
             )
+        scenes = {item.scene_id: item for item in self.scenes}
+        for scene in self.scenes:
+            self._require_ref(scene.location_id, known["location"], "scene location")
+            self._require_refs(
+                scene.required_interactable_ids,
+                known["interactable"],
+                "scene required interactable",
+            )
+            if len(scene.required_interactable_ids) != len(set(scene.required_interactable_ids)):
+                raise ValueError(f"Scene '{scene.scene_id}' contains duplicate required interactables.")
+            for interactable_id in scene.required_interactable_ids:
+                if next(
+                    item for item in self.interactables if item.id == interactable_id
+                ).location_id != scene.location_id:
+                    raise ValueError(
+                        f"Scene '{scene.scene_id}' requires interactable '{interactable_id}' "
+                        "from a different location."
+                    )
+        for placement in self.object_placements:
+            self._require_ref(
+                placement.interactable_id, known["interactable"], "placement interactable"
+            )
+            self._require_ref(placement.scene_id, known["scene"], "placement scene")
+            interactable = next(
+                item for item in self.interactables if item.id == placement.interactable_id
+            )
+            if interactable.location_id != scenes[placement.scene_id].location_id:
+                raise ValueError(
+                    f"Placement '{placement.id}' puts interactable '{placement.interactable_id}' "
+                    "in a scene at a different location."
+                )
+
         for interactable in self.interactables:
             self._require_ref(interactable.location_id, known["location"], "interactable location")
             if interactable.target_location_id:
