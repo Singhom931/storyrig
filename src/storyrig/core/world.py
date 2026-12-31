@@ -179,8 +179,12 @@ class WorldDefinition(BaseModel):
                 known["interactable"],
                 "scene required interactable",
             )
-            if len(scene.required_interactable_ids) != len(set(scene.required_interactable_ids)):
-                raise ValueError(f"Scene '{scene.scene_id}' contains duplicate required interactables.")
+            if len(scene.required_interactable_ids) != len(
+                set(scene.required_interactable_ids)
+            ):
+                raise ValueError(
+                    f"Scene '{scene.scene_id}' contains duplicate required interactables."
+                )
             for interactable_id in scene.required_interactable_ids:
                 if next(
                     item for item in self.interactables if item.id == interactable_id
