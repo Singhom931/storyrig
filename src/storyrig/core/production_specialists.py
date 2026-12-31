@@ -159,6 +159,7 @@ class DialogueSynthesizeInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     story_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    cue_ids: list[str] | None = Field(default=None, min_length=1, max_length=500)
 
 
 class DialogueSynthesizeOutput(BaseModel):
@@ -1023,7 +1024,21 @@ def create_core_specialist_registry(
         if current["track"] is None:
             raise ValueError("Dialogue synthesis requires a generated dialogue track.")
         track = DialogueTrack.model_validate(current["track"])
-        pending = [cue for cue in track.cues if not cue.audio_file]
+        requested_cue_ids = set(value.cue_ids or [])
+        if value.cue_ids is not None and len(requested_cue_ids) != len(value.cue_ids):
+            raise ValueError("Dialogue synthesis contains duplicate cue IDs.")
+        known_cue_ids = {cue.id for cue in track.cues}
+        unknown_cue_ids = sorted(requested_cue_ids - known_cue_ids)
+        if unknown_cue_ids:
+            raise ValueError(
+                "Dialogue synthesis targets unknown cue IDs: "
+                + ", ".join(unknown_cue_ids)
+            )
+        pending = [
+            cue for cue in track.cues
+            if not cue.audio_file
+            and (not requested_cue_ids or cue.id in requested_cue_ids)
+        ]
         if not pending:
             return {
                 "story_id": value.story_id,
