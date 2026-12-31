@@ -75,7 +75,7 @@ class ModelBackedDirectorPlanner:
             "requests higher quality. Do not stop at a text-only story when the request is "
             "to produce an animated story. Prefer parallel tasks when there are no real "
             "dependencies. Include a final render/export task only when a matching specialist "
-            "is available. Preserve continuity by reusing the same character and asset IDs "
+            "is available. Create one world.build task after story.generate for every story production. The world.build task must depend on story.generate and produce the canonical WorldDefinition for all planned scenes, cast members, locations, interactables, and object placements. Make every asset.resolve task depend on world.build so asset design uses the same canonical world. Make scene.compose depend on world.build and every asset.resolve task, and pass the world_definition output from world.build using the documented task-output reference. Preserve continuity by reusing the same character and asset IDs "
             "across scenes whenever the plan refers to the same entity. Do not invent saved "
             "asset IDs; describe required assets and let asset-resolution specialists find "
             "or create them. Set independent asset sourcing policies for scenes, characters, "
