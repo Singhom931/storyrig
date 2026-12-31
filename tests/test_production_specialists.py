@@ -19,6 +19,7 @@ from storyrig.core.production_tasks import ProductionTaskGraphStore, ProductionT
 from storyrig.core.props import PropDefinition
 from storyrig.core.scene_compositions import SceneCompositionStore
 from storyrig.core.scene_library import SceneTemplateDefinition
+from storyrig.core.world import WorldDefinition
 from storyrig.core.specialist_dispatcher import ProductionTaskDispatcher
 from storyrig.render.scene_svg import ScenePreviewRequest
 
@@ -60,6 +61,30 @@ class FakeDirectorProvider:
                 return PropDefinition(
                     id=stable_id, name=name, material="metal"
                 ).model_dump(mode="json")
+        if schema_name == "storyrig_world_definition":
+            return WorldDefinition(
+                id="lantern-fox",
+                name="The Lantern Fox",
+                characters=[CharacterDefinition(id="fox", name="Fox")],
+                regions=[{
+                    "id": "winterwood",
+                    "name": "Winterwood",
+                    "location_ids": ["forest"],
+                }],
+                locations=[{
+                    "id": "forest",
+                    "name": "Winter Forest",
+                    "region_id": "winterwood",
+                }],
+                scenes=[{
+                    "scene_id": "opening",
+                    "location_id": "forest",
+                    "environment_description": "A snowy forest path lit by lanterns.",
+                    "architecture_description": "Old timber lantern posts line the path.",
+                    "terrain_description": "A gently rising snow-covered trail.",
+                    "lighting_description": "Warm lantern pools against blue moonlight.",
+                }],
+            ).model_dump(mode="json")
         if schema_name == "storyrig_voice_casting_plan":
             self.voice_casting_calls += 1
             return {
@@ -1023,3 +1048,32 @@ def test_scene_composition_generates_and_persists_new_character_and_scene_assets
             "reused": False,
         },
     ]
+
+
+
+def test_world_builder_specialist_creates_valid_canonical_world(tmp_path):
+    provider = FakeDirectorProvider()
+    registry = create_core_specialist_registry(
+        provider, database_path=tmp_path / "world.sqlite3"
+    )
+    story = registry.get("story.generate")
+    world_builder = registry.get("world.build")
+    assert story is not None
+    assert world_builder is not None
+
+    story.handler(
+        story.input_model.model_validate({
+            "prompt": "A fox follows lanterns through a winter forest.",
+            "story_id": "lantern-fox",
+        })
+    )
+    result = world_builder.handler(
+        world_builder.input_model.model_validate({"story_id": "lantern-fox"})
+    )
+
+    world = WorldDefinition.model_validate(result["world_definition"])
+    assert result["scene_count"] == 1
+    assert result["interactable_count"] == 0
+    assert world.id == "lantern-fox"
+    assert world.scenes[0].scene_id == "opening"
+    assert world.scenes[0].environment_description
