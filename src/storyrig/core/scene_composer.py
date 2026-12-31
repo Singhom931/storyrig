@@ -582,6 +582,7 @@ def compose_story_scenes(
     asset_generator: AssetGenerator | None = None,
     charai_store: CharAICharacterLibrary | None = None,
     selected_charai_ids: set[str] | None = None,
+    resolved_scene_templates: dict[str, SceneTemplateDefinition] | None = None,
 ) -> dict[str, ScenePreviewRequest]:
     """Build deterministic, editable starter compositions for every drafted scene.
 
@@ -911,8 +912,11 @@ def compose_story_scenes(
             )
 
         environment_layers = _auto_environment_layers(scene, hills=hills, sun=sun)
-        saved_template = resolve_saved(
-            "scene", scene.title, "", scene.scene_id
+        resolved_template = (resolved_scene_templates or {}).get(scene.scene_id)
+        saved_template = (
+            resolved_template.model_dump(mode="json")
+            if resolved_template is not None
+            else resolve_saved("scene", scene.title, "", scene.scene_id)
         )
         template_scene = (
             SceneTemplateDefinition.model_validate(saved_template).scene
