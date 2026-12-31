@@ -337,7 +337,6 @@ def test_runtime_factory_exposes_registered_contracts_to_model_planner(
         "asset.resolve",
         "dialogue.generate",
         "dialogue.synthesize",
-        "revision.camera.apply",
         "scene.compose",
         "voice.assign",
         "story.generate",
