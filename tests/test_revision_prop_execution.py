@@ -165,8 +165,13 @@ def test_prop_revision_rejects_ambiguous_targets_and_charai_position_fields(tmp_
 
     database = tmp_path / "invalid-prop-revision.sqlite3"
     brief = StoryBrief(
-        story_id="invalid-prop", title="Props", premise="A focused test of prop revision validation.",
-        genre="drama", tone="neutral", cast_ids=["actor"], location_ids=["room"],
+        story_id="invalid-prop",
+        title="Props",
+        premise="A focused test of prop revision validation.",
+        genre="drama",
+        tone="neutral",
+        cast_ids=["actor"],
+        location_ids=["room"],
     )
     draft = StoryDraft(
         story_id="invalid-prop", title="Props",
