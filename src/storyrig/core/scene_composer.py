@@ -133,7 +133,7 @@ def _charai_actions_for_scene(
 ) -> list[CharAIActionKeyframe]:
     """Translate actor actions and seed props carried in from the previous scene."""
     result = [
-        CharAIActionKeyframe(time_seconds=0.0, action=f"pickup(prop={prop_aliases[prop_id]})")
+        CharAIActionKeyframe(time_seconds=0.0, action=f"hold(prop={prop_aliases[prop_id]}, quick=1)")
         for prop_id in sorted(initially_held_props or set())
         if prop_id in (prop_aliases or {})
     ]
