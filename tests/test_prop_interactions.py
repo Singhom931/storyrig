@@ -88,7 +88,7 @@ def test_timeline_rejects_invalid_ownership_transitions():
             events=[_event("drop", 1, "drop", "wrong_actor")],
         )
 
-    with pytest.raises(ValueError, match="current prop holder"):
+    with pytest.raises(ValueError, match="current holder"):
         PropInteractionTimeline(
             id="invalid_handover",
             prop_id="lantern",
