@@ -1116,6 +1116,14 @@ def create_core_specialist_registry(
     )
     registry.register(
         SpecialistCapability(
+            kind="world.build",
+            input_model=WorldBuildInput,
+            output_model=WorldBuildOutput,
+            handler=build_world,
+        )
+    )
+    registry.register(
+        SpecialistCapability(
             kind="scene.compose",
             input_model=SceneComposeInput,
             output_model=SceneComposeOutput,
