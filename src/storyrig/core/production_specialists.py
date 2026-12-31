@@ -453,39 +453,12 @@ def create_core_specialist_registry(
             generated[scene.scene_id] = request.model_copy(
                 update={"loose_props": props}
             )
+        world_interactable_names: dict[str, str] = {}
         if world is not None:
             scene_locations = {item.scene_id: item.location_id for item in world.scenes}
-            interactable_names = {
+            world_interactable_names = {
                 item.id: item.name for item in world.interactables
             }
-            for placement in world.object_placements:
-                scene_request = generated.get(placement.scene_id)
-                if scene_request is None:
-                    continue
-                props = list(scene_request.loose_props)
-                prop_index = next(
-                    (
-                        index for index, prop in enumerate(props)
-                        if (
-                            prop.definition.id == placement.interactable_id
-                            or prop.definition.name == interactable_names.get(
-                                placement.interactable_id
-                            )
-                        )
-                    ),
-                    None,
-                )
-                if prop_index is None:
-                    continue
-                props[prop_index] = props[prop_index].model_copy(
-                    update={
-                        "position": Vec2(x=placement.x, y=placement.y),
-                        "z_index": placement.z_index,
-                    }
-                )
-                generated[placement.scene_id] = scene_request.model_copy(
-                    update={"loose_props": props}
-                )
             asset_resolution.append({
                 "kind": "world",
                 "asset_id": f"world:{world.id}",
@@ -532,6 +505,35 @@ def create_core_specialist_registry(
                     "charai_characters": list(existing_charai.values()),
                 }
             )
+        if world is not None:
+            for placement in world.object_placements:
+                scene_request = merged.get(placement.scene_id)
+                if scene_request is None:
+                    continue
+                props = list(scene_request.loose_props)
+                prop_index = next(
+                    (
+                        index for index, prop in enumerate(props)
+                        if (
+                            prop.definition.id == placement.interactable_id
+                            or prop.definition.name == world_interactable_names.get(
+                                placement.interactable_id
+                            )
+                        )
+                    ),
+                    None,
+                )
+                if prop_index is None:
+                    continue
+                props[prop_index] = props[prop_index].model_copy(
+                    update={
+                        "position": Vec2(x=placement.x, y=placement.y),
+                        "z_index": placement.z_index,
+                    }
+                )
+                merged[placement.scene_id] = scene_request.model_copy(
+                    update={"loose_props": props}
+                )
         serialized = {
             scene_id: scene.model_dump(mode="json")
             for scene_id, scene in merged.items()
