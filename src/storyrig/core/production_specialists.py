@@ -617,12 +617,25 @@ def create_core_specialist_registry(
     def resolve_asset(request: BaseModel) -> dict[str, object]:
         value = AssetResolveInput.model_validate(request.model_dump())
         description = value.description
+        stable_id = value.stable_id
         if value.world_definition is not None:
             world = WorldDefinition.model_validate(value.world_definition)
             matching_scene = next(
                 (scene for scene in world.scenes if scene.scene_id == value.scene_id),
                 None,
             )
+            if matching_scene is not None and value.kind in {"prop", "object"}:
+                matching_interactables = [
+                    item for item in world.interactables
+                    if item.name.casefold() == value.name.casefold()
+                    and item.location_id == matching_scene.location_id
+                ]
+                if len(matching_interactables) > 1:
+                    raise ValueError(
+                        f"World contains ambiguous interactables named '{value.name}'."
+                    )
+                if matching_interactables:
+                    stable_id = matching_interactables[0].id
             if matching_scene is not None:
                 description = (
                     f"{description}\\nCanonical scene environment: "
@@ -639,7 +652,7 @@ def create_core_specialist_registry(
                 "name": value.name,
                 "description": description,
                 "tags": value.tags,
-                "stable_id": value.stable_id,
+                "stable_id": stable_id,
             }
         )
         output = result.model_dump(mode="json")
