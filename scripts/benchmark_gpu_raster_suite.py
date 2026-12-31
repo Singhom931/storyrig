@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import shutil
 import tempfile
 from pathlib import Path
 
@@ -93,10 +92,12 @@ def main() -> int:
                 svg, source = _load_svg(None, scene_path, width, height)
                 scene_dir = resolution_dir / f"scene-{index + 1:02d}"
                 scene_dir.mkdir(parents=True, exist_ok=True)
+                cpu_root = temp_root / f"{resolution}-scene-{index}-cpu"
+                cpu_root.mkdir(parents=True, exist_ok=True)
                 cpu_seconds, cpu_png, cpu_renderer, _, _ = _benchmark_backend(
                     svg,
                     "cpu",
-                    temp_root / f"{resolution}-scene-{index}-cpu",
+                    cpu_root,
                     width,
                     height,
                     args.warmup,
@@ -112,6 +113,8 @@ def main() -> int:
                     },
                 }
                 try:
+                    gpu_root = temp_root / f"{resolution}-scene-{index}-gpu"
+                    gpu_root.mkdir(parents=True, exist_ok=True)
                     (
                         gpu_seconds,
                         gpu_png,
@@ -121,7 +124,7 @@ def main() -> int:
                     ) = _benchmark_backend(
                         svg,
                         "skia-opengl",
-                        temp_root / f"{resolution}-scene-{index}-gpu",
+                        gpu_root,
                         width,
                         height,
                         args.warmup,
@@ -154,7 +157,7 @@ def main() -> int:
                 else None
             )
             speedup = (
-                cpu_aggregate["frames_per_second"] / gpu_aggregate["frames_per_second"]
+                gpu_aggregate["frames_per_second"] / cpu_aggregate["frames_per_second"]
                 if gpu_aggregate and gpu_aggregate["frames_per_second"] > 0
                 else None
             )
