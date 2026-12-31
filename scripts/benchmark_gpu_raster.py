@@ -68,11 +68,14 @@ def _benchmark_backend(
     height: int,
     warmup: int,
     iterations: int,
-) -> tuple[float, Path, str]:
+) -> tuple[float, Path, str, bool, str | None]:
     samples: list[float] = []
     first_output = root / f"{backend}.png"
     os.environ["STORYRIG_RASTER_BACKEND"] = backend
+    frame = None
     for index in range(warmup + iterations):
+        # A fresh cache root forces a real rasterization on every sample rather
+        # than accidentally measuring content-addressed PNG cache hits.
         cache = root / f"{backend}-cache-{index}"
         started = time.perf_counter()
         frame = rasterize_svg(svg, cache, width=width, height=height)
@@ -81,7 +84,14 @@ def _benchmark_backend(
             shutil.copyfile(frame.path, first_output)
         if index >= warmup:
             samples.append(elapsed)
-    return statistics.median(samples), first_output, frame.renderer
+    assert frame is not None
+    return (
+        statistics.median(samples),
+        first_output,
+        frame.renderer,
+        frame.gpu_verified,
+        frame.gpu_device,
+    )
 
 
 def _compare_images(cpu_path: Path, gpu_path: Path, output_dir: Path) -> dict[str, object]:
@@ -176,12 +186,18 @@ def main() -> int:
     output_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="storyrig-gpu-benchmark-") as directory:
         root = Path(directory)
-        cpu_seconds, cpu_png, cpu_renderer = _benchmark_backend(
+        cpu_seconds, cpu_png, cpu_renderer, _, _ = _benchmark_backend(
             svg, "cpu", root, args.width, args.height,
             args.warmup, args.iterations,
         )
         try:
-            gpu_seconds, gpu_png, gpu_renderer = _benchmark_backend(
+            (
+                gpu_seconds,
+                gpu_png,
+                gpu_renderer,
+                gpu_verified,
+                gpu_device,
+            ) = _benchmark_backend(
                 svg, "skia-opengl", root, args.width, args.height,
                 args.warmup, args.iterations,
             )
@@ -194,6 +210,7 @@ def main() -> int:
                 "svg_features": feature_counts,
                 "gpu_error": str(exc),
                 "gpu_speedup": None,
+                "gpu_verified": False,
                 "production_ready": False,
             }, indent=2))
             return 2
@@ -218,12 +235,17 @@ def main() -> int:
                 "median_seconds": round(gpu_seconds, 6),
                 "frames_per_second": round(1 / gpu_seconds, 2),
                 "renderer": gpu_renderer,
+                "gpu_verified": gpu_verified,
+                "gpu_device": gpu_device,
             },
             "gpu_speedup": round(speedup, 3) if speedup is not None else None,
             "svg_features": feature_counts,
             "pixel_comparison": comparison,
+            # A renderer name containing "NVIDIA" is not sufficient: require
+            # the same explicit verification signal exposed by render jobs.
             "production_ready": (
-                "nvidia" in gpu_renderer.lower()
+                gpu_verified
+                and bool(gpu_device)
                 and speedup is not None
                 and speedup > 1.0
                 and comparison["mean_absolute_channel_error"] <= 2.0
