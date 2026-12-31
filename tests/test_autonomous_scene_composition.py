@@ -615,7 +615,7 @@ def test_charai_prop_held_at_scene_end_is_seeded_in_next_scene(tmp_path):
     next_scene = compositions["continue"]
     assert [prop.id for prop in next_scene.charai_props] == ["StoryProp0"]
     assert any(
-        action.action == "pickup(prop=StoryProp0)"
+        action.action == "hold(prop=StoryProp0, quick=1)"
         and action.time_seconds == 0
         for action in next_scene.charai_characters[0].actions
     )
