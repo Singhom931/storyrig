@@ -724,10 +724,11 @@ def compose_story_scenes(
             for action in scene.actions
             if action.actor_id in charai_actor_ids
             and action.prop_id
-            and action.prop_action in {"pickup", "release"}
+            and action.prop_action == "pickup"
         ))
         prop_aliases = {
-            prop_id: f"srp{index}" for index, prop_id in enumerate(native_prop_ids)
+            prop_id: f"StoryProp{index}"
+            for index, prop_id in enumerate(native_prop_ids)
         }
         scene_prop_by_id = {item.definition.id: item for item in scene_props}
         charai_props = [
