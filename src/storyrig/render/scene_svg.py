@@ -25,6 +25,7 @@ from storyrig.core.props import (
 from storyrig.core.rig import CharacterRig, RigPose, evaluate_rig, evaluate_sockets
 from storyrig.render.charai_renderer import (
     CharAIRenderCharacter,
+    CharAIRenderProp,
     render_charai_svg_frames,
 )
 from storyrig.render.rig_svg import render_rig_svg
@@ -184,6 +185,7 @@ class ScenePreviewRequest(BaseModel):
     charai_characters: list[CharAIRenderCharacter] = Field(
         default_factory=list, max_length=20
     )
+    charai_props: list[CharAIRenderProp] = Field(default_factory=list, max_length=100)
     captions: list[CaptionCue] = Field(default_factory=list, max_length=200)
 
     @field_validator("background_color", "ground_color")
@@ -572,6 +574,7 @@ def render_scene_svg(
                 duration_seconds=4.0,
                 width=request.width,
                 ground_y=request.ground_y if request.ground_y is not None else 560.0,
+                props=request.charai_props,
             )[0]
         if not charai_svg.startswith("<svg") or "</svg>" not in charai_svg:
             raise ValueError("CharAI renderer returned invalid SVG markup.")
@@ -1341,6 +1344,7 @@ def render_scene_frame(
                 if frame_scene.ground_y is not None
                 else 560.0
             ),
+            props=frame_scene.charai_props,
         )[0]
 
     result: dict[str, object] = {
@@ -1420,6 +1424,7 @@ def render_scene_sequence(request: SceneRenderRequest) -> dict[str, object]:
                 if request.scene.ground_y is not None
                 else 560.0
             ),
+            props=request.scene.charai_props,
         )
         if request.scene.charai_characters
         else []
