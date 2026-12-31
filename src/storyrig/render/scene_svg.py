@@ -260,6 +260,16 @@ class SceneFrameRequest(BaseModel):
     include_collision_report: bool = False
     choreography: InteractionChoreography | None = None
 
+    @model_validator(mode="after")
+    def validate_interaction_durations(self) -> SceneFrameRequest:
+        for interaction in self.scene.prop_interactions:
+            if interaction.duration_seconds > self.timeline.duration_seconds:
+                raise ValueError(
+                    f"Prop interaction timeline '{interaction.id}' exceeds "
+                    "the scene animation timeline duration"
+                )
+        return self
+
 
 class AudioDucking(BaseModel):
     """Side-chain compression settings for a music track keyed by dialogue."""
@@ -1444,6 +1454,19 @@ def render_scene_frame(
         },
         "camera_viewport": camera_viewport_bounds(frame_scene),
         "events": sampled["events"],
+        "prop_interaction_events": [
+            {
+                "id": event.id,
+                "prop_id": interaction.prop_id,
+                "time_seconds": event.time_seconds,
+                "action": event.action,
+                "actor_id": event.actor_id,
+                "target_actor_id": event.target_actor_id,
+                "socket_id": event.socket_id,
+            }
+            for interaction in request.scene.prop_interactions
+            for event in interaction.events
+        ],
         "svg": render_scene_svg(
             frame_scene,
             environment_channels=channels,
