@@ -416,6 +416,8 @@ def _validate_action_call(value: str) -> str:
                     raise ValueError(f"Argument '{key}' is outside its supported range")
             elif not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,63}", scalar):
                 raise ValueError(f"Argument '{key}' must be a safe place name")
+    if name in {"give", "throwto"} and not {"with", "prop"}.issubset(seen):
+        raise ValueError(f"CharAI action '{name}' requires both 'with' and 'prop' arguments")
     return value.strip()
 
 class CharAIActionKeyframe(BaseModel):
