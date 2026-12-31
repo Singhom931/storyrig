@@ -714,7 +714,10 @@ def compose_story_scenes(
         scene_props = resolve_scene_props(scene)
         charai_actor_ids = {
             character_id for character_id in scene.character_ids
-            if charai_by_id.get(character_id) is not None
+            if (
+                charai_by_id.get(character_id) is not None
+                and charai_by_id[character_id].definition.form == "skin"
+            )
         }
         native_prop_ids = list(dict.fromkeys(
             action.prop_id
