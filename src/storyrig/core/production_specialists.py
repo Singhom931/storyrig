@@ -323,6 +323,12 @@ def create_core_specialist_registry(
             selected_charai_ids=set(
                 StoryBrief.model_validate(project.brief).cast_profiles
             ),
+            resolved_scene_templates={
+                str(item["scene_id"]): SceneTemplateDefinition.model_validate(item["payload"])
+                for item in value.resolved_assets
+                if item.get("kind") == "scene"
+                and item.get("scene_id") in {scene.scene_id for scene in draft.scenes}
+            },
         )
         for scene in draft.scenes:
             scene_assets = [
