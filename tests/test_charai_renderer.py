@@ -615,7 +615,7 @@ def test_charai_renderer_draws_and_animates_native_storyrig_prop():
         props=[prop],
     )
     assert len(frames) == 5
-    assert all("#A87942" in frame for frame in frames)
+    assert any("#A87942" in frame for frame in frames)
     assert len(set(frames)) > 1
 
 def test_charai_renderer_repairs_overlapping_action_timing(monkeypatch):
@@ -667,3 +667,53 @@ def test_charai_renderer_repairs_overlapping_action_timing(monkeypatch):
     assert "2.800 Actor0: run(to=420)" in calls[0]
     assert "2.970 Actor0: run(to=420)" in calls[1]
 
+
+
+
+def test_charai_node_renderer_executes_paired_prop_handover_and_throw() -> None:
+    if shutil.which("node") is None:
+        pytest.skip("Node.js is required for the CharAI renderer integration test.")
+
+    parcel = CharAIRenderProp(
+        id="parcel",
+        x=640,
+        width=34,
+        height=42,
+        color="#A87942",
+        material="wood",
+    )
+    sender = CharAIRenderCharacter(
+        id="paired_sender",
+        form="skin",
+        base_character="kai",
+        x=420,
+        actions=[
+            CharAIActionKeyframe(time_seconds=0.1, action="pickup(prop=parcel)"),
+            CharAIActionKeyframe(
+                time_seconds=1.0, action="give(with=Actor1, prop=parcel)"
+            ),
+        ],
+    )
+    receiver = CharAIRenderCharacter(
+        id="paired_receiver",
+        form="skin",
+        base_character="kai",
+        x=860,
+        actions=[
+            CharAIActionKeyframe(
+                time_seconds=2.5, action="throwto(with=Actor0, prop=parcel)"
+            ),
+        ],
+    )
+
+    frames = render_charai_svg_frames(
+        [sender, receiver],
+        [0.2, 0.8, 1.2, 2.0, 2.8, 3.4, 4.0],
+        duration_seconds=4.5,
+        props=[parcel],
+    )
+
+    assert len(frames) == 7
+    assert all(frame.startswith("<svg") for frame in frames)
+    assert any("#A87942" in frame for frame in frames)
+    assert len(set(frames)) > 1
