@@ -4,9 +4,11 @@ from pydantic import ValidationError
 from storyrig.api import revisions as revisions_api
 from storyrig.api.revisions import (
     DirectorRevisionPlan,
+    RevisionApprovalRequest,
     RevisionPlanRequest,
     _project_snapshot,
     _validate_target_references,
+    approve_project_revision,
     plan_project_revision,
 )
 from storyrig.core.director import DirectorSceneDraft, StoryBrief, StoryDraft
@@ -287,3 +289,82 @@ def test_revision_planning_endpoint_persists_plan_for_later_review(tmp_path, mon
     assert response["execution_status"] == "not_started"
     stored = RevisionPlanStore(database).get("revision-api", response["revision_id"])
     assert stored["plan"]["operations"][0]["id"] == "warm_opening"
+
+
+def test_revision_approval_endpoint_records_approval_without_applying_changes(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "revision-approval.sqlite3"
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    brief = StoryBrief(
+        story_id="approval-api",
+        title="The Lantern Path",
+        premise="A courier follows lanterns through a winter forest.",
+        genre="fantasy",
+        tone="hopeful",
+        cast_ids=["courier"],
+        location_ids=["forest"],
+    )
+    draft = StoryDraft(
+        story_id="approval-api",
+        title="The Lantern Path",
+        scenes=[
+            DirectorSceneDraft(
+                scene_id="opening",
+                title="The forest entrance",
+                summary="A courier enters a lantern-lit forest.",
+                dramatic_purpose="Introduce the journey.",
+                duration_seconds=8,
+                character_ids=["courier"],
+                location_id="forest",
+            )
+        ],
+    )
+    DirectorDraftStore(database).create(brief, draft)
+    versions = {
+        "project": 1,
+        "scene_compositions": 0,
+        "animation_timeline": 0,
+        "dialogue_track": 0,
+        "production_audio_mix": 0,
+        "world": 0,
+    }
+    stored = RevisionPlanStore(database).create(
+        "approval-api",
+        prompt="Warm the opening scene.",
+        project_version=1,
+        context_versions=versions,
+        plan={
+            "summary": "Warm the opening scene.",
+            "operations": [],
+            "preserve": ["Existing cast"],
+            "questions": [],
+            "requires_clarification": False,
+        },
+    )
+    monkeypatch.setattr(
+        revisions_api,
+        "_project_snapshot",
+        lambda _story_id: {
+            "project": {"version": 1},
+            "scene_compositions": {"version": 0},
+            "animation_timeline": {"version": 0},
+            "dialogue_track": {"version": 0},
+            "production_audio_mix": {"version": 0},
+            "world": {"version": 0},
+        },
+    )
+
+    response = approve_project_revision(
+        "approval-api",
+        stored["revision_id"],
+        RevisionApprovalRequest(
+            expected_project_version=1,
+            expected_context_versions=versions,
+        ),
+    )
+
+    assert response["status"] == "approved"
+    assert response["approved_at"]
+    assert response["applied"] is False
+    assert response["execution_status"] == "not_started"
