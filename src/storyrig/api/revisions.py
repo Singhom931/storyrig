@@ -108,6 +108,30 @@ class EnvironmentRevisionValues(BaseModel):
         return self
 
 
+class PropRevisionValues(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    scene_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    prop_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    width: float | None = Field(default=None, gt=0, le=1000)
+    height: float | None = Field(default=None, gt=0, le=1000)
+    color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+    material: Literal["generic", "metal", "wood", "glass", "stone", "cloth"] | None = None
+    position_x: float | None = Field(default=None, ge=-10000, le=10000)
+    position_y: float | None = Field(default=None, ge=-10000, le=10000)
+    angle_degrees: float | None = Field(default=None, ge=-3600, le=3600)
+    z_index: int | None = Field(default=None, ge=-10000, le=10000)
+    charai_x: float | None = Field(default=None, ge=0, le=7680)
+
+    @model_validator(mode="after")
+    def require_change(self) -> PropRevisionValues:
+        if all(value is None for key, value in self.model_dump().items()
+               if key not in {"scene_id", "prop_id"}):
+            raise ValueError("Prop revision must specify at least one prop field.")
+        return self
+
+
 class DialogueCueRevisionValues(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
