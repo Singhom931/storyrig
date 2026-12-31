@@ -129,9 +129,14 @@ def _charai_actions_for_scene(
     facing: str,
     prop_aliases: dict[str, str] | None = None,
     actor_aliases: dict[str, str] | None = None,
+    initially_held_props: set[str] | None = None,
 ) -> list[CharAIActionKeyframe]:
-    """Translate actor and native prop actions into CharAI keyframes."""
-    result = []
+    """Translate actor actions and seed props carried in from the previous scene."""
+    result = [
+        CharAIActionKeyframe(time_seconds=0.0, action=f"pickup(prop={prop_aliases[prop_id]})")
+        for prop_id in sorted(initially_held_props or set())
+        if prop_id in (prop_aliases or {})
+    ]
     for scene_action in scene.actions:
         if scene_action.actor_id == character_id:
             alias = (prop_aliases or {}).get(scene_action.prop_id or "")
@@ -622,12 +627,38 @@ def compose_story_scenes(
             })
         return result.payload
 
-    def resolve_scene_props(scene) -> list[ScenePreviewProp]:
-        """Place every prop referenced by this scene's timed actions."""
+    first_action_by_prop: dict[str, SceneAction] = {}
+    for drafted_scene in draft.scenes:
+        for drafted_action in drafted_scene.actions:
+            if drafted_action.prop_id:
+                first_action_by_prop.setdefault(drafted_action.prop_id, drafted_action)
+
+    carried_into_scene: dict[str, dict[str, str]] = {}
+    prop_holders: dict[str, str] = {}
+    for drafted_scene in draft.scenes:
+        carried_into_scene[drafted_scene.scene_id] = dict(prop_holders)
+        for drafted_action in drafted_scene.actions:
+            prop_id = drafted_action.prop_id
+            if not prop_id:
+                continue
+            if drafted_action.prop_action == "pickup":
+                prop_holders[prop_id] = drafted_action.actor_id
+            elif drafted_action.prop_action in {"release", "throw"}:
+                prop_holders.pop(prop_id, None)
+            elif drafted_action.prop_action == "handover" and drafted_action.target_actor_id:
+                prop_holders[prop_id] = drafted_action.target_actor_id
+
+    def resolve_scene_props(
+        scene, carried_prop_ids: set[str] | None = None
+    ) -> list[ScenePreviewProp]:
+        """Place props used locally or carried into this scene by an actor."""
         actions_by_prop: dict[str, SceneAction] = {}
         for action in sorted(scene.actions, key=lambda item: item.start_seconds):
             if action.prop_id:
                 actions_by_prop.setdefault(action.prop_id, action)
+        for prop_id in sorted(carried_prop_ids or set()):
+            if prop_id in first_action_by_prop:
+                actions_by_prop.setdefault(prop_id, first_action_by_prop[prop_id])
 
         resolved: list[ScenePreviewProp] = []
         for index, (prop_id, action) in enumerate(actions_by_prop.items()):
@@ -717,7 +748,8 @@ def compose_story_scenes(
 
     for scene in draft.scenes:
         background, ground, hills, sun = _scene_palette(scene)
-        scene_props = resolve_scene_props(scene)
+        carried_props = carried_into_scene.get(scene.scene_id, {})
+        scene_props = resolve_scene_props(scene, set(carried_props))
         charai_actor_ids = {
             character_id for character_id in scene.character_ids
             if (
@@ -725,13 +757,20 @@ def compose_story_scenes(
                 and charai_by_id[character_id].definition.form == "skin"
             )
         }
-        native_prop_ids = list(dict.fromkeys(
-            action.prop_id
-            for action in scene.actions
-            if action.actor_id in charai_actor_ids
-            and action.prop_id
-            and action.prop_action in {"pickup", "release", "throw", "handover"}
-        ))
+        native_prop_ids = list(dict.fromkeys([
+            *(
+                action.prop_id
+                for action in scene.actions
+                if action.actor_id in charai_actor_ids
+                and action.prop_id
+                and action.prop_action in {"pickup", "release", "throw", "handover"}
+            ),
+            *(
+                prop_id
+                for prop_id, holder_id in carried_props.items()
+                if holder_id in charai_actor_ids
+            ),
+        ]))
         prop_aliases = {
             prop_id: f"StoryProp{index}"
             for index, prop_id in enumerate(native_prop_ids)
@@ -781,6 +820,11 @@ def compose_story_scenes(
                         facing,
                         prop_aliases=prop_aliases,
                         actor_aliases=actor_aliases,
+                        initially_held_props={
+                            prop_id
+                            for prop_id, holder_id in carried_props.items()
+                            if holder_id == character_id
+                        },
                     )
                     charai_characters.append(
                         CharAIRenderCharacter(
