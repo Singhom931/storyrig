@@ -201,6 +201,7 @@ class AssetResolveInput(BaseModel):
         default=None, min_length=1, max_length=80, pattern=r"^[a-zA-Z0-9_-]+$"
     )
     scene_id: str | None = Field(default=None, min_length=1, max_length=64)
+    world_definition: dict[str, object] | None = None
 
 
 class AssetResolveOutput(BaseModel):
@@ -607,12 +608,30 @@ def create_core_specialist_registry(
 
     def resolve_asset(request: BaseModel) -> dict[str, object]:
         value = AssetResolveInput.model_validate(request.model_dump())
+        description = value.description
+        if value.world_definition is not None:
+            world = WorldDefinition.model_validate(value.world_definition)
+            if world.id != value.stable_id and value.stable_id is not None:
+                raise ValueError("Asset resolution received a mismatched world definition.")
+            matching_scene = next(
+                (scene for scene in world.scenes if scene.scene_id == value.scene_id),
+                None,
+            )
+            if matching_scene is not None:
+                description = (
+                    f"{description}\\nCanonical scene environment: "
+                    f"{matching_scene.environment_description}\\n"
+                    f"Architecture: {matching_scene.architecture_description}\\n"
+                    f"Terrain: {matching_scene.terrain_description}\\n"
+                    f"Lighting: {matching_scene.lighting_description}\\n"
+                    f"Set dressing: {', '.join(matching_scene.set_dressing)}"
+                )
         result = asset_resolver.resolve(
             {
                 "kind": value.kind,
                 "policy": value.policy,
                 "name": value.name,
-                "description": value.description,
+                "description": description,
                 "tags": value.tags,
                 "stable_id": value.stable_id,
             }
