@@ -201,11 +201,17 @@ def test_revision_plan_accepts_stable_ids_from_canonical_world():
             "operations": [
                 {
                     "id": "move_lantern",
-                    "kind": "prop.interaction",
+                    "kind": "prop.edit",
                     "target_ids": ["lantern_prop", "opening"],
                     "instruction": "Move the lantern beside the entrance.",
                     "rationale": "The requested scene staging.",
                     "dependencies": [],
+                    "prop": {
+                        "scene_id": "opening",
+                        "prop_id": "lantern_prop",
+                        "position_x": 240,
+                        "position_y": 360,
+                    },
                 }
             ],
             "preserve": ["All unrelated world locations and scenes"],
