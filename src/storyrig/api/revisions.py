@@ -9,8 +9,13 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from storyrig.core.dialogue_store import DialogueTrackStore
 from storyrig.core.director_provider import create_director_provider_from_env
-from storyrig.core.director_store import DirectorDraftNotFound, DirectorDraftStore
+from storyrig.core.director_store import (
+    DirectorDraftConflict,
+    DirectorDraftNotFound,
+    DirectorDraftStore,
+)
 from storyrig.core.production_audio import ProductionAudioMixStore
+from storyrig.core.revision_store import RevisionPlanNotFound, RevisionPlanStore
 from storyrig.core.scene_compositions import SceneCompositionStore
 from storyrig.core.world_store import WorldDefinitionStore
 
@@ -248,18 +253,58 @@ def plan_project_revision(
             status_code=502,
             detail=f"Director revision planning failed: {exc}",
         ) from exc
+    context_versions = {
+        "project": snapshot["project"]["version"],
+        "scene_compositions": snapshot["scene_compositions"]["version"],
+        "animation_timeline": snapshot["animation_timeline"]["version"],
+        "dialogue_track": snapshot["dialogue_track"]["version"],
+        "production_audio_mix": snapshot["production_audio_mix"]["version"],
+        "world": snapshot["world"]["version"],
+    }
+    try:
+        latest_snapshot = _project_snapshot(story_id)
+        latest_versions = {
+            "project": latest_snapshot["project"]["version"],
+            "scene_compositions": latest_snapshot["scene_compositions"]["version"],
+            "animation_timeline": latest_snapshot["animation_timeline"]["version"],
+            "dialogue_track": latest_snapshot["dialogue_track"]["version"],
+            "production_audio_mix": latest_snapshot["production_audio_mix"]["version"],
+            "world": latest_snapshot["world"]["version"],
+        }
+        if latest_versions != context_versions:
+            raise DirectorDraftConflict(
+                "Project artifacts changed while the revision plan was being generated."
+            )
+        stored = RevisionPlanStore(_database_path()).create(
+            story_id,
+            prompt=request.prompt,
+            project_version=request.expected_project_version,
+            context_versions=context_versions,
+            plan=plan.model_dump(mode="json"),
+        )
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DirectorDraftConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     return {
-        "story_id": story_id,
-        "project_version": request.expected_project_version,
-        "context_versions": {
-            "project": snapshot["project"]["version"],
-            "scene_compositions": snapshot["scene_compositions"]["version"],
-            "animation_timeline": snapshot["animation_timeline"]["version"],
-            "dialogue_track": snapshot["dialogue_track"]["version"],
-            "production_audio_mix": snapshot["production_audio_mix"]["version"],
-            "world": snapshot["world"]["version"],
-        },
-        "plan": plan.model_dump(mode="json"),
-        "applied": False,
+        **stored,
+        "context_versions": context_versions,
         "execution_status": "not_started",
     }
+
+
+@router.get("/{story_id}/revisions")
+def list_project_revision_plans(story_id: str) -> dict[str, object]:
+    try:
+        plans = RevisionPlanStore(_database_path()).list(story_id)
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {"story_id": story_id, "revision_plans": plans}
+
+
+@router.get("/{story_id}/revisions/{revision_id}")
+def get_project_revision_plan(story_id: str, revision_id: str) -> dict[str, object]:
+    try:
+        return RevisionPlanStore(_database_path()).get(story_id, revision_id)
+    except RevisionPlanNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
