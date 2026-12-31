@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -42,7 +44,8 @@ class WorldDefinitionStore:
                 """
             )
 
-    def _connection(self):
+    @contextmanager
+    def _connection(self) -> Iterator[sqlite3.Connection]:
         connection = sqlite3.connect(self.database_path, timeout=10)
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON")
@@ -114,7 +117,7 @@ class WorldDefinitionStore:
                 return {
                     "world_definition": json.loads(serialized),
                     "version": current_version,
-                    "updated_at": self.get(story_id)["updated_at"],
+                    "updated_at": current["updated_at"],
                 }
             next_version = current_version + 1
             if current is None:
