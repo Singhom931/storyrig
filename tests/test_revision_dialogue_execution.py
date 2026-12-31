@@ -1,6 +1,6 @@
 import io
-from types import SimpleNamespace
 import wave
+from types import SimpleNamespace
 
 import pytest
 from pydantic import ValidationError
