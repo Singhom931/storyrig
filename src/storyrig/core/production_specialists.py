@@ -509,7 +509,10 @@ def create_core_specialist_registry(
             for placement in world.object_placements:
                 scene_request = merged.get(placement.scene_id)
                 if scene_request is None:
-                    continue
+                    raise ValueError(
+                        f"World placement '{placement.id}' references missing scene "
+                        f"'{placement.scene_id}' during composition."
+                    )
                 props = list(scene_request.loose_props)
                 prop_index = next(
                     (
@@ -524,7 +527,14 @@ def create_core_specialist_registry(
                     None,
                 )
                 if prop_index is None:
-                    continue
+                    interactable_name = world_interactable_names.get(
+                        placement.interactable_id, placement.interactable_id
+                    )
+                    raise ValueError(
+                        f"World placement '{placement.id}' cannot be applied: "
+                        f"interactable '{interactable_name}' has no resolved prop asset "
+                        f"in scene '{placement.scene_id}'."
+                    )
                 props[prop_index] = props[prop_index].model_copy(
                     update={
                         "position": Vec2(x=placement.x, y=placement.y),
