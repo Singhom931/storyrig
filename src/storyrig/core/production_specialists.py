@@ -36,11 +36,11 @@ from storyrig.core.scene_library import (
     SceneTemplateDefinition,
     SceneTemplateLibraryStore,
 )
-from storyrig.core.world import WorldDefinition
 from storyrig.core.specialist_dispatcher import (
     SpecialistCapability,
     SpecialistRegistry,
 )
+from storyrig.core.world import WorldDefinition
 from storyrig.render.scene_svg import ScenePreviewProp, ScenePreviewRequest
 
 
