@@ -69,6 +69,23 @@ class RevisionApprovalRequest(BaseModel):
         return self
 
 
+class CameraRevisionValues(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    camera_mode: Literal["auto", "manual"] | None = None
+    camera_x: float | None = Field(default=None, ge=-10000, le=10000)
+    camera_y: float | None = Field(default=None, ge=-10000, le=10000)
+    camera_zoom: float | None = Field(default=None, gt=0, le=10)
+
+    @model_validator(mode="after")
+    def require_change(self) -> CameraRevisionValues:
+        if all(value is None for value in (
+            self.camera_mode, self.camera_x, self.camera_y, self.camera_zoom
+        )):
+            raise ValueError("Camera revision must specify at least one camera field.")
+        return self
+
+
 class RevisionOperation(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -78,6 +95,15 @@ class RevisionOperation(BaseModel):
     instruction: str = Field(min_length=1, max_length=2000)
     rationale: str = Field(min_length=1, max_length=1000)
     dependencies: list[str] = Field(default_factory=list, max_length=80)
+    camera: CameraRevisionValues | None = None
+
+    @model_validator(mode="after")
+    def validate_operation_payload(self) -> RevisionOperation:
+        if self.kind == "camera.edit" and self.camera is None:
+            raise ValueError("camera.edit operations require structured camera values.")
+        if self.kind != "camera.edit" and self.camera is not None:
+            raise ValueError("Camera values are only valid for camera.edit operations.")
+        return self
 
 
 class DirectorRevisionPlan(BaseModel):
