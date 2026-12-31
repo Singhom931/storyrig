@@ -9,7 +9,10 @@ from pathlib import Path
 from typing import Any
 
 from storyrig.core.compat import UTC
-from storyrig.core.director_store import DirectorDraftConflict, DirectorDraftNotFound
+from storyrig.core.director_store import (
+    DirectorDraftConflict,
+    DirectorDraftNotFound,
+)
 from storyrig.core.world import WorldDefinition
 
 
