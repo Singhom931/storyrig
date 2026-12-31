@@ -553,6 +553,18 @@ def execute_approved_project_revision(
                     idempotency_key=f"{workflow_id}:apply_dialogue_edits",
                 )
             )
+            tasks_to_create.append(
+                ProductionTaskSpec(
+                    id="synthesize_revised_dialogue",
+                    kind="dialogue.synthesize",
+                    input={
+                        "story_id": story_id,
+                        "cue_ids": [edit["cue_id"] for edit in dialogue_edits],
+                    },
+                    dependencies=("apply_dialogue_edits",),
+                    idempotency_key=f"{workflow_id}:synthesize_revised_dialogue",
+                )
+            )
         try:
             runtime.task_store.create_graph(workflow_id, tasks_to_create)
         except ValueError as exc:
