@@ -637,7 +637,9 @@ def compose_story_scenes(
     prop_holders: dict[str, str] = {}
     for drafted_scene in draft.scenes:
         carried_into_scene[drafted_scene.scene_id] = dict(prop_holders)
-        for drafted_action in drafted_scene.actions:
+        for drafted_action in sorted(
+            drafted_scene.actions, key=lambda item: item.start_seconds
+        ):
             prop_id = drafted_action.prop_id
             if not prop_id:
                 continue
@@ -649,14 +651,14 @@ def compose_story_scenes(
                 prop_holders[prop_id] = drafted_action.target_actor_id
 
     def resolve_scene_props(
-        scene, carried_prop_ids: set[str] | None = None
+        scene, carried_props: dict[str, str] | None = None
     ) -> list[ScenePreviewProp]:
         """Place props used locally or carried into this scene by an actor."""
         actions_by_prop: dict[str, SceneAction] = {}
         for action in sorted(scene.actions, key=lambda item: item.start_seconds):
             if action.prop_id:
                 actions_by_prop.setdefault(action.prop_id, action)
-        for prop_id in sorted(carried_prop_ids or set()):
+        for prop_id in sorted(carried_props or {}):
             if prop_id in first_action_by_prop:
                 actions_by_prop.setdefault(prop_id, first_action_by_prop[prop_id])
 
@@ -716,13 +718,30 @@ def compose_story_scenes(
                 name = prop_id.replace("_", " ").replace("-", " ").title()
                 definition = PropDefinition(id=prop_id, name=name)
 
+            carried_holder = (carried_props or {}).get(prop_id)
+            position_actor_id = carried_holder or action.actor_id
+            default_actor_x = (
+                640.0
+                if len(scene.character_ids) == 1
+                else 80.0 + scene.character_ids.index(position_actor_id)
+                * (1120.0 / (len(scene.character_ids) - 1))
+                if position_actor_id in scene.character_ids
+                else 640.0
+            )
             actor_position = scene.starting_positions.get(
-                action.actor_id, Vec2(x=640, y=560)
+                position_actor_id, Vec2(x=default_actor_x, y=560)
             )
             ground_y = 620.0
-            position = action.reach_target or Vec2(
-                x=min(1240.0, max(40.0, actor_position.x + 80.0)),
-                y=ground_y - definition.height / 2,
+            position = (
+                Vec2(
+                    x=min(1240.0, max(40.0, actor_position.x + 80.0)),
+                    y=ground_y - definition.height / 2,
+                )
+                if carried_holder
+                else action.reach_target or Vec2(
+                    x=min(1240.0, max(40.0, actor_position.x + 80.0)),
+                    y=ground_y - definition.height / 2,
+                )
             )
             resolved.append(
                 ScenePreviewProp(
@@ -749,7 +768,7 @@ def compose_story_scenes(
     for scene in draft.scenes:
         background, ground, hills, sun = _scene_palette(scene)
         carried_props = carried_into_scene.get(scene.scene_id, {})
-        scene_props = resolve_scene_props(scene, set(carried_props))
+        scene_props = resolve_scene_props(scene, carried_props)
         charai_actor_ids = {
             character_id for character_id in scene.character_ids
             if (
