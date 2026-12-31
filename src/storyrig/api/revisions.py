@@ -88,6 +88,23 @@ class CameraRevisionValues(BaseModel):
         return self
 
 
+class EnvironmentRevisionValues(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    background_color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+    ground_y: float | None = Field(default=None, ge=-10000, le=10000)
+    ground_color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+    environment_layers: list[dict[str, Any]] | None = Field(default=None, min_length=1, max_length=50)
+
+    @model_validator(mode="after")
+    def require_change(self) -> EnvironmentRevisionValues:
+        if all(value is None for value in (
+            self.background_color, self.ground_y, self.ground_color, self.environment_layers
+        )):
+            raise ValueError("Environment revision must specify at least one environment field.")
+        return self
+
+
 class DialogueCueRevisionValues(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -106,6 +123,7 @@ class RevisionOperation(BaseModel):
     rationale: str = Field(min_length=1, max_length=1000)
     dependencies: list[str] = Field(default_factory=list, max_length=80)
     camera: CameraRevisionValues | None = None
+    environment: EnvironmentRevisionValues | None = None
     dialogue: DialogueCueRevisionValues | None = None
 
     @model_validator(mode="after")
@@ -114,6 +132,10 @@ class RevisionOperation(BaseModel):
             raise ValueError("camera.edit operations require structured camera values.")
         if self.kind != "camera.edit" and self.camera is not None:
             raise ValueError("Camera values are only valid for camera.edit operations.")
+        if self.kind == "scene.environment" and self.environment is None:
+            raise ValueError("scene.environment operations require structured environment values.")
+        if self.kind != "scene.environment" and self.environment is not None:
+            raise ValueError("Environment values are only valid for scene.environment operations.")
         if self.kind == "dialogue.rewrite" and self.dialogue is None:
             raise ValueError("dialogue.rewrite operations require structured dialogue values.")
         if self.kind != "dialogue.rewrite" and self.dialogue is not None:
@@ -513,6 +535,31 @@ def execute_approved_project_revision(
             {"scene_id": scene_id, **changes}
             for scene_id, changes in sorted(edits_by_scene.items())
         ]
+        environment_by_scene: dict[str, dict[str, object]] = {}
+        for operation in plan.operations:
+            if operation.kind != "scene.environment":
+                continue
+            assert operation.environment is not None
+            changes = operation.environment.model_dump(exclude_none=True)
+            for scene_id in operation.target_ids:
+                scene_changes = environment_by_scene.setdefault(scene_id, {})
+                conflicts = {
+                    key for key, value in changes.items()
+                    if key in scene_changes and scene_changes[key] != value
+                }
+                if conflicts:
+                    raise HTTPException(
+                        status_code=422,
+                        detail=(
+                            f"Revision contains conflicting environment values for scene "
+                            f"{scene_id!r}: {', '.join(sorted(conflicts))}."
+                        ),
+                    )
+                scene_changes.update(changes)
+        environment_edits = [
+            {"scene_id": scene_id, **changes}
+            for scene_id, changes in sorted(environment_by_scene.items())
+        ]
         tasks_to_create: list[ProductionTaskSpec] = []
         if camera_edits:
             tasks_to_create.append(
@@ -528,6 +575,22 @@ def execute_approved_project_revision(
                         "edits": camera_edits,
                     },
                     idempotency_key=f"{workflow_id}:apply_camera_edits",
+                )
+            )
+        if environment_edits:
+            tasks_to_create.append(
+                ProductionTaskSpec(
+                    id="apply_environment_edits",
+                    kind="revision.scene.environment.apply",
+                    input={
+                        "story_id": story_id,
+                        "expected_project_version": stored["project_version"],
+                        "expected_scene_composition_version": stored["context_versions"][
+                            "scene_compositions"
+                        ],
+                        "edits": environment_edits,
+                    },
+                    idempotency_key=f"{workflow_id}:apply_environment_edits",
                 )
             )
         dialogue_edits = [
