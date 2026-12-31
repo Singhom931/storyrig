@@ -16,6 +16,23 @@ class RasterizedFrame(NamedTuple):
     height: int
     backend: str = "cairosvg"
     renderer: str = "CairoSVG"
+    gpu_verified: bool = False
+    gpu_device: str | None = None
+
+
+
+def _verified_nvidia_device(backend: str, renderer: str) -> str | None:
+    """Return a device only when the active raster context identified NVIDIA hardware."""
+    lowered = renderer.lower()
+    if any(marker in lowered for marker in ("swiftshader", "llvmpipe", "softpipe", "software rasterizer")):
+        return None
+    if "nvidia" not in lowered:
+        return None
+    if backend == "skia-opengl":
+        return renderer
+    if backend == "chromium" and renderer.startswith("Chromium ("):
+        return renderer.removeprefix("Chromium (").removesuffix(")")
+    return None
 
 
 def rasterize_svg(
@@ -64,6 +81,8 @@ def rasterize_svg(
                     height,
                     backend,
                     cached_renderer,
+                    _verified_nvidia_device(backend, cached_renderer) is not None,
+                    _verified_nvidia_device(backend, cached_renderer),
                 )
         except (OSError, ValueError, TypeError):
             pass
@@ -137,4 +156,8 @@ def rasterize_svg(
         if temporary_path is not None:
             temporary_path.unlink(missing_ok=True)
 
-    return RasterizedFrame(destination, digest, False, width, height, backend, renderer)
+    gpu_device = _verified_nvidia_device(backend, renderer)
+    return RasterizedFrame(
+        destination, digest, False, width, height, backend, renderer,
+        gpu_device is not None, gpu_device,
+    )
