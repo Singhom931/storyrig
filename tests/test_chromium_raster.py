@@ -270,3 +270,88 @@ def test_real_charai_skin_survives_chromium_production_mp4_export(
         "The bundled CharAI skin disappeared during Chromium production "
         "rasterization or MP4 encoding."
     )
+
+
+
+@pytest.mark.parametrize(("width", "height"), [(640, 360), (1280, 720)])
+@pytest.mark.parametrize(
+    ("start_x", "destination_x", "facing"),
+    [(0.30, 0.68, "right"), (0.72, 0.32, "left")],
+)
+def test_moving_charai_pixel_output_matches_cpu_and_chromium(
+    tmp_path, monkeypatch, width, height, start_x, destination_x, facing
+) -> None:
+    """Compare the same moving CharAI SVG through CPU and Chromium rasterizers."""
+    pytest.importorskip("playwright.sync_api")
+    from storyrig.render.charai_renderer import (
+        CharAIActionKeyframe,
+        CharAIRenderCharacter,
+        render_charai_svg_frames,
+    )
+
+    character = CharAIRenderCharacter(
+        id=f"backend_parity_{width}_{facing}",
+        form="skin",
+        base_character="kai",
+        x=width * start_x,
+        facing=facing,
+        actions=[
+            CharAIActionKeyframe(
+                time_seconds=0.0,
+                action=f"walk(to={width * destination_x:.0f}, speed=1.2)",
+            )
+        ],
+    )
+    frames = render_charai_svg_frames(
+        [character],
+        [0.15, 1.0, 2.4],
+        duration_seconds=3.0,
+        width=width,
+        ground_y=560,
+    )
+
+    def render_backend(svg: str, backend: str, index: int) -> Image.Image:
+        monkeypatch.setenv("STORYRIG_RASTER_BACKEND", backend)
+        rendered = rasterize_svg(
+            svg,
+            tmp_path / f"{backend}-{width}-{height}-cache",
+            width=width,
+            height=height,
+        )
+        assert rendered.backend == backend
+        if backend == "chromium":
+            assert rendered.renderer.startswith("Chromium")
+        with Image.open(rendered.path) as image:
+            return image.convert("RGBA").copy()
+
+    for index, svg in enumerate(frames):
+        cpu = render_backend(svg, "cpu", index)
+        chromium = render_backend(svg, "chromium", index)
+        cpu_mask = cpu.getchannel("A").point(lambda value: 255 if value > 8 else 0)
+        chromium_mask = chromium.getchannel("A").point(
+            lambda value: 255 if value > 8 else 0
+        )
+        cpu_bounds = cpu_mask.getbbox()
+        chromium_bounds = chromium_mask.getbbox()
+        assert cpu_bounds is not None and chromium_bounds is not None
+        assert all(
+            abs(cpu_edge - chromium_edge) <= max(8, round(width * 0.01))
+            for cpu_edge, chromium_edge in zip(cpu_bounds, chromium_bounds, strict=True)
+        ), (
+            f"CPU/Chromium actor bounds diverged at {width}x{height}, "
+            f"frame {index}: CPU={cpu_bounds}, Chromium={chromium_bounds}"
+        )
+
+        cpu_pixels = cpu_mask.getdata()
+        chromium_pixels = chromium_mask.getdata()
+        intersection = sum(
+            1 for left, right in zip(cpu_pixels, chromium_pixels, strict=True) if left and right
+        )
+        union = sum(
+            1 for left, right in zip(cpu_pixels, chromium_pixels, strict=True) if left or right
+        )
+        overlap = intersection / union if union else 0.0
+        assert overlap >= 0.72, (
+            f"CPU/Chromium actor silhouette overlap was {overlap:.3f} "
+            f"at {width}x{height}, frame {index}"
+        )
