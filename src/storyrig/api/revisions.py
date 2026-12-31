@@ -134,6 +134,24 @@ def _validate_target_references(
     known_ids = scene_ids | cast_ids | {project["story_id"]}
     for scene_id in snapshot["scene_compositions"].get("scene_requests", {}):
         known_ids.add(scene_id)
+    world = snapshot.get("world", {}).get("world_definition")
+    if isinstance(world, dict):
+        for collection in (
+            "characters",
+            "regions",
+            "locations",
+            "interiors",
+            "npcs",
+            "quests",
+            "interactables",
+            "object_placements",
+        ):
+            for item in world.get(collection, []):
+                if isinstance(item, dict) and isinstance(item.get("id"), str):
+                    known_ids.add(item["id"])
+        for item in world.get("scenes", []):
+            if isinstance(item, dict) and isinstance(item.get("scene_id"), str):
+                known_ids.add(item["scene_id"])
     # Asset IDs and dialogue cue IDs are intentionally accepted as opaque stable IDs:
     # they may be nested in scene payloads and are resolved by specialists later.
     for operation in plan.operations:
