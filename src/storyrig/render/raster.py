@@ -20,11 +20,16 @@ class RasterizedFrame(NamedTuple):
     gpu_device: str | None = None
 
 
-
 def _verified_nvidia_device(backend: str, renderer: str) -> str | None:
-    """Return a device only when the active raster context identified NVIDIA hardware."""
+    """Return a device only when the active context identifies NVIDIA hardware."""
     lowered = renderer.lower()
-    if any(marker in lowered for marker in ("swiftshader", "llvmpipe", "softpipe", "software rasterizer")):
+    software_markers = (
+        "swiftshader",
+        "llvmpipe",
+        "softpipe",
+        "software rasterizer",
+    )
+    if any(marker in lowered for marker in software_markers):
         return None
     if "nvidia" not in lowered:
         return None
@@ -158,6 +163,13 @@ def rasterize_svg(
 
     gpu_device = _verified_nvidia_device(backend, renderer)
     return RasterizedFrame(
-        destination, digest, False, width, height, backend, renderer,
-        gpu_device is not None, gpu_device,
+        destination,
+        digest,
+        False,
+        width,
+        height,
+        backend,
+        renderer,
+        gpu_device is not None,
+        gpu_device,
     )
