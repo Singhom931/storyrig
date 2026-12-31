@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import json
 import wave
 
 from storyrig.core.character_library import CharacterLibraryStore
@@ -68,8 +69,8 @@ class FakeDirectorProvider:
             draft_json = user_prompt.split("Story draft:\\n", 1)[1].split(
                 "\\n\\nReturn", 1
             )[0]
-            brief = __import__("json").loads(brief_json)
-            draft = __import__("json").loads(draft_json)
+            brief = json.loads(brief_json)
+            draft = json.loads(draft_json)
             location_ids = brief["location_ids"]
             region_id = "story-region"
             return WorldDefinition(
