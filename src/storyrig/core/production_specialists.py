@@ -185,6 +185,33 @@ class VideoRenderOutput(BaseModel):
     status: str
 
 
+class CameraSceneEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    scene_id: str = Field(min_length=1, max_length=64)
+    camera_mode: Literal["auto", "manual"] | None = None
+    camera_x: float | None = Field(default=None, ge=-10000, le=10000)
+    camera_y: float | None = Field(default=None, ge=-10000, le=10000)
+    camera_zoom: float | None = Field(default=None, ge=0.5, le=2)
+
+
+class RevisionCameraApplyInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    story_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    expected_project_version: int = Field(ge=1)
+    expected_scene_composition_version: int = Field(ge=0)
+    edits: list[CameraSceneEdit] = Field(min_length=1, max_length=80)
+
+
+class RevisionCameraApplyOutput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    story_id: str
+    scene_composition_version: int = Field(ge=1)
+    updated_scene_ids: list[str]
+
+
 class VoiceCatalogProvider(SpeechSynthesisProvider, Protocol):
     def list_voices(self) -> list[dict[str, str | int]]:
         """Return the configured provider's available voice inventory."""
@@ -1087,6 +1114,52 @@ def create_core_specialist_registry(
             "synthesized_cues": len(updated_audio),
             "total_cues": len(updated_cues),
         }
+
+    def apply_revision_camera_edits(request: BaseModel) -> dict[str, Any]:
+        value = RevisionCameraApplyInput.model_validate(request.model_dump())
+        project = director_store.get(value.story_id)
+        if project.version != value.expected_project_version:
+            raise DirectorDraftConflict(
+                "Project changed before camera revision execution; re-plan the revision."
+            )
+        current = composition_store.get(value.story_id)
+        if current["version"] != value.expected_scene_composition_version:
+            raise DirectorDraftConflict(
+                "Scene compositions changed before camera revision execution."
+            )
+        requests = dict(current["scene_requests"])
+        updated_ids: list[str] = []
+        for edit in value.edits:
+            if edit.scene_id not in requests:
+                raise ValueError(
+                    f"Camera revision targets missing scene {edit.scene_id!r}."
+                )
+            scene = ScenePreviewRequest.model_validate(requests[edit.scene_id])
+            changes = edit.model_dump(exclude={"scene_id"}, exclude_none=True)
+            requests[edit.scene_id] = scene.model_copy(update=changes).model_dump(mode="json")
+            if edit.scene_id not in updated_ids:
+                updated_ids.append(edit.scene_id)
+        saved = composition_store.save(
+            value.story_id,
+            requests,
+            expected_version=value.expected_scene_composition_version,
+            expected_project_version=value.expected_project_version,
+            actor="approved-director-revision",
+        )
+        return {
+            "story_id": value.story_id,
+            "scene_composition_version": saved["version"],
+            "updated_scene_ids": updated_ids,
+        }
+
+    registry.register(
+        SpecialistCapability(
+            kind="revision.camera.apply",
+            input_model=RevisionCameraApplyInput,
+            output_model=RevisionCameraApplyOutput,
+            handler=apply_revision_camera_edits,
+        )
+    )
 
     registry.register(
         SpecialistCapability(
