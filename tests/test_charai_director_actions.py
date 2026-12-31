@@ -120,3 +120,53 @@ def test_charai_prop_pickup_and_release_actions_use_native_prop_aliases() -> Non
         (0.75, "pickup(prop=StoryProp0)"),
         (2.5, "drop()"),
     ]
+
+def test_charai_prop_handover_and_throw_use_paired_native_actions() -> None:
+    scene = SimpleNamespace(
+        actions=[
+            SceneAction(
+                actor_id="hero",
+                motion="idle",
+                start_seconds=1.0,
+                prop_id="parcel",
+                prop_action="handover",
+                target_actor_id="friend",
+            ),
+            SceneAction(
+                actor_id="hero",
+                motion="combat_throw",
+                start_seconds=3.0,
+                prop_id="parcel",
+                prop_action="throw",
+                target_actor_id="friend",
+            ),
+        ]
+    )
+    actions = _charai_actions_for_scene(
+        scene,
+        "hero",
+        "skin",
+        420,
+        "right",
+        prop_aliases={"parcel": "StoryProp0"},
+        actor_aliases={"friend": "Actor1"},
+    )
+    assert [(item.time_seconds, item.action) for item in actions] == [
+        (1.0, "give(with=Actor1, prop=StoryProp0)"),
+        (3.0, "throwto(with=Actor1, prop=StoryProp0)"),
+    ]
+
+
+def test_charai_paired_prop_actions_require_a_partner() -> None:
+    from storyrig.render.charai_renderer import CharAIActionKeyframe
+
+    for action in ("give(prop=parcel)", "throwto(prop=parcel)"):
+        with pytest.raises(ValueError):
+            CharAIActionKeyframe(time_seconds=0, action=action)
+
+    assert CharAIActionKeyframe(
+        time_seconds=0, action="give(with=Actor1, prop=parcel)"
+    ).action == "give(with=Actor1, prop=parcel)"
+    assert CharAIActionKeyframe(
+        time_seconds=0, action="throwto(with=Actor1, prop=parcel)"
+    ).action == "throwto(with=Actor1, prop=parcel)"

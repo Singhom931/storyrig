@@ -79,7 +79,7 @@ _ACTION_ARGUMENTS = {
     "dribble": {"for": _number(0, 30)},
     "examine": {"times": _number(1, 20, integer=True), "for": _number(0, 30)},
     "explain": {"times": _number(1, 20, integer=True), "for": _number(0, 30)},
-    "give": {"prop": _identifier()},
+    "give": {"with": _enum(*(f"Actor{i}" for i in range(20))), "prop": _identifier()},
     "namaste": {"deep": _number(0.5, 2)},
     "playflute": {"for": _number(0, 30)},
     "playtrumpet": {"for": _number(0, 30)},
@@ -93,7 +93,7 @@ _ACTION_ARGUMENTS = {
     "sweep": {"for": _number(0, 30)},
     "swing": {"times": _number(1, 10, integer=True), "hands": _enum("1", "2")},
     "tantrum": {"times": _number(1, 10, integer=True), "for": _number(0, 30)},
-    "throwto": {"prop": _identifier()},
+    "throwto": {"with": _enum(*(f"Actor{i}" for i in range(20))), "prop": _identifier()},
     "trot": {"to": _place()},
     "walk": {
         "to": _place(),
@@ -416,6 +416,8 @@ def _validate_action_call(value: str) -> str:
                     raise ValueError(f"Argument '{key}' is outside its supported range")
             elif not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,63}", scalar):
                 raise ValueError(f"Argument '{key}' must be a safe place name")
+    if name in {"give", "throwto"} and not {"with", "prop"}.issubset(seen):
+        raise ValueError(f"CharAI action '{name}' requires both 'with' and 'prop' arguments")
     return value.strip()
 
 class CharAIActionKeyframe(BaseModel):
