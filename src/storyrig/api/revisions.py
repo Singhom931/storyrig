@@ -164,7 +164,10 @@ def plan_project_revision(
             status_code=409,
             detail="The project changed. Reload it before planning a revision.",
         )
-    provider = create_director_provider_from_env()
+    try:
+        provider = create_director_provider_from_env()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     if provider is None or not hasattr(provider, "generate_structured"):
         raise HTTPException(
             status_code=503,
