@@ -80,6 +80,7 @@ _ACTION_ARGUMENTS = {
     "examine": {"times": _number(1, 20, integer=True), "for": _number(0, 30)},
     "explain": {"times": _number(1, 20, integer=True), "for": _number(0, 30)},
     "give": {"with": _enum(*(f"Actor{i}" for i in range(20))), "prop": _identifier()},
+    "hold": {"prop": _identifier(), "quick": _number(0, 1)},
     "namaste": {"deep": _number(0.5, 2)},
     "playflute": {"for": _number(0, 30)},
     "playtrumpet": {"for": _number(0, 30)},
