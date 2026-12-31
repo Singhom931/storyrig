@@ -495,7 +495,7 @@ def test_charai_action_catalog_covers_combat_stunts_and_reactions():
         "mood(name=angry, strength=1.5)",
         "turn(to=threequarter)",
         "run(to=1200, speed=2.2, end=skid)",
-        "give(prop=parcel)",
+        "give(with=Actor1, prop=parcel)",
     ],
 )
 def test_charai_renderer_accepts_validated_parameterized_actions(action: str) -> None:
