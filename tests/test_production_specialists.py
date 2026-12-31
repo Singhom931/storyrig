@@ -1203,6 +1203,66 @@ def test_world_object_placements_position_resolved_story_props(tmp_path):
 
 
 
+
+def test_world_placement_requires_a_resolved_prop_even_when_not_marked_required(tmp_path):
+    database = tmp_path / "world-placement-missing-prop.sqlite3"
+    registry = create_core_specialist_registry(
+        FakeDirectorProvider(), database_path=database
+    )
+    story = registry.get("story.generate")
+    compose = registry.get("scene.compose")
+    assert story is not None
+    assert compose is not None
+    story.handler(
+        story.input_model.model_validate({
+            "prompt": "A fox passes a lantern in a winter forest.",
+            "story_id": "lantern-fox",
+        })
+    )
+    world = WorldDefinition(
+        id="lantern-fox",
+        name="The Lantern Fox",
+        characters=[CharacterDefinition(id="fox", name="Fox")],
+        regions=[{
+            "id": "winterwood",
+            "name": "Winterwood",
+            "location_ids": ["forest"],
+        }],
+        locations=[{
+            "id": "forest",
+            "name": "Winter Forest",
+            "region_id": "winterwood",
+        }],
+        interactables=[{
+            "id": "lantern",
+            "name": "Lantern",
+            "kind": "custom",
+            "location_id": "forest",
+        }],
+        scenes=[{
+            "scene_id": "opening",
+            "location_id": "forest",
+        }],
+        object_placements=[{
+            "id": "lantern-at-path",
+            "interactable_id": "lantern",
+            "scene_id": "opening",
+            "x": 472,
+            "y": 518,
+            "z_index": 11,
+            "purpose": "Visible beside the path.",
+        }],
+    )
+
+    with pytest.raises(ValueError, match="has no resolved prop asset"):
+        compose.handler(
+            compose.input_model.model_validate({
+                "story_id": "lantern-fox",
+                "world_definition": world.model_dump(mode="json"),
+            })
+        )
+
+
 def test_prop_asset_resolution_reuses_world_interactable_id(tmp_path):
     database = tmp_path / "world-asset-id.sqlite3"
     registry = create_core_specialist_registry(
