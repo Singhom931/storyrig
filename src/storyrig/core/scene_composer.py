@@ -24,6 +24,7 @@ from storyrig.core.rig import build_default_rig
 from storyrig.render.charai_renderer import (
     CharAIActionKeyframe,
     CharAIRenderCharacter,
+    CharAIRenderProp,
     CharAISpeechCue,
     CharAISpeechInterval,
     is_supported_charai_skin_action,
@@ -126,14 +127,21 @@ def _charai_actions_for_scene(
     form: str,
     position_x: float,
     facing: str,
+    prop_aliases: dict[str, str] | None = None,
 ) -> list[CharAIActionKeyframe]:
-    """Translate actor actions and paired target reactions into CharAI keyframes."""
+    """Translate actor and native prop actions into CharAI keyframes."""
     result = []
     for scene_action in scene.actions:
         if scene_action.actor_id == character_id:
-            translated = _charai_action_for_scene(
-                scene, character_id, form, position_x, facing, scene_action=scene_action
-            )
+            alias = (prop_aliases or {}).get(scene_action.prop_id or "")
+            if alias and scene_action.prop_action == "pickup":
+                translated = f"pickup(prop={alias})"
+            elif alias and scene_action.prop_action == "release":
+                translated = "drop()"
+            else:
+                translated = _charai_action_for_scene(
+                    scene, character_id, form, position_x, facing, scene_action=scene_action
+                )
             action_time = scene_action.start_seconds
         elif (
             scene_action.target_actor_id == character_id
@@ -704,6 +712,35 @@ def compose_story_scenes(
     for scene in draft.scenes:
         background, ground, hills, sun = _scene_palette(scene)
         scene_props = resolve_scene_props(scene)
+        charai_actor_ids = {
+            character_id for character_id in scene.character_ids
+            if charai_by_id.get(character_id) is not None
+        }
+        native_prop_ids = list(dict.fromkeys(
+            action.prop_id
+            for action in scene.actions
+            if action.actor_id in charai_actor_ids
+            and action.prop_id
+            and action.prop_action in {"pickup", "release"}
+        ))
+        prop_aliases = {
+            prop_id: f"srp{index}" for index, prop_id in enumerate(native_prop_ids)
+        }
+        scene_prop_by_id = {item.definition.id: item for item in scene_props}
+        charai_props = [
+            CharAIRenderProp(
+                id=prop_aliases[prop_id],
+                x=scene_prop_by_id[prop_id].position.x,
+                width=scene_prop_by_id[prop_id].definition.width,
+                height=scene_prop_by_id[prop_id].definition.height,
+                color=scene_prop_by_id[prop_id].definition.color,
+                material=scene_prop_by_id[prop_id].definition.material,
+            )
+            for prop_id in native_prop_ids
+            if prop_id in scene_prop_by_id
+        ]
+        native_prop_ids = [prop_id for prop_id in native_prop_ids if prop_id in scene_prop_by_id]
+        prop_aliases = {prop_id: prop_aliases[prop_id] for prop_id in native_prop_ids}
         count = len(scene.character_ids)
         characters: list[ScenePreviewCharacter] = []
         charai_characters: list[CharAIRenderCharacter] = []
@@ -726,6 +763,7 @@ def compose_story_scenes(
                         definition.form,
                         position.x,
                         facing,
+                        prop_aliases=prop_aliases,
                     )
                     charai_characters.append(
                         CharAIRenderCharacter(
@@ -822,14 +860,19 @@ def compose_story_scenes(
                         for line in scene.dialogue
                     ],
                     "loose_props": [
-                        *template_scene.loose_props,
+                        *[
+                            prop for prop in template_scene.loose_props
+                            if prop.definition.id not in native_prop_ids
+                        ],
                         *[
                             prop for prop in scene_props
-                            if prop.definition.id not in {
+                            if prop.definition.id not in native_prop_ids
+                            and prop.definition.id not in {
                                 item.definition.id for item in template_scene.loose_props
                             }
                         ],
                     ],
+                    "charai_props": charai_props,
                 }
             )
         else:
@@ -844,6 +887,7 @@ def compose_story_scenes(
                 environment_layers=environment_layers,
                 characters=characters,
                 charai_characters=charai_characters,
+                charai_props=charai_props,
                 captions=[
                     CaptionCue(
                         start_seconds=line.start_seconds,
@@ -857,6 +901,10 @@ def compose_story_scenes(
                     )
                     for line in scene.dialogue
                 ],
-                loose_props=scene_props,
+                loose_props=[
+                    prop for prop in scene_props
+                    if prop.definition.id not in native_prop_ids
+                ],
+                charai_props=charai_props,
             )
     return compositions
