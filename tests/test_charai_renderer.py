@@ -62,6 +62,25 @@ def test_charai_node_renderer_outputs_human_and_animal_svg_frames() -> None:
     assert all('viewBox="0 0 1280 720"' in frame for frame in frames)
 
 
+def test_charai_node_renderer_renders_more_than_600_real_frames() -> None:
+    if shutil.which("node") is None:
+        pytest.skip("Node.js is required for the CharAI renderer integration test.")
+
+    character = CharAIRenderCharacter(
+        id="long_real_render",
+        form="skin",
+        base_character="kai",
+    )
+    frames = render_charai_svg_frames(
+        [character],
+        [index / 24 for index in range(721)],
+        duration_seconds=30,
+    )
+
+    assert len(frames) == 721
+    assert all(frame.startswith("<svg") for frame in frames)
+
+
 def test_charai_renderer_accepts_more_than_600_frames(monkeypatch) -> None:
     from storyrig.render import charai_renderer
 
