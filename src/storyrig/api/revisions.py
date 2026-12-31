@@ -263,6 +263,17 @@ def _validate_target_references(
     known_ids = scene_ids | cast_ids | {project["story_id"]}
     for scene_id in snapshot["scene_compositions"].get("scene_requests", {}):
         known_ids.add(scene_id)
+    for scene_request in snapshot["scene_compositions"].get("scene_requests", {}).values():
+        if not isinstance(scene_request, dict):
+            continue
+        for prop in scene_request.get("loose_props", []):
+            if isinstance(prop, dict) and isinstance(prop.get("definition"), dict):
+                prop_id = prop["definition"].get("id")
+                if isinstance(prop_id, str):
+                    known_ids.add(prop_id)
+        for prop in scene_request.get("charai_props", []):
+            if isinstance(prop, dict) and isinstance(prop.get("id"), str):
+                known_ids.add(prop["id"])
     world = snapshot.get("world", {}).get("world_definition")
     if isinstance(world, dict):
         for collection in (
