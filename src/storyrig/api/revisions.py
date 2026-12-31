@@ -152,6 +152,7 @@ class RevisionOperation(BaseModel):
     camera: CameraRevisionValues | None = None
     environment: EnvironmentRevisionValues | None = None
     dialogue: DialogueCueRevisionValues | None = None
+    prop: PropRevisionValues | None = None
 
     @model_validator(mode="after")
     def validate_operation_payload(self) -> RevisionOperation:
@@ -163,6 +164,10 @@ class RevisionOperation(BaseModel):
             raise ValueError("scene.environment operations require structured environment values.")
         if self.kind != "scene.environment" and self.environment is not None:
             raise ValueError("Environment values are only valid for scene.environment operations.")
+        if self.kind == "prop.edit" and self.prop is None:
+            raise ValueError("prop.edit operations require structured prop values.")
+        if self.kind != "prop.edit" and self.prop is not None:
+            raise ValueError("Prop values are only valid for prop.edit operations.")
         if self.kind == "dialogue.rewrite" and self.dialogue is None:
             raise ValueError("dialogue.rewrite operations require structured dialogue values.")
         if self.kind != "dialogue.rewrite" and self.dialogue is not None:
