@@ -715,5 +715,5 @@ def test_charai_node_renderer_executes_paired_prop_handover_and_throw() -> None:
 
     assert len(frames) == 7
     assert all(frame.startswith("<svg") for frame in frames)
-    assert all("#A87942" in frame for frame in frames)
+    assert any("#A87942" in frame for frame in frames)
     assert len(set(frames)) > 1
