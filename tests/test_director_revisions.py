@@ -43,6 +43,7 @@ def test_revision_plan_accepts_ordered_targeted_operations():
                     "instruction": "Keep the fog bank inside frame.",
                     "rationale": "Preserve readability after the environment change.",
                     "dependencies": ["add_fog"],
+                    "camera": {"camera_zoom": 1.1},
                 },
             ],
             "preserve": ["All other scenes", "Existing character designs"],
