@@ -12,7 +12,8 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from storyrig.animation.choreography import InteractionChoreography
 from storyrig.animation.clips import rig_pose_from_channels
-from storyrig.animation.timeline import AnimationTimeline, sample_timeline
+from storyrig.animation.prop_interactions import PropInteractionTimeline
+from storyrig.animation.timeline import AnimationTimeline, TimelineEvent, sample_timeline
 from storyrig.core.ik import IKConstraint, apply_ik_constraints
 from storyrig.core.models import CharacterDefinition, Vec2
 from storyrig.core.outfits import MaterialDefinition, OutfitDefinition
@@ -181,6 +182,7 @@ class ScenePreviewRequest(BaseModel):
     camera_max_zoom: Annotated[float, Field(ge=0.5, le=2)] = 1.35
     environment_layers: list[EnvironmentLayer] = Field(default_factory=list)
     loose_props: list[ScenePreviewProp] = Field(default_factory=list)
+    prop_interactions: list[PropInteractionTimeline] = Field(default_factory=list)
     characters: list[ScenePreviewCharacter] = Field(default_factory=list)
     charai_characters: list[CharAIRenderCharacter] = Field(
         default_factory=list, max_length=20
@@ -210,6 +212,26 @@ class ScenePreviewRequest(BaseModel):
             raise ValueError("Scene CharAI prop IDs must be unique")
         if set(prop_ids) & set(ids):
             raise ValueError("Scene CharAI prop IDs must not collide with character IDs")
+        interaction_ids = [item.id for item in self.prop_interactions]
+        if len(interaction_ids) != len(set(interaction_ids)):
+            raise ValueError("Prop interaction timeline IDs must be unique")
+        interaction_prop_ids = [item.prop_id for item in self.prop_interactions]
+        if len(interaction_prop_ids) != len(set(interaction_prop_ids)):
+            raise ValueError("Each scene prop can have only one interaction timeline")
+        known_prop_ids = {
+            item.definition.id for item in self.loose_props
+        }
+        known_prop_ids.update(
+            prop_id
+            for character in self.characters
+            for prop_id in character.prop_definitions
+        )
+        unknown_interaction_props = set(interaction_prop_ids) - known_prop_ids
+        if unknown_interaction_props:
+            raise ValueError(
+                "Prop interaction timelines reference unknown scene props: "
+                + ", ".join(sorted(unknown_interaction_props))
+            )
         if any(item.x > self.width for item in self.charai_characters):
             raise ValueError("CharAI character x positions must fit the scene width")
         layer_ids = [item.id for item in self.environment_layers]
@@ -240,6 +262,16 @@ class SceneFrameRequest(BaseModel):
     camera_dead_zone: Annotated[float, Field(ge=0, le=0.4)] = 0.06
     include_collision_report: bool = False
     choreography: InteractionChoreography | None = None
+
+    @model_validator(mode="after")
+    def validate_interaction_durations(self) -> SceneFrameRequest:
+        for interaction in self.scene.prop_interactions:
+            if interaction.duration_seconds > self.timeline.duration_seconds:
+                raise ValueError(
+                    f"Prop interaction timeline '{interaction.id}' exceeds "
+                    "the scene animation timeline duration"
+                )
+        return self
 
 
 class AudioDucking(BaseModel):
@@ -901,6 +933,46 @@ def render_scene_frame(
         request.time_seconds,
         request.previous_time_seconds,
     )
+    interaction_events = list(request.timeline.events)
+    current_sockets: dict[str, tuple[str, str]] = {}
+    for interaction in request.scene.prop_interactions:
+        for event in interaction.events:
+            prop_id = interaction.prop_id
+            payload: dict[str, str | int | float | bool] = {
+                "actor_id": event.actor_id,
+                "prop_id": prop_id,
+            }
+            if event.action in {"pickup", "equip", "attach"}:
+                socket_id = event.socket_id or "right_hand"
+                payload["socket_id"] = socket_id
+                current_sockets[prop_id] = (event.actor_id, socket_id)
+                name = "prop.picked_up"
+            elif event.action == "handover":
+                _, giver_socket = current_sockets.get(
+                    prop_id, (event.actor_id, "right_hand")
+                )
+                payload["socket_id"] = giver_socket
+                payload["to_actor_id"] = event.target_actor_id or ""
+                payload["to_socket_id"] = event.socket_id or "right_hand"
+                current_sockets[prop_id] = (
+                    event.target_actor_id or "",
+                    event.socket_id or "right_hand",
+                )
+                name = "prop.handed_over"
+            elif event.action == "drop":
+                current_sockets.pop(prop_id, None)
+                name = "prop.released"
+            else:
+                continue
+            interaction_events.append(
+                TimelineEvent(
+                    id=f"{interaction.id}_{event.id}",
+                    time_seconds=event.time_seconds,
+                    name=name,
+                    payload=payload,
+                )
+            )
+    interaction_events.sort(key=lambda item: item.time_seconds)
     channels = sampled["channels"]
     assert isinstance(channels, dict)
     shared = {
@@ -921,7 +993,10 @@ def render_scene_frame(
         for character in request.scene.characters
         for prop_id, definition in character.prop_definitions.items()
     }
-    for event in sorted(request.timeline.events, key=lambda item: item.time_seconds):
+    scene_prop_definitions.update(
+        {item.definition.id: item.definition for item in request.scene.loose_props}
+    )
+    for event in sorted(interaction_events, key=lambda item: item.time_seconds):
         if event.time_seconds > request.time_seconds:
             break
         if event.name not in {"prop.picked_up", "prop.released", "prop.thrown", "prop.handed_over"}:
@@ -1124,7 +1199,7 @@ def render_scene_frame(
     frame_character_by_id = {
         item.definition.id: item for item in characters
     }
-    for event in request.timeline.events:
+    for event in interaction_events:
         if event.name != "prop.picked_up":
             continue
         start_time = event.payload.get("pickup_start_time")
@@ -1169,7 +1244,7 @@ def render_scene_frame(
     character_by_id = {
         item.definition.id: item for item in request.scene.characters
     }
-    for event in sorted(request.timeline.events, key=lambda item: item.time_seconds):
+    for event in sorted(interaction_events, key=lambda item: item.time_seconds):
         if (
             event.name != "prop.thrown"
             or event.time_seconds > request.time_seconds
@@ -1382,6 +1457,19 @@ def render_scene_frame(
         },
         "camera_viewport": camera_viewport_bounds(frame_scene),
         "events": sampled["events"],
+        "prop_interaction_events": [
+            {
+                "id": event.id,
+                "prop_id": interaction.prop_id,
+                "time_seconds": event.time_seconds,
+                "action": event.action,
+                "actor_id": event.actor_id,
+                "target_actor_id": event.target_actor_id,
+                "socket_id": event.socket_id,
+            }
+            for interaction in request.scene.prop_interactions
+            for event in interaction.events
+        ],
         "svg": render_scene_svg(
             frame_scene,
             environment_channels=channels,

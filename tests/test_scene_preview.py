@@ -17,6 +17,7 @@ from storyrig.animation.performances import (
     PerformancePhase,
     PerformancePhaseKind,
 )
+from storyrig.animation.prop_interactions import PropInteractionEvent, PropInteractionTimeline
 from storyrig.animation.timeline import AnimationTimeline, TimelineClip
 from storyrig.api.app import app
 from storyrig.core.ik import IKConstraint
@@ -51,6 +52,108 @@ def make_character(character_id: str, *, x: float = 160, z_index: int = 0):
         position=Vec2(x=x, y=180),
         z_index=z_index,
     )
+
+
+def test_persisted_prop_interaction_timeline_attaches_scene_prop_during_render():
+    character = make_character("hero").model_copy(
+        update={
+            "prop_definitions": {
+                "brass_key": PropDefinition(
+                    id="brass_key",
+                    name="Brass key",
+                    width=36,
+                    height=12,
+                    color="#A87942",
+                    material="metal",
+                )
+            }
+        }
+    )
+    interaction = PropInteractionTimeline(
+        id="key_interaction",
+        prop_id="brass_key",
+        duration_seconds=2,
+        events=[
+            PropInteractionEvent(
+                id="pickup",
+                time_seconds=0.5,
+                action="pickup",
+                actor_id="hero",
+                socket_id="right_hand",
+            )
+        ],
+    )
+    scene = ScenePreviewRequest(
+        id="interaction_scene",
+        title="Interaction scene",
+        characters=[character],
+        prop_interactions=[interaction],
+    )
+    timeline = AnimationTimeline(id="interaction_animation", duration_seconds=2)
+
+    frame = render_scene_frame(
+        SceneFrameRequest(scene=scene, timeline=timeline, time_seconds=1)
+    )
+    root = ET.fromstring(frame["svg"])
+
+    assert root.find(f".//{SVG}g[@data-prop-id='brass_key']") is not None
+    assert frame["prop_interaction_events"] == [
+        {
+            "id": "pickup",
+            "prop_id": "brass_key",
+            "time_seconds": 0.5,
+            "action": "pickup",
+            "actor_id": "hero",
+            "target_actor_id": None,
+            "socket_id": "right_hand",
+        }
+    ]
+
+
+def test_scene_frame_rejects_interaction_longer_than_animation_timeline():
+    interaction = PropInteractionTimeline(
+        id="long_interaction",
+        prop_id="brass_key",
+        duration_seconds=3,
+    )
+    scene = ScenePreviewRequest(
+        id="short_scene",
+        title="Short scene",
+        characters=[
+            make_character("hero").model_copy(
+                update={
+                    "prop_definitions": {
+                        "brass_key": PropDefinition(
+                            id="brass_key", name="Brass key", width=20, height=8
+                        )
+                    }
+                }
+            )
+        ],
+        prop_interactions=[interaction],
+    )
+
+    with pytest.raises(ValidationError, match="exceeds"):
+        SceneFrameRequest(
+            scene=scene,
+            timeline=AnimationTimeline(id="short_timeline", duration_seconds=2),
+            time_seconds=1,
+        )
+
+
+def test_scene_rejects_interaction_timeline_for_unknown_prop():
+    interaction = PropInteractionTimeline(
+        id="missing_prop_interaction",
+        prop_id="missing_prop",
+        duration_seconds=2,
+    )
+
+    with pytest.raises(ValidationError, match="unknown scene props"):
+        ScenePreviewRequest(
+            id="invalid_interaction_scene",
+            title="Invalid interaction scene",
+            prop_interactions=[interaction],
+        )
 
 
 def test_scene_preview_composes_multiple_characters_and_background():
