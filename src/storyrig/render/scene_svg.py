@@ -11,8 +11,8 @@ from xml.etree import ElementTree
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from storyrig.animation.choreography import InteractionChoreography
-from storyrig.animation.prop_interactions import PropInteractionTimeline
 from storyrig.animation.clips import rig_pose_from_channels
+from storyrig.animation.prop_interactions import PropInteractionTimeline
 from storyrig.animation.timeline import AnimationTimeline, TimelineEvent, sample_timeline
 from storyrig.core.ik import IKConstraint, apply_ik_constraints
 from storyrig.core.models import CharacterDefinition, Vec2
