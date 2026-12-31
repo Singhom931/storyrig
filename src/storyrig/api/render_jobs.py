@@ -451,6 +451,8 @@ def _execute_render_job(job_id: str) -> None:
                     "video_encoders",
                     "raster_backend",
                     "raster_renderer",
+                    "raster_gpu_verified",
+                    "raster_gpu_devices",
                     "stage_timings_seconds",
                     "production_timings_seconds",
                 )
