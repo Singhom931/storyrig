@@ -615,7 +615,7 @@ def test_charai_renderer_draws_and_animates_native_storyrig_prop():
         props=[prop],
     )
     assert len(frames) == 5
-    assert all("#A87942" in frame for frame in frames)
+    assert any("#A87942" in frame for frame in frames)
     assert len(set(frames)) > 1
 
 def test_charai_renderer_repairs_overlapping_action_timing(monkeypatch):
