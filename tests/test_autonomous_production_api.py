@@ -350,6 +350,19 @@ def test_autonomous_production_resolves_scene_scoped_prop_before_composition(
                             },
                         },
                         {
+                            "id": "world",
+                            "kind": "world.build",
+                            "input": {
+                                "story_id": {
+                                    "$task_output": {
+                                        "task_id": "story",
+                                        "path": "story_id",
+                                    }
+                                }
+                            },
+                            "dependencies": ["story"],
+                        },
+                        {
                             "id": "lantern",
                             "kind": "asset.resolve",
                             "input": {
@@ -357,7 +370,7 @@ def test_autonomous_production_resolves_scene_scoped_prop_before_composition(
                                 "name": "Lantern",
                                 "scene_id": "opening",
                             },
-                            "dependencies": ["story"],
+                            "dependencies": ["world"],
                         },
                         {
                             "id": "compose",
@@ -370,7 +383,7 @@ def test_autonomous_production_resolves_scene_scoped_prop_before_composition(
                                     }
                                 }
                             },
-                            "dependencies": ["story", "lantern"],
+                            "dependencies": ["story", "world", "lantern"],
                         },
                     ],
                 }
@@ -453,6 +466,19 @@ def test_autonomous_production_generates_and_persists_scene_scoped_prop(
                             },
                         },
                         {
+                            "id": "world",
+                            "kind": "world.build",
+                            "input": {
+                                "story_id": {
+                                    "$task_output": {
+                                        "task_id": "story",
+                                        "path": "story_id",
+                                    }
+                                }
+                            },
+                            "dependencies": ["story"],
+                        },
+                        {
                             "id": "lantern",
                             "kind": "asset.resolve",
                             "input": {
@@ -461,7 +487,7 @@ def test_autonomous_production_generates_and_persists_scene_scoped_prop(
                                 "description": "A brass lantern with warm amber glass.",
                                 "scene_id": "opening",
                             },
-                            "dependencies": ["story"],
+                            "dependencies": ["world"],
                         },
                         {
                             "id": "compose",
@@ -474,7 +500,7 @@ def test_autonomous_production_generates_and_persists_scene_scoped_prop(
                                     }
                                 }
                             },
-                            "dependencies": ["story", "lantern"],
+                            "dependencies": ["story", "world", "lantern"],
                         },
                     ],
                 }
