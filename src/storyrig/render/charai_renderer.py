@@ -835,8 +835,8 @@ def render_charai_svg_frames(
                     line_number = diagnostic.get("line")
                     message = diagnostic.get("message", "")
                     match = re.search(
-                        r"runs until ([0-9]+(?:\\.[0-9]+)?)s, but this line starts run at "
-                        r"([0-9]+(?:\\.[0-9]+)?)s",
+                        r"runs until ([0-9]+(?:\.[0-9]+)?)s, but this line starts run at "
+                        r"([0-9]+(?:\.[0-9]+)?)s",
                         message,
                     )
                     if (
@@ -846,7 +846,7 @@ def render_charai_svg_frames(
                     ):
                         continue
                     line = script_lines[line_number - 1]
-                    event = re.match(r"^(\\s*)([0-9]+(?:\\.[0-9]+)?)(\\s+Actor\\d+:\\s+.+)$", line)
+                    event = re.match(r"^(\s*)([0-9]+(?:\.[0-9]+)?)(\s+Actor\d+:\s+.+)$", line)
                     if event is None:
                         continue
                     legal_start = float(match.group(1))
@@ -858,7 +858,7 @@ def render_charai_svg_frames(
                     )
                     repaired = True
                 if repaired:
-                    film_script = "\\n".join(script_lines) + "\\n"
+                    film_script = "\n".join(script_lines) + "\n"
                     continue
             raise CharAIRenderError(f"CharAI rendering failed: {detail[:4000]}")
         else:
