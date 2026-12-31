@@ -84,7 +84,6 @@ def _charai_action_for_scene(
         return action.charai_action
     motion = str(action.motion)
     if motion in {"walk", "run", "sneak"}:
-        direction = -1 if facing == "left" else 1
         target_x = (
             action.target.x
             if action.target is not None
