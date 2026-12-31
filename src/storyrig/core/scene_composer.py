@@ -5,7 +5,6 @@ import hashlib
 # isort: skip_file
 
 from storyrig.core.director import StoryDraft
-from storyrig.animation.prop_interactions import PropInteractionTimeline
 from storyrig.core.asset_sourcing import (
     AssetGenerator,
     AssetGenerationUnavailable,
@@ -141,7 +140,7 @@ def _scene_actions_with_prop_interactions(scene) -> list[SceneAction]:
                     actor_id=event.actor_id,
                     motion="idle",
                     start_seconds=event.time_seconds,
-                    duration_seconds=min(1.0, max(0.01, timeline.duration_seconds - event.time_seconds)),
+                    duration_seconds=min(1.0, timeline.duration_seconds - event.time_seconds),
                     prop_id=timeline.prop_id,
                     prop_action=prop_action,
                     target_actor_id=event.target_actor_id,
