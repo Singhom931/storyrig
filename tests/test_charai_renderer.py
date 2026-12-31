@@ -11,6 +11,7 @@ import pytest
 from storyrig.render.charai_renderer import (
     CharAIActionKeyframe,
     CharAIRenderCharacter,
+    CharAIRenderProp,
     _build_film_script,
     render_charai_svg_frame,
     render_charai_svg_frames,
@@ -563,3 +564,56 @@ def test_charai_renderer_accepts_composed_parameter_rich_movement() -> None:
         actions=[CharAIActionKeyframe(time_seconds=0, action=action)],
     )
     assert character.actions[0].action == action
+
+
+
+def test_charai_film_script_declares_native_storyrig_props():
+    prop = CharAIRenderProp(
+        id="srp0",
+        x=420,
+        width=30,
+        height=50,
+        color="#A87942",
+        material="wood",
+    )
+    script = _build_film_script(
+        [CharAIRenderCharacter(id="prop_actor", form="skin", base_character="kai")],
+        duration_seconds=2,
+        width=1280,
+        ground_y=560,
+        props=[prop],
+    )
+    assert "prop srp0 at 420" in script
+
+
+def test_charai_renderer_draws_and_animates_native_storyrig_prop():
+    if shutil.which("node") is None:
+        pytest.skip("Node.js is required for the CharAI renderer integration test.")
+
+    prop = CharAIRenderProp(
+        id="srp0",
+        x=520,
+        width=34,
+        height=48,
+        color="#A87942",
+        material="wood",
+    )
+    actor = CharAIRenderCharacter(
+        id="native_prop_actor",
+        form="skin",
+        base_character="kai",
+        x=360,
+        actions=[
+            CharAIActionKeyframe(time_seconds=0.2, action="pickup(prop=srp0)"),
+            CharAIActionKeyframe(time_seconds=2.0, action="drop()"),
+        ],
+    )
+    frames = render_charai_svg_frames(
+        [actor],
+        [0.1, 0.8, 1.5, 2.2, 2.8],
+        duration_seconds=3,
+        props=[prop],
+    )
+    assert len(frames) == 5
+    assert all("#A87942" in frame for frame in frames)
+    assert len(set(frames)) > 1
