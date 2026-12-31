@@ -35,6 +35,7 @@ def test_revision_plan_accepts_ordered_targeted_operations():
                     "instruction": "Add low-lying fog.",
                     "rationale": "Create the requested atmosphere.",
                     "dependencies": [],
+                    "environment": {"background_color": "#223344"},
                 },
                 {
                     "id": "adjust_camera",
@@ -68,6 +69,7 @@ def test_revision_plan_rejects_dependency_cycles():
                         "instruction": "Change the fog.",
                         "rationale": "Requested.",
                         "dependencies": ["second"],
+                        "environment": {"ground_color": "#334455"},
                     },
                     {
                         "id": "second",
@@ -98,6 +100,7 @@ def test_revision_plan_rejects_ambiguous_or_unknown_target_ids():
                     "instruction": "Make it darker.",
                     "rationale": "Requested.",
                     "dependencies": [],
+                    "environment": {"background_color": "#223344"},
                 }
             ],
             "preserve": ["Other scenes"],
@@ -269,6 +272,7 @@ def test_revision_planning_endpoint_persists_plan_for_later_review(tmp_path, mon
                         "instruction": "Add warm lantern lighting.",
                         "rationale": "Requested visual change.",
                         "dependencies": [],
+                        "environment": {"background_color": "#223344"},
                     }
                 ],
                 "preserve": ["Existing cast and dialogue"],
