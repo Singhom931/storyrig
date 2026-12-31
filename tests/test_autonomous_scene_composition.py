@@ -561,3 +561,61 @@ def test_auto_composition_omits_empty_world_or_atmosphere_layers():
 
     scene = compose_story_scenes(draft)["meeting"]
     assert [layer.id for layer in scene.environment_layers] == ["auto-distant"]
+
+
+def test_charai_prop_held_at_scene_end_is_seeded_in_next_scene(tmp_path):
+    from storyrig.core.charai_library import (
+        CharAICharacterDefinition,
+        CharAICharacterLibrary,
+    )
+
+    charai = CharAICharacterLibrary(tmp_path / "charai.sqlite3")
+    charai.save(
+        CharAICharacterDefinition(
+            id="hero",
+            name="Hero",
+            kind="human",
+            form="skin",
+            base_character="kai",
+        )
+    )
+    draft = StoryDraft(
+        story_id="cross-scene-prop",
+        title="The Carried Lantern",
+        scenes=[
+            DirectorSceneDraft(
+                scene_id="pickup",
+                title="The lantern",
+                summary="The hero picks up a lantern.",
+                dramatic_purpose="Acquire the lantern.",
+                duration_seconds=5,
+                character_ids=["hero"],
+                actions=[
+                    {
+                        "actor_id": "hero",
+                        "motion": "idle",
+                        "prop_id": "lantern",
+                        "prop_action": "pickup",
+                    }
+                ],
+            ),
+            DirectorSceneDraft(
+                scene_id="continue",
+                title="Carry onward",
+                summary="The hero continues with the lantern.",
+                dramatic_purpose="Preserve the carried object.",
+                duration_seconds=5,
+                character_ids=["hero"],
+            ),
+        ],
+    )
+
+    compositions = compose_story_scenes(draft, charai_store=charai)
+
+    next_scene = compositions["continue"]
+    assert [prop.id for prop in next_scene.charai_props] == ["StoryProp0"]
+    assert any(
+        action.action == "pickup(prop=StoryProp0)"
+        and action.time_seconds == 0
+        for action in next_scene.charai_characters[0].actions
+    )
