@@ -34,6 +34,57 @@ def test_charai_film_script_scales_draft_scene_coordinates_to_native_stage():
     assert "actor Actor0 = skin draft_kai at 640" in script
 
 
+@pytest.mark.parametrize(
+    ("action", "expected"),
+    [
+        ("jump()", "jump(to=420)"),
+        ("jump(height=1.8)", "jump(height=1.8, to=420)"),
+        ("jump(to=900)", "jump(to=900)"),
+        ("run()", "run(to=420)"),
+        ("walk(speed=1.2)", "walk(speed=1.2, to=420)"),
+    ],
+)
+def test_charai_script_defaults_missing_movement_destination_to_actor_start(
+    action: str, expected: str
+) -> None:
+    character = CharAIRenderCharacter(
+        id="stationary_destination",
+        form="skin",
+        base_character="kai",
+        x=420,
+        actions=[CharAIActionKeyframe(time_seconds=0, action=action)],
+    )
+
+    script = _build_film_script(
+        [character], duration_seconds=2, width=1280, ground_y=560
+    )
+
+    assert f"0.000 Actor0: {expected}" in script
+
+
+def test_charai_node_renderer_executes_jump_without_authored_destination() -> None:
+    if shutil.which("node") is None:
+        pytest.skip("Node.js is required for the CharAI renderer integration test.")
+
+    character = CharAIRenderCharacter(
+        id="default_destination_jump",
+        form="skin",
+        base_character="kai",
+        x=420,
+        actions=[
+            CharAIActionKeyframe(time_seconds=0, action="jump()"),
+            CharAIActionKeyframe(time_seconds=1.2, action="jump(height=1.8)"),
+        ],
+    )
+
+    frames = render_charai_svg_frames(
+        [character], [0.1, 0.5, 1.3, 1.7], duration_seconds=2
+    )
+
+    assert len(frames) == 4
+    assert all(frame.startswith("<svg") for frame in frames)
+
+
 def test_charai_node_renderer_outputs_human_and_animal_svg_frames() -> None:
     if shutil.which("node") is None:
         pytest.skip("Node.js is required for the CharAI renderer integration test.")
