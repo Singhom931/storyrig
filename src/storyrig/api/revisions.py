@@ -26,6 +26,7 @@ router = APIRouter(prefix="/api/v1/director/projects", tags=["director", "revisi
 RevisionKind = Literal[
     "story.edit",
     "scene.environment",
+    "prop.edit",
     "scene.composition",
     "character.appearance",
     "character.acting",
