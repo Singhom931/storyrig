@@ -472,6 +472,8 @@ def _execute_render_job(job_id: str) -> None:
                 "raster_renderer",
                 "raster_backends",
                 "raster_renderers",
+                "raster_gpu_verified",
+                "raster_gpu_devices",
                 "raster_cache",
                 "raster_workers",
                 "scene_render_workers",
