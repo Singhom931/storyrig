@@ -855,20 +855,35 @@ def test_world_builder_task_must_precede_asset_and_scene_work(tmp_path):
     store = ProductionTaskGraphStore(tmp_path / "missing-world-dependency.sqlite3")
     registry = SpecialistRegistry()
     for kind in ("story.generate", "world.build", "asset.resolve", "scene.compose"):
-        registry.register(SpecialistCapability(
-            kind=kind,
-            input_model=Input,
-            output_model=Output,
-            handler=lambda value: {"story_id": value.story_id},
-        ))
+        registry.register(
+            SpecialistCapability(
+                kind=kind,
+                input_model=Input,
+                output_model=Output,
+                handler=lambda value: {"story_id": value.story_id},
+            )
+        )
     director = DirectorOrchestrator(
         planner=lambda prompt: {
             "title": "Missing world edge",
             "source_prompt": prompt,
             "tasks": [
-                {"id": "story", "kind": "story.generate", "input": {"story_id": "missing-world"}},
-                {"id": "world", "kind": "world.build", "input": {"story_id": "missing-world"}, "dependencies": ["story"]},
-                {"id": "asset", "kind": "asset.resolve", "input": {"story_id": "missing-world"}},
+                {
+                    "id": "story",
+                    "kind": "story.generate",
+                    "input": {"story_id": "missing-world"},
+                },
+                {
+                    "id": "world",
+                    "kind": "world.build",
+                    "input": {"story_id": "missing-world"},
+                    "dependencies": ["story"],
+                },
+                {
+                    "id": "asset",
+                    "kind": "asset.resolve",
+                    "input": {"story_id": "missing-world"},
+                },
             ],
         },
         task_store=store,
