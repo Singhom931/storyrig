@@ -460,8 +460,26 @@ def _execute_render_job(job_id: str) -> None:
         result_data = {
             key: result[key]
             for key in (
-                "scene_count", "frame_count", "fps", "width", "height",
-                "duration_seconds", "video_encoders", "video_encoder", "quality",
+                "scene_count",
+                "frame_count",
+                "fps",
+                "width",
+                "height",
+                "duration_seconds",
+                "video_encoders",
+                "video_encoder",
+                "raster_backend",
+                "raster_renderer",
+                "raster_backends",
+                "raster_renderers",
+                "raster_cache",
+                "raster_workers",
+                "scene_render_workers",
+                "frame_render_workers_per_scene",
+                "scene_stage_timings",
+                "stage_timings_seconds",
+                "stage_throughput_fps",
+                "quality",
             )
             if key in result
         }

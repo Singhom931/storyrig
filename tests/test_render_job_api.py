@@ -366,6 +366,34 @@ def test_production_render_job_api_queues_multiscene_mp4_and_downloads(
             "width": 320,
             "height": 180,
             "duration_seconds": 1,
+            "video_encoders": ["h264_nvenc"],
+            "raster_backends": ["skia-opengl"],
+            "raster_renderers": ["NVIDIA GeForce RTX Test"],
+            "raster_cache": {"hits": 2, "misses": 10, "hit_rate": 0.1667},
+            "raster_workers": 1,
+            "scene_render_workers": 1,
+            "frame_render_workers_per_scene": 1,
+            "scene_stage_timings": [
+                {
+                    "scene_index": 0,
+                    "raster_backend": "skia-opengl",
+                    "raster_renderer": "NVIDIA GeForce RTX Test",
+                    "stage_timings_seconds": {
+                        "svg_rasterization_and_png_cache": 0.5,
+                        "ffmpeg_encode": 0.25,
+                    },
+                }
+            ],
+            "stage_timings_seconds": {
+                "parallel_scene_render_total": 0.8,
+                "concat_and_audio_mix": 0.1,
+                "final_validation_and_finalize": 0.2,
+                "sha256": 0.01,
+            },
+            "stage_throughput_fps": {
+                "svg_rasterization_and_png_cache": 48.0,
+                "ffmpeg_encode": 96.0,
+            },
             "quality": {
                 "black_segments": [],
                 "silence_segments": [],
@@ -393,6 +421,14 @@ def test_production_render_job_api_queues_multiscene_mp4_and_downloads(
         assert captured["dimensions"] == {(1280, 720)}
         assert completed["result"]["quality"]["peak_level_dbfs"] == -2.0
         assert completed["result"]["quality"]["warnings"] == []
+        assert completed["result"]["raster_backends"] == ["skia-opengl"]
+        assert completed["result"]["raster_renderers"] == ["NVIDIA GeForce RTX Test"]
+        assert completed["result"]["raster_cache"]["hits"] == 2
+        assert completed["result"]["scene_stage_timings"][0]["stage_timings_seconds"][
+            "svg_rasterization_and_png_cache"
+        ] == 0.5
+        assert completed["result"]["stage_timings_seconds"]["parallel_scene_render_total"] == 0.8
+        assert completed["result"]["stage_throughput_fps"]["ffmpeg_encode"] == 96.0
         download = client.get(completed["download_url"])
         assert download.status_code == 200
         assert download.headers["content-type"] == "video/mp4"
