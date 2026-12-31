@@ -330,6 +330,19 @@ def create_core_specialist_registry(
                 and item.get("scene_id") in {scene.scene_id for scene in draft.scenes}
             },
         )
+        for item in value.resolved_assets:
+            if (
+                item.get("kind") == "scene"
+                and item.get("scene_id") in generated
+            ):
+                asset_resolution.append({
+                    "kind": "scene",
+                    "asset_id": str(item["asset_id"]),
+                    "name": str(item["name"]),
+                    "version": int(item["version"]),
+                    "reused": bool(item["reused"]),
+                    "scene_id": str(item["scene_id"]),
+                })
         for scene in draft.scenes:
             scene_assets = [
                 item for item in value.resolved_assets
