@@ -619,3 +619,88 @@ def test_charai_prop_held_at_scene_end_is_seeded_in_next_scene(tmp_path):
         and action.time_seconds == 0
         for action in next_scene.charai_characters[0].actions
     )
+
+
+def test_charai_prop_continuity_tracks_handover_and_repositions_carried_prop(tmp_path):
+    from storyrig.core.charai_library import (
+        CharAICharacterDefinition,
+        CharAICharacterLibrary,
+    )
+
+    charai = CharAICharacterLibrary(tmp_path / "charai-handover.sqlite3")
+    for character_id in ("hero", "guide"):
+        charai.save(
+            CharAICharacterDefinition(
+                id=character_id,
+                name=character_id.title(),
+                kind="human",
+                form="skin",
+                base_character="kai",
+            )
+        )
+    draft = StoryDraft(
+        story_id="cross-scene-handover",
+        title="The Shared Lantern",
+        scenes=[
+            DirectorSceneDraft(
+                scene_id="pickup",
+                title="Pick up",
+                summary="The hero picks up a lantern.",
+                dramatic_purpose="Acquire the lantern.",
+                duration_seconds=4,
+                character_ids=["hero"],
+                starting_positions={"hero": {"x": 300, "y": 560}},
+                actions=[
+                    {
+                        "actor_id": "hero",
+                        "motion": "idle",
+                        "prop_id": "lantern",
+                        "prop_action": "pickup",
+                    }
+                ],
+            ),
+            DirectorSceneDraft(
+                scene_id="handover",
+                title="Pass it on",
+                summary="The hero hands the lantern to the guide.",
+                dramatic_purpose="Transfer the lantern.",
+                duration_seconds=4,
+                character_ids=["hero", "guide"],
+                actions=[
+                    {
+                        "actor_id": "hero",
+                        "motion": "idle",
+                        "prop_id": "lantern",
+                        "prop_action": "handover",
+                        "target_actor_id": "guide",
+                        "start_seconds": 1,
+                    }
+                ],
+            ),
+            DirectorSceneDraft(
+                scene_id="carry",
+                title="Continue onward",
+                summary="The guide carries the lantern onward.",
+                dramatic_purpose="Preserve the transferred object.",
+                duration_seconds=4,
+                character_ids=["guide"],
+                starting_positions={"guide": {"x": 900, "y": 560}},
+            ),
+        ],
+    )
+
+    scenes = compose_story_scenes(draft, charai_store=charai)
+
+    handover = scenes["handover"]
+    assert [prop.id for prop in handover.charai_props] == ["StoryProp0"]
+    hero_actions = handover.charai_characters[0].actions
+    assert any(action.action == "give(with=Actor1, prop=StoryProp0)" for action in hero_actions)
+
+    carried = scenes["carry"]
+    assert [prop.id for prop in carried.charai_props] == ["StoryProp0"]
+    assert carried.charai_props[0].x == 980
+    guide_actions = carried.charai_characters[0].actions
+    assert any(
+        action.action == "pickup(prop=StoryProp0)" and action.time_seconds == 0
+        for action in guide_actions
+    )
