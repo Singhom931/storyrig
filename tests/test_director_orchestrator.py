@@ -876,7 +876,14 @@ def test_world_builder_task_must_precede_asset_and_scene_work(tmp_path):
                 {
                     "id": "world",
                     "kind": "world.build",
-                    "input": {"story_id": "missing-world"},
+                    "input": {
+                        "story_id": {
+                            "$task_output": {
+                                "task_id": "story",
+                                "path": "story_id",
+                            }
+                        }
+                    },
                     "dependencies": ["story"],
                 },
                 {
