@@ -15,6 +15,7 @@ from storyrig.api.dialogue_jobs import recover_and_schedule_dialogue_jobs
 from storyrig.api.dialogue_jobs import router as dialogue_jobs_router
 from storyrig.api.production_workflows import recover_and_schedule_production_workflows
 from storyrig.api.production_workflows import router as production_workflows_router
+from storyrig.api.revisions import router as revisions_router
 from storyrig.api.render_jobs import (
     recover_and_schedule_render_jobs,
     run_retention_sweeper,
@@ -64,6 +65,7 @@ app.include_router(production_workflows_router)
 app.include_router(ai_router)
 app.include_router(animation_router)
 app.include_router(charai_router)
+app.include_router(revisions_router)
 app.include_router(scene_template_application_router)
 
 
