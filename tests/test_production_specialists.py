@@ -1079,3 +1079,86 @@ def test_world_builder_specialist_creates_valid_canonical_world(tmp_path):
     assert world.id == "lantern-fox"
     assert world.scenes[0].scene_id == "opening"
     assert world.scenes[0].environment_description
+
+
+
+def test_world_object_placements_position_resolved_story_props(tmp_path):
+    database = tmp_path / "world-placement.sqlite3"
+    registry = create_core_specialist_registry(
+        FakeDirectorProvider(), database_path=database
+    )
+    story = registry.get("story.generate")
+    compose = registry.get("scene.compose")
+    assert story is not None
+    assert compose is not None
+    story.handler(
+        story.input_model.model_validate({
+            "prompt": "A fox finds a lantern in a winter forest.",
+            "story_id": "lantern-fox",
+        })
+    )
+    world = WorldDefinition(
+        id="lantern-fox",
+        name="The Lantern Fox",
+        characters=[CharacterDefinition(id="fox", name="Fox")],
+        regions=[{
+            "id": "winterwood",
+            "name": "Winterwood",
+            "location_ids": ["forest"],
+        }],
+        locations=[{
+            "id": "forest",
+            "name": "Winter Forest",
+            "region_id": "winterwood",
+        }],
+        interactables=[{
+            "id": "lantern",
+            "name": "Lantern",
+            "kind": "custom",
+            "location_id": "forest",
+        }],
+        scenes=[{
+            "scene_id": "opening",
+            "location_id": "forest",
+            "required_interactable_ids": ["lantern"],
+        }],
+        object_placements=[{
+            "id": "lantern-at-stall",
+            "interactable_id": "lantern",
+            "scene_id": "opening",
+            "x": 472,
+            "y": 518,
+            "z_index": 11,
+            "purpose": "Within reach of the fox.",
+        }],
+    )
+    lantern = PropDefinition(
+        id="generated-lantern-asset",
+        name="Lantern",
+        width=44,
+        height=64,
+        color="#E8B84A",
+        material="metal",
+    )
+
+    result = compose.handler(
+        compose.input_model.model_validate({
+            "story_id": "lantern-fox",
+            "world_definition": world.model_dump(mode="json"),
+            "resolved_assets": [{
+                "kind": "prop",
+                "asset_id": "prop:generated-lantern-asset",
+                "name": "Lantern",
+                "version": 1,
+                "reused": False,
+                "payload": lantern.model_dump(mode="json"),
+                "scene_id": "opening",
+            }],
+        })
+    )
+    saved = SceneCompositionStore(database).get("lantern-fox")
+    placed = saved["scene_requests"]["opening"]["loose_props"][0]
+
+    assert result["scene_ids"] == ["opening"]
+    assert placed["position"] == {"x": 472.0, "y": 518.0}
+    assert placed["z_index"] == 11
