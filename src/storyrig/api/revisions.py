@@ -513,7 +513,9 @@ def execute_approved_project_revision(
         )
     unsupported = sorted({
         operation.kind for operation in plan.operations
-        if operation.kind not in {"camera.edit", "dialogue.rewrite", "scene.environment", "prop.edit"}
+        if operation.kind not in {
+            "camera.edit", "dialogue.rewrite", "scene.environment", "prop.edit"
+        }
     })
     if unsupported:
         raise HTTPException(
