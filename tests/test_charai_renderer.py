@@ -496,6 +496,7 @@ def test_charai_action_catalog_covers_combat_stunts_and_reactions():
         "turn(to=threequarter)",
         "run(to=1200, speed=2.2, end=skid)",
         "give(with=Actor1, prop=parcel)",
+        "hold(prop=parcel, quick=1)",
     ],
 )
 def test_charai_renderer_accepts_validated_parameterized_actions(action: str) -> None:
@@ -584,6 +585,42 @@ def test_charai_film_script_declares_native_storyrig_props():
         props=[prop],
     )
     assert "prop srp0 at 420" in script
+
+
+def test_charai_renderer_starts_with_carried_prop_already_held():
+    if shutil.which("node") is None:
+        pytest.skip("Node.js is required for the CharAI renderer integration test.")
+
+    prop = CharAIRenderProp(
+        id="carried_lantern",
+        x=520,
+        width=34,
+        height=48,
+        color="#A87942",
+        material="wood",
+    )
+    actor = CharAIRenderCharacter(
+        id="receiving_actor",
+        form="skin",
+        base_character="kai",
+        x=520,
+        actions=[
+            CharAIActionKeyframe(
+                time_seconds=0,
+                action="hold(prop=carried_lantern, quick=1)",
+            )
+        ],
+    )
+
+    frames = render_charai_svg_frames(
+        [actor],
+        [0.0, 0.1, 0.25],
+        duration_seconds=1,
+        props=[prop],
+    )
+
+    assert len(frames) == 3
+    assert all("#A87942" in frame for frame in frames)
 
 
 def test_charai_renderer_draws_and_animates_native_storyrig_prop():
