@@ -672,7 +672,8 @@ def compose_story_scenes(
     for drafted_scene in draft.scenes:
         carried_into_scene[drafted_scene.scene_id] = dict(prop_holders)
         for drafted_action in sorted(
-            _scene_actions_with_prop_interactions(drafted_scene), key=lambda item: item.start_seconds
+            _scene_actions_with_prop_interactions(drafted_scene),
+            key=lambda item: item.start_seconds,
         ):
             prop_id = drafted_action.prop_id
             if not prop_id:
