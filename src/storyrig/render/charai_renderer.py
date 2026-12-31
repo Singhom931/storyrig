@@ -93,7 +93,7 @@ _ACTION_ARGUMENTS = {
     "sweep": {"for": _number(0, 30)},
     "swing": {"times": _number(1, 10, integer=True), "hands": _enum("1", "2")},
     "tantrum": {"times": _number(1, 10, integer=True), "for": _number(0, 30)},
-    "throwto": {"with": _enum(...(f"Actor{i}" for i in range(20))), "prop": _identifier()},
+    "throwto": {"with": _enum(*(f"Actor{i}" for i in range(20))), "prop": _identifier()},
     "trot": {"to": _place()},
     "walk": {
         "to": _place(),
