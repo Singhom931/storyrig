@@ -17,7 +17,6 @@ from storyrig.core.director_store import DirectorDraftStore
 from storyrig.core.production_specialists import create_core_specialist_registry
 from storyrig.core.production_tasks import ProductionTaskGraphStore
 from storyrig.core.revision_store import RevisionPlanStore
-from storyrig.core.scene_compositions import SceneCompositionStore
 from storyrig.core.specialist_dispatcher import ProductionTaskDispatcher
 
 
