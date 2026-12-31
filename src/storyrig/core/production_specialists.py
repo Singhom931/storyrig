@@ -534,6 +534,21 @@ def create_core_specialist_registry(
                 merged[placement.scene_id] = scene_request.model_copy(
                     update={"loose_props": props}
                 )
+            for scene in world.scenes:
+                scene_request = merged.get(scene.scene_id)
+                if scene_request is None:
+                    continue
+                for interactable_id in scene.required_interactable_ids:
+                    interactable_name = world_interactable_names[interactable_id]
+                    if not any(
+                        prop.definition.id == interactable_id
+                        or prop.definition.name == interactable_name
+                        for prop in scene_request.loose_props
+                    ):
+                        raise ValueError(
+                            f"Scene '{scene.scene_id}' is missing required world "
+                            f"interactable '{interactable_name}' as a resolved prop asset."
+                        )
         serialized = {
             scene_id: scene.model_dump(mode="json")
             for scene_id, scene in merged.items()
