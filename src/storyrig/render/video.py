@@ -196,10 +196,11 @@ def export_scene_video(
             raster_renderers: set[str] = set()
             raster_cache_hits = 0
             raster_cache_misses = 0
+            verified_gpu_devices: set[str] = set()
 
             def rasterize_frame(
                 frame: dict[str, object]
-            ) -> tuple[int, Path, str, str, bool]:
+            ) -> tuple[int, Path, str, str, bool, bool, str | None]:
                 index = int(frame["index"])
                 svg = _resolve_asset_urls(str(frame["svg"]), Path(asset_root))
                 rendered = rasterize_svg(
@@ -214,6 +215,8 @@ def export_scene_video(
                     rendered.backend,
                     rendered.renderer,
                     rendered.cache_hit,
+                    rendered.gpu_verified,
+                    rendered.gpu_device,
                 )
 
             raster_backend_preference = os.environ.get(
@@ -264,9 +267,13 @@ def export_scene_video(
                             raster_backend,
                             raster_renderer,
                             cache_hit,
+                            gpu_verified,
+                            gpu_device,
                         ) = future.result()
                         raster_backends.add(raster_backend)
                         raster_renderers.add(raster_renderer)
+                        if gpu_verified and gpu_device:
+                            verified_gpu_devices.add(gpu_device)
                         if cache_hit:
                             raster_cache_hits += 1
                         else:
@@ -431,6 +438,8 @@ def export_scene_video(
             if len(raster_renderers) == 1
             else "mixed" if raster_renderers else "unknown"
         ),
+        "raster_gpu_verified": bool(verified_gpu_devices),
+        "raster_gpu_devices": sorted(verified_gpu_devices),
         "stage_timings_seconds": {**stage_timings, "sha256": time.perf_counter() - hash_started},
         "stage_throughput_fps": {
             stage: round(len(video_frames) / elapsed, 2)
