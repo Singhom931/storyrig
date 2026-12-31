@@ -15,6 +15,7 @@ from storyrig.core.director_store import (
     DirectorDraftStore,
 )
 from storyrig.core.production_audio import ProductionAudioMixStore
+from storyrig.animation.prop_interactions import PropInteractionTimeline
 from storyrig.core.production_runtime import create_production_runtime_from_env
 from storyrig.core.production_tasks import ProductionTaskSpec
 from storyrig.core.revision_store import RevisionPlanNotFound, RevisionPlanStore
@@ -132,6 +133,20 @@ class PropRevisionValues(BaseModel):
         return self
 
 
+class PropInteractionRevisionValues(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    scene_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    prop_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    timeline: PropInteractionTimeline
+
+    @model_validator(mode="after")
+    def validate_target(self) -> PropInteractionRevisionValues:
+        if self.timeline.prop_id != self.prop_id:
+            raise ValueError("Interaction timeline prop_id must match the revision target.")
+        return self
+
+
 class DialogueCueRevisionValues(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -153,6 +168,7 @@ class RevisionOperation(BaseModel):
     environment: EnvironmentRevisionValues | None = None
     dialogue: DialogueCueRevisionValues | None = None
     prop: PropRevisionValues | None = None
+    prop_interaction: PropInteractionRevisionValues | None = None
 
     @model_validator(mode="after")
     def validate_operation_payload(self) -> RevisionOperation:
@@ -168,6 +184,10 @@ class RevisionOperation(BaseModel):
             raise ValueError("prop.edit operations require structured prop values.")
         if self.kind != "prop.edit" and self.prop is not None:
             raise ValueError("Prop values are only valid for prop.edit operations.")
+        if self.kind == "prop.interaction" and self.prop_interaction is None:
+            raise ValueError("prop.interaction operations require structured interaction values.")
+        if self.kind != "prop.interaction" and self.prop_interaction is not None:
+            raise ValueError("Prop interaction values are only valid for prop.interaction operations.")
         if self.kind == "dialogue.rewrite" and self.dialogue is None:
             raise ValueError("dialogue.rewrite operations require structured dialogue values.")
         if self.kind != "dialogue.rewrite" and self.dialogue is not None:
@@ -514,7 +534,7 @@ def execute_approved_project_revision(
     unsupported = sorted({
         operation.kind for operation in plan.operations
         if operation.kind not in {
-            "camera.edit", "dialogue.rewrite", "scene.environment", "prop.edit"
+            "camera.edit", "dialogue.rewrite", "scene.environment", "prop.edit", "prop.interaction"
         }
     })
     if unsupported:
@@ -659,6 +679,31 @@ def execute_approved_project_revision(
                         "edits": prop_edits,
                     },
                     idempotency_key=f"{workflow_id}:apply_prop_edits",
+                )
+            )
+        interaction_edits = [
+            {
+                "scene_id": operation.prop_interaction.scene_id,
+                "prop_id": operation.prop_interaction.prop_id,
+                "timeline": operation.prop_interaction.timeline.model_dump(mode="json"),
+            }
+            for operation in plan.operations
+            if operation.kind == "prop.interaction"
+        ]
+        if interaction_edits:
+            tasks_to_create.append(
+                ProductionTaskSpec(
+                    id="apply_prop_interactions",
+                    kind="revision.prop.interaction.apply",
+                    input={
+                        "story_id": story_id,
+                        "expected_project_version": stored["project_version"],
+                        "expected_scene_composition_version": stored["context_versions"][
+                            "scene_compositions"
+                        ],
+                        "edits": interaction_edits,
+                    },
+                    idempotency_key=f"{workflow_id}:apply_prop_interactions",
                 )
             )
         dialogue_edits = [
