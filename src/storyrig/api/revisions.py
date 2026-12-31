@@ -490,10 +490,11 @@ def execute_approved_project_revision(
 
         edits_by_scene: dict[str, dict[str, object]] = {}
         for operation in plan.operations:
-            if operation.kind == "camera.edit":
-                assert operation.camera is not None
-                changes = operation.camera.model_dump(exclude_none=True)
-                for scene_id in operation.target_ids:
+            if operation.kind != "camera.edit":
+                continue
+            assert operation.camera is not None
+            changes = operation.camera.model_dump(exclude_none=True)
+            for scene_id in operation.target_ids:
                 scene_changes = edits_by_scene.setdefault(scene_id, {})
                 conflicts = {
                     key for key, value in changes.items()
@@ -507,7 +508,7 @@ def execute_approved_project_revision(
                             f"{scene_id!r}: {', '.join(sorted(conflicts))}."
                         ),
                     )
-                    scene_changes.update(changes)
+                scene_changes.update(changes)
         camera_edits = [
             {"scene_id": scene_id, **changes}
             for scene_id, changes in sorted(edits_by_scene.items())
