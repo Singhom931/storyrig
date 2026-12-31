@@ -20,6 +20,7 @@ from storyrig.api.render_jobs import (
     run_retention_sweeper,
 )
 from storyrig.api.render_jobs import router as render_jobs_router
+from storyrig.api.revisions import router as revisions_router
 from storyrig.api.routes import router
 from storyrig.api.scene_template_application import (
     router as scene_template_application_router,
@@ -64,6 +65,7 @@ app.include_router(production_workflows_router)
 app.include_router(ai_router)
 app.include_router(animation_router)
 app.include_router(charai_router)
+app.include_router(revisions_router)
 app.include_router(scene_template_application_router)
 
 

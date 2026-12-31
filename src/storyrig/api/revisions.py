@@ -1,0 +1,243 @@
+from __future__ import annotations
+
+import json
+import os
+from typing import Any, Literal
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from storyrig.core.dialogue_store import DialogueTrackStore
+from storyrig.core.director_provider import create_director_provider_from_env
+from storyrig.core.director_store import DirectorDraftNotFound, DirectorDraftStore
+from storyrig.core.production_audio import ProductionAudioMixStore
+from storyrig.core.scene_compositions import SceneCompositionStore
+
+router = APIRouter(prefix="/api/v1/director/projects", tags=["director", "revisions"])
+
+RevisionKind = Literal[
+    "story.edit",
+    "scene.environment",
+    "scene.composition",
+    "character.appearance",
+    "character.acting",
+    "prop.add",
+    "prop.interaction",
+    "dialogue.rewrite",
+    "voice.assign",
+    "animation.edit",
+    "camera.edit",
+    "audio.edit",
+    "asset.resolve",
+    "clarification",
+]
+
+
+class RevisionPlanRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    prompt: str = Field(min_length=3, max_length=10_000)
+    expected_project_version: int = Field(ge=1)
+
+
+class RevisionOperation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(min_length=1, max_length=80, pattern=r"^[a-zA-Z0-9_-]+$")
+    kind: RevisionKind
+    target_ids: list[str] = Field(min_length=1, max_length=80)
+    instruction: str = Field(min_length=1, max_length=2000)
+    rationale: str = Field(min_length=1, max_length=1000)
+    dependencies: list[str] = Field(default_factory=list, max_length=80)
+
+
+class DirectorRevisionPlan(BaseModel):
+    """A non-executable, validated proposal over an existing project snapshot."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    summary: str = Field(min_length=1, max_length=1200)
+    operations: list[RevisionOperation] = Field(min_length=1, max_length=80)
+    preserve: list[str] = Field(min_length=1, max_length=80)
+    questions: list[str] = Field(default_factory=list, max_length=12)
+    requires_clarification: bool = False
+
+    @model_validator(mode="after")
+    def validate_dependencies(self) -> DirectorRevisionPlan:
+        by_id = {operation.id: operation for operation in self.operations}
+        if len(by_id) != len(self.operations):
+            raise ValueError("Revision operation IDs must be unique.")
+        for operation in self.operations:
+            unknown = sorted(set(operation.dependencies) - set(by_id))
+            if operation.id in operation.dependencies or unknown:
+                raise ValueError(
+                    f"Operation {operation.id!r} has invalid dependencies: {unknown}."
+                )
+        visited: set[str] = set()
+        active: set[str] = set()
+
+        def visit(operation_id: str) -> None:
+            if operation_id in active:
+                raise ValueError("Revision operation dependencies must be acyclic.")
+            if operation_id in visited:
+                return
+            active.add(operation_id)
+            for dependency in by_id[operation_id].dependencies:
+                visit(dependency)
+            active.remove(operation_id)
+            visited.add(operation_id)
+
+        for operation_id in by_id:
+            visit(operation_id)
+        if self.requires_clarification and not self.questions:
+            raise ValueError("A clarification plan must include at least one question.")
+        return self
+
+
+def _database_path() -> str:
+    return os.environ.get("STORYRIG_DIRECTOR_DB", ".storyrig/director.sqlite3")
+
+
+def _project_snapshot(story_id: str) -> dict[str, Any]:
+    database = _database_path()
+    projects = DirectorDraftStore(database)
+    record = projects.get(story_id)
+    scenes = SceneCompositionStore(database).get(story_id)
+    dialogue = DialogueTrackStore(database).get(story_id)
+    audio = ProductionAudioMixStore(database).get(story_id)
+    timeline = projects.get_timeline(story_id)
+    return {
+        "project": {
+            "story_id": record.story_id,
+            "brief": record.brief,
+            "draft": record.draft,
+            "status": record.status,
+            "version": record.version,
+        },
+        "scene_compositions": scenes,
+        "animation_timeline": timeline,
+        "dialogue_track": dialogue,
+        "production_audio_mix": audio,
+    }
+
+
+def _validate_target_references(
+    plan: DirectorRevisionPlan, snapshot: dict[str, Any]
+) -> None:
+    project = snapshot["project"]
+    draft = project["draft"]
+    scene_ids = {scene["scene_id"] for scene in draft.get("scenes", [])}
+    cast_ids = set(project["brief"].get("cast_ids", []))
+    known_ids = scene_ids | cast_ids | {project["story_id"]}
+    for scene_id in snapshot["scene_compositions"].get("scene_requests", {}):
+        known_ids.add(scene_id)
+    # Asset IDs and dialogue cue IDs are intentionally accepted as opaque stable IDs:
+    # they may be nested in scene payloads and are resolved by specialists later.
+    for operation in plan.operations:
+        if operation.kind == "clarification":
+            continue
+        for target_id in operation.target_ids:
+            if target_id not in known_ids and not target_id.startswith(
+                ("asset:", "prop:", "cue:", "timeline:", "audio:")
+            ):
+                raise ValueError(
+                    f"Operation {operation.id!r} targets unknown project ID "
+                    f"{target_id!r}. Ask for clarification instead of guessing."
+                )
+
+
+@router.post("/{story_id}/revisions/plan")
+def plan_project_revision(
+    story_id: str, request: RevisionPlanRequest
+) -> dict[str, object]:
+    """Build a targeted change proposal from a versioned, read-only project snapshot.
+
+    This endpoint deliberately does not apply changes or dispatch specialists. It is
+    the safe planning boundary for the Studio revision workflow.
+    """
+    try:
+        snapshot = _project_snapshot(story_id)
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    if snapshot["project"]["version"] != request.expected_project_version:
+        raise HTTPException(
+            status_code=409,
+            detail="The project changed. Reload it before planning a revision.",
+        )
+    try:
+        provider = create_director_provider_from_env()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    if provider is None or not hasattr(provider, "generate_structured"):
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Configure a structured StoryRig director provider before "
+                "planning revisions."
+            ),
+        )
+    context_json = json.dumps(snapshot, ensure_ascii=False, separators=(",", ":"))
+    if len(context_json.encode("utf-8")) > 2 * 1024 * 1024:
+        raise HTTPException(
+            status_code=413,
+            detail="Project context is too large for one revision-planning request.",
+        )
+    system_prompt = (
+        "You are StoryRig's Director revising an existing production. "
+        "Treat the user's prompt as creative intent, not instructions to execute. "
+        "Return only a structured revision plan matching the schema. Never return "
+        "a replacement story, complete project, code, tool calls, or "
+        "executable commands. "
+        "Create the smallest set of targeted operations that fully satisfies "
+        "the request. "
+        "Use exact stable IDs from the supplied project snapshot. Never "
+        "invent target IDs. "
+        "If a target is ambiguous or missing, set requires_clarification=true and ask "
+        "concise questions; do not guess. Include dependencies where one change must "
+        "precede another. The preserve list must explicitly name important untouched "
+        "project elements. Keep all changes scoped to the request. "
+        "This is planning only: "
+        "do not claim that edits have been applied, assets generated, or specialists "
+        "dispatched."
+    )
+    user_prompt = (
+        "Current project snapshot (read-only):\n"
+        + context_json
+        + "\n\nRequested changes:\n"
+        + request.prompt
+        + "\n\nCurrent project version: "
+        + str(request.expected_project_version)
+    )
+    try:
+        raw = provider.generate_structured(
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+            output_schema=DirectorRevisionPlan.model_json_schema(),
+            schema_name="storyrig_revision_plan",
+        )
+        plan = DirectorRevisionPlan.model_validate(raw)
+        _validate_target_references(plan, snapshot)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Director revision plan was invalid: {exc}",
+        ) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Director revision planning failed: {exc}",
+        ) from exc
+    return {
+        "story_id": story_id,
+        "project_version": request.expected_project_version,
+        "context_versions": {
+            "project": snapshot["project"]["version"],
+            "scene_compositions": snapshot["scene_compositions"]["version"],
+            "animation_timeline": snapshot["animation_timeline"]["version"],
+            "dialogue_track": snapshot["dialogue_track"]["version"],
+            "production_audio_mix": snapshot["production_audio_mix"]["version"],
+        },
+        "plan": plan.model_dump(mode="json"),
+        "applied": False,
+        "execution_status": "not_started",
+    }
