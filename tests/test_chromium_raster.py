@@ -336,7 +336,7 @@ def test_moving_charai_pixel_output_matches_cpu_and_chromium(
         assert cpu_bounds is not None and chromium_bounds is not None
         assert all(
             abs(cpu_edge - chromium_edge) <= max(8, round(width * 0.01))
-            for cpu_edge, chromium_edge in zip(cpu_bounds, chromium_bounds)
+            for cpu_edge, chromium_edge in zip(cpu_bounds, chromium_bounds, strict=True)
         ), (
             f"CPU/Chromium actor bounds diverged at {width}x{height}, "
             f"frame {index}: CPU={cpu_bounds}, Chromium={chromium_bounds}"
@@ -345,7 +345,7 @@ def test_moving_charai_pixel_output_matches_cpu_and_chromium(
         cpu_pixels = cpu_mask.getdata()
         chromium_pixels = chromium_mask.getdata()
         intersection = sum(
-            1 for left, right in zip(cpu_pixels, chromium_pixels) if left and right
+            1 for left, right in zip(cpu_pixels, chromium_pixels, strict=True) if left and right
         )
         union = sum(
             1 for left, right in zip(cpu_pixels, chromium_pixels) if left or right
