@@ -619,7 +619,7 @@ def compose_story_scenes(
     def resolve_scene_props(scene) -> list[ScenePreviewProp]:
         """Place every prop referenced by this scene's timed actions."""
         actions_by_prop: dict[str, SceneAction] = {}
-        for action in scene.actions:
+        for action in sorted(scene.actions, key=lambda item: item.start_seconds):
             if action.prop_id:
                 actions_by_prop.setdefault(action.prop_id, action)
 
