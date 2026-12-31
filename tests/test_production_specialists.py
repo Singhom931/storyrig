@@ -62,28 +62,38 @@ class FakeDirectorProvider:
                     id=stable_id, name=name, material="metal"
                 ).model_dump(mode="json")
         if schema_name == "storyrig_world_definition":
+            brief_json = user_prompt.split("Story brief:\\n", 1)[1].split(
+                "\\n\\nStory draft:", 1
+            )[0]
+            draft_json = user_prompt.split("Story draft:\\n", 1)[1].split(
+                "\\n\\nReturn", 1
+            )[0]
+            brief = __import__("json").loads(brief_json)
+            draft = __import__("json").loads(draft_json)
+            location_ids = brief["location_ids"]
+            region_id = "story-region"
             return WorldDefinition(
-                id="lantern-fox",
-                name="The Lantern Fox",
-                characters=[CharacterDefinition(id="fox", name="Fox")],
+                id=brief["story_id"],
+                name=brief["title"],
+                characters=[
+                    CharacterDefinition(id=item, name=item.title())
+                    for item in brief["cast_ids"]
+                ],
                 regions=[{
-                    "id": "winterwood",
-                    "name": "Winterwood",
-                    "location_ids": ["forest"],
+                    "id": region_id,
+                    "name": "Story Region",
+                    "location_ids": location_ids,
                 }],
                 locations=[{
-                    "id": "forest",
-                    "name": "Winter Forest",
-                    "region_id": "winterwood",
-                }],
+                    "id": location_id,
+                    "name": location_id.replace("_", " ").title(),
+                    "region_id": region_id,
+                } for location_id in location_ids],
                 scenes=[{
-                    "scene_id": "opening",
-                    "location_id": "forest",
-                    "environment_description": "A snowy forest path lit by lanterns.",
-                    "architecture_description": "Old timber lantern posts line the path.",
-                    "terrain_description": "A gently rising snow-covered trail.",
-                    "lighting_description": "Warm lantern pools against blue moonlight.",
-                }],
+                    "scene_id": scene["scene_id"],
+                    "location_id": scene.get("location_id") or location_ids[0],
+                    "environment_description": scene["summary"],
+                } for scene in draft["scenes"]],
             ).model_dump(mode="json")
         if schema_name == "storyrig_voice_casting_plan":
             self.voice_casting_calls += 1
@@ -608,6 +618,16 @@ def test_director_runs_prompt_to_render_dependency_chain_with_generated_audio(
                 },
             },
             {
+                "id": "world",
+                "kind": "world.build",
+                "input": {
+                    "story_id": {
+                        "$task_output": {"task_id": "story", "path": "story_id"}
+                    },
+                },
+                "dependencies": ["story"],
+            },
+            {
                 "id": "opening-template",
                 "kind": "asset.resolve",
                 "input": {
@@ -615,7 +635,7 @@ def test_director_runs_prompt_to_render_dependency_chain_with_generated_audio(
                     "name": "The lantern path",
                     "stable_id": "opening",
                 },
-                "dependencies": ["story"],
+                "dependencies": ["world"],
             },
             {
                 "id": "closing-template",
@@ -625,7 +645,7 @@ def test_director_runs_prompt_to_render_dependency_chain_with_generated_audio(
                     "name": "The warm clearing",
                     "stable_id": "closing",
                 },
-                "dependencies": ["story"],
+                "dependencies": ["world"],
             },
             {
                 "id": "compose",
@@ -635,7 +655,7 @@ def test_director_runs_prompt_to_render_dependency_chain_with_generated_audio(
                         "$task_output": {"task_id": "story", "path": "story_id"}
                     },
                 },
-                "dependencies": ["story", "opening-template", "closing-template"],
+                "dependencies": ["story", "world", "opening-template", "closing-template"],
             },
             {
                 "id": "dialogue",
@@ -689,7 +709,7 @@ def test_director_runs_prompt_to_render_dependency_chain_with_generated_audio(
     submitted = director.submit_prompt(prompt, workflow_id="prompt-to-render")
     results = director.run_until_quiescent(submitted.workflow_id)
 
-    assert len(results) == 8
+    assert len(results) == 9
     assert all(result.status == "succeeded" for result in results)
     assert director.progress(submitted.workflow_id).completed_ratio == 1.0
 
