@@ -84,11 +84,13 @@ def test_moving_charai_scene_cut_pixels_match_cpu_and_chromium(
 
         composed_svg = render_scene_svg(scene, charai_svg=charai_svg)
 
-        def actor_mask(backend: str) -> Image.Image:
+        def actor_mask(
+            backend: str, svg: str = composed_svg, frame_index: int = index
+        ) -> Image.Image:
             monkeypatch.setenv("STORYRIG_RASTER_BACKEND", backend)
             rendered = rasterize_svg(
-                composed_svg,
-                tmp_path / f"{backend}-{width}-{facing}-{index}",
+                svg,
+                tmp_path / f"{backend}-{width}-{facing}-{frame_index}",
                 width=width,
                 height=height,
             )
