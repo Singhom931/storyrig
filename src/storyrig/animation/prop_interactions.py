@@ -24,6 +24,7 @@ class PropInteractionEvent(BaseModel):
     actor_id: str = Field(min_length=1, max_length=100)
     target_actor_id: str | None = Field(default=None, min_length=1, max_length=100)
     socket_id: str | None = Field(default=None, min_length=1, max_length=80)
+    target_socket_id: str | None = Field(default=None, min_length=1, max_length=80)
 
     @model_validator(mode="after")
     def validate_action_fields(self) -> PropInteractionEvent:
@@ -34,10 +35,12 @@ class PropInteractionEvent(BaseModel):
                 raise ValueError("handover requires a target_actor_id")
             if self.target_actor_id == self.actor_id:
                 raise ValueError("handover target must be a different actor")
+            if not self.target_socket_id:
+                raise ValueError("handover requires the recipient target_socket_id")
             if not self.socket_id:
-                raise ValueError("handover requires the recipient socket_id")
-        elif self.target_actor_id is not None:
-            raise ValueError("target_actor_id is only valid for handover")
+                raise ValueError("handover requires the giver socket_id")
+        elif self.target_actor_id is not None or self.target_socket_id is not None:
+            raise ValueError("target actor and socket are only valid for handover")
         return self
 
 
