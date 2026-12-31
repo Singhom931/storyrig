@@ -11,7 +11,9 @@ from storyrig.core.world import (
     QuestDefinition,
     WorldDefinition,
     WorldLocation,
+    WorldObjectPlacement,
     WorldRegion,
+    WorldSceneDefinition,
 )
 
 client = TestClient(app)
@@ -97,6 +99,73 @@ def test_world_rejects_quest_prerequisite_cycles():
             QuestDefinition(id="first", title="First", prerequisite_quest_ids=["second"]),
             QuestDefinition(id="second", title="Second", prerequisite_quest_ids=["first"]),
         ], npcs=[], interactables=[])
+
+
+def test_world_scene_and_object_placement_share_canonical_location():
+    world = make_world(
+        scenes=[
+            WorldSceneDefinition(
+                scene_id="cave_reveal",
+                location_id="cave",
+                environment_description="A flooded cavern beneath the village.",
+                architecture_description="Ancient carved stone arches.",
+                terrain_description="Uneven rock shelves around a shallow pool.",
+                lighting_description="Cold blue reflections with a warm lantern pool.",
+                palette=["#18334A", "#477D91", "#E8B85B"],
+                set_dressing=["hanging roots", "broken stone columns"],
+                required_interactable_ids=["chest"],
+            )
+        ],
+        object_placements=[
+            WorldObjectPlacement(
+                id="cave_chest_position",
+                interactable_id="chest",
+                scene_id="cave_reveal",
+                x=720,
+                y=505,
+                z_index=4,
+                purpose="The hero must find and open this chest.",
+            )
+        ],
+    )
+
+    assert world.scenes[0].scene_id == "cave_reveal"
+    assert world.object_placements[0].interactable_id == "chest"
+    assert world.object_placements[0].x == 720
+
+
+def test_world_rejects_object_placed_in_scene_at_another_location():
+    with pytest.raises(ValidationError, match="different location"):
+        make_world(
+            scenes=[
+                WorldSceneDefinition(
+                    scene_id="village_scene",
+                    location_id="village",
+                )
+            ],
+            object_placements=[
+                WorldObjectPlacement(
+                    id="chest_in_village",
+                    interactable_id="chest",
+                    scene_id="village_scene",
+                    x=300,
+                    y=500,
+                )
+            ],
+        )
+
+
+def test_world_rejects_scene_requiring_interactable_from_another_location():
+    with pytest.raises(ValidationError, match="different location"):
+        make_world(
+            scenes=[
+                WorldSceneDefinition(
+                    scene_id="village_scene",
+                    location_id="village",
+                    required_interactable_ids=["chest"],
+                )
+            ]
+        )
 
 
 def test_world_validation_api_returns_world_summary():
