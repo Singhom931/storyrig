@@ -88,7 +88,7 @@ def _charai_action_for_scene(
         target_x = (
             action.target.x
             if action.target is not None
-            else position_x + direction * 160
+            else position_x
         )
         target_x = max(0, min(7680, target_x))
         if form == "puppet":
