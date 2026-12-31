@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import json
 import re
 import shutil
+from types import SimpleNamespace
 from pathlib import Path
 
 import pytest
@@ -58,6 +60,30 @@ def test_charai_node_renderer_outputs_human_and_animal_svg_frames() -> None:
     assert len(frames) == 3
     assert all(frame.startswith("<svg") for frame in frames)
     assert all('viewBox="0 0 1280 720"' in frame for frame in frames)
+
+
+def test_charai_renderer_accepts_more_than_600_frames(monkeypatch) -> None:
+    from storyrig.render import charai_renderer
+
+    monkeypatch.setattr(charai_renderer.shutil, "which", lambda _binary: "node")
+    monkeypatch.setattr(
+        charai_renderer.subprocess,
+        "run",
+        lambda *_args, **_kwargs: SimpleNamespace(
+            returncode=0,
+            stdout=json.dumps({"frames": ["<svg></svg>"] * 721}),
+            stderr="",
+        ),
+    )
+    character = CharAIRenderCharacter(
+        id="long_render", form="skin", base_character="kai", x=420
+    )
+
+    frames = render_charai_svg_frames(
+        [character], [index / 24 for index in range(721)], duration_seconds=30
+    )
+
+    assert len(frames) == 721
 
 
 def test_charai_renderer_accepts_every_bundled_action_module_for_skins() -> None:
