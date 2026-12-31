@@ -666,6 +666,10 @@ def test_charai_prop_continuity_tracks_handover_and_repositions_carried_prop(tmp
                 dramatic_purpose="Transfer the lantern.",
                 duration_seconds=4,
                 character_ids=["hero", "guide"],
+                starting_positions={
+                    "hero": {"x": 300, "y": 560},
+                    "guide": {"x": 900, "y": 560},
+                },
                 actions=[
                     {
                         "actor_id": "hero",
