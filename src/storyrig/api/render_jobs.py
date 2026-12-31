@@ -692,6 +692,7 @@ def inspect_render_job_frame(
                     selected.scene.ground_y
                     if selected.scene.ground_y is not None else 560.0
                 ),
+                props=selected.scene.charai_props,
             )
             if selected.scene.charai_characters
             else []
