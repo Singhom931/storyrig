@@ -104,7 +104,7 @@ class WorldDefinitionStore:
             if project is None:
                 raise DirectorDraftNotFound(f"Story '{story_id}' was not found.")
             current = connection.execute(
-                "SELECT version, world_json FROM director_world_definitions "
+                "SELECT version, world_json, updated_at FROM director_world_definitions "
                 "WHERE story_id = ?",
                 (story_id,),
             ).fetchone()
