@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from storyrig.animation.choreography import InteractionChoreography
 from storyrig.animation.prop_interactions import PropInteractionTimeline
 from storyrig.animation.clips import rig_pose_from_channels
-from storyrig.animation.timeline import AnimationTimeline, sample_timeline
+from storyrig.animation.timeline import AnimationTimeline, TimelineEvent, sample_timeline
 from storyrig.core.ik import IKConstraint, apply_ik_constraints
 from storyrig.core.models import CharacterDefinition, Vec2
 from storyrig.core.outfits import MaterialDefinition, OutfitDefinition
@@ -920,22 +920,34 @@ def render_scene_frame(
         request.time_seconds,
         request.previous_time_seconds,
     )
-    interaction_events = list(interaction_events)
+    interaction_events = list(request.timeline.events)
+    current_sockets: dict[str, tuple[str, str]] = {}
     for interaction in request.scene.prop_interactions:
         for event in interaction.events:
+            prop_id = interaction.prop_id
             payload: dict[str, str | int | float | bool] = {
                 "actor_id": event.actor_id,
-                "prop_id": interaction.prop_id,
+                "prop_id": prop_id,
             }
             if event.action in {"pickup", "equip", "attach"}:
-                payload["socket_id"] = event.socket_id or "right_hand"
+                socket_id = event.socket_id or "right_hand"
+                payload["socket_id"] = socket_id
+                current_sockets[prop_id] = (event.actor_id, socket_id)
                 name = "prop.picked_up"
             elif event.action == "handover":
-                payload["socket_id"] = event.socket_id or "right_hand"
+                _, giver_socket = current_sockets.get(
+                    prop_id, (event.actor_id, "right_hand")
+                )
+                payload["socket_id"] = giver_socket
                 payload["to_actor_id"] = event.target_actor_id or ""
                 payload["to_socket_id"] = event.socket_id or "right_hand"
+                current_sockets[prop_id] = (
+                    event.target_actor_id or "",
+                    event.socket_id or "right_hand",
+                )
                 name = "prop.handed_over"
             elif event.action == "drop":
+                current_sockets.pop(prop_id, None)
                 name = "prop.released"
             else:
                 continue
@@ -968,6 +980,9 @@ def render_scene_frame(
         for character in request.scene.characters
         for prop_id, definition in character.prop_definitions.items()
     }
+    scene_prop_definitions.update(
+        {item.definition.id: item.definition for item in request.scene.loose_props}
+    )
     for event in sorted(interaction_events, key=lambda item: item.time_seconds):
         if event.time_seconds > request.time_seconds:
             break
