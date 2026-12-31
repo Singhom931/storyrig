@@ -1164,7 +1164,7 @@ def test_world_object_placements_position_resolved_story_props(tmp_path):
 
     import pytest
 
-    with pytest.raises(ValueError, match="missing required world interactable"):
+    with pytest.raises(ValueError, match="has no resolved prop asset"):
         compose.handler(
             compose.input_model.model_validate({
                 "story_id": "lantern-fox",
