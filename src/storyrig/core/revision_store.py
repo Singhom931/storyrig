@@ -18,7 +18,7 @@ class RevisionPlanNotFound(ValueError):
 
 
 class RevisionPlanStore:
-    """Durable, review-only revision proposals bound to a project snapshot."""
+    """Durable revision proposals and explicit approval records."""
 
     def __init__(self, database_path: str | Path) -> None:
         self.database_path = str(database_path)
@@ -40,6 +40,17 @@ class RevisionPlanStore:
                 """
             )
             connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS director_revision_approvals (
+                    revision_id TEXT PRIMARY KEY
+                        REFERENCES director_revision_plans(revision_id),
+                    story_id TEXT NOT NULL,
+                    approved_at TEXT NOT NULL,
+                    context_versions_json TEXT NOT NULL
+                )
+                """
+            )
+            connection.execute(
                 "CREATE INDEX IF NOT EXISTS idx_director_revision_plans_story "
                 "ON director_revision_plans(story_id, created_at DESC)"
             )
@@ -57,7 +68,19 @@ class RevisionPlanStore:
             connection.close()
 
     @staticmethod
+    def _select_sql() -> str:
+        return (
+            "SELECT plan.*, approval.approved_at, "
+            "approval.context_versions_json AS approval_context_versions_json "
+            "FROM director_revision_plans AS plan "
+            "LEFT JOIN director_revision_approvals AS approval "
+            "ON approval.revision_id = plan.revision_id "
+        )
+
+    @staticmethod
     def _record(row: sqlite3.Row) -> dict[str, Any]:
+        approved_at = row["approved_at"]
+        approval_versions = row["approval_context_versions_json"]
         return {
             "revision_id": row["revision_id"],
             "story_id": row["story_id"],
@@ -65,8 +88,12 @@ class RevisionPlanStore:
             "project_version": row["project_version"],
             "context_versions": json.loads(row["context_versions_json"]),
             "plan": json.loads(row["plan_json"]),
-            "status": row["status"],
+            "status": "approved" if approved_at else row["status"],
             "created_at": row["created_at"],
+            "approved_at": approved_at,
+            "approval_context_versions": (
+                json.loads(approval_versions) if approval_versions else None
+            ),
             "applied": False,
         }
 
@@ -113,16 +140,80 @@ class RevisionPlanStore:
                 ),
             )
             row = connection.execute(
-                "SELECT * FROM director_revision_plans WHERE revision_id = ?",
+                self._select_sql() + "WHERE plan.revision_id = ?",
                 (revision_id,),
             ).fetchone()
             return self._record(row)
 
+    def approve(
+        self,
+        story_id: str,
+        revision_id: str,
+        *,
+        expected_project_version: int,
+        context_versions: dict[str, int],
+    ) -> dict[str, Any]:
+        now = datetime.now(UTC).isoformat()
+        with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                self._select_sql()
+                + "WHERE plan.story_id = ? AND plan.revision_id = ?",
+                (story_id, revision_id),
+            ).fetchone()
+            if row is None:
+                raise RevisionPlanNotFound(
+                    f"Revision plan '{revision_id}' was not found for story '{story_id}'."
+                )
+            project = connection.execute(
+                "SELECT version FROM director_drafts WHERE story_id = ?",
+                (story_id,),
+            ).fetchone()
+            if project is None:
+                raise DirectorDraftNotFound(f"Story '{story_id}' was not found.")
+            if project["version"] != expected_project_version:
+                raise DirectorDraftConflict(
+                    "Project changed. Reload it before approving this revision."
+                )
+            if row["project_version"] != expected_project_version:
+                raise DirectorDraftConflict(
+                    "Revision plan was created for a different project version."
+                )
+            planned_versions = json.loads(row["context_versions_json"])
+            if planned_versions != context_versions:
+                raise DirectorDraftConflict(
+                    "Project artifacts changed. Re-plan before approving this revision."
+                )
+            if row["approved_at"]:
+                return self._record(row)
+            if row["status"] != "pending_review":
+                raise DirectorDraftConflict(
+                    f"Revision plan cannot be approved from status {row['status']!r}."
+                )
+            connection.execute(
+                """
+                INSERT INTO director_revision_approvals (
+                    revision_id, story_id, approved_at, context_versions_json
+                ) VALUES (?, ?, ?, ?)
+                """,
+                (
+                    revision_id,
+                    story_id,
+                    now,
+                    json.dumps(context_versions, ensure_ascii=False, sort_keys=True),
+                ),
+            )
+            approved = connection.execute(
+                self._select_sql() + "WHERE plan.revision_id = ?",
+                (revision_id,),
+            ).fetchone()
+            return self._record(approved)
+
     def get(self, story_id: str, revision_id: str) -> dict[str, Any]:
         with self._connection() as connection:
             row = connection.execute(
-                "SELECT * FROM director_revision_plans "
-                "WHERE story_id = ? AND revision_id = ?",
+                self._select_sql()
+                + "WHERE plan.story_id = ? AND plan.revision_id = ?",
                 (story_id, revision_id),
             ).fetchone()
         if row is None:
@@ -139,8 +230,9 @@ class RevisionPlanStore:
             if project is None:
                 raise DirectorDraftNotFound(f"Story '{story_id}' was not found.")
             rows = connection.execute(
-                "SELECT * FROM director_revision_plans "
-                "WHERE story_id = ? ORDER BY created_at DESC, revision_id DESC",
+                self._select_sql()
+                + "WHERE plan.story_id = ? "
+                "ORDER BY plan.created_at DESC, plan.revision_id DESC",
                 (story_id,),
             ).fetchall()
             return [self._record(row) for row in rows]
