@@ -502,7 +502,7 @@ def execute_approved_project_revision(
         )
     unsupported = sorted({
         operation.kind for operation in plan.operations
-        if operation.kind not in {"camera.edit", "dialogue.rewrite", "scene.environment"}
+        if operation.kind not in {"camera.edit", "dialogue.rewrite", "scene.environment", "prop.edit"}
     })
     if unsupported:
         raise HTTPException(
@@ -623,6 +623,29 @@ def execute_approved_project_revision(
                         "edits": environment_edits,
                     },
                     idempotency_key=f"{workflow_id}:apply_environment_edits",
+                )
+            )
+        prop_edits = [
+            {
+                **operation.prop.model_dump(exclude_none=True),
+            }
+            for operation in plan.operations
+            if operation.kind == "prop.edit"
+        ]
+        if prop_edits:
+            tasks_to_create.append(
+                ProductionTaskSpec(
+                    id="apply_prop_edits",
+                    kind="revision.prop.apply",
+                    input={
+                        "story_id": story_id,
+                        "expected_project_version": stored["project_version"],
+                        "expected_scene_composition_version": stored["context_versions"][
+                            "scene_compositions"
+                        ],
+                        "edits": prop_edits,
+                    },
+                    idempotency_key=f"{workflow_id}:apply_prop_edits",
                 )
             )
         dialogue_edits = [
