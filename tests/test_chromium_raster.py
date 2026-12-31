@@ -355,3 +355,97 @@ def test_moving_charai_pixel_output_matches_cpu_and_chromium(
             f"CPU/Chromium actor silhouette overlap was {overlap:.3f} "
             f"at {width}x{height}, frame {index}"
         )
+
+
+
+@pytest.mark.parametrize(("width", "height"), [(640, 360), (1280, 720)])
+def test_composed_charai_scene_pixels_match_cpu_and_chromium(
+    tmp_path, monkeypatch, width, height
+) -> None:
+    """Compare CharAI actor framing after the full StoryRig scene SVG is composed."""
+    pytest.importorskip("playwright.sync_api")
+    from storyrig.render.charai_renderer import (
+        CharAIRenderCharacter,
+        render_charai_svg_frames,
+    )
+    from storyrig.render.scene_svg import ScenePreviewRequest, render_scene_svg
+
+    ground_y = round(height * 0.78)
+    character = CharAIRenderCharacter(
+        id=f"composed_parity_{width}",
+        form="skin",
+        base_character="kai",
+        x=width / 2,
+    )
+    request = ScenePreviewRequest(
+        id=f"composed_charai_{width}",
+        title="Composed CharAI parity",
+        width=width,
+        height=height,
+        camera_mode="manual",
+        camera_x=0,
+        camera_y=height / 2,
+        camera_zoom=1,
+        ground_y=ground_y,
+        charai_characters=[character],
+    )
+    charai_svg = render_charai_svg_frames(
+        [character],
+        [0.0],
+        duration_seconds=1.0,
+        width=width,
+        ground_y=ground_y,
+    )[0]
+    # This is the final composed scene SVG, not the standalone CharAI layer.
+    composed_svg = render_scene_svg(request, charai_svg=charai_svg)
+    background = (220, 232, 242)
+
+    def actor_mask(backend: str) -> Image.Image:
+        monkeypatch.setenv("STORYRIG_RASTER_BACKEND", backend)
+        rendered = rasterize_svg(
+            composed_svg,
+            tmp_path / f"{backend}-composed-{width}-cache",
+            width=width,
+            height=height,
+        )
+        assert rendered.backend == backend
+        with Image.open(rendered.path) as source:
+            image = source.convert("RGB").copy()
+        mask = Image.new("1", (width, height), 0)
+        source_pixels = image.load()
+        mask_pixels = mask.load()
+        # Exclude the ground line itself; the mask should measure the actor's
+        # visible silhouette and framing after the camera/group transforms.
+        for y in range(max(0, ground_y - 4)):
+            for x in range(width):
+                if source_pixels[x, y] != background:
+                    mask_pixels[x, y] = 1
+        return mask
+
+    cpu_mask = actor_mask("cpu")
+    chromium_mask = actor_mask("chromium")
+    cpu_bounds = cpu_mask.getbbox()
+    chromium_bounds = chromium_mask.getbbox()
+    assert cpu_bounds is not None and chromium_bounds is not None
+    tolerance = max(8, round(width * 0.01))
+    assert all(
+        abs(cpu_edge - chromium_edge) <= tolerance
+        for cpu_edge, chromium_edge in zip(cpu_bounds, chromium_bounds, strict=True)
+    ), (
+        f"Composed CPU/Chromium actor bounds diverged at {width}x{height}: "
+        f"CPU={cpu_bounds}, Chromium={chromium_bounds}"
+    )
+
+    cpu_pixels = cpu_mask.getdata()
+    chromium_pixels = chromium_mask.getdata()
+    intersection = sum(
+        1 for left, right in zip(cpu_pixels, chromium_pixels, strict=True) if left and right
+    )
+    union = sum(
+        1 for left, right in zip(cpu_pixels, chromium_pixels, strict=True) if left or right
+    )
+    overlap = intersection / union if union else 0.0
+    assert overlap >= 0.72, (
+        f"Composed CPU/Chromium actor silhouette overlap was {overlap:.3f} "
+        f"at {width}x{height}"
+    )
