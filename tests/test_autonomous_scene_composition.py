@@ -705,6 +705,6 @@ def test_charai_prop_continuity_tracks_handover_and_repositions_carried_prop(tmp
     assert carried.charai_props[0].x == 980
     guide_actions = carried.charai_characters[0].actions
     assert any(
-        action.action == "pickup(prop=StoryProp0)" and action.time_seconds == 0
+        action.action == "hold(prop=StoryProp0, quick=1)" and action.time_seconds == 0
         for action in guide_actions
     )
