@@ -754,3 +754,114 @@ def test_charai_node_renderer_executes_paired_prop_handover_and_throw() -> None:
     assert all(frame.startswith("<svg") for frame in frames)
     assert any("#A87942" in frame for frame in frames)
     assert len(set(frames)) > 1
+
+@pytest.mark.parametrize(("width", "height"), [(640, 360), (1280, 720)])
+@pytest.mark.parametrize(
+    ("scene_id", "start_x", "destination_x", "facing"),
+    [
+        ("entrance", 0.30, 0.68, "right"),
+        ("return", 0.72, 0.32, "left"),
+    ],
+)
+def test_charai_pixel_output_keeps_moving_actor_framed_and_grounded_across_scene_cuts(
+    tmp_path, monkeypatch, width, height, scene_id, start_x, destination_x, facing
+) -> None:
+    """Check raster pixels, not SVG markup, at both production aspect resolutions."""
+    if shutil.which("node") is None:
+        pytest.skip("Node.js is required for the CharAI renderer integration test.")
+
+    from PIL import Image
+
+    from storyrig.render.raster import rasterize_svg
+    from storyrig.render.scene_svg import ScenePreviewRequest, render_scene_svg
+
+    monkeypatch.setenv("STORYRIG_RASTER_BACKEND", "cpu")
+    ground_y = 560.0
+    character = CharAIRenderCharacter(
+        id=f"{scene_id}_walker",
+        form="skin",
+        base_character="kai",
+        x=width * start_x,
+        facing=facing,
+        actions=[
+            CharAIActionKeyframe(
+                time_seconds=0.0,
+                action=f"walk(to={width * destination_x:.0f}, speed=1.2)",
+            )
+        ],
+    )
+
+    # Each scene is rendered independently, as in production scene segments.
+    # Sample early, mid-action, and late frames to catch clipping during travel.
+    times = (0.15, 1.0, 2.4)
+    charai_frames = render_charai_svg_frames(
+        [character],
+        times,
+        duration_seconds=3.0,
+        width=width,
+        ground_y=ground_y,
+    )
+    assert len(charai_frames) == len(times)
+
+    scene = ScenePreviewRequest(
+        id=f"{scene_id}_{width}x{height}",
+        title=f"{scene_id} pixel regression",
+        width=width,
+        height=height,
+        ground_y=ground_y,
+        camera_mode="manual",
+        camera_x=0,
+        camera_y=height / 2,
+        camera_zoom=1,
+        charai_characters=[character],
+    )
+
+    expected_ground = ground_y * height / 720.0
+    ground_tolerance = max(12.0, height * 0.025)
+    for index, charai_svg in enumerate(charai_frames):
+        raw = rasterize_svg(
+            charai_svg,
+            tmp_path / f"{scene_id}-{width}-raw-cache",
+            width=width,
+            height=height,
+        )
+        with Image.open(raw.path) as image:
+            alpha = image.convert("RGBA").getchannel("A")
+            bounds = alpha.getbbox()
+            assert bounds is not None, f"{scene_id} frame {index} is fully transparent"
+            left, top, right, bottom = bounds
+            assert left > 0 and right < width, (
+                f"{scene_id} frame {index} is horizontally clipped: {bounds}"
+            )
+            assert top > 0 and bottom < height, (
+                f"{scene_id} frame {index} is vertically clipped: {bounds}"
+            )
+            assert abs(bottom - expected_ground) <= ground_tolerance, (
+                f"{scene_id} frame {index} foot/ground mismatch: "
+                f"actor bottom={bottom}, expected ground={expected_ground:.1f}"
+            )
+
+        composed_svg = render_scene_svg(scene, charai_svg=charai_svg)
+        composed = rasterize_svg(
+            composed_svg,
+            tmp_path / f"{scene_id}-{width}-composed-cache",
+            width=width,
+            height=height,
+        )
+        with Image.open(composed.path) as image:
+            rgba = image.convert("RGBA")
+            background = scene.background_color
+            background_rgb = tuple(
+                int(background[offset : offset + 2], 16) for offset in (1, 3, 5)
+            )
+            pixels = rgba.load()
+            visible = sum(
+                1
+                for y in range(height)
+                for x in range(width)
+                if pixels[x, y][:3] != background_rgb
+            )
+            assert visible > 500, (
+                f"{scene_id} frame {index} lost its actor during scene composition"
+            )
+
