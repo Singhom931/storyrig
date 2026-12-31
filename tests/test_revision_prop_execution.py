@@ -11,15 +11,15 @@ from storyrig.api.revisions import (
 from storyrig.core.director import DirectorSceneDraft, StoryBrief, StoryDraft
 from storyrig.core.director_orchestrator import DirectorOrchestrator
 from storyrig.core.director_store import DirectorDraftStore
+from storyrig.core.models import Vec2
 from storyrig.core.production_specialists import create_core_specialist_registry
 from storyrig.core.production_tasks import ProductionTaskGraphStore
+from storyrig.core.props import PropDefinition
 from storyrig.core.revision_store import RevisionPlanStore
 from storyrig.core.scene_compositions import SceneCompositionStore
 from storyrig.core.specialist_dispatcher import ProductionTaskDispatcher
-from storyrig.core.props import PropDefinition
 from storyrig.render.charai_renderer import CharAIRenderProp
 from storyrig.render.scene_svg import ScenePreviewProp, ScenePreviewRequest
-from storyrig.core.models import Vec2
 
 
 class UnusedProvider:
