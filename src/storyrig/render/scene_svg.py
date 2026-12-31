@@ -217,7 +217,7 @@ class ScenePreviewRequest(BaseModel):
             raise ValueError("Each scene prop can have only one interaction timeline")
         known_prop_ids = {
             item.definition.id for item in self.loose_props
-        } | set(prop_ids)
+        }
         known_prop_ids.update(
             prop_id
             for character in self.characters
@@ -959,7 +959,7 @@ def render_scene_frame(
                     payload=payload,
                 )
             )
-    interaction_events.sort(key=lambda item: (item.time_seconds, item.id))
+    interaction_events.sort(key=lambda item: item.time_seconds)
     channels = sampled["channels"]
     assert isinstance(channels, dict)
     shared = {
