@@ -73,12 +73,12 @@ def test_charai_node_renderer_executes_jump_without_authored_destination() -> No
         x=420,
         actions=[
             CharAIActionKeyframe(time_seconds=0, action="jump()"),
-            CharAIActionKeyframe(time_seconds=1.2, action="jump(height=1.8)"),
+            CharAIActionKeyframe(time_seconds=1.5, action="jump(height=1.8)"),
         ],
     )
 
     frames = render_charai_svg_frames(
-        [character], [0.1, 0.5, 1.3, 1.7], duration_seconds=2
+        [character], [0.1, 0.5, 1.6, 1.9], duration_seconds=2
     )
 
     assert len(frames) == 4
