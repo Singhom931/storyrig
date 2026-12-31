@@ -46,6 +46,29 @@ class RevisionPlanRequest(BaseModel):
     expected_project_version: int = Field(ge=1)
 
 
+class RevisionApprovalRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expected_project_version: int = Field(ge=1)
+    expected_context_versions: dict[str, int] = Field(min_length=6, max_length=6)
+
+    @model_validator(mode="after")
+    def validate_context_versions(self) -> RevisionApprovalRequest:
+        required = {
+            "project",
+            "scene_compositions",
+            "animation_timeline",
+            "dialogue_track",
+            "production_audio_mix",
+            "world",
+        }
+        if set(self.expected_context_versions) != required:
+            raise ValueError("Approval requires the complete project context version map.")
+        if any(version < 0 for version in self.expected_context_versions.values()):
+            raise ValueError("Context versions cannot be negative.")
+        return self
+
+
 class RevisionOperation(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -308,3 +331,45 @@ def get_project_revision_plan(story_id: str, revision_id: str) -> dict[str, obje
         return RevisionPlanStore(_database_path()).get(story_id, revision_id)
     except RevisionPlanNotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+
+@router.post("/{story_id}/revisions/{revision_id}/approve")
+def approve_project_revision(
+    story_id: str,
+    revision_id: str,
+    request: RevisionApprovalRequest,
+) -> dict[str, object]:
+    """Record explicit approval without dispatching specialists or applying edits."""
+    try:
+        snapshot = _project_snapshot(story_id)
+    except DirectorDraftNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    current_versions = {
+        "project": snapshot["project"]["version"],
+        "scene_compositions": snapshot["scene_compositions"]["version"],
+        "animation_timeline": snapshot["animation_timeline"]["version"],
+        "dialogue_track": snapshot["dialogue_track"]["version"],
+        "production_audio_mix": snapshot["production_audio_mix"]["version"],
+        "world": snapshot["world"]["version"],
+    }
+    if current_versions != request.expected_context_versions:
+        raise HTTPException(
+            status_code=409,
+            detail="Project artifacts changed. Reload and re-plan before approval.",
+        )
+    try:
+        approved = RevisionPlanStore(_database_path()).approve(
+            story_id,
+            revision_id,
+            expected_project_version=request.expected_project_version,
+            context_versions=current_versions,
+        )
+    except RevisionPlanNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DirectorDraftConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {
+        **approved,
+        "execution_status": "not_started",
+    }
