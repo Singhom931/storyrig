@@ -212,6 +212,9 @@ class ScenePreviewRequest(BaseModel):
             raise ValueError("Scene CharAI prop IDs must be unique")
         if set(prop_ids) & set(ids):
             raise ValueError("Scene CharAI prop IDs must not collide with character IDs")
+        interaction_ids = [item.id for item in self.prop_interactions]
+        if len(interaction_ids) != len(set(interaction_ids)):
+            raise ValueError("Prop interaction timeline IDs must be unique")
         interaction_prop_ids = [item.prop_id for item in self.prop_interactions]
         if len(interaction_prop_ids) != len(set(interaction_prop_ids)):
             raise ValueError("Each scene prop can have only one interaction timeline")
