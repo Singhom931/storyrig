@@ -519,6 +519,22 @@ class CharAIRenderCharacter(BaseModel):
         return self
 
 
+def _with_default_action_destination(action_call: str, initial_x: float) -> str:
+    """Fill missing movement destinations with the actor's position at action start."""
+    match = re.fullmatch(r"([a-z][a-z0-9_]*)\((.*)\)", action_call.strip())
+    if match is None:
+        return action_call
+    name, arguments = match.groups()
+    if name not in {"jump", "walk", "run", "sneak", "trot"}:
+        return action_call
+    if re.search(r"(?:^|,)\s*to\s*=", arguments):
+        return action_call
+    destination = f"{initial_x:g}"
+    if arguments.strip():
+        return f"{name}({arguments}, to={destination})"
+    return f"{name}(to={destination})"
+
+
 def _build_film_script(
     characters: Sequence[CharAIRenderCharacter],
     *,
@@ -686,6 +702,7 @@ def _build_film_script(
             events, key=lambda item: (item[0], item[1])
         ):
             if time_seconds <= duration_seconds:
+                action_call = _with_default_action_destination(action_call, x)
                 lines.append(f"{time_seconds:.3f} {actor}: {action_call}")
     return "\n".join(lines) + "\n"
 

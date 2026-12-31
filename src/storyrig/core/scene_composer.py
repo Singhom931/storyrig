@@ -84,11 +84,10 @@ def _charai_action_for_scene(
         return action.charai_action
     motion = str(action.motion)
     if motion in {"walk", "run", "sneak"}:
-        direction = -1 if facing == "left" else 1
         target_x = (
             action.target.x
             if action.target is not None
-            else position_x + direction * 160
+            else position_x
         )
         target_x = max(0, min(7680, target_x))
         if form == "puppet":
