@@ -1162,6 +1162,16 @@ def test_world_object_placements_position_resolved_story_props(tmp_path):
         material="metal",
     )
 
+    import pytest
+
+    with pytest.raises(ValueError, match="missing required world interactable"):
+        compose.handler(
+            compose.input_model.model_validate({
+                "story_id": "lantern-fox",
+                "world_definition": world.model_dump(mode="json"),
+            })
+        )
+
     resolved_assets = [{
         "kind": "prop",
         "asset_id": "prop:generated-lantern-asset",
