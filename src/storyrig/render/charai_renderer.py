@@ -471,6 +471,26 @@ class CharAISpeechCue(BaseModel):
         return self
 
 
+class CharAIRenderProp(BaseModel):
+    """A validated StoryRig prop exposed to CharAI's native prop choreography."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z][a-zA-Z0-9_-]*$")
+    x: float = Field(ge=0, le=7680)
+    width: float = Field(gt=0, le=1000)
+    height: float = Field(gt=0, le=1000)
+    color: str = "#A87942"
+    material: Literal["generic", "metal", "wood", "glass", "stone", "cloth"] = "generic"
+
+    @field_validator("color")
+    @classmethod
+    def validate_color(cls, value: str) -> str:
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
+            raise ValueError("Prop color must be a six-digit hex value")
+        return value.upper()
+
+
 class CharAIRenderCharacter(BaseModel):
     """A saved CharAI character placed on a transparent render layer."""
 
@@ -541,6 +561,7 @@ def _build_film_script(
     duration_seconds: float,
     width: int,
     ground_y: float,
+    props: Sequence[CharAIRenderProp] = (),
 ) -> str:
     # CharAI's frame() is fixed at 1280x720. Actor positions are converted
     # into that logical coordinate system, but actor size stays in logical
@@ -550,6 +571,9 @@ def _build_film_script(
         f'film "StoryRig CharAI render" {duration_seconds:.3f}s',
         f"stage width=1280 ground={ground_y:.3f} scale=68",
     ]
+    for prop in props:
+        prop_x = round(prop.x * coordinate_scale, 3)
+        lines.append(f"prop {prop.id} at {prop_x:g}")
     for index, character in enumerate(characters):
         actor = f"Actor{index}"
         x = round(character.x * coordinate_scale, 3)
@@ -716,6 +740,7 @@ def render_charai_svg_frames(
     ground_y: float = 560,
     node_binary: str | None = None,
     timeout_seconds: float = 90,
+    props: Sequence[CharAIRenderProp] = (),
 ) -> list[str]:
     """Render deterministic transparent SVG frames using CharAI's compiled Node engine.
 
@@ -732,6 +757,10 @@ def render_charai_svg_frames(
         )
     if len({character.id for character in characters}) != len(characters):
         raise ValueError("CharAI render character IDs must be unique.")
+    if len({prop.id for prop in props}) != len(props):
+        raise ValueError("CharAI render prop IDs must be unique.")
+    if {prop.id for prop in props} & {character.id for character in characters}:
+        raise ValueError("CharAI render prop IDs must not collide with character IDs.")
     if not 0 < duration_seconds <= 120:
         raise ValueError("CharAI render duration must be between 0 and 120 seconds.")
     if width < 320 or width > 7680:
@@ -757,6 +786,7 @@ def render_charai_svg_frames(
         duration_seconds=duration_seconds,
         width=width,
         ground_y=ground_y,
+        props=props,
     )
     payload = {
         "script": film_script,
@@ -764,26 +794,83 @@ def render_charai_svg_frames(
         "characters": [
             character.model_dump(mode="json") for character in characters
         ],
+        "props": [
+            {
+                **prop.model_dump(mode="json"),
+                "width": prop.width * (1280 / width),
+                "height": prop.height * (1280 / width),
+            }
+            for prop in props
+        ],
     }
     try:
-        result = subprocess.run(
-            [binary, str(renderer_script), str(asset_root)],
-            input=json.dumps(payload, separators=(",", ":"), allow_nan=False),
-            capture_output=True,
-            text=True,
-            timeout=timeout_seconds,
-            check=False,
-        )
+        # CharAI validates action occupancy, not just keyframe ordering. When
+        # authored actions overlap on one actor, its diagnostic identifies the
+        # later script line and the exact end of the blocking action. Move only
+        # that event to the first legal instant, then compile again. This keeps
+        # independent actors and same-time layered channels untouched.
+        for _attempt in range(40):
+            payload["script"] = film_script
+            result = subprocess.run(
+                [binary, str(renderer_script), str(asset_root)],
+                input=json.dumps(payload, separators=(",", ":"), allow_nan=False),
+                capture_output=True,
+                text=True,
+                timeout=timeout_seconds,
+                check=False,
+            )
+            if result.returncode == 0:
+                break
+            detail = result.stderr.strip() or result.stdout.strip() or "Unknown renderer error."
+            try:
+                diagnostics = json.loads(detail)
+            except json.JSONDecodeError:
+                diagnostics = None
+            repaired = False
+            if isinstance(diagnostics, list):
+                script_lines = film_script.splitlines()
+                for diagnostic in diagnostics:
+                    if not isinstance(diagnostic, dict) or diagnostic.get("code") != "overlap":
+                        continue
+                    line_number = diagnostic.get("line")
+                    message = diagnostic.get("message", "")
+                    match = re.search(
+                        r"runs until ([0-9]+(?:\.[0-9]+)?)s, but this line starts run at "
+                        r"([0-9]+(?:\.[0-9]+)?)s",
+                        message,
+                    )
+                    if (
+                        not isinstance(line_number, int)
+                        or not 1 <= line_number <= len(script_lines)
+                        or match is None
+                    ):
+                        continue
+                    line = script_lines[line_number - 1]
+                    event = re.match(r"^(\s*)([0-9]+(?:\.[0-9]+)?)(\s+Actor\d+:\s+.+)$", line)
+                    if event is None:
+                        continue
+                    legal_start = float(match.group(1))
+                    current_start = float(event.group(2))
+                    if legal_start <= current_start:
+                        continue
+                    script_lines[line_number - 1] = (
+                        f"{event.group(1)}{legal_start:.3f}{event.group(3)}"
+                    )
+                    repaired = True
+                if repaired:
+                    film_script = "\n".join(script_lines) + "\n"
+                    continue
+            raise CharAIRenderError(f"CharAI rendering failed: {detail[:4000]}")
+        else:
+            raise CharAIRenderError(
+                "CharAI rendering could not resolve repeated action-timing overlaps."
+            )
     except subprocess.TimeoutExpired as exc:
         raise CharAIRenderError(
             f"CharAI frame rendering exceeded {timeout_seconds:.0f} seconds."
         ) from exc
     except OSError as exc:
         raise CharAIRenderError(f"Could not start the CharAI Node renderer: {exc}") from exc
-
-    if result.returncode != 0:
-        detail = result.stderr.strip() or result.stdout.strip() or "Unknown renderer error."
-        raise CharAIRenderError(f"CharAI rendering failed: {detail[:4000]}")
     try:
         output = json.loads(result.stdout)
         frames = output["frames"]

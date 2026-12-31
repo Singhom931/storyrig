@@ -23,7 +23,7 @@ from storyrig.core.ik import IKConstraint
 from storyrig.core.models import CharacterDefinition, Vec2
 from storyrig.core.props import PropAttachment, PropDefinition, evaluate_prop_attachment
 from storyrig.core.rig import build_default_rig
-from storyrig.render.charai_renderer import CharAIRenderCharacter
+from storyrig.render.charai_renderer import CharAIRenderCharacter, CharAIRenderProp
 from storyrig.render.scene_svg import (
     EnvironmentLayer,
     EnvironmentShape,
@@ -1774,3 +1774,30 @@ def test_charai_camera_offset_survives_svg_rasterization(tmp_path, monkeypatch):
         # into the visible viewport. Without the nested SVG x offset it is
         # translated beyond the right edge and this pixel remains background.
         assert frame.getpixel((175, 360))[:3] == (255, 0, 0)
+
+
+
+def test_auto_camera_frames_charai_native_props():
+    prop = CharAIRenderProp(
+        id="srp0",
+        x=1510,
+        width=220,
+        height=90,
+        color="#A87942",
+        material="wood",
+    )
+    request = ScenePreviewRequest(
+        id="charai_prop_camera",
+        title="CharAI native prop camera",
+        width=800,
+        height=450,
+        charai_props=[prop],
+    )
+
+    viewport = camera_viewport_bounds(request)
+
+    assert viewport["x"] <= prop.x - prop.width / 2
+    assert viewport["x"] + viewport["width"] >= prop.x + prop.width / 2
+    ground_y = (request.ground_y or 560) * request.height / 720
+    assert viewport["y"] <= ground_y - prop.height
+    assert viewport["y"] + viewport["height"] >= ground_y
