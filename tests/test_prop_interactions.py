@@ -80,7 +80,7 @@ def test_equip_and_attach_are_distinct_states():
 
 
 def test_timeline_rejects_invalid_ownership_transitions():
-    with pytest.raises(ValueError, match="current holder"):
+    with pytest.raises(ValueError, match="current prop holder"):
         PropInteractionTimeline(
             id="invalid_drop",
             prop_id="lantern",
@@ -88,7 +88,7 @@ def test_timeline_rejects_invalid_ownership_transitions():
             events=[_event("drop", 1, "drop", "wrong_actor")],
         )
 
-    with pytest.raises(ValueError, match="current holder"):
+    with pytest.raises(ValueError, match="current prop holder"):
         PropInteractionTimeline(
             id="invalid_handover",
             prop_id="lantern",
