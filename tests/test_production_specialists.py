@@ -22,6 +22,7 @@ from storyrig.core.scene_compositions import SceneCompositionStore
 from storyrig.core.scene_library import SceneTemplateDefinition
 from storyrig.core.specialist_dispatcher import ProductionTaskDispatcher
 from storyrig.core.world import WorldDefinition
+from storyrig.core.world_store import WorldDefinitionStore
 from storyrig.render.scene_svg import ScenePreviewRequest
 
 
@@ -1100,6 +1101,9 @@ def test_world_builder_specialist_creates_valid_canonical_world(tmp_path):
     assert world.id == "lantern-fox"
     assert world.scenes[0].scene_id == "opening"
     assert world.scenes[0].environment_description
+    stored_world = WorldDefinitionStore(tmp_path / "world.sqlite3").get("lantern-fox")
+    assert stored_world["version"] == 1
+    assert stored_world["world_definition"] == result["world_definition"]
 
 
 
