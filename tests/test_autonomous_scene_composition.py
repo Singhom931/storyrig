@@ -352,6 +352,71 @@ def test_auto_composition_reuses_saved_scene_template_and_character_design(tmp_p
 
 
 
+def test_explicitly_resolved_scene_asset_controls_composed_environment():
+    from storyrig.core.scene_library import SceneTemplateDefinition
+    from storyrig.render.scene_svg import EnvironmentLayer, EnvironmentShape
+
+    draft = StoryDraft(
+        story_id="resolved-scene-asset",
+        title="The Stone Keep",
+        scenes=[
+            DirectorSceneDraft(
+                scene_id="arrival",
+                title="Castle arrival",
+                summary="The hero reaches a towering stone keep.",
+                dramatic_purpose="Reveal the destination.",
+                duration_seconds=6,
+                character_ids=["hero"],
+                location_id="castle",
+            )
+        ],
+    )
+    template = SceneTemplateDefinition(
+        id="generated_castle_environment",
+        name="Towering stone keep",
+        description="A distinct fortified castle environment.",
+        scene=ScenePreviewRequest(
+            id="generated_castle_environment",
+            title="Towering stone keep",
+            width=960,
+            height=540,
+            background_color="#17243B",
+            ground_y=510,
+            ground_color="#59616B",
+            environment_layers=[
+                EnvironmentLayer(
+                    id="castle-walls",
+                    z_index=2,
+                    shapes=[
+                        EnvironmentShape(
+                            kind="rect",
+                            x=180,
+                            y=150,
+                            width=600,
+                            height=360,
+                            fill="#77818D",
+                        )
+                    ],
+                )
+            ],
+        ),
+    )
+
+    composition = compose_story_scenes(
+        draft,
+        resolved_scene_templates={"arrival": template},
+    )["arrival"]
+
+    assert composition.background_color == "#17243B"
+    assert composition.width == 960
+    assert composition.height == 540
+    assert composition.ground_y == 510
+    assert [layer.id for layer in composition.environment_layers] == ["castle-walls"]
+    assert composition.id == "arrival"
+    assert composition.title == "Castle arrival"
+    assert [character.definition.id for character in composition.characters] == ["hero"]
+
+
 def test_auto_compose_api_honors_saved_only_asset_policies(tmp_path, monkeypatch):
     from storyrig.core.character_library import CharacterLibraryStore
     from storyrig.core.models import CharacterDefinition
