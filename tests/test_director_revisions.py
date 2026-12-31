@@ -1,7 +1,20 @@
 import pytest
 from pydantic import ValidationError
 
-from storyrig.api.revisions import DirectorRevisionPlan, _validate_target_references
+from storyrig.api.revisions import (
+    DirectorRevisionPlan,
+    _project_snapshot,
+    _validate_target_references,
+)
+from storyrig.core.director import DirectorSceneDraft, StoryBrief, StoryDraft
+from storyrig.core.director_store import DirectorDraftStore
+from storyrig.core.world import (
+    WorldDefinition,
+    WorldLocation,
+    WorldRegion,
+    WorldSceneDefinition,
+)
+from storyrig.core.world_store import WorldDefinitionStore
 
 
 def test_revision_plan_accepts_ordered_targeted_operations():
@@ -117,3 +130,91 @@ def test_revision_plan_requires_questions_when_clarification_is_needed():
                 "requires_clarification": True,
             }
         )
+
+
+def test_revision_snapshot_includes_versioned_canonical_world(tmp_path, monkeypatch):
+    database = tmp_path / "revision-context.sqlite3"
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    brief = StoryBrief(
+        story_id="lantern",
+        title="The Lantern Path",
+        premise="A courier follows lanterns through a winter forest.",
+        genre="fantasy",
+        tone="hopeful",
+        cast_ids=["courier"],
+        location_ids=["forest"],
+    )
+    draft = StoryDraft(
+        story_id="lantern",
+        title="The Lantern Path",
+        scenes=[
+            DirectorSceneDraft(
+                scene_id="opening",
+                title="The forest entrance",
+                summary="A courier enters a lantern-lit forest.",
+                dramatic_purpose="Introduce the journey.",
+                duration_seconds=8,
+                character_ids=["courier"],
+                location_id="forest",
+            )
+        ],
+    )
+    DirectorDraftStore(database).create(brief, draft)
+    world = WorldDefinition(
+        id="lantern",
+        name="The Lantern Forest",
+        regions=[WorldRegion(id="north", name="Northern woods", location_ids=["forest"])],
+        locations=[WorldLocation(id="forest", name="Winter forest", region_id="north")],
+        scenes=[
+            WorldSceneDefinition(
+                scene_id="opening",
+                location_id="forest",
+                environment_description="Snow-covered pines and warm lantern light.",
+            )
+        ],
+    )
+    WorldDefinitionStore(database).save(
+        "lantern", world, expected_version=0, actor="world-builder"
+    )
+
+    snapshot = _project_snapshot("lantern")
+
+    assert snapshot["world"]["version"] == 1
+    assert snapshot["world"]["world_definition"]["name"] == "The Lantern Forest"
+
+
+def test_revision_plan_accepts_stable_ids_from_canonical_world():
+    plan = DirectorRevisionPlan.model_validate(
+        {
+            "summary": "Adjust the lantern placement.",
+            "operations": [
+                {
+                    "id": "move_lantern",
+                    "kind": "prop.interaction",
+                    "target_ids": ["lantern_prop", "opening"],
+                    "instruction": "Move the lantern beside the entrance.",
+                    "rationale": "The requested scene staging.",
+                    "dependencies": [],
+                }
+            ],
+            "preserve": ["All unrelated world locations and scenes"],
+            "questions": [],
+            "requires_clarification": False,
+        }
+    )
+    snapshot = {
+        "project": {
+            "story_id": "lantern",
+            "brief": {"cast_ids": ["courier"]},
+            "draft": {"scenes": [{"scene_id": "opening"}]},
+        },
+        "scene_compositions": {"scene_requests": {}},
+        "world": {
+            "world_definition": {
+                "interactables": [{"id": "lantern_prop"}],
+                "scenes": [{"scene_id": "opening"}],
+            }
+        },
+    }
+
+    _validate_target_references(plan, snapshot)

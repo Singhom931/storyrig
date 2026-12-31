@@ -12,6 +12,7 @@ from storyrig.core.director_provider import create_director_provider_from_env
 from storyrig.core.director_store import DirectorDraftNotFound, DirectorDraftStore
 from storyrig.core.production_audio import ProductionAudioMixStore
 from storyrig.core.scene_compositions import SceneCompositionStore
+from storyrig.core.world_store import WorldDefinitionStore
 
 router = APIRouter(prefix="/api/v1/director/projects", tags=["director", "revisions"])
 
@@ -106,6 +107,7 @@ def _project_snapshot(story_id: str) -> dict[str, Any]:
     dialogue = DialogueTrackStore(database).get(story_id)
     audio = ProductionAudioMixStore(database).get(story_id)
     timeline = projects.get_timeline(story_id)
+    world = WorldDefinitionStore(database).get(story_id)
     return {
         "project": {
             "story_id": record.story_id,
@@ -118,6 +120,7 @@ def _project_snapshot(story_id: str) -> dict[str, Any]:
         "animation_timeline": timeline,
         "dialogue_track": dialogue,
         "production_audio_mix": audio,
+        "world": world,
     }
 
 
@@ -131,6 +134,24 @@ def _validate_target_references(
     known_ids = scene_ids | cast_ids | {project["story_id"]}
     for scene_id in snapshot["scene_compositions"].get("scene_requests", {}):
         known_ids.add(scene_id)
+    world = snapshot.get("world", {}).get("world_definition")
+    if isinstance(world, dict):
+        for collection in (
+            "characters",
+            "regions",
+            "locations",
+            "interiors",
+            "npcs",
+            "quests",
+            "interactables",
+            "object_placements",
+        ):
+            for item in world.get(collection, []):
+                if isinstance(item, dict) and isinstance(item.get("id"), str):
+                    known_ids.add(item["id"])
+        for item in world.get("scenes", []):
+            if isinstance(item, dict) and isinstance(item.get("scene_id"), str):
+                known_ids.add(item["scene_id"])
     # Asset IDs and dialogue cue IDs are intentionally accepted as opaque stable IDs:
     # they may be nested in scene payloads and are resolved by specialists later.
     for operation in plan.operations:
@@ -236,6 +257,7 @@ def plan_project_revision(
             "animation_timeline": snapshot["animation_timeline"]["version"],
             "dialogue_track": snapshot["dialogue_track"]["version"],
             "production_audio_mix": snapshot["production_audio_mix"]["version"],
+            "world": snapshot["world"]["version"],
         },
         "plan": plan.model_dump(mode="json"),
         "applied": False,
