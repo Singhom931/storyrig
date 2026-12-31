@@ -66,7 +66,6 @@ def test_raster_backend_rejects_unknown_value(tmp_path, monkeypatch):
         rasterize_svg("<svg/>", tmp_path, width=320, height=180)
 
 
-
 def test_gpu_device_is_only_reported_for_verified_nvidia_renderers():
     assert (
         _verified_nvidia_device("skia-opengl", "NVIDIA GeForce RTX 3050 Laptop GPU")
