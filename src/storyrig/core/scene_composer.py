@@ -128,16 +128,22 @@ def _charai_actions_for_scene(
     position_x: float,
     facing: str,
     prop_aliases: dict[str, str] | None = None,
+    actor_aliases: dict[str, str] | None = None,
 ) -> list[CharAIActionKeyframe]:
     """Translate actor and native prop actions into CharAI keyframes."""
     result = []
     for scene_action in scene.actions:
         if scene_action.actor_id == character_id:
             alias = (prop_aliases or {}).get(scene_action.prop_id or "")
+            recipient = (actor_aliases or {}).get(scene_action.target_actor_id or "")
             if alias and scene_action.prop_action == "pickup":
                 translated = f"pickup(prop={alias})"
             elif alias and scene_action.prop_action == "release":
                 translated = "drop()"
+            elif alias and recipient and scene_action.prop_action == "handover":
+                translated = f"give(with={recipient}, prop={alias})"
+            elif alias and recipient and scene_action.prop_action == "throw":
+                translated = f"throwto(with={recipient}, prop={alias})"
             else:
                 translated = _charai_action_for_scene(
                     scene, character_id, form, position_x, facing, scene_action=scene_action
@@ -724,11 +730,17 @@ def compose_story_scenes(
             for action in scene.actions
             if action.actor_id in charai_actor_ids
             and action.prop_id
-            and action.prop_action == "pickup"
+            and action.prop_action in {"pickup", "release", "throw", "handover"}
         ))
         prop_aliases = {
             prop_id: f"StoryProp{index}"
             for index, prop_id in enumerate(native_prop_ids)
+        }
+        actor_aliases = {
+            actor_id: f"Actor{index}"
+            for index, actor_id in enumerate(
+                item for item in scene.character_ids if item in charai_actor_ids
+            )
         }
         scene_prop_by_id = {item.definition.id: item for item in scene_props}
         charai_props = [
@@ -768,6 +780,7 @@ def compose_story_scenes(
                         position.x,
                         facing,
                         prop_aliases=prop_aliases,
+                        actor_aliases=actor_aliases,
                     )
                     charai_characters.append(
                         CharAIRenderCharacter(
