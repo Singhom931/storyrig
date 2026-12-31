@@ -167,6 +167,7 @@ def export_production_video(
     used_video_encoders: set[str] = set()
     used_raster_backends: set[str] = set()
     used_raster_renderers: set[str] = set()
+    verified_gpu_devices: set[str] = set()
     scene_stage_timings: list[dict[str, object] | None] = [None] * len(requests)
     scene_workers = _production_scene_workers(len(requests))
     frame_workers = (
@@ -262,12 +263,25 @@ def export_production_video(
                     used_raster_renderers.add(
                         str(segment_result.get("raster_renderer", "unknown"))
                     )
+                    verified_gpu_devices.update(
+                        str(device)
+                        for device in segment_result.get("raster_gpu_devices", [])
+                        if isinstance(device, str) and device
+                    )
                     scene_stage_timings[index] = {
                         "scene_index": index,
                         "video_encoder": segment_result.get("video_encoder"),
                         "raster_backend": segment_result.get("raster_backend"),
                         "raster_renderer": segment_result.get("raster_renderer"),
-                        "stage_timings_seconds": segment_result.get("stage_timings_seconds", {}),
+                        "raster_gpu_verified": bool(
+                            segment_result.get("raster_gpu_verified")
+                        ),
+                        "raster_gpu_devices": segment_result.get(
+                            "raster_gpu_devices", []
+                        ),
+                        "stage_timings_seconds": segment_result.get(
+                            "stage_timings_seconds", {}
+                        ),
                     }
                     with progress_lock:
                         progress_by_scene[index] = segment_units[index]
@@ -416,6 +430,8 @@ def export_production_video(
         "video_encoders": sorted(used_video_encoders),
         "raster_backends": sorted(used_raster_backends),
         "raster_renderers": sorted(used_raster_renderers),
+        "raster_gpu_verified": bool(verified_gpu_devices),
+        "raster_gpu_devices": sorted(verified_gpu_devices),
         "scene_render_workers": scene_workers,
         "frame_render_workers_per_scene": frame_workers,
         "scene_stage_timings": [item for item in scene_stage_timings if item is not None],

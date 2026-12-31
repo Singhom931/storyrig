@@ -369,6 +369,8 @@ def test_production_render_job_api_queues_multiscene_mp4_and_downloads(
             "video_encoders": ["h264_nvenc"],
             "raster_backends": ["skia-opengl"],
             "raster_renderers": ["NVIDIA GeForce RTX Test"],
+            "raster_gpu_verified": True,
+            "raster_gpu_devices": ["NVIDIA GeForce RTX Test"],
             "raster_cache": {"hits": 2, "misses": 10, "hit_rate": 0.1667},
             "raster_workers": 1,
             "scene_render_workers": 1,
@@ -423,6 +425,8 @@ def test_production_render_job_api_queues_multiscene_mp4_and_downloads(
         assert completed["result"]["quality"]["warnings"] == []
         assert completed["result"]["raster_backends"] == ["skia-opengl"]
         assert completed["result"]["raster_renderers"] == ["NVIDIA GeForce RTX Test"]
+        assert completed["result"]["raster_gpu_verified"] is True
+        assert completed["result"]["raster_gpu_devices"] == ["NVIDIA GeForce RTX Test"]
         assert completed["result"]["raster_cache"]["hits"] == 2
         assert completed["result"]["scene_stage_timings"][0]["stage_timings_seconds"][
             "svg_rasterization_and_png_cache"
