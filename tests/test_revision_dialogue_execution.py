@@ -1,4 +1,6 @@
+import io
 from types import SimpleNamespace
+import wave
 
 import pytest
 from pydantic import ValidationError
@@ -23,6 +25,21 @@ from storyrig.core.specialist_dispatcher import ProductionTaskDispatcher
 class UnusedProvider:
     def generate_structured(self, **_kwargs):
         raise AssertionError("Dialogue revision execution must not call the LLM.")
+
+
+class FakeSpeechProvider:
+    def __init__(self):
+        self.requests = []
+
+    def synthesize(self, request):
+        self.requests.append(request)
+        output = io.BytesIO()
+        with wave.open(output, "wb") as audio_file:
+            audio_file.setnchannels(1)
+            audio_file.setsampwidth(2)
+            audio_file.setframerate(8000)
+            audio_file.writeframes(bytes(2) * 4000)
+        return output.getvalue()
 
 
 def test_approved_dialogue_revision_updates_only_targeted_cue_and_invalidates_audio(
@@ -129,8 +146,11 @@ def test_approved_dialogue_revision_updates_only_targeted_cue_and_invalidates_au
         context_versions=versions,
     )
 
+    speech_provider = FakeSpeechProvider()
     specialists = create_core_specialist_registry(
-        UnusedProvider(), database_path=database
+        UnusedProvider(),
+        database_path=database,
+        speech_provider=speech_provider,
     )
     task_store = ProductionTaskGraphStore(database)
     dispatcher = ProductionTaskDispatcher(task_store, specialists)
@@ -156,15 +176,23 @@ def test_approved_dialogue_revision_updates_only_targeted_cue_and_invalidates_au
 
     assert response["execution_status"] == "completed"
     assert response["applied"] is True
-    assert response["tasks"][0]["kind"] == "revision.dialogue.apply"
+    assert [task["kind"] for task in response["tasks"]] == [
+        "revision.dialogue.apply",
+        "dialogue.synthesize",
+    ]
+    assert response["tasks"][1]["output"]["synthesized_cues"] == 1
+    assert [request.text for request in speech_provider.requests] == [
+        "Wait—the lanterns are moving."
+    ]
+    assert speech_provider.requests[0].voice_id == "voice-a"
     saved = dialogue_store.get("dialogue-project")
     updated = DialogueTrack.model_validate(saved["track"])
     first, second = updated.cues
     assert first.text == "Wait—the lanterns are moving."
     assert first.start_seconds == 0.5
     assert first.end_seconds == 2.0
-    assert first.audio_file is None
-    assert first.audio_duration_seconds is None
+    assert first.audio_file is not None
+    assert first.audio_duration_seconds == 0.5
     assert first.voice_id == "voice-a"
     assert second == original_track.cues[1]
     assert updated.speakers == original_track.speakers
