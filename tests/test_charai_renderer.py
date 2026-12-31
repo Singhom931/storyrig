@@ -623,9 +623,13 @@ def test_charai_renderer_starts_with_carried_prop_already_held():
     assert all("#A87942" in frame for frame in frames)
 
 
-def test_charai_renderer_draws_and_animates_native_storyrig_prop():
+def test_charai_renderer_draws_and_animates_native_storyrig_prop(tmp_path):
     if shutil.which("node") is None:
         pytest.skip("Node.js is required for the CharAI renderer integration test.")
+
+    from PIL import Image
+
+    from storyrig.render.raster import rasterize_svg
 
     prop = CharAIRenderProp(
         id="srp0",
@@ -652,8 +656,36 @@ def test_charai_renderer_draws_and_animates_native_storyrig_prop():
         props=[prop],
     )
     assert len(frames) == 5
-    assert any("#A87942" in frame for frame in frames)
-    assert len(set(frames)) > 1
+    assert all("#A87942" in frame for frame in frames)
+
+    def prop_center_x(frame: str, index: int) -> float:
+        rendered = rasterize_svg(
+            frame,
+            tmp_path / f"prop-frame-{index}",
+            width=1280,
+            height=720,
+        )
+        with Image.open(rendered.path) as image:
+            pixels = image.convert("RGB")
+            prop_x = [
+                pixel_index % pixels.width
+                for pixel_index, pixel in enumerate(pixels.getdata())
+                if pixel == (168, 121, 66)
+            ]
+        assert prop_x, "The native prop fill must remain visible in the rasterized frame."
+        return sum(prop_x) / len(prop_x)
+
+    initial_x = prop_center_x(frames[0], 0)
+    held_x = prop_center_x(frames[2], 2)
+    dropped_x = prop_center_x(frames[4], 4)
+    assert abs(initial_x - held_x) > 60, (
+        "Picking up the prop should move its rendered pixels from the authored "
+        "world position to the character's hand."
+    )
+    assert abs(held_x - dropped_x) < 80, (
+        "Dropping the prop should leave it near the character rather than "
+        "snapping it back to its original authored position."
+    )
 
 def test_charai_renderer_repairs_overlapping_action_timing(monkeypatch):
     from storyrig.render import charai_renderer
