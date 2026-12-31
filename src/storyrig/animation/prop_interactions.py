@@ -6,6 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
+# isort: skip_file
+
 
 PropInteractionAction = Literal["pickup", "drop", "handover", "equip", "attach", "use"]
 PropInteractionState = Literal["grounded", "held", "equipped", "attached"]
