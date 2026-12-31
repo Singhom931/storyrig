@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from storyrig.animation.clips import AnimationTrack, MotionClip, MotionKeyframe
 from storyrig.animation.motions import build_motion_clip
+from storyrig.animation.prop_interactions import PropInteractionTimeline
 from storyrig.animation.timeline import (
     AnimationTimeline,
     TimelineClip,
@@ -94,6 +95,7 @@ class DirectorSceneDraft(BaseModel):
     character_ids: list[str] = Field(min_length=1, max_length=20)
     location_id: str | None = None
     actions: list[SceneAction] = Field(default_factory=list, max_length=40)
+    prop_interactions: list[PropInteractionTimeline] = Field(default_factory=list, max_length=40)
     dialogue: list[DirectorDialogueLine] = Field(default_factory=list, max_length=40)
     starting_positions: dict[str, Vec2] = Field(default_factory=dict)
     starting_facings: dict[str, Literal["left", "right"]] = Field(default_factory=dict)
@@ -121,6 +123,25 @@ class DirectorSceneDraft(BaseModel):
                 "Starting facings reference characters outside the scene cast: "
                 f"{unknown_facing_ids}."
             )
+        for timeline in self.prop_interactions:
+            if timeline.duration_seconds > self.duration_seconds:
+                raise ValueError(
+                    f"Prop interaction timeline '{timeline.id}' exceeds its scene duration."
+                )
+            for event in timeline.events:
+                if event.actor_id not in self.character_ids:
+                    raise ValueError(
+                        f"Prop interaction actor '{event.actor_id}' must be present "
+                        "in the scene cast."
+                    )
+                if (
+                    event.target_actor_id is not None
+                    and event.target_actor_id not in self.character_ids
+                ):
+                    raise ValueError(
+                        f"Prop interaction target '{event.target_actor_id}' must be "
+                        "present in the scene cast."
+                    )
         for action in self.actions:
             target_actor_id = action.target_actor_id
             if target_actor_id is None:
