@@ -76,6 +76,7 @@ def test_revision_plan_rejects_dependency_cycles():
                         "instruction": "Change the camera.",
                         "rationale": "Requested.",
                         "dependencies": ["first"],
+                        "camera": {"camera_zoom": 1.0},
                     },
                 ],
                 "preserve": ["Everything else"],
