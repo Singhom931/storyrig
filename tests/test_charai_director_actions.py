@@ -89,3 +89,34 @@ def test_target_reaction_uses_motion_mapping_not_source_charai_call() -> None:
     assert len(actions) == 1
     assert actions[0].time_seconds == pytest.approx(1.25)
     assert actions[0].action == "backaway()"
+
+
+
+def test_charai_prop_pickup_and_release_actions_use_native_prop_aliases() -> None:
+    scene = SimpleNamespace(
+        actions=[
+            SceneAction(
+                actor_id="hero",
+                motion="idle",
+                start_seconds=0.75,
+                prop_id="lantern",
+                prop_action="pickup",
+            ),
+            SceneAction(
+                actor_id="hero",
+                motion="idle",
+                start_seconds=2.5,
+                prop_id="lantern",
+                prop_action="release",
+            ),
+        ]
+    )
+
+    actions = _charai_actions_for_scene(
+        scene, "hero", "skin", 640, "right", prop_aliases={"lantern": "srp0"}
+    )
+
+    assert [(item.time_seconds, item.action) for item in actions] == [
+        (0.75, "pickup(prop=srp0)"),
+        (2.5, "drop()"),
+    ]
