@@ -660,7 +660,7 @@ def test_charai_renderer_draws_and_animates_native_storyrig_prop(tmp_path):
     assert len(frames) == 5
     assert all("#A87942" in frame for frame in frames)
 
-    def prop_center_x(frame: str, index: int) -> float:
+    def prop_center(frame: str, index: int) -> tuple[float, float]:
         rendered = rasterize_svg(
             frame,
             tmp_path / f"prop-frame-{index}",
@@ -669,24 +669,31 @@ def test_charai_renderer_draws_and_animates_native_storyrig_prop(tmp_path):
         )
         with Image.open(rendered.path) as image:
             pixels = image.convert("RGB")
-            prop_x = [
-                pixel_index % pixels.width
+            prop_points = [
+                (pixel_index % pixels.width, pixel_index // pixels.width)
                 for pixel_index, pixel in enumerate(pixels.getdata())
                 if pixel == (168, 121, 66)
             ]
-        assert prop_x, "The native prop fill must remain visible in the rasterized frame."
-        return sum(prop_x) / len(prop_x)
+        assert prop_points, "The native prop fill must remain visible in the rasterized frame."
+        return (
+            sum(point[0] for point in prop_points) / len(prop_points),
+            sum(point[1] for point in prop_points) / len(prop_points),
+        )
 
-    initial_x = prop_center_x(frames[0], 0)
-    held_x = prop_center_x(frames[2], 2)
-    dropped_x = prop_center_x(frames[4], 4)
-    assert abs(initial_x - held_x) > 60, (
+    initial_x, initial_y = prop_center(frames[0], 0)
+    held_x, held_y = prop_center(frames[2], 2)
+    dropped_x, dropped_y = prop_center(frames[4], 4)
+    pickup_distance = ((initial_x - held_x) ** 2 + (initial_y - held_y) ** 2) ** 0.5
+    assert pickup_distance > 60, (
         "Picking up the prop should move its rendered pixels from the authored "
-        "world position to the character's hand."
+        "ground position to the character's hand."
     )
     assert abs(held_x - dropped_x) < 80, (
         "Dropping the prop should leave it near the character rather than "
         "snapping it back to its original authored position."
+    )
+    assert dropped_y > held_y + 40, (
+        "Dropping the prop should move it down from the character's hand."
     )
 
 def test_charai_renderer_repairs_overlapping_action_timing(monkeypatch):
