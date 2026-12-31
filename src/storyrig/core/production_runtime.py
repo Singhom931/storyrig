@@ -58,7 +58,8 @@ def create_production_runtime_from_env(
             "output": capability.output_model.model_json_schema(),
         }
         for kind in specialists.kinds()
-        if (capability := specialists.get(kind)) is not None
+        if not kind.startswith("revision.")
+        and (capability := specialists.get(kind)) is not None
     }
     planner = ModelBackedDirectorPlanner(
         story_provider,
