@@ -26,6 +26,7 @@ router = APIRouter(prefix="/api/v1/director/projects", tags=["director", "revisi
 RevisionKind = Literal[
     "story.edit",
     "scene.environment",
+    "prop.edit",
     "scene.composition",
     "character.appearance",
     "character.acting",
@@ -107,6 +108,30 @@ class EnvironmentRevisionValues(BaseModel):
         return self
 
 
+class PropRevisionValues(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    scene_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    prop_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    width: float | None = Field(default=None, gt=0, le=1000)
+    height: float | None = Field(default=None, gt=0, le=1000)
+    color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+    material: Literal["generic", "metal", "wood", "glass", "stone", "cloth"] | None = None
+    position_x: float | None = Field(default=None, ge=-10000, le=10000)
+    position_y: float | None = Field(default=None, ge=-10000, le=10000)
+    angle_degrees: float | None = Field(default=None, ge=-3600, le=3600)
+    z_index: int | None = Field(default=None, ge=-10000, le=10000)
+    charai_x: float | None = Field(default=None, ge=0, le=7680)
+
+    @model_validator(mode="after")
+    def require_change(self) -> PropRevisionValues:
+        if all(value is None for key, value in self.model_dump().items()
+               if key not in {"scene_id", "prop_id"}):
+            raise ValueError("Prop revision must specify at least one prop field.")
+        return self
+
+
 class DialogueCueRevisionValues(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -127,6 +152,7 @@ class RevisionOperation(BaseModel):
     camera: CameraRevisionValues | None = None
     environment: EnvironmentRevisionValues | None = None
     dialogue: DialogueCueRevisionValues | None = None
+    prop: PropRevisionValues | None = None
 
     @model_validator(mode="after")
     def validate_operation_payload(self) -> RevisionOperation:
@@ -138,6 +164,10 @@ class RevisionOperation(BaseModel):
             raise ValueError("scene.environment operations require structured environment values.")
         if self.kind != "scene.environment" and self.environment is not None:
             raise ValueError("Environment values are only valid for scene.environment operations.")
+        if self.kind == "prop.edit" and self.prop is None:
+            raise ValueError("prop.edit operations require structured prop values.")
+        if self.kind != "prop.edit" and self.prop is not None:
+            raise ValueError("Prop values are only valid for prop.edit operations.")
         if self.kind == "dialogue.rewrite" and self.dialogue is None:
             raise ValueError("dialogue.rewrite operations require structured dialogue values.")
         if self.kind != "dialogue.rewrite" and self.dialogue is not None:
@@ -233,6 +263,17 @@ def _validate_target_references(
     known_ids = scene_ids | cast_ids | {project["story_id"]}
     for scene_id in snapshot["scene_compositions"].get("scene_requests", {}):
         known_ids.add(scene_id)
+    for scene_request in snapshot["scene_compositions"].get("scene_requests", {}).values():
+        if not isinstance(scene_request, dict):
+            continue
+        for prop in scene_request.get("loose_props", []):
+            if isinstance(prop, dict) and isinstance(prop.get("definition"), dict):
+                prop_id = prop["definition"].get("id")
+                if isinstance(prop_id, str):
+                    known_ids.add(prop_id)
+        for prop in scene_request.get("charai_props", []):
+            if isinstance(prop, dict) and isinstance(prop.get("id"), str):
+                known_ids.add(prop["id"])
     world = snapshot.get("world", {}).get("world_definition")
     if isinstance(world, dict):
         for collection in (
@@ -472,7 +513,9 @@ def execute_approved_project_revision(
         )
     unsupported = sorted({
         operation.kind for operation in plan.operations
-        if operation.kind not in {"camera.edit", "dialogue.rewrite", "scene.environment"}
+        if operation.kind not in {
+            "camera.edit", "dialogue.rewrite", "scene.environment", "prop.edit"
+        }
     })
     if unsupported:
         raise HTTPException(
@@ -593,6 +636,29 @@ def execute_approved_project_revision(
                         "edits": environment_edits,
                     },
                     idempotency_key=f"{workflow_id}:apply_environment_edits",
+                )
+            )
+        prop_edits = [
+            {
+                **operation.prop.model_dump(exclude_none=True),
+            }
+            for operation in plan.operations
+            if operation.kind == "prop.edit"
+        ]
+        if prop_edits:
+            tasks_to_create.append(
+                ProductionTaskSpec(
+                    id="apply_prop_edits",
+                    kind="revision.prop.apply",
+                    input={
+                        "story_id": story_id,
+                        "expected_project_version": stored["project_version"],
+                        "expected_scene_composition_version": stored["context_versions"][
+                            "scene_compositions"
+                        ],
+                        "edits": prop_edits,
+                    },
+                    idempotency_key=f"{workflow_id}:apply_prop_edits",
                 )
             )
         dialogue_edits = [

@@ -217,6 +217,40 @@ class SceneEnvironmentEdit(BaseModel):
     )
 
 
+class ScenePropRevisionEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    scene_id: str = Field(min_length=1, max_length=64)
+    prop_id: str = Field(min_length=1, max_length=64)
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    width: float | None = Field(default=None, gt=0, le=1000)
+    height: float | None = Field(default=None, gt=0, le=1000)
+    color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+    material: Literal["generic", "metal", "wood", "glass", "stone", "cloth"] | None = None
+    position_x: float | None = Field(default=None, ge=-10000, le=10000)
+    position_y: float | None = Field(default=None, ge=-10000, le=10000)
+    angle_degrees: float | None = Field(default=None, ge=-3600, le=3600)
+    z_index: int | None = Field(default=None, ge=-10000, le=10000)
+    charai_x: float | None = Field(default=None, ge=0, le=7680)
+
+
+class RevisionPropApplyInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    story_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    expected_project_version: int = Field(ge=1)
+    expected_scene_composition_version: int = Field(ge=0)
+    edits: list[ScenePropRevisionEdit] = Field(min_length=1, max_length=80)
+
+
+class RevisionPropApplyOutput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    story_id: str
+    scene_composition_version: int = Field(ge=1)
+    updated_props: list[str]
+
+
 class RevisionSceneEnvironmentApplyInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -1266,6 +1300,105 @@ def create_core_specialist_registry(
             "updated_scene_ids": updated_ids,
         }
 
+    def apply_revision_prop_edits(request: BaseModel) -> dict[str, Any]:
+        value = RevisionPropApplyInput.model_validate(request.model_dump())
+        project = director_store.get(value.story_id)
+        if project.version != value.expected_project_version:
+            raise DirectorDraftConflict(
+                "Project changed before prop revision execution; re-plan the revision."
+            )
+        current = composition_store.get(value.story_id)
+        if current["version"] != value.expected_scene_composition_version:
+            raise DirectorDraftConflict(
+                "Scene compositions changed before prop revision execution."
+            )
+        requests = dict(current["scene_requests"])
+        keys = [(edit.scene_id, edit.prop_id) for edit in value.edits]
+        if len(keys) != len(set(keys)):
+            raise ValueError("Prop revision contains duplicate scene/prop targets.")
+        updated_props: list[str] = []
+        for edit in value.edits:
+            if edit.scene_id not in requests:
+                raise ValueError(
+                    f"Prop revision targets missing scene {edit.scene_id!r}."
+                )
+            scene = ScenePreviewRequest.model_validate(requests[edit.scene_id])
+            changes = edit.model_dump(
+                exclude={"scene_id", "prop_id"}, exclude_none=True
+            )
+            loose_matches = [
+                index for index, prop in enumerate(scene.loose_props)
+                if prop.definition.id == edit.prop_id
+            ]
+            charai_matches = [
+                index for index, prop in enumerate(scene.charai_props)
+                if prop.id == edit.prop_id
+            ]
+            if len(loose_matches) + len(charai_matches) != 1:
+                raise ValueError(
+                    f"Prop revision target {edit.prop_id!r} must match exactly one "
+                    f"loose or CharAI prop in scene {edit.scene_id!r}."
+                )
+            if loose_matches:
+                if "charai_x" in changes:
+                    raise ValueError("charai_x is only valid for CharAI props.")
+                index = loose_matches[0]
+                props = list(scene.loose_props)
+                prop = props[index]
+                definition_fields = {
+                    key: changes[key]
+                    for key in ("name", "width", "height", "color", "material")
+                    if key in changes
+                }
+                definition = prop.definition.model_copy(update=definition_fields)
+                position = prop.position.model_copy(update={
+                    key.removeprefix("position_"): changes[key]
+                    for key in ("position_x", "position_y") if key in changes
+                })
+                instance_fields = {
+                    key: changes[key] for key in ("angle_degrees", "z_index")
+                    if key in changes
+                }
+                props[index] = prop.model_copy(update={
+                    "definition": definition,
+                    "position": position,
+                    **instance_fields,
+                })
+                updated_scene = scene.model_copy(update={"loose_props": props})
+            else:
+                unsupported = set(changes) & {
+                    "position_x", "position_y", "angle_degrees"
+                }
+                if unsupported:
+                    raise ValueError(
+                        "Position and angle edits are only supported for loose props."
+                    )
+                index = charai_matches[0]
+                props = list(scene.charai_props)
+                props[index] = props[index].model_copy(update={
+                    key: changes[key]
+                    for key in ("width", "height", "color", "material", "charai_x")
+                    if key in changes
+                })
+                updated_scene = scene.model_copy(update={"charai_props": props})
+            validated = ScenePreviewRequest.model_validate(
+                updated_scene.model_dump(mode="python")
+            )
+            requests[edit.scene_id] = validated.model_dump(mode="json")
+            updated_props.append(f"{edit.scene_id}:{edit.prop_id}")
+        saved = composition_store.save(
+            value.story_id,
+            requests,
+            expected_version=value.expected_scene_composition_version,
+            expected_project_version=value.expected_project_version,
+            actor="approved-director-revision",
+        )
+        return {
+            "story_id": value.story_id,
+            "scene_composition_version": saved["version"],
+            "updated_props": updated_props,
+        }
+
     def apply_revision_dialogue_edits(request: BaseModel) -> dict[str, Any]:
         value = RevisionDialogueApplyInput.model_validate(request.model_dump())
         project = director_store.get(value.story_id)
@@ -1324,6 +1457,15 @@ def create_core_specialist_registry(
             input_model=RevisionSceneEnvironmentApplyInput,
             output_model=RevisionSceneEnvironmentApplyOutput,
             handler=apply_revision_scene_environment_edits,
+        )
+    )
+
+    registry.register(
+        SpecialistCapability(
+            kind="revision.prop.apply",
+            input_model=RevisionPropApplyInput,
+            output_model=RevisionPropApplyOutput,
+            handler=apply_revision_prop_edits,
         )
     )
 
