@@ -1,10 +1,13 @@
 import pytest
 from pydantic import ValidationError
 
+from storyrig.api import revisions as revisions_api
 from storyrig.api.revisions import (
     DirectorRevisionPlan,
+    RevisionPlanRequest,
     _project_snapshot,
     _validate_target_references,
+    plan_project_revision,
 )
 from storyrig.core.director import DirectorSceneDraft, StoryBrief, StoryDraft
 from storyrig.core.director_store import DirectorDraftStore
@@ -15,6 +18,7 @@ from storyrig.core.world import (
     WorldSceneDefinition,
 )
 from storyrig.core.world_store import WorldDefinitionStore
+from storyrig.core.revision_store import RevisionPlanStore
 
 
 def test_revision_plan_accepts_ordered_targeted_operations():
@@ -218,3 +222,69 @@ def test_revision_plan_accepts_stable_ids_from_canonical_world():
     }
 
     _validate_target_references(plan, snapshot)
+
+
+
+def test_revision_planning_endpoint_persists_plan_for_later_review(tmp_path, monkeypatch):
+    database = tmp_path / "revision-endpoint.sqlite3"
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    brief = StoryBrief(
+        story_id="revision-api",
+        title="The Lantern Path",
+        premise="A courier follows lanterns through a winter forest.",
+        genre="fantasy",
+        tone="hopeful",
+        cast_ids=["courier"],
+        location_ids=["forest"],
+    )
+    draft = StoryDraft(
+        story_id="revision-api",
+        title="The Lantern Path",
+        scenes=[
+            DirectorSceneDraft(
+                scene_id="opening",
+                title="The forest entrance",
+                summary="A courier enters a lantern-lit forest.",
+                dramatic_purpose="Introduce the journey.",
+                duration_seconds=8,
+                character_ids=["courier"],
+                location_id="forest",
+            )
+        ],
+    )
+    DirectorDraftStore(database).create(brief, draft)
+
+    class Provider:
+        def generate_structured(self, **_kwargs):
+            return {
+                "summary": "Warm the opening scene.",
+                "operations": [
+                    {
+                        "id": "warm_opening",
+                        "kind": "scene.environment",
+                        "target_ids": ["opening"],
+                        "instruction": "Add warm lantern lighting.",
+                        "rationale": "Requested visual change.",
+                        "dependencies": [],
+                    }
+                ],
+                "preserve": ["Existing cast and dialogue"],
+                "questions": [],
+                "requires_clarification": False,
+            }
+
+    monkeypatch.setattr(revisions_api, "create_director_provider_from_env", Provider)
+
+    response = plan_project_revision(
+        "revision-api",
+        RevisionPlanRequest(
+            prompt="Make the opening scene warmer.",
+            expected_project_version=1,
+        ),
+    )
+
+    assert response["status"] == "pending_review"
+    assert response["applied"] is False
+    assert response["execution_status"] == "not_started"
+    stored = RevisionPlanStore(database).get("revision-api", response["revision_id"])
+    assert stored["plan"]["operations"][0]["id"] == "warm_opening"
