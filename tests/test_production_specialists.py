@@ -63,11 +63,11 @@ class FakeDirectorProvider:
                     id=stable_id, name=name, material="metal"
                 ).model_dump(mode="json")
         if schema_name == "storyrig_world_definition":
-            brief_json = user_prompt.split("Story brief:\\n", 1)[1].split(
-                "\\n\\nStory draft:", 1
+            brief_json = user_prompt.split("Story brief:\n", 1)[1].split(
+                "\n\nStory draft:", 1
             )[0]
-            draft_json = user_prompt.split("Story draft:\\n", 1)[1].split(
-                "\\n\\nReturn", 1
+            draft_json = user_prompt.split("Story draft:\n", 1)[1].split(
+                "\n\nReturn", 1
             )[0]
             brief = json.loads(brief_json)
             draft = json.loads(draft_json)
