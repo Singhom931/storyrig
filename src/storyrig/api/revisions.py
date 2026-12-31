@@ -9,12 +9,12 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from storyrig.core.dialogue_store import DialogueTrackStore
 from storyrig.core.director_provider import create_director_provider_from_env
+from storyrig.animation.prop_interactions import PropInteractionTimeline
 from storyrig.core.director_store import (
     DirectorDraftConflict,
     DirectorDraftNotFound,
     DirectorDraftStore,
 )
-from storyrig.animation.prop_interactions import PropInteractionTimeline
 from storyrig.core.production_audio import ProductionAudioMixStore
 from storyrig.core.production_runtime import create_production_runtime_from_env
 from storyrig.core.production_tasks import ProductionTaskSpec
@@ -196,7 +196,9 @@ class RevisionOperation(BaseModel):
                     "prop.interaction target_ids must include the scene and prop IDs."
                 )
         if self.kind != "prop.interaction" and self.prop_interaction is not None:
-            raise ValueError("Prop interaction values are only valid for prop.interaction operations.")
+            raise ValueError(
+                "Prop interaction values are only valid for prop.interaction operations."
+            )
         if self.kind == "dialogue.rewrite" and self.dialogue is None:
             raise ValueError("dialogue.rewrite operations require structured dialogue values.")
         if self.kind != "dialogue.rewrite" and self.dialogue is not None:
