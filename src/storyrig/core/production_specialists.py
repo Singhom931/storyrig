@@ -205,6 +205,33 @@ class RevisionCameraApplyInput(BaseModel):
     edits: list[CameraSceneEdit] = Field(min_length=1, max_length=80)
 
 
+class SceneEnvironmentEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    scene_id: str = Field(min_length=1, max_length=64)
+    background_color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+    ground_y: float | None = Field(default=None, ge=-10000, le=10000)
+    ground_color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+    environment_layers: list[dict[str, object]] | None = Field(default=None, min_length=1, max_length=50)
+
+
+class RevisionSceneEnvironmentApplyInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    story_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    expected_project_version: int = Field(ge=1)
+    expected_scene_composition_version: int = Field(ge=0)
+    edits: list[SceneEnvironmentEdit] = Field(min_length=1, max_length=80)
+
+
+class RevisionSceneEnvironmentApplyOutput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    story_id: str
+    scene_composition_version: int = Field(ge=1)
+    updated_scene_ids: list[str]
+
+
 class DialogueCueEdit(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -1193,6 +1220,50 @@ def create_core_specialist_registry(
             "updated_scene_ids": updated_ids,
         }
 
+    def apply_revision_scene_environment_edits(request: BaseModel) -> dict[str, Any]:
+        value = RevisionSceneEnvironmentApplyInput.model_validate(request.model_dump())
+        project = director_store.get(value.story_id)
+        if project.version != value.expected_project_version:
+            raise DirectorDraftConflict(
+                "Project changed before environment revision execution; re-plan the revision."
+            )
+        current = composition_store.get(value.story_id)
+        if current["version"] != value.expected_scene_composition_version:
+            raise DirectorDraftConflict(
+                "Scene compositions changed before environment revision execution."
+            )
+        requests = dict(current["scene_requests"])
+        edits = {edit.scene_id: edit for edit in value.edits}
+        if len(edits) != len(value.edits):
+            raise ValueError("Environment revision contains duplicate scene IDs.")
+        unknown = sorted(set(edits) - set(requests))
+        if unknown:
+            raise ValueError(f"Environment revision targets missing scenes: {unknown}.")
+        updated_ids: list[str] = []
+        for scene_id, edit in edits.items():
+            scene = ScenePreviewRequest.model_validate(requests[scene_id])
+            changes = edit.model_dump(exclude={"scene_id"}, exclude_none=True)
+            # Revalidate the complete scene so malformed layers or renderer-invalid
+            # environment values cannot enter the persisted composition.
+            updated = ScenePreviewRequest.model_validate({
+                **scene.model_dump(mode="python"),
+                **changes,
+            })
+            requests[scene_id] = updated.model_dump(mode="json")
+            updated_ids.append(scene_id)
+        saved = composition_store.save(
+            value.story_id,
+            requests,
+            expected_version=value.expected_scene_composition_version,
+            expected_project_version=value.expected_project_version,
+            actor="approved-director-revision",
+        )
+        return {
+            "story_id": value.story_id,
+            "scene_composition_version": saved["version"],
+            "updated_scene_ids": updated_ids,
+        }
+
     def apply_revision_dialogue_edits(request: BaseModel) -> dict[str, Any]:
         value = RevisionDialogueApplyInput.model_validate(request.model_dump())
         project = director_store.get(value.story_id)
@@ -1244,6 +1315,15 @@ def create_core_specialist_registry(
             "dialogue_version": saved["version"],
             "updated_cue_ids": updated_ids,
         }
+
+    registry.register(
+        SpecialistCapability(
+            kind="revision.scene.environment.apply",
+            input_model=RevisionSceneEnvironmentApplyInput,
+            output_model=RevisionSceneEnvironmentApplyOutput,
+            handler=apply_revision_scene_environment_edits,
+        )
+    )
 
     registry.register(
         SpecialistCapability(
