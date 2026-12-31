@@ -97,6 +97,48 @@ def test_persisted_prop_interaction_timeline_attaches_scene_prop_during_render()
     root = ET.fromstring(frame["svg"])
 
     assert root.find(f".//{SVG}g[@data-prop-id='brass_key']") is not None
+    assert frame["prop_interaction_events"] == [
+        {
+            "id": "pickup",
+            "prop_id": "brass_key",
+            "time_seconds": 0.5,
+            "action": "pickup",
+            "actor_id": "hero",
+            "target_actor_id": None,
+            "socket_id": "right_hand",
+        }
+    ]
+
+
+def test_scene_frame_rejects_interaction_longer_than_animation_timeline():
+    interaction = PropInteractionTimeline(
+        id="long_interaction",
+        prop_id="brass_key",
+        duration_seconds=3,
+    )
+    scene = ScenePreviewRequest(
+        id="short_scene",
+        title="Short scene",
+        characters=[
+            make_character("hero").model_copy(
+                update={
+                    "prop_definitions": {
+                        "brass_key": PropDefinition(
+                            id="brass_key", name="Brass key", width=20, height=8
+                        )
+                    }
+                }
+            )
+        ],
+        prop_interactions=[interaction],
+    )
+
+    with pytest.raises(ValidationError, match="exceeds"):
+        SceneFrameRequest(
+            scene=scene,
+            timeline=AnimationTimeline(id="short_timeline", duration_seconds=2),
+            time_seconds=1,
+        )
 
 
 def test_scene_rejects_interaction_timeline_for_unknown_prop():
