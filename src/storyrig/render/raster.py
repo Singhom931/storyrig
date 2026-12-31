@@ -117,15 +117,22 @@ def rasterize_svg(
             if stream.read(8) != b"\x89PNG\r\n\x1a\n":
                 raise RuntimeError("SVG rasterizer did not produce a valid PNG.")
         os.replace(temporary_path, destination)
-        metadata_temp = metadata_path.with_name(f".{metadata_path.name}.tmp")
+        metadata_temp: Path | None = None
         try:
-            metadata_temp.write_text(
-                json.dumps({"renderer": renderer}, sort_keys=True),
+            with tempfile.NamedTemporaryFile(
+                dir=root,
+                prefix=f".{metadata_path.name}.",
+                suffix=".tmp",
+                mode="w",
                 encoding="utf-8",
-            )
+                delete=False,
+            ) as metadata_file:
+                metadata_temp = Path(metadata_file.name)
+                metadata_file.write(json.dumps({"renderer": renderer}, sort_keys=True))
             os.replace(metadata_temp, metadata_path)
         finally:
-            metadata_temp.unlink(missing_ok=True)
+            if metadata_temp is not None:
+                metadata_temp.unlink(missing_ok=True)
     finally:
         if temporary_path is not None:
             temporary_path.unlink(missing_ok=True)
