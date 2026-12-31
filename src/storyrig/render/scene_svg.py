@@ -205,6 +205,11 @@ class ScenePreviewRequest(BaseModel):
         ids.extend(item.id for item in self.charai_characters)
         if len(ids) != len(set(ids)):
             raise ValueError("Scene character IDs must be unique")
+        prop_ids = [item.id for item in self.charai_props]
+        if len(prop_ids) != len(set(prop_ids)):
+            raise ValueError("Scene CharAI prop IDs must be unique")
+        if set(prop_ids) & set(ids):
+            raise ValueError("Scene CharAI prop IDs must not collide with character IDs")
         if any(item.x > self.width for item in self.charai_characters):
             raise ValueError("CharAI character x positions must fit the scene width")
         layer_ids = [item.id for item in self.environment_layers]
@@ -457,6 +462,14 @@ def resolve_camera_framing(
                 actor_x + half_width,
                 charai_ground,
             ))
+    for prop in request.charai_props:
+        half_width = prop.width / 2
+        bounds.append((
+            prop.x - half_width,
+            charai_ground - prop.height,
+            prop.x + half_width,
+            charai_ground,
+        ))
     for prop in request.loose_props:
         angle = radians(prop.angle_degrees)
         half_width = (
