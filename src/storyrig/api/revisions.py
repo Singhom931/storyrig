@@ -88,6 +88,14 @@ class CameraRevisionValues(BaseModel):
         return self
 
 
+class DialogueCueRevisionValues(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(min_length=1, max_length=5000)
+    start_seconds: float | None = Field(default=None, ge=0, le=86_400)
+    end_seconds: float | None = Field(default=None, gt=0, le=86_400)
+
+
 class RevisionOperation(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -98,6 +106,7 @@ class RevisionOperation(BaseModel):
     rationale: str = Field(min_length=1, max_length=1000)
     dependencies: list[str] = Field(default_factory=list, max_length=80)
     camera: CameraRevisionValues | None = None
+    dialogue: DialogueCueRevisionValues | None = None
 
     @model_validator(mode="after")
     def validate_operation_payload(self) -> RevisionOperation:
@@ -105,6 +114,16 @@ class RevisionOperation(BaseModel):
             raise ValueError("camera.edit operations require structured camera values.")
         if self.kind != "camera.edit" and self.camera is not None:
             raise ValueError("Camera values are only valid for camera.edit operations.")
+        if self.kind == "dialogue.rewrite" and self.dialogue is None:
+            raise ValueError("dialogue.rewrite operations require structured dialogue values.")
+        if self.kind != "dialogue.rewrite" and self.dialogue is not None:
+            raise ValueError("Dialogue values are only valid for dialogue.rewrite operations.")
+        if self.dialogue is not None and (
+            self.dialogue.start_seconds is not None
+            and self.dialogue.end_seconds is not None
+            and self.dialogue.end_seconds <= self.dialogue.start_seconds
+        ):
+            raise ValueError("Dialogue revision end_seconds must be after start_seconds.")
         return self
 
 
@@ -429,7 +448,7 @@ def execute_approved_project_revision(
         )
     unsupported = sorted({
         operation.kind for operation in plan.operations
-        if operation.kind != "camera.edit"
+        if operation.kind not in {"camera.edit", "dialogue.rewrite"}
     })
     if unsupported:
         raise HTTPException(
@@ -471,6 +490,8 @@ def execute_approved_project_revision(
 
         edits_by_scene: dict[str, dict[str, object]] = {}
         for operation in plan.operations:
+            if operation.kind != "camera.edit":
+                continue
             assert operation.camera is not None
             changes = operation.camera.model_dump(exclude_none=True)
             for scene_id in operation.target_ids:
@@ -488,29 +509,52 @@ def execute_approved_project_revision(
                         ),
                     )
                 scene_changes.update(changes)
-        edits = [
+        camera_edits = [
             {"scene_id": scene_id, **changes}
             for scene_id, changes in sorted(edits_by_scene.items())
         ]
-        try:
-            runtime.task_store.create_graph(
-                workflow_id,
-                [
-                    ProductionTaskSpec(
-                        id="apply_camera_edits",
-                        kind="revision.camera.apply",
-                        input={
-                            "story_id": story_id,
-                            "expected_project_version": stored["project_version"],
-                            "expected_scene_composition_version": stored["context_versions"][
-                                "scene_compositions"
-                            ],
-                            "edits": edits,
-                        },
-                        idempotency_key=f"{workflow_id}:apply_camera_edits",
-                    )
-                ],
+        tasks_to_create: list[ProductionTaskSpec] = []
+        if camera_edits:
+            tasks_to_create.append(
+                ProductionTaskSpec(
+                    id="apply_camera_edits",
+                    kind="revision.camera.apply",
+                    input={
+                        "story_id": story_id,
+                        "expected_project_version": stored["project_version"],
+                        "expected_scene_composition_version": stored["context_versions"][
+                            "scene_compositions"
+                        ],
+                        "edits": camera_edits,
+                    },
+                    idempotency_key=f"{workflow_id}:apply_camera_edits",
+                )
             )
+        dialogue_edits = [
+            {
+                "cue_id": target_id.removeprefix("cue:"),
+                **operation.dialogue.model_dump(exclude_none=True),
+            }
+            for operation in plan.operations
+            if operation.kind == "dialogue.rewrite"
+            for target_id in operation.target_ids
+        ]
+        if dialogue_edits:
+            tasks_to_create.append(
+                ProductionTaskSpec(
+                    id="apply_dialogue_edits",
+                    kind="revision.dialogue.apply",
+                    input={
+                        "story_id": story_id,
+                        "expected_project_version": stored["project_version"],
+                        "expected_dialogue_version": stored["context_versions"]["dialogue_track"],
+                        "edits": dialogue_edits,
+                    },
+                    idempotency_key=f"{workflow_id}:apply_dialogue_edits",
+                )
+            )
+        try:
+            runtime.task_store.create_graph(workflow_id, tasks_to_create)
         except ValueError as exc:
             raise HTTPException(
                 status_code=409,
