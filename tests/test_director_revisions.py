@@ -11,6 +11,7 @@ from storyrig.api.revisions import (
 )
 from storyrig.core.director import DirectorSceneDraft, StoryBrief, StoryDraft
 from storyrig.core.director_store import DirectorDraftStore
+from storyrig.core.revision_store import RevisionPlanStore
 from storyrig.core.world import (
     WorldDefinition,
     WorldLocation,
@@ -18,7 +19,6 @@ from storyrig.core.world import (
     WorldSceneDefinition,
 )
 from storyrig.core.world_store import WorldDefinitionStore
-from storyrig.core.revision_store import RevisionPlanStore
 
 
 def test_revision_plan_accepts_ordered_targeted_operations():
@@ -222,7 +222,6 @@ def test_revision_plan_accepts_stable_ids_from_canonical_world():
     }
 
     _validate_target_references(plan, snapshot)
-
 
 
 def test_revision_planning_endpoint_persists_plan_for_later_review(tmp_path, monkeypatch):
