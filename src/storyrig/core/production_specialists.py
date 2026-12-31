@@ -41,6 +41,7 @@ from storyrig.core.specialist_dispatcher import (
     SpecialistRegistry,
 )
 from storyrig.core.world import WorldDefinition
+from storyrig.core.world_store import WorldDefinitionStore
 from storyrig.render.scene_svg import ScenePreviewProp, ScenePreviewRequest
 
 
@@ -261,6 +262,7 @@ def create_core_specialist_registry(
     charai_store = CharAICharacterLibrary(database)
     prop_store = PropLibraryStore(database)
     scene_template_store = SceneTemplateLibraryStore(database)
+    world_store = WorldDefinitionStore(database)
     registry = SpecialistRegistry()
 
     def generate_story(request: BaseModel) -> dict[str, Any]:
@@ -368,7 +370,14 @@ def create_core_specialist_registry(
             )
         if world.id != value.story_id:
             raise ValueError("World definition ID must match the requested story ID.")
-        payload = world.model_dump(mode="json")
+        current_world = world_store.get(value.story_id)
+        saved_world = world_store.save(
+            value.story_id,
+            world,
+            expected_version=current_world["version"],
+            actor="autonomous-world-builder",
+        )
+        payload = saved_world["world_definition"]
         return {
             "story_id": value.story_id,
             "world_definition": payload,
