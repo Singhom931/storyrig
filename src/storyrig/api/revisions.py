@@ -94,7 +94,9 @@ class EnvironmentRevisionValues(BaseModel):
     background_color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
     ground_y: float | None = Field(default=None, ge=-10000, le=10000)
     ground_color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
-    environment_layers: list[dict[str, Any]] | None = Field(default=None, min_length=1, max_length=50)
+    environment_layers: list[dict[str, Any]] | None = Field(
+        default=None, min_length=1, max_length=50
+    )
 
     @model_validator(mode="after")
     def require_change(self) -> EnvironmentRevisionValues:
