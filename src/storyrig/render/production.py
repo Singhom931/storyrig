@@ -273,9 +273,15 @@ def export_production_video(
                         "video_encoder": segment_result.get("video_encoder"),
                         "raster_backend": segment_result.get("raster_backend"),
                         "raster_renderer": segment_result.get("raster_renderer"),
-                        "raster_gpu_verified": bool(segment_result.get("raster_gpu_verified")),
-                        "raster_gpu_devices": segment_result.get("raster_gpu_devices", []),
-                        "stage_timings_seconds": segment_result.get("stage_timings_seconds", {}),
+                        "raster_gpu_verified": bool(
+                            segment_result.get("raster_gpu_verified")
+                        ),
+                        "raster_gpu_devices": segment_result.get(
+                            "raster_gpu_devices", []
+                        ),
+                        "stage_timings_seconds": segment_result.get(
+                            "stage_timings_seconds", {}
+                        ),
                     }
                     with progress_lock:
                         progress_by_scene[index] = segment_units[index]
