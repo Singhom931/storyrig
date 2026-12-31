@@ -455,6 +455,9 @@ def create_core_specialist_registry(
             )
         if world is not None:
             scene_locations = {item.scene_id: item.location_id for item in world.scenes}
+            interactable_names = {
+                item.id: item.name for item in world.interactables
+            }
             for placement in world.object_placements:
                 scene_request = generated.get(placement.scene_id)
                 if scene_request is None:
@@ -463,7 +466,12 @@ def create_core_specialist_registry(
                 prop_index = next(
                     (
                         index for index, prop in enumerate(props)
-                        if prop.definition.id == placement.interactable_id
+                        if (
+                            prop.definition.id == placement.interactable_id
+                            or prop.definition.name == interactable_names.get(
+                                placement.interactable_id
+                            )
+                        )
                     ),
                     None,
                 )
