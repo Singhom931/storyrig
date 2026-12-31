@@ -17,8 +17,8 @@ from storyrig.animation.performances import (
     PerformancePhase,
     PerformancePhaseKind,
 )
-from storyrig.animation.timeline import AnimationTimeline, TimelineClip
 from storyrig.animation.prop_interactions import PropInteractionEvent, PropInteractionTimeline
+from storyrig.animation.timeline import AnimationTimeline, TimelineClip
 from storyrig.api.app import app
 from storyrig.core.ik import IKConstraint
 from storyrig.core.models import CharacterDefinition, Vec2
