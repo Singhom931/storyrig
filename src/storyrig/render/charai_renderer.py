@@ -519,7 +519,301 @@ class CharAIRenderCharacter(BaseModel):
         return self
 
 
+def _with_default_action_destination(action_call: str, initial_x: float) -> str:
+    """Fill missing movement destinations with the actor's position at action start."""
+    match = re.fullmatch(r"([a-z][a-z0-9_]*)\\((.*)\\)", action_call.strip())
+    if match is None:
+        return action_call
+    name, arguments = match.groups()
+    if name not in {"jump", "walk", "run", "sneak", "trot"}:
+        return action_call
+    if re.search(r"(?:^|,)\\s*to\\s*=", arguments):
+        return action_call
+    destination = f"{initial_x:g}"
+    if arguments.strip():
+        return f"{name}({arguments}, to={destination})"
+    return f"{name}(to={destination})"
+
+
 def _build_film_script(
+    characters: Sequence[CharAIRenderCharacter],
+    *,
+    duration_seconds: float,
+    width: int,
+    ground_y: float,
+) -> str:
+    # CharAI's frame() is fixed at 1280x720. Actor positions are converted
+    # into that logical coordinate system, but actor size stays in logical
+    # stage units: the parent SVG scales the complete CharAI layer.
+    coordinate_scale = 1280 / width
+    lines = [
+        f'film "StoryRig CharAI render" {duration_seconds:.3f}s',
+        f"stage width=1280 ground={ground_y:.3f} scale=68",
+    ]
+    for index, character in enumerate(characters):
+        actor = f"Actor{index}"
+        x = round(character.x * coordinate_scale, 3)
+        if character.form == "skin":
+            lines.append(f"actor {actor} = skin {character.id} at {x}")
+            default_action = character.action or "stand()"
+        else:
+            lines.append(f"puppet {actor} = {character.id} at {x}")
+            default_action = character.action or "stand()"
+
+        events: list[tuple[float, int, str]] = []
+        initial_delay = 0.2 if character.facing == "left" else 0.0
+        if character.facing == "left":
+            events.append((0.0, 0, "turn()"))
+
+        if character.actions:
+            scheduled = character.actions
+        elif character.action is not None or character.form == "puppet":
+            scheduled = [
+                CharAIActionKeyframe(time_seconds=0, action=default_action)
+            ]
+        else:
+            scheduled = [CharAIActionKeyframe(time_seconds=0, action="idle()")]
+        events.extend(
+            (max(item.time_seconds, initial_delay), 1, item.action)
+            for item in scheduled
+        )
+        if (
+            character.form == "skin"
+            and all(
+                _charai_action_name(item.action)
+                in _CHARAI_ARM_ONLY_ACTIONS | _CHARAI_FACE_LOOK_ACTIONS
+                for item in scheduled
+            )
+            and not any(item.action == "idle()" for item in scheduled)
+        ):
+            # Arms/face/gaze performances can layer over the body's natural idle.
+            events.append((initial_delay, 1, "idle()"))
+
+        if character.form == "skin":
+            own_intervals = sorted(
+                (item.start_seconds, item.end_seconds)
+                for item in character.speech_intervals
+            )
+            merged_intervals: list[tuple[float, float]] = []
+            for interval_start, interval_end in own_intervals:
+                if merged_intervals and interval_start <= merged_intervals[-1][1] + 0.3:
+                    old_start, old_end = merged_intervals[-1]
+                    merged_intervals[-1] = (old_start, max(old_end, interval_end))
+                else:
+                    merged_intervals.append((interval_start, interval_end))
+
+            other_indices = [
+                other_index
+                for other_index, other in enumerate(characters)
+                if other_index != index
+            ]
+            nearest_index = (
+                min(
+                    other_indices,
+                    key=lambda other_index: abs(characters[other_index].x - character.x),
+                )
+                if other_indices
+                else None
+            )
+            for cue in character.speech_cues:
+                speech_duration = cue.end_seconds - cue.start_seconds
+                # JSON string encoding keeps quotes, punctuation, Unicode and line breaks
+                # safe inside CharAI's native say("text", for=..., style=...) DSL.
+                speech_text = json.dumps(cue.text, ensure_ascii=False)
+                events.append(
+                    (
+                        cue.start_seconds,
+                        2,
+                        f"say({speech_text}, for={speech_duration:.3f}, style={cue.style})",
+                    )
+                )
+
+            # Speakers address the nearest scene partner, but should not nod
+            # automatically while delivering every line. Listener attention is
+            # resolved per time segment so a group looks toward the active
+            # speaker nearest to each listener instead of cycling through every
+            # speaker in the scene.
+            for interval_start, _interval_end in merged_intervals:
+                if nearest_index is not None:
+                    target = f"Actor{nearest_index}"
+                    events.append(
+                        (max(interval_start, initial_delay), 3, f"look(at={target})")
+                    )
+
+            speaker_intervals = sorted(
+                (
+                    max(0.0, interval.start_seconds),
+                    min(duration_seconds, interval.end_seconds),
+                    other_index,
+                )
+                for other_index, other in enumerate(characters)
+                if other_index != index
+                for interval in other.speech_intervals
+                if interval.end_seconds > interval.start_seconds
+            )
+            boundaries = sorted(
+                {point for start, end, _ in speaker_intervals for point in (start, end)}
+            )
+            listener_segments: list[tuple[float, float, int]] = []
+            for segment_start, segment_end in zip(boundaries, boundaries[1:], strict=False):
+                if segment_end <= segment_start:
+                    continue
+                midpoint = (segment_start + segment_end) / 2
+                if any(start <= midpoint < end for start, end in merged_intervals):
+                    continue
+                active_speakers = [
+                    other_index
+                    for start, end, other_index in speaker_intervals
+                    if start <= midpoint < end
+                ]
+                if not active_speakers:
+                    continue
+                target_index = min(
+                    active_speakers,
+                    key=lambda other_index: abs(
+                        characters[other_index].x - character.x
+                    ),
+                )
+                if (
+                    listener_segments
+                    and listener_segments[-1][2] == target_index
+                    and abs(listener_segments[-1][1] - segment_start) < 1e-6
+                ):
+                    old_start, _, old_target = listener_segments[-1]
+                    listener_segments[-1] = (old_start, segment_end, old_target)
+                else:
+                    listener_segments.append(
+                        (segment_start, segment_end, target_index)
+                    )
+
+            for interval_start, interval_end, target_index in listener_segments:
+                target = f"Actor{target_index}"
+                events.append(
+                    (max(interval_start, initial_delay), 3, f"look(at={target})")
+                )
+                nod_time = interval_start + 0.9
+                if interval_end - interval_start > 1.2 and nod_time < interval_end:
+                    events.append((max(nod_time, initial_delay), 3, "nod()"))
+                    events.append(
+                        (max(nod_time + 0.35, initial_delay), 3, f"look(at={target})")
+                    )
+
+        for time_seconds, _, action_call in sorted(
+            events, key=lambda item: (item[0], item[1])
+        ):
+            if time_seconds <= duration_seconds:
+                action_call = _with_default_action_destination(action_call, x)
+                lines.append(f"{time_seconds:.3f} {actor}: {action_call}")
+    return "\n".join(lines) + "\n"
+
+
+def render_charai_svg_frames(
+    characters: Sequence[CharAIRenderCharacter],
+    times: Sequence[float],
+    *,
+    duration_seconds: float,
+    width: int = 1280,
+    ground_y: float = 560,
+    node_binary: str | None = None,
+    timeout_seconds: float = 90,
+) -> list[str]:
+    """Render deterministic transparent SVG frames using CharAI's compiled Node engine.
+
+    The engine and library definitions are loaded once per request; all requested
+    timestamps are sampled from the same compiled film for consistent motion.
+    """
+    if not characters:
+        return []
+    if not times:
+        return []
+    if len(characters) > 20 or len(times) > 36000:
+        raise ValueError(
+            "CharAI renders are limited to 20 characters and 36,000 frames per request."
+        )
+    if len({character.id for character in characters}) != len(characters):
+        raise ValueError("CharAI render character IDs must be unique.")
+    if not 0 < duration_seconds <= 120:
+        raise ValueError("CharAI render duration must be between 0 and 120 seconds.")
+    if width < 320 or width > 7680:
+        raise ValueError("CharAI stage width is outside supported bounds.")
+    if any(time < 0 or time > duration_seconds for time in times):
+        raise ValueError("CharAI frame times must fall within the film duration.")
+
+    root = Path(__file__).resolve().parents[1]
+    asset_root = root / "static"
+    renderer_script = asset_root / "charai-node-renderer.cjs"
+    if not renderer_script.is_file() or not (asset_root / "charai-engine.js").is_file():
+        raise CharAIRenderError("The vendored CharAI engine assets are unavailable.")
+
+    binary = node_binary or os.environ.get("STORYRIG_NODE_BINARY", "node")
+    if shutil.which(binary) is None:
+        raise CharAIRenderError(
+            "Node.js is required for CharAI production rendering. "
+            "Install Node 20+ or set STORYRIG_NODE_BINARY."
+        )
+
+    film_script = _build_film_script(
+        characters,
+        duration_seconds=duration_seconds,
+        width=width,
+        ground_y=ground_y,
+    )
+    payload = {
+        "script": film_script,
+        "times": list(times),
+        "characters": [
+            character.model_dump(mode="json") for character in characters
+        ],
+    }
+    try:
+        result = subprocess.run(
+            [binary, str(renderer_script), str(asset_root)],
+            input=json.dumps(payload, separators=(",", ":"), allow_nan=False),
+            capture_output=True,
+            text=True,
+            timeout=timeout_seconds,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise CharAIRenderError(
+            f"CharAI frame rendering exceeded {timeout_seconds:.0f} seconds."
+        ) from exc
+    except OSError as exc:
+        raise CharAIRenderError(f"Could not start the CharAI Node renderer: {exc}") from exc
+
+    if result.returncode != 0:
+        detail = result.stderr.strip() or result.stdout.strip() or "Unknown renderer error."
+        raise CharAIRenderError(f"CharAI rendering failed: {detail[:4000]}")
+    try:
+        output = json.loads(result.stdout)
+        frames = output["frames"]
+    except (json.JSONDecodeError, KeyError, TypeError) as exc:
+        raise CharAIRenderError("CharAI renderer returned an invalid frame response.") from exc
+    if not isinstance(frames, list) or len(frames) != len(times):
+        raise CharAIRenderError("CharAI renderer returned an unexpected frame count.")
+    if not all(isinstance(frame, str) and "<svg" in frame for frame in frames):
+        raise CharAIRenderError("CharAI renderer returned a non-SVG frame.")
+    return frames
+
+
+def render_charai_svg_frame(
+    character: CharAIRenderCharacter,
+    *,
+    time_seconds: float = 0,
+    duration_seconds: float = 4,
+    width: int = 1280,
+    ground_y: float = 560,
+    node_binary: str | None = None,
+) -> str:
+    """Render one CharAI character as a transparent SVG frame."""
+    return render_charai_svg_frames(
+        [character],
+        [time_seconds],
+        duration_seconds=duration_seconds,
+        width=width,
+        ground_y=ground_y,
+        node_binary=node_binary,
+    )[0]
     characters: Sequence[CharAIRenderCharacter],
     *,
     duration_seconds: float,
