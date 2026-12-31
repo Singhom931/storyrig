@@ -471,6 +471,26 @@ class CharAISpeechCue(BaseModel):
         return self
 
 
+class CharAIRenderProp(BaseModel):
+    """A validated StoryRig prop exposed to CharAI's native prop choreography."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z][a-zA-Z0-9_-]*$")
+    x: float = Field(ge=0, le=7680)
+    width: float = Field(gt=0, le=1000)
+    height: float = Field(gt=0, le=1000)
+    color: str = "#A87942"
+    material: Literal["generic", "metal", "wood", "glass", "stone", "cloth"] = "generic"
+
+    @field_validator("color")
+    @classmethod
+    def validate_color(cls, value: str) -> str:
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
+            raise ValueError("Prop color must be a six-digit hex value")
+        return value.upper()
+
+
 class CharAIRenderCharacter(BaseModel):
     """A saved CharAI character placed on a transparent render layer."""
 
@@ -541,6 +561,7 @@ def _build_film_script(
     duration_seconds: float,
     width: int,
     ground_y: float,
+    props: Sequence[CharAIRenderProp] = (),
 ) -> str:
     # CharAI's frame() is fixed at 1280x720. Actor positions are converted
     # into that logical coordinate system, but actor size stays in logical
@@ -550,6 +571,9 @@ def _build_film_script(
         f'film "StoryRig CharAI render" {duration_seconds:.3f}s',
         f"stage width=1280 ground={ground_y:.3f} scale=68",
     ]
+    for prop in props:
+        prop_x = round(prop.x * coordinate_scale, 3)
+        lines.append(f"prop {prop.id} at {prop_x:g}")
     for index, character in enumerate(characters):
         actor = f"Actor{index}"
         x = round(character.x * coordinate_scale, 3)
@@ -716,6 +740,7 @@ def render_charai_svg_frames(
     ground_y: float = 560,
     node_binary: str | None = None,
     timeout_seconds: float = 90,
+    props: Sequence[CharAIRenderProp] = (),
 ) -> list[str]:
     """Render deterministic transparent SVG frames using CharAI's compiled Node engine.
 
@@ -732,6 +757,10 @@ def render_charai_svg_frames(
         )
     if len({character.id for character in characters}) != len(characters):
         raise ValueError("CharAI render character IDs must be unique.")
+    if len({prop.id for prop in props}) != len(props):
+        raise ValueError("CharAI render prop IDs must be unique.")
+    if {prop.id for prop in props} & {character.id for character in characters}:
+        raise ValueError("CharAI render prop IDs must not collide with character IDs.")
     if not 0 < duration_seconds <= 120:
         raise ValueError("CharAI render duration must be between 0 and 120 seconds.")
     if width < 320 or width > 7680:
@@ -757,12 +786,21 @@ def render_charai_svg_frames(
         duration_seconds=duration_seconds,
         width=width,
         ground_y=ground_y,
+        props=props,
     )
     payload = {
         "script": film_script,
         "times": list(times),
         "characters": [
             character.model_dump(mode="json") for character in characters
+        ],
+        "props": [
+            {
+                **prop.model_dump(mode="json"),
+                "width": prop.width * (1280 / width),
+                "height": prop.height * (1280 / width),
+            }
+            for prop in props
         ],
     }
     try:
