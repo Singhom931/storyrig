@@ -329,6 +329,7 @@ def test_runtime_factory_exposes_registered_contracts_to_model_planner(
         "revision.camera.apply",
         "revision.dialogue.apply",
         "revision.prop.apply",
+        "revision.prop.interaction.apply",
         "revision.scene.environment.apply",
         "scene.compose",
         "story.generate",
@@ -1327,3 +1328,73 @@ def test_prop_asset_resolution_reuses_world_interactable_id(tmp_path):
 
     assert result["asset_id"] == "prop:lantern"
     assert result["payload"]["id"] == "lantern"
+
+
+def test_prop_interaction_revision_replaces_only_target_timeline(tmp_path):
+    from storyrig.animation.prop_interactions import (
+        PropInteractionEvent,
+        PropInteractionTimeline,
+    )
+    from storyrig.render.scene_svg import ScenePreviewProp
+
+    database = tmp_path / "director.sqlite3"
+    registry = create_core_specialist_registry(
+        FakeDirectorProvider(), database_path=database
+    )
+    story = registry.get("story.generate")
+    compose = registry.get("scene.compose")
+    interaction = registry.get("revision.prop.interaction.apply")
+    assert story is not None and compose is not None and interaction is not None
+
+    story.handler(story.input_model.model_validate({
+        "prompt": "A fox follows lanterns through a winter forest.",
+        "story_id": "lantern-fox",
+    }))
+    compose.handler(compose.input_model.model_validate({"story_id": "lantern-fox"}))
+    store = SceneCompositionStore(database)
+    saved = store.get("lantern-fox")
+    scene = ScenePreviewRequest.model_validate(saved["scene_requests"]["opening"])
+    scene = scene.model_copy(update={
+        "loose_props": [
+            *scene.loose_props,
+            ScenePreviewProp(
+                definition=PropDefinition(
+                    id="lantern-prop", name="Lantern", width=30, height=48
+                )
+            ),
+        ]
+    })
+    requests = dict(saved["scene_requests"])
+    requests["opening"] = scene.model_dump(mode="json")
+    saved = store.save(
+        "lantern-fox", requests, expected_version=saved["version"], actor="test"
+    )
+
+    timeline = PropInteractionTimeline(
+        id="lantern-handoff",
+        prop_id="lantern-prop",
+        duration_seconds=8,
+        events=[
+            PropInteractionEvent(
+                id="pickup-lantern", time_seconds=1, action="pickup",
+                actor_id="fox", socket_id="right_hand",
+            )
+        ],
+    )
+    result = interaction.handler(interaction.input_model.model_validate({
+        "story_id": "lantern-fox",
+        "expected_project_version": 1,
+        "expected_scene_composition_version": saved["version"],
+        "edits": [{
+            "scene_id": "opening",
+            "prop_id": "lantern-prop",
+            "timeline": timeline.model_dump(mode="json"),
+        }],
+    }))
+
+    persisted = ScenePreviewRequest.model_validate(
+        store.get("lantern-fox")["scene_requests"]["opening"]
+    )
+    assert result["updated_interactions"] == ["opening:lantern-prop"]
+    assert persisted.prop_interactions == [timeline]
+    assert [prop.definition.id for prop in persisted.loose_props] == ["lantern-prop"]
