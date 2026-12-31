@@ -1799,5 +1799,6 @@ def test_auto_camera_frames_charai_native_props():
 
     assert viewport["x"] <= prop.x - prop.width / 2
     assert viewport["x"] + viewport["width"] >= prop.x + prop.width / 2
-    assert viewport["y"] <= 560 - prop.height
-    assert viewport["y"] + viewport["height"] >= 560
+    ground_y = (request.ground_y or 560) * request.height / 720
+    assert viewport["y"] <= ground_y - prop.height
+    assert viewport["y"] + viewport["height"] >= ground_y
