@@ -611,8 +611,6 @@ def create_core_specialist_registry(
         description = value.description
         if value.world_definition is not None:
             world = WorldDefinition.model_validate(value.world_definition)
-            if world.id != value.stable_id and value.stable_id is not None:
-                raise ValueError("Asset resolution received a mismatched world definition.")
             matching_scene = next(
                 (scene for scene in world.scenes if scene.scene_id == value.scene_id),
                 None,
