@@ -1000,6 +1000,7 @@ def compose_story_scenes(
                         ],
                     ],
                     "charai_props": charai_props,
+                    "charai_prop_aliases": prop_aliases,
                 }
             )
         else:
