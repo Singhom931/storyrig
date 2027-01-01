@@ -1082,7 +1082,10 @@ def compile_approved_timeline(
 
     for event in sorted(
         (item for item in events if item.name.startswith("prop.")),
-        key=lambda item: item.time_seconds,
+        key=lambda item: (
+            item.time_seconds,
+            0 if item.name == "prop.picked_up" else 1,
+        ),
     ):
         actor_id = str(event.payload["actor_id"])
         prop_id = str(event.payload["prop_id"])
