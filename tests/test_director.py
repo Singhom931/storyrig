@@ -2269,6 +2269,61 @@ def test_provider_normalizes_prop_drop_to_current_holder():
     ]
 
 
+
+def test_provider_normalizes_prop_release_to_current_holder():
+    payload = make_draft().model_dump()
+    payload["scenes"][0]["prop_interactions"] = [
+        {
+            "id": "parcel_release",
+            "prop_id": "courier_parcel",
+            "duration_seconds": 20,
+            "events": [
+                {
+                    "id": "pickup",
+                    "time_seconds": 1,
+                    "action": "pickup",
+                    "actor_id": "courier",
+                    "socket_id": "right_hand",
+                },
+                {
+                    "id": "release",
+                    "time_seconds": 8,
+                    "action": "release",
+                    "actor_id": "arjun",
+                },
+            ],
+        }
+    ]
+
+    draft = generate_story_draft(make_brief(), FakeProvider(payload))
+    events = draft.scenes[0].prop_interactions[0].events
+    assert [(event.action, event.actor_id) for event in events] == [
+        ("pickup", "courier"),
+        ("release", "courier"),
+    ]
+
+
+def test_provider_removes_release_event_when_prop_is_already_grounded():
+    payload = make_draft().model_dump()
+    payload["scenes"][0]["prop_interactions"] = [
+        {
+            "id": "already_grounded_release",
+            "prop_id": "courier_parcel",
+            "duration_seconds": 20,
+            "events": [
+                {
+                    "id": "release",
+                    "time_seconds": 8,
+                    "action": "release",
+                    "actor_id": "arjun",
+                }
+            ],
+        }
+    ]
+
+    draft = generate_story_draft(make_brief(), FakeProvider(payload))
+    assert draft.scenes[0].prop_interactions[0].events == []
+
 def test_provider_normalizes_prop_use_to_current_holder():
     payload = make_draft().model_dump()
     payload["scenes"][0]["prop_interactions"] = [
