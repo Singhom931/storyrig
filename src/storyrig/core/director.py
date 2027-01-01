@@ -359,6 +359,38 @@ def validate_story_draft(brief: StoryBrief, draft: StoryDraft) -> list[str]:
     return errors
 
 
+_NATIVE_ACTION_FALLBACKS: dict[str, str] = {
+    "smile": "happy",
+    "grin": "happy",
+    "laugh": "funny",
+    "sigh": "sad",
+    "cry": "cry",
+    "gasp": "gasp",
+    "nod": "nod",
+    "point": "point",
+    "beckon": "wave",
+    "offerhand": "reach",
+    "backaway": "backaway",
+    "run": "run",
+    "walk": "walk",
+    "sit": "sit",
+    "kneel": "kneel",
+    "crouch": "crouch",
+    "push": "combat_push",
+    "shove": "combat_shove",
+    "punch": "punch",
+    "kick": "kick",
+    "stumble": "stumble",
+    "fall": "fall",
+    "dance": "dance",
+    "celebrate": "celebrate",
+    "shrug": "shrug",
+    "bow": "bow",
+    "wave": "wave",
+    "clap": "clap",
+}
+
+
 def _normalize_provider_action_fields(raw: object) -> object:
     """Normalize common model shorthand while keeping engine validation strict.
 
@@ -449,8 +481,23 @@ def _normalize_provider_action_fields(raw: object) -> object:
                         try:
                             CharAIActionKeyframe(time_seconds=0, action=candidate)
                         except (TypeError, ValueError):
-                            # Keep the authored motion/description as the native
-                            # StoryRig fallback when the CharAI DSL has no valid call.
+                            # Preserve the intended beat using a native StoryRig
+                            # performance when the CharAI call is unavailable or
+                            # omitted required arguments.
+                            fallback_motion = _NATIVE_ACTION_FALLBACKS.get(action_name)
+                            if action_name == "give" and action_copy.get("prop_id"):
+                                if action_copy.get("target_actor_id"):
+                                    action_copy["prop_action"] = "handover"
+                                else:
+                                    fallback_motion = "reach"
+                            elif action_name == "pickup" and action_copy.get("prop_id"):
+                                action_copy["prop_action"] = "pickup"
+                            elif action_name in {"putdown", "drop"} and action_copy.get(
+                                "prop_id"
+                            ):
+                                action_copy["prop_action"] = "release"
+                            if fallback_motion is not None:
+                                action_copy["motion"] = fallback_motion
                             action_copy["charai_action"] = None
                         else:
                             action_copy["charai_action"] = candidate
