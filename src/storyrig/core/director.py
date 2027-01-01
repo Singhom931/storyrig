@@ -567,15 +567,21 @@ def _normalize_provider_action_fields(raw: object) -> object:
                         actor_id = event_copy.get("actor_id")
                         if event_action == "pickup":
                             holder_id = actor_id if isinstance(actor_id, str) else None
-                        elif event_action == "handover" and holder_id == actor_id:
+                        elif event_action == "handover" and holder_id is not None:
+                            # The replayed holder is authoritative. Providers
+                            # sometimes assign the handover to the recipient or
+                            # another scene actor instead of the current holder.
+                            event_copy["actor_id"] = holder_id
                             target_actor_id = event_copy.get("target_actor_id")
                             holder_id = (
                                 target_actor_id
                                 if isinstance(target_actor_id, str)
                                 else None
                             )
-                        elif event_action in {"equip", "attach"} and holder_id is None:
-                            holder_id = actor_id if isinstance(actor_id, str) else None
+                        elif event_action in {"use", "equip", "attach"} and holder_id is not None:
+                            # These actions must be performed by the actor who
+                            # currently controls the prop, not a guessed actor.
+                            event_copy["actor_id"] = holder_id
                         elif event_action == "drop":
                             if holder_id is None:
                                 # Dropping an already-grounded prop has no effect.
