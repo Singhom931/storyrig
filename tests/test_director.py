@@ -2631,14 +2631,11 @@ def test_provider_replays_action_prop_ownership_chronologically_without_reorderi
     draft = generate_story_draft(brief, FakeProvider(payload))
     release, handover, pickup = draft.scenes[0].actions
 
-    assert [action.prop_action for action in draft.scenes[0].actions] == [
-        "release",
-        "handover",
-        "pickup",
-    ]
+    # Per-actor actions remain sequential in authored order. The release is
+    # therefore scheduled before the handover and must not borrow its holder.
+    assert release.prop_actor_id == "courier"
+    assert handover.prop_action is None
     assert pickup.prop_actor_id == "courier"
-    assert handover.prop_actor_id == "courier"
-    assert release.prop_actor_id == "arjun"
 
 
 def test_provider_processes_pickup_before_release_at_equal_timestamp():
@@ -2668,3 +2665,44 @@ def test_provider_processes_pickup_before_release_at_equal_timestamp():
     assert release.prop_action == "release"
     assert release.prop_actor_id == "courier"
     assert pickup.prop_actor_id == "courier"
+
+
+
+def test_provider_and_compiler_share_effective_prop_action_timing():
+    payload = make_draft().model_dump()
+    payload["scenes"][0]["character_ids"].append("arjun")
+    payload["scenes"][0]["actions"] = [
+        {
+            "actor_id": "courier", "motion": "idle", "start_seconds": 2,
+            "duration_seconds": 1, "prop_id": "sealed_courier_package",
+            "prop_action": "pickup",
+        },
+        {
+            "actor_id": "keeper", "motion": "idle", "start_seconds": 4,
+            "duration_seconds": 1, "prop_id": "sealed_courier_package",
+            "prop_action": "handover", "target_actor_id": "arjun",
+        },
+        {
+            "actor_id": "keeper", "motion": "idle", "start_seconds": 8,
+            "duration_seconds": 1, "prop_id": "sealed_courier_package",
+            "prop_action": "release",
+        },
+    ]
+    brief = make_brief()
+    brief.cast_ids.append("arjun")
+    draft = generate_story_draft(brief, FakeProvider(payload))
+    assert draft.scenes[0].actions[1].prop_actor_id == "courier"
+    assert draft.scenes[0].actions[2].prop_actor_id == "arjun"
+
+    approved = approve_story_draft(
+        draft, approved_by="story-editor", confirmation=True
+    )
+    prop_events = [
+        event for event in compile_approved_timeline(approved).events
+        if event.name.startswith("prop.")
+    ]
+    assert [(event.name, event.time_seconds) for event in prop_events] == [
+        ("prop.picked_up", 2),
+        ("prop.handed_over", 5),
+        ("prop.released", 9),
+    ]

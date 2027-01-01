@@ -523,24 +523,54 @@ def _normalize_provider_action_fields(raw: object) -> object:
                 for index, action_copy in enumerate(normalized_actions)
                 if isinstance(action_copy, dict)
             ]
-            # Provider array order is not guaranteed to be chronological. Replay
-            # ownership by scene time while keeping the authored action list
-            # untouched. At equal timestamps, establish pickup before handover
-            # and release so the state transition is deterministic.
+            # Mirror the compiler's actor-scoped scheduling exactly. Explicit
+            # start_seconds can delay an action, while actions for the same actor
+            # remain sequential. Ownership transitions occur when the prop event
+            # is emitted (pickup at start unless it has a reach target; all other
+            # prop actions at action end).
+            actor_offsets: dict[str, float] = {}
+            ownership_times: dict[int, float] = {}
+            for index, action_copy in enumerate(normalized_actions):
+                if not isinstance(action_copy, dict):
+                    continue
+                actor_id = action_copy.get("actor_id")
+                if not isinstance(actor_id, str):
+                    continue
+                raw_start = action_copy.get("start_seconds", 0)
+                requested_start = (
+                    float(raw_start)
+                    if isinstance(raw_start, (int, float))
+                    and not isinstance(raw_start, bool)
+                    else 0.0
+                )
+                duration = action_copy.get("duration_seconds", 1)
+                duration = (
+                    float(duration)
+                    if isinstance(duration, (int, float))
+                    and not isinstance(duration, bool)
+                    else 1.0
+                )
+                action_start = max(actor_offsets.get(actor_id, 0.0), requested_start)
+                actor_offsets[actor_id] = action_start + duration
+                if action_copy.get("prop_action") is not None:
+                    event_time = action_start
+                    if (
+                        action_copy.get("prop_action") != "pickup"
+                        or action_copy.get("reach_target") is not None
+                    ):
+                        event_time += duration
+                    ownership_times[index] = event_time
+            ownership_events = [
+                (index, action_copy)
+                for index, action_copy in enumerate(normalized_actions)
+                if index in ownership_times and isinstance(action_copy, dict)
+            ]
+            # The compiler orders pickup before other prop events at equal times;
+            # preserve authored order for all remaining ties.
             ownership_events.sort(
                 key=lambda item: (
-                    (
-                        float(item[1].get("start_seconds", 0))
-                        if isinstance(item[1].get("start_seconds", 0), (int, float))
-                        and not isinstance(item[1].get("start_seconds", 0), bool)
-                        else 0.0
-                    ),
-                    {
-                        "pickup": 0,
-                        "handover": 1,
-                        "release": 2,
-                        "throw": 2,
-                    }.get(item[1].get("prop_action"), 3),
+                    ownership_times[item[0]],
+                    0 if item[1].get("prop_action") == "pickup" else 1,
                     item[0],
                 )
             )
@@ -839,7 +869,9 @@ def compile_approved_timeline(
             if actor_id in actor_facings or actor_id in position_keys
         }
         for index, action in enumerate(scene.actions, start=1):
-            actor_offset = actor_offsets.get(action.actor_id, 0.0)
+            actor_offset = max(
+                actor_offsets.get(action.actor_id, 0.0), action.start_seconds
+            )
             if actor_offset + action.duration_seconds > scene.duration_seconds:
                 raise ValueError(
                     f"Scene '{scene.scene_id}' actions exceed the available "
