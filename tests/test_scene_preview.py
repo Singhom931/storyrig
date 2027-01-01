@@ -200,6 +200,57 @@ def test_scene_rejects_choreography_participants_without_rig_characters():
         )
 
 
+
+def test_scene_frame_rejects_choreography_longer_than_animation_timeline():
+    performance = ActionPerformance(
+        id="long_action",
+        name="Long action",
+        duration_seconds=3,
+        tracks=[
+            AnimationTrack(
+                channel="root.x",
+                keyframes=[
+                    MotionKeyframe(time_seconds=0, value=0),
+                    MotionKeyframe(time_seconds=3, value=30),
+                ],
+            )
+        ],
+        phases=[
+            PerformancePhase(
+                id="act",
+                kind=PerformancePhaseKind.EXECUTION,
+                start_seconds=0,
+                end_seconds=3,
+                label="Act",
+            )
+        ],
+    )
+    choreography = InteractionChoreography(
+        id="long_choreography",
+        name="Long choreography",
+        duration_seconds=3,
+        participants=[
+            ChoreographyParticipant(
+                actor_id="hero",
+                role="acts",
+                performance=performance,
+            )
+        ],
+    )
+    scene = ScenePreviewRequest(
+        id="long_choreography_scene",
+        title="Long choreography",
+        characters=[make_character("hero")],
+        choreographies=[choreography],
+    )
+
+    with pytest.raises(ValidationError, match="Choreography.*exceeds"):
+        SceneFrameRequest(
+            scene=scene,
+            timeline=AnimationTimeline(id="short_timeline", duration_seconds=2),
+            time_seconds=1,
+        )
+
 def test_persisted_prop_interaction_timeline_attaches_scene_prop_during_render():
     character = make_character("hero").model_copy(
         update={
