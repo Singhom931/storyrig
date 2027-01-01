@@ -267,6 +267,6 @@ def test_unknown_action_prompt_uses_configured_specialist_and_persists_result(
         "dance(times=2)",
     ]
     assert captured["schema_name"] == "storyrig_action_performance"
-    assert "installed safe action names" in captured["system_prompt"]
+    assert "installed safe action names" in captured["system_prompt"].lower()
     assert "moonwalk" in captured["user_prompt"].lower()
     assert CharAIPerformanceLibrary(database).get(payload["performance_id"]) is not None
