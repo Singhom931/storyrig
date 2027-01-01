@@ -511,6 +511,8 @@ def resolve_prompt_charai_performance(
             reused = True
     except CharAIPerformanceConflict as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
