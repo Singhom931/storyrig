@@ -2148,3 +2148,109 @@ def test_director_scene_validates_prop_timeline_cast_and_duration() -> None:
             character_ids=["courier", "keeper"],
             prop_interactions=[timeline],
         )
+
+
+
+def test_provider_normalizes_bare_charai_action_names_and_prop_shorthand():
+    payload = make_draft().model_dump()
+    payload["scenes"][0]["actions"] = [
+        {
+            "actor_id": "courier",
+            "motion": "run",
+            "charai_action": "run",
+            "approach_distance": 0,
+        },
+        {
+            "actor_id": "courier",
+            "motion": "idle",
+            "charai_action": "sigh",
+            "approach_distance": 0,
+        },
+        {
+            "actor_id": "courier",
+            "motion": "recoil",
+            "charai_action": "gasp",
+        },
+        {
+            "actor_id": "courier",
+            "motion": "nod",
+            "charai_action": "nod",
+        },
+        {
+            "actor_id": "courier",
+            "motion": "idle",
+            "charai_action": "putdown",
+            "prop_id": "lantern",
+            "prop_grip_pose_id": "right_hand_hold",
+        },
+    ]
+
+    draft = generate_story_draft(make_brief(), FakeProvider(payload))
+    actions = draft.scenes[0].actions
+
+    assert [item.charai_action for item in actions[:4]] == [
+        "run()",
+        "sigh()",
+        "gasp()",
+        "nod()",
+    ]
+    assert actions[0].approach_distance == 80
+    assert actions[1].approach_distance == 80
+    assert actions[4].charai_action is None
+    assert actions[4].prop_action == "release"
+    assert actions[4].prop_grip_pose_id is None
+
+
+def test_provider_normalizes_prop_drop_to_current_holder():
+    payload = make_draft().model_dump()
+    payload["scenes"][0]["prop_interactions"] = [
+        {
+            "id": "lantern_handoff",
+            "prop_id": "lantern",
+            "duration_seconds": 20,
+            "events": [
+                {
+                    "id": "pickup",
+                    "time_seconds": 1,
+                    "action": "pickup",
+                    "actor_id": "courier",
+                    "socket_id": "right_hand",
+                },
+                {
+                    "id": "drop",
+                    "time_seconds": 8,
+                    "action": "drop",
+                    "actor_id": "keeper",
+                },
+            ],
+        }
+    ]
+
+    draft = generate_story_draft(make_brief(), FakeProvider(payload))
+    events = draft.scenes[0].prop_interactions[0].events
+    assert [(event.action, event.actor_id) for event in events] == [
+        ("pickup", "courier"),
+        ("drop", "courier"),
+    ]
+
+
+def test_provider_removes_drop_event_when_prop_is_already_grounded():
+    payload = make_draft().model_dump()
+    payload["scenes"][0]["prop_interactions"] = [
+        {
+            "id": "already_grounded",
+            "prop_id": "lantern",
+            "duration_seconds": 20,
+            "events": [
+                {
+                    "id": "drop",
+                    "time_seconds": 8,
+                    "action": "drop",
+                    "actor_id": "courier",
+                }
+            ],
+        }
+    ]
+
+    draft = generate_story_draft(make_brief(), FakeProvider(payload))
+    assert draft.scenes[0].prop_interactions[0].events == []
