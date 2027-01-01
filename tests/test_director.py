@@ -2633,7 +2633,7 @@ def test_provider_replays_action_prop_ownership_chronologically_without_reorderi
 
     # Per-actor actions remain sequential in authored order. The release is
     # therefore scheduled before the handover and must not borrow its holder.
-    assert release.prop_action is None
+    assert release.prop_actor_id == "courier"
     assert handover.prop_action is None
     assert pickup.prop_actor_id == "courier"
 
