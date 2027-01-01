@@ -385,7 +385,9 @@ def test_charai_prop_alias_mapping_preserves_logical_interaction_identity():
     request = ScenePreviewRequest(
         id="scene_platform_discovery",
         title="Platform discovery",
-        charai_characters=[CharAIRenderCharacter(id="arjun", form="skin")],
+        charai_characters=[
+            CharAIRenderCharacter(id="arjun", form="skin", base_character="kai")
+        ],
         charai_props=[
             CharAIRenderProp(id="StoryProp0", x=420, width=48, height=32, color="#8B5A2B")
         ],
