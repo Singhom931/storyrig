@@ -359,16 +359,49 @@ def validate_story_draft(brief: StoryBrief, draft: StoryDraft) -> list[str]:
     return errors
 
 
-def _normalize_provider_action_fields(raw: object) -> object:
-    """Repair common mutually-exclusive action fields in untrusted model output.
+_NATIVE_ACTION_FALLBACKS: dict[str, str] = {
+    "smile": "happy",
+    "grin": "happy",
+    "laugh": "funny",
+    "sigh": "sad",
+    "cry": "cry",
+    "gasp": "gasp",
+    "nod": "nod",
+    "point": "point",
+    "beckon": "wave",
+    "offerhand": "reach",
+    "backaway": "backaway",
+    "run": "run",
+    "walk": "walk",
+    "sit": "sit",
+    "kneel": "kneel",
+    "crouch": "crouch",
+    "push": "combat_push",
+    "shove": "combat_shove",
+    "punch": "punch",
+    "kick": "kick",
+    "stumble": "stumble",
+    "fall": "fall",
+    "dance": "dance",
+    "celebrate": "celebrate",
+    "shrug": "shrug",
+    "bow": "bow",
+    "wave": "wave",
+    "clap": "clap",
+}
 
-    Character-target references take precedence over a simultaneous absolute target.
-    Pickup reach targets remain unchanged; handover reach targets use their dedicated
-    field; reach targets on unrelated actions are discarded. All other provider data
-    remains untouched and is still subject to strict Pydantic validation.
+
+def _normalize_provider_action_fields(raw: object) -> object:
+    """Normalize common model shorthand while keeping engine validation strict.
+
+    Bare CharAI action names are completed to calls, prop shorthand is routed
+    through StoryRig's typed prop contract, and prop ownership is reconciled
+    against the timeline's replayable state.
     """
     if not isinstance(raw, dict):
         return raw
+
+    from storyrig.render.charai_renderer import CharAIActionKeyframe
 
     normalized = dict(raw)
     scenes = raw.get("scenes")
@@ -395,17 +428,132 @@ def _normalize_provider_action_fields(raw: object) -> object:
                 ):
                     action_copy.pop("target", None)
 
+                prop_action = action_copy.get("prop_action")
                 if action_copy.get("reach_target") is not None:
-                    if action_copy.get("prop_action") == "handover":
+                    if prop_action == "handover":
                         if action_copy.get("handover_reach_target") is None:
                             action_copy["handover_reach_target"] = action_copy[
                                 "reach_target"
                             ]
                         action_copy.pop("reach_target", None)
-                    elif action_copy.get("prop_action") != "pickup":
+                    elif prop_action != "pickup":
                         action_copy.pop("reach_target", None)
+
+                if (
+                    action_copy.get("prop_grip_pose_id") is not None
+                    and prop_action != "pickup"
+                ):
+                    action_copy.pop("prop_grip_pose_id", None)
+                if (
+                    action_copy.get("handover_grip_pose_id") is not None
+                    and prop_action != "handover"
+                ):
+                    action_copy.pop("handover_grip_pose_id", None)
+                if (
+                    action_copy.get("handover_reach_target") is not None
+                    and prop_action != "handover"
+                ):
+                    action_copy.pop("handover_reach_target", None)
+
+                approach_distance = action_copy.get("approach_distance")
+                if (
+                    isinstance(approach_distance, (int, float))
+                    and approach_distance <= 0
+                ):
+                    action_copy["approach_distance"] = 80
+
+                charai_action = action_copy.get("charai_action")
+                if isinstance(charai_action, str):
+                    candidate = charai_action.strip()
+                    action_name = candidate.split("(", 1)[0].strip().lower()
+                    # Native prop interactions carry ownership and socket data;
+                    # do not leave these actions as untyped CharAI side effects.
+                    if action_name in {"pickup", "putdown", "drop"} and action_copy.get(
+                        "prop_id"
+                    ):
+                        action_copy["prop_action"] = (
+                            "pickup" if action_name == "pickup" else "release"
+                        )
+                        action_copy["charai_action"] = None
+                    elif (
+                        action_name == "give"
+                        and action_copy.get("prop_id")
+                        and action_copy.get("target_actor_id")
+                    ):
+                        action_copy["prop_action"] = "handover"
+                        action_copy["charai_action"] = None
+                    else:
+                        if action_name == "sit" and candidate == "sit":
+                            candidate = "sit(on=chair)"
+                        elif "(" not in candidate and candidate.replace("_", "").isalnum():
+                            candidate += "()"
+                        try:
+                            CharAIActionKeyframe(time_seconds=0, action=candidate)
+                        except (TypeError, ValueError):
+                            # Preserve the intended beat using a native StoryRig
+                            # performance when the CharAI call is unavailable or
+                            # omitted required arguments.
+                            fallback_motion = _NATIVE_ACTION_FALLBACKS.get(action_name)
+                            if action_name == "give" and action_copy.get("prop_id"):
+                                if action_copy.get("target_actor_id"):
+                                    action_copy["prop_action"] = "handover"
+                                else:
+                                    fallback_motion = "reach"
+                            elif action_name == "pickup" and action_copy.get("prop_id"):
+                                action_copy["prop_action"] = "pickup"
+                            elif action_name in {"putdown", "drop"} and action_copy.get(
+                                "prop_id"
+                            ):
+                                action_copy["prop_action"] = "release"
+                            if fallback_motion is not None:
+                                action_copy["motion"] = fallback_motion
+                            action_copy["charai_action"] = None
+                        else:
+                            action_copy["charai_action"] = candidate
                 normalized_actions.append(action_copy)
             scene_copy["actions"] = normalized_actions
+
+        timelines = scene.get("prop_interactions")
+        if isinstance(timelines, list):
+            normalized_timelines: list[object] = []
+            for timeline in timelines:
+                if not isinstance(timeline, dict):
+                    normalized_timelines.append(timeline)
+                    continue
+                timeline_copy = dict(timeline)
+                events = timeline.get("events")
+                if isinstance(events, list):
+                    holder_id: str | None = None
+                    normalized_events: list[object] = []
+                    for event in events:
+                        if not isinstance(event, dict):
+                            normalized_events.append(event)
+                            continue
+                        event_copy = dict(event)
+                        event_action = event_copy.get("action")
+                        actor_id = event_copy.get("actor_id")
+                        if event_action == "pickup":
+                            holder_id = actor_id if isinstance(actor_id, str) else None
+                        elif event_action == "handover" and holder_id == actor_id:
+                            target_actor_id = event_copy.get("target_actor_id")
+                            holder_id = (
+                                target_actor_id
+                                if isinstance(target_actor_id, str)
+                                else None
+                            )
+                        elif event_action in {"equip", "attach"} and holder_id is None:
+                            holder_id = actor_id if isinstance(actor_id, str) else None
+                        elif event_action == "drop":
+                            if holder_id is None:
+                                # Dropping an already-grounded prop has no effect.
+                                continue
+                            event_copy["actor_id"] = holder_id
+                            holder_id = None
+                        normalized_events.append(event_copy)
+                    timeline_copy["events"] = normalized_events
+                normalized_timelines.append(timeline_copy)
+            scene_copy["prop_interactions"] = normalized_timelines
+
         normalized_scenes.append(scene_copy)
     normalized["scenes"] = normalized_scenes
     return normalized

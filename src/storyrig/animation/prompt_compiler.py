@@ -31,6 +31,13 @@ class PromptAnimationCompilation(BaseModel):
 # The compiler never emits user-provided script fragments or executable code.
 _ACTIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("run", ("runs", "run", "sprints", "sprinting", "rushes")),
+    ("sigh", ("sighs", "sigh")),
+    ("gasp", ("gasps", "gasp")),
+    ("nod", ("nods", "nod")),
+    ("smile", ("smiles", "smile", "grins", "grin")),
+    ("beckon", ("beckons", "beckon")),
+    ("putdown", ("puts down", "put down", "sets down", "set down")),
+    ("point", ("points", "point")),
     ("walk", ("walks", "walk", "strolls", "stroll", "approaches", "approach")),
     ("jump", ("jumps", "jump", "leaps", "leap", "hops", "hop")),
     ("wave", ("waves hello", "waves", "wave", "greets", "greet", "says hello")),
@@ -86,12 +93,14 @@ _HUMAN_ACTIONS = {
     "fight": "swing(times=2, hands=1)", "block": "punchblock()", "punch": "swing(times=1, hands=1)",
     "dodge": "stepback(dist=1)", "reach": "offerhand()", "pickup": "pickup()",
     "push": "push()", "fall": "tripfall()", "stumble": "stumble()",
-    "backaway": "backaway()", "sit": "sit()", "lie_down": "liedown()",
+    "backaway": "backaway()", "sit": "sit(on=chair)", "lie_down": "liedown()",
     "get_up": "standup()", "cower": "cower()", "meditate": "meditate()",
     "stomp": "stomp()", "handshake": "handshake()", "hug": "hug()",
     "highfive": "highfive()", "salute": "salute()", "tantrum": "tantrum()",
     "throw": "throw()", "sleep": "liedown()", "shrug": "shrug()",
-    "sneak": "sneak()",
+    "sneak": "sneak()", "sigh": "sigh()", "gasp": "gasp()",
+    "nod": "nod()", "smile": "face(mood=happy)", "beckon": "beckon()",
+    "putdown": "putdown()", "point": "point()",
 }
 _PUPPET_ACTIONS = {
     "run": "run()", "walk": "walk()", "jump": "jump()", "wave": "hi()",
@@ -226,6 +235,17 @@ def compile_prompt_animation(
                 unsupported.append(semantic_action)
                 continue
             calls = [_movement_call(semantic_action, context, form=form)]
+        elif semantic_action == "sit":
+            calls = ["sit(on=chair)"]
+        elif semantic_action == "pickup":
+            prop_match = re.search(
+                r"\b(?:pick(?:s)? up|grab(?:s)?|lift(?:s)?)\s+(?:the|a|an)\s+[a-z][a-z0-9_-]*",
+                context,
+            )
+            if prop_match is None:
+                unsupported.append(semantic_action)
+                continue
+            calls = ["pickup(prop=StoryProp0)"]
         elif semantic_action == "jump":
             if re.search(r"\b(high|higher|highly)\b", context):
                 calls = ["jump(height=1.8)"]
