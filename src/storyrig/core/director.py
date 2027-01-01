@@ -619,9 +619,36 @@ def _normalize_provider_action_fields(raw: object) -> object:
                                 and event["time_seconds"] >= scene_duration
                             )
                         ]
+                    # Provider event arrays may be authored out of time order.
+                    # Replay and store them chronologically so ownership repair and
+                    # PropInteractionTimeline validation observe the same sequence.
+                    event_priority = {
+                        "pickup": 0,
+                        "handover": 1,
+                        "use": 2,
+                        "equip": 2,
+                        "attach": 2,
+                        "drop": 3,
+                    }
+                    indexed_events = list(enumerate(events))
+                    indexed_events.sort(
+                        key=lambda item: (
+                            (
+                                float(item[1].get("time_seconds", 0))
+                                if isinstance(item[1], dict)
+                                and isinstance(item[1].get("time_seconds", 0), (int, float))
+                                and not isinstance(item[1].get("time_seconds", 0), bool)
+                                else 0.0
+                            ),
+                            event_priority.get(item[1].get("action"), 4)
+                            if isinstance(item[1], dict)
+                            else 4,
+                            item[0],
+                        )
+                    )
                     holder_id: str | None = None
                     normalized_events: list[object] = []
-                    for event in events:
+                    for _, event in indexed_events:
                         if not isinstance(event, dict):
                             normalized_events.append(event)
                             continue
