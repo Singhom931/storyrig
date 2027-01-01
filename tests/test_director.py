@@ -2485,7 +2485,7 @@ def test_provider_reconciles_action_release_to_actual_prop_holder():
             "prop_action": "pickup",
         },
         {
-            "actor_id": "arjun",
+            "actor_id": "keeper",
             "motion": "idle",
             "duration_seconds": 1,
             "prop_id": "sealed_courier_package",
@@ -2513,7 +2513,7 @@ def test_provider_removes_action_release_without_prior_pickup():
     payload = make_draft().model_dump()
     payload["scenes"][0]["actions"] = [
         {
-            "actor_id": "arjun",
+            "actor_id": "keeper",
             "motion": "idle",
             "duration_seconds": 1,
             "prop_id": "sealed_courier_package",
@@ -2529,6 +2529,8 @@ def test_provider_removes_action_release_without_prior_pickup():
 
 def test_provider_replays_action_prop_ownership_chronologically_without_reordering_actions():
     payload = make_draft().model_dump()
+    payload["scenes"][0]["character_ids"].append("arjun")
+    payload["scenes"][0]["starting_positions"]["arjun"] = {"x": 700, "y": 500}
     payload["scenes"][0]["actions"] = [
         {
             "actor_id": "keeper",
@@ -2557,7 +2559,9 @@ def test_provider_replays_action_prop_ownership_chronologically_without_reorderi
         },
     ]
 
-    draft = generate_story_draft(make_brief(), FakeProvider(payload))
+    brief = make_brief()
+    brief.cast_ids.append("arjun")
+    draft = generate_story_draft(brief, FakeProvider(payload))
     release, handover, pickup = draft.scenes[0].actions
 
     assert [action.prop_action for action in draft.scenes[0].actions] == [
@@ -2574,7 +2578,7 @@ def test_provider_processes_pickup_before_release_at_equal_timestamp():
     payload = make_draft().model_dump()
     payload["scenes"][0]["actions"] = [
         {
-            "actor_id": "arjun",
+            "actor_id": "keeper",
             "motion": "idle",
             "start_seconds": 2,
             "duration_seconds": 1,
