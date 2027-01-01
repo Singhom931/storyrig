@@ -111,8 +111,12 @@ def test_charai_library_api_round_trip_and_conflict(tmp_path, monkeypatch) -> No
     assert listed.status_code == 200
     assert listed.json()["count"] == 1
 
-    conflict = client.post("/api/v1/library/charai-characters", json=payload)
-    assert conflict.status_code == 409
+    duplicate_payload = {**payload, "name": "Generated duplicate"}
+    reused = client.post("/api/v1/library/charai-characters", json=duplicate_payload)
+    assert reused.status_code == 200
+    assert reused.json()["version"] == 1
+    assert reused.json()["definition"] == payload
+    assert client.get("/api/v1/library/charai-characters/mara").json()["definition"] == payload
 
     updated = client.put(
         "/api/v1/library/charai-characters/mara",
