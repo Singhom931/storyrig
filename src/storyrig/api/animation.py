@@ -6,13 +6,17 @@ import os
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from storyrig.animation.prompt_compiler import compile_prompt_animation
+from storyrig.animation.prompt_compiler import (
+    PromptAnimationCompilation,
+    compile_prompt_animation,
+)
 from storyrig.core.charai_library import CharAICharacterLibrary
 from storyrig.core.charai_performance_library import (
     CharAIPerformanceConflict,
     CharAIPerformanceDefinition,
     CharAIPerformanceLibrary,
 )
+from storyrig.core.director_provider import create_director_provider_from_env
 from storyrig.core.director_store import (
     DirectorDraftConflict,
     DirectorDraftNotFound,
@@ -22,6 +26,7 @@ from storyrig.core.scene_compositions import SceneCompositionStore
 from storyrig.render.charai_renderer import (
     CharAIActionKeyframe,
     CharAIRenderCharacter,
+    charai_action_catalog,
     render_charai_svg_frames,
 )
 from storyrig.render.scene_svg import ScenePreviewRequest
@@ -377,6 +382,76 @@ def _stored_performance_payload(stored) -> dict[str, object]:
     }
 
 
+class GeneratedActionSequence(BaseModel):
+    """LLM-authored action sequence, validated against the installed safe DSL."""
+
+    model_config = ConfigDict(extra="forbid")
+    interpretation: list[str] = Field(min_length=1, max_length=20)
+    actions: list[CharAIActionKeyframe] = Field(min_length=1, max_length=40)
+
+    @model_validator(mode="after")
+    def validate_sequence(self) -> GeneratedActionSequence:
+        times = [item.time_seconds for item in self.actions]
+        if times != sorted(times) or len(times) != len(set(times)):
+            raise ValueError("Generated action times must be unique and ordered.")
+        return self
+
+
+def _compile_or_generate_action_performance(
+    prompt: str, *, form: str, duration_seconds: float
+) -> PromptAnimationCompilation:
+    """Compose installed primitives first, then use an explicitly configured LLM."""
+    try:
+        return compile_prompt_animation(
+            prompt, form=form, duration_seconds=duration_seconds
+        )
+    except ValueError as compile_error:
+        if "could not identify a supported movement" not in str(compile_error):
+            raise
+
+    provider = create_director_provider_from_env()
+    if provider is None:
+        raise ValueError(
+            "This action is not in the preloaded prompt compiler. Configure an "
+            "explicit StoryRig LLM provider to author a reusable safe performance."
+        )
+    if not hasattr(provider, "generate_structured"):
+        raise ValueError("The configured director provider cannot author action performances.")
+
+    schema = GeneratedActionSequence.model_json_schema()
+    system_prompt = (
+        "You are StoryRig's character-performance specialist. Create a short, "
+        "production-ready sequence for the requested character action. Use only "
+        "the supplied installed CharAI action names and safe named arguments. "
+        "Do not emit code, scripts, new action names, or external actions. "
+        "Return actions in strictly increasing time order, within the requested "
+        "duration. Use species-compatible actions for the requested character form. "
+        "Prefer a small sequence of existing primitives that clearly communicates "
+        "the requested beat. Installed safe action names: "
+        + ", ".join(charai_action_catalog())
+    )
+    raw = provider.generate_structured(
+        system_prompt=system_prompt,
+        user_prompt=(
+            f"Character form: {form}\n"
+            f"Duration seconds: {duration_seconds}\n"
+            f"Requested performance: {prompt}"
+        ),
+        output_schema=schema,
+        schema_name="storyrig_action_performance",
+    )
+    generated = GeneratedActionSequence.model_validate(raw)
+    if generated.actions[-1].time_seconds > duration_seconds:
+        raise ValueError("Generated action exceeds the requested performance duration.")
+    return PromptAnimationCompilation(
+        prompt=prompt,
+        duration_seconds=duration_seconds,
+        form=form,
+        actions=generated.actions,
+        interpretation=generated.interpretation,
+    )
+
+
 class ResolvePromptPerformanceRequest(PromptAnimationRequest):
     """Compile a missing action sequence once and reuse it from the persistent library."""
 
@@ -411,7 +486,7 @@ def resolve_prompt_charai_performance(
         }
 
     try:
-        compiled = compile_prompt_animation(
+        compiled = _compile_or_generate_action_performance(
             request.prompt,
             form=character.definition.form,
             duration_seconds=request.duration_seconds,
