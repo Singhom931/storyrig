@@ -239,7 +239,7 @@ def compile_prompt_animation(
             calls = ["sit(on=chair)"]
         elif semantic_action == "pickup":
             prop_match = re.search(
-                r"\\b(?:pick(?:s)? up|grab(?:s)?|lift(?:s)?)\\s+(?:the|a|an)\\s+[a-z][a-z0-9_-]*",
+                r"\b(?:pick(?:s)? up|grab(?:s)?|lift(?:s)?)\s+(?:the|a|an)\s+[a-z][a-z0-9_-]*",
                 context,
             )
             if prop_match is None:
