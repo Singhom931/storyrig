@@ -170,6 +170,70 @@ def test_revision_plan_accepts_character_attached_prop_ids():
     _validate_target_references(plan, snapshot)
 
 
+def test_revision_plan_rejects_prop_interaction_actor_outside_target_scene():
+    plan = DirectorRevisionPlan.model_validate(
+        {
+            "summary": "Fix the courier parcel handoff.",
+            "operations": [
+                {
+                    "id": "fix_courier_parcel_ownership",
+                    "kind": "prop.interaction",
+                    "target_ids": ["opening", "courier_parcel"],
+                    "instruction": "Make Arjun pick up the parcel before dropping it.",
+                    "rationale": "The parcel needs an established holder.",
+                    "dependencies": [],
+                    "prop_interaction": {
+                        "scene_id": "opening",
+                        "prop_id": "courier_parcel",
+                        "timeline": {
+                            "id": "courier_parcel_timeline",
+                            "prop_id": "courier_parcel",
+                            "duration_seconds": 3,
+                            "events": [
+                                {
+                                    "id": "pickup_parcel",
+                                    "time_seconds": 0.5,
+                                    "action": "pickup",
+                                    "actor_id": "made_up_actor",
+                                    "socket_id": "right_hand",
+                                },
+                                {
+                                    "id": "drop_parcel",
+                                    "time_seconds": 2.0,
+                                    "action": "drop",
+                                    "actor_id": "made_up_actor",
+                                },
+                            ],
+                        },
+                    },
+                }
+            ],
+            "preserve": ["All unrelated scene content"],
+            "questions": [],
+            "requires_clarification": False,
+        }
+    )
+    snapshot = {
+        "project": {
+            "story_id": "courier_story",
+            "brief": {"cast_ids": ["arjun"]},
+            "draft": {"scenes": [{"scene_id": "opening"}]},
+        },
+        "scene_compositions": {
+            "scene_requests": {
+                "opening": {
+                    "characters": [
+                        {"definition": {"id": "arjun"}, "prop_definitions": ["courier_parcel"]}
+                    ]
+                }
+            }
+        },
+    }
+
+    with pytest.raises(ValueError, match="not assigned to scene"):
+        _validate_target_references(plan, snapshot)
+
+
 def test_revision_plan_requires_questions_when_clarification_is_needed():
     with pytest.raises(ValidationError, match="at least one question"):
         DirectorRevisionPlan.model_validate(

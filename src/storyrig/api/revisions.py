@@ -334,6 +334,7 @@ def _validate_target_references(
                 known_ids.add(item["scene_id"])
     # Asset IDs and dialogue cue IDs are intentionally accepted as opaque stable IDs:
     # they may be nested in scene payloads and are resolved by specialists later.
+    scene_requests = snapshot["scene_compositions"].get("scene_requests", {})
     for operation in plan.operations:
         if operation.kind == "clarification":
             continue
@@ -344,6 +345,33 @@ def _validate_target_references(
                 raise ValueError(
                     f"Operation {operation.id!r} targets unknown project ID "
                     f"{target_id!r}. Ask for clarification instead of guessing."
+                )
+        if operation.kind == "prop.interaction" and operation.prop_interaction is not None:
+            scene_request = scene_requests.get(operation.prop_interaction.scene_id)
+            if not isinstance(scene_request, dict):
+                raise ValueError(
+                    f"Prop interaction operation {operation.id!r} targets missing "
+                    f"scene {operation.prop_interaction.scene_id!r}."
+                )
+            scene_actor_ids = {
+                character.get("definition", {}).get("id")
+                for character in scene_request.get("characters", [])
+                if isinstance(character, dict)
+                and isinstance(character.get("definition"), dict)
+                and isinstance(character.get("definition", {}).get("id"), str)
+            }
+            event_actor_ids = {
+                actor_id
+                for event in operation.prop_interaction.timeline.events
+                for actor_id in (event.actor_id, event.target_actor_id)
+                if actor_id is not None
+            }
+            unknown_actors = sorted(event_actor_ids - scene_actor_ids)
+            if unknown_actors:
+                raise ValueError(
+                    f"Prop interaction operation {operation.id!r} references actors "
+                    f"not assigned to scene {operation.prop_interaction.scene_id!r}: "
+                    + ", ".join(unknown_actors)
                 )
 
 
@@ -397,6 +425,19 @@ def plan_project_revision(
         "concise questions; do not guess. Include dependencies where one change must "
         "precede another. The preserve list must explicitly name important untouched "
         "project elements. Keep all changes scoped to the request. "
+        "For prop.interaction operations, author a complete, non-empty, chronological "
+        "event sequence that accomplishes the requested state change; do not return an "
+        "empty timeline when the request asks for a pickup, handover, use, or release. "
+        "The supported actions are pickup, drop, handover, equip, attach, and use; "
+        "there is no release action, so represent releasing a held prop with drop. "
+        "A pickup requires a valid hand socket and establishes the holder. A drop, "
+        "equip, attach, or use must be performed by the current holder. If the prop "
+        "starts grounded and must later be released, include its pickup before its "
+        "drop, with pickup and drop actors matching. Handover requires the current "
+        "holder as actor and the receiving character as target_actor_id. Use only "
+        "character IDs assigned to the target scene, unique event IDs, timestamps "
+        "within the scene duration, and socket IDs supported by the character rig. "
+        "Never invent a holder or omit the ownership-establishing pickup. "
         "This is planning only: "
         "do not claim that edits have been applied, assets generated, or specialists "
         "dispatched."
