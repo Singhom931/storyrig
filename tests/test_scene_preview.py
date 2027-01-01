@@ -54,6 +54,152 @@ def make_character(character_id: str, *, x: float = 160, z_index: int = 0):
     )
 
 
+def test_persisted_choreography_drives_actor_channels_and_contact_metadata():
+    def performance(performance_id, end_value):
+        return ActionPerformance(
+            id=performance_id,
+            name=performance_id,
+            duration_seconds=2,
+            tracks=[
+                AnimationTrack(
+                    channel="root.x",
+                    keyframes=[
+                        MotionKeyframe(time_seconds=0, value=0),
+                        MotionKeyframe(time_seconds=2, value=end_value),
+                    ],
+                )
+            ],
+            phases=[
+                PerformancePhase(
+                    id="execution",
+                    kind=PerformancePhaseKind.EXECUTION,
+                    start_seconds=0,
+                    end_seconds=2,
+                    label="Perform",
+                )
+            ],
+        )
+
+    choreography = InteractionChoreography(
+        id="handoff",
+        name="Synchronized handoff",
+        duration_seconds=2,
+        participants=[
+            ChoreographyParticipant(
+                actor_id="giver",
+                role="offers",
+                performance=performance("offer", 40),
+            ),
+            ChoreographyParticipant(
+                actor_id="receiver",
+                role="accepts",
+                performance=performance("accept", -20),
+            ),
+        ],
+        contacts=[
+            ChoreographyContact(
+                id="hands_meet",
+                actor_a="giver",
+                socket_a="right_hand",
+                actor_b="receiver",
+                socket_b="left_hand",
+                start_seconds=0.5,
+                end_seconds=1.5,
+                contact_type="hand_touch",
+            )
+        ],
+    )
+    scene = ScenePreviewRequest(
+        id="handoff_scene",
+        title="Handoff",
+        characters=[make_character("giver"), make_character("receiver")],
+        choreographies=[choreography],
+    )
+    frame = render_scene_frame(
+        SceneFrameRequest(
+            scene=scene,
+            timeline=AnimationTimeline(id="handoff_timeline", duration_seconds=2),
+            time_seconds=1,
+        )
+    )
+
+    assert frame["channels_by_character"]["giver"]["root.x"] == pytest.approx(30)
+    assert frame["channels_by_character"]["receiver"]["root.x"] == pytest.approx(-15)
+    assert frame["choreography_samples"][0]["active_contact_ids"] == ["hands_meet"]
+    assert frame["choreography_samples"][0]["actors"]["giver"]["phase_id"] == "execution"
+
+
+def test_scene_rejects_choreography_participants_without_rig_characters():
+    choreography = InteractionChoreography(
+        id="missing_actor",
+        name="Missing actor",
+        duration_seconds=2,
+        participants=[
+            ChoreographyParticipant(
+                actor_id="hero",
+                role="one",
+                performance=ActionPerformance(
+                    id="hero_action",
+                    name="Hero action",
+                    duration_seconds=1,
+                    tracks=[
+                        AnimationTrack(
+                            channel="root.x",
+                            keyframes=[
+                                MotionKeyframe(time_seconds=0, value=0),
+                                MotionKeyframe(time_seconds=1, value=10),
+                            ],
+                        )
+                    ],
+                    phases=[
+                        PerformancePhase(
+                            id="act",
+                            kind=PerformancePhaseKind.EXECUTION,
+                            start_seconds=0,
+                            end_seconds=1,
+                            label="Act",
+                        )
+                    ],
+                ),
+            ),
+            ChoreographyParticipant(
+                actor_id="missing",
+                role="two",
+                performance=ActionPerformance(
+                    id="missing_action",
+                    name="Missing action",
+                    duration_seconds=1,
+                    tracks=[
+                        AnimationTrack(
+                            channel="root.x",
+                            keyframes=[
+                                MotionKeyframe(time_seconds=0, value=0),
+                                MotionKeyframe(time_seconds=1, value=10),
+                            ],
+                        )
+                    ],
+                    phases=[
+                        PerformancePhase(
+                            id="act",
+                            kind=PerformancePhaseKind.EXECUTION,
+                            start_seconds=0,
+                            end_seconds=1,
+                            label="Act",
+                        )
+                    ],
+                ),
+            ),
+        ],
+    )
+    with pytest.raises(ValidationError, match="rig-rendered scene characters"):
+        ScenePreviewRequest(
+            id="invalid_choreography",
+            title="Invalid",
+            characters=[make_character("hero")],
+            choreographies=[choreography],
+        )
+
+
 def test_persisted_prop_interaction_timeline_attaches_scene_prop_during_render():
     character = make_character("hero").model_copy(
         update={

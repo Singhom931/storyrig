@@ -10,7 +10,10 @@ from xml.etree import ElementTree
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from storyrig.animation.choreography import InteractionChoreography
+from storyrig.animation.choreography import (
+    InteractionChoreography,
+    sample_choreography,
+)
 from storyrig.animation.clips import rig_pose_from_channels
 from storyrig.animation.prop_interactions import PropInteractionTimeline
 from storyrig.animation.timeline import AnimationTimeline, TimelineEvent, sample_timeline
@@ -183,6 +186,7 @@ class ScenePreviewRequest(BaseModel):
     environment_layers: list[EnvironmentLayer] = Field(default_factory=list)
     loose_props: list[ScenePreviewProp] = Field(default_factory=list)
     prop_interactions: list[PropInteractionTimeline] = Field(default_factory=list)
+    choreographies: list[InteractionChoreography] = Field(default_factory=list)
     characters: list[ScenePreviewCharacter] = Field(default_factory=list)
     charai_characters: list[CharAIRenderCharacter] = Field(
         default_factory=list, max_length=20
@@ -212,6 +216,19 @@ class ScenePreviewRequest(BaseModel):
             raise ValueError("Scene CharAI prop IDs must be unique")
         if set(prop_ids) & set(ids):
             raise ValueError("Scene CharAI prop IDs must not collide with character IDs")
+        choreography_ids = [item.id for item in self.choreographies]
+        if len(choreography_ids) != len(set(choreography_ids)):
+            raise ValueError("Scene choreography IDs must be unique")
+        rig_character_ids = {item.definition.id for item in self.characters}
+        for choreography in self.choreographies:
+            unknown_actors = {
+                participant.actor_id for participant in choreography.participants
+            } - rig_character_ids
+            if unknown_actors:
+                raise ValueError(
+                    "Choreography participants must reference rig-rendered scene characters: "
+                    + ", ".join(sorted(unknown_actors))
+                )
         interaction_ids = [item.id for item in self.prop_interactions]
         if len(interaction_ids) != len(set(interaction_ids)):
             raise ValueError("Prop interaction timeline IDs must be unique")
@@ -265,6 +282,12 @@ class SceneFrameRequest(BaseModel):
 
     @model_validator(mode="after")
     def validate_interaction_durations(self) -> SceneFrameRequest:
+        for choreography in self.scene.choreographies:
+            if choreography.duration_seconds > self.timeline.duration_seconds:
+                raise ValueError(
+                    f"Choreography '{choreography.id}' exceeds "
+                    "the scene animation timeline duration"
+                )
         for interaction in self.scene.prop_interactions:
             if interaction.duration_seconds > self.timeline.duration_seconds:
                 raise ValueError(
@@ -975,6 +998,22 @@ def render_scene_frame(
     interaction_events.sort(key=lambda item: item.time_seconds)
     channels = sampled["channels"]
     assert isinstance(channels, dict)
+    choreography_samples = [
+        sample_choreography(
+            choreography,
+            request.time_seconds,
+            request.previous_time_seconds,
+        )
+        for choreography in request.scene.choreographies
+    ]
+    choreography_channels = {
+        f"actor.{actor_id}.{channel}": value
+        for choreography_sample in choreography_samples
+        for actor_id, actor_sample in choreography_sample.actor_samples.items()
+        for channel, value in actor_sample.channels.items()
+    }
+    # Explicit timeline channels retain precedence over reusable choreography.
+    channels = {**choreography_channels, **channels}
     shared = {
         key: value
         for key, value in channels.items()
@@ -1457,6 +1496,26 @@ def render_scene_frame(
         },
         "camera_viewport": camera_viewport_bounds(frame_scene),
         "events": sampled["events"],
+        "choreography_samples": [
+            {
+                "id": choreography.id,
+                "time_seconds": sample.time_seconds,
+                "active_contact_ids": sample.active_contact_ids,
+                "marker_events": sample.marker_events,
+                "actors": {
+                    actor_id: {
+                        "time_seconds": actor_sample.time_seconds,
+                        "phase_id": actor_sample.phase_id,
+                        "active_contact_ids": actor_sample.active_contact_ids,
+                        "marker_ids": actor_sample.marker_ids,
+                    }
+                    for actor_id, actor_sample in sample.actor_samples.items()
+                },
+            }
+            for choreography, sample in zip(
+                request.scene.choreographies, choreography_samples, strict=True
+            )
+        ],
         "prop_interaction_events": [
             {
                 "id": event.id,
