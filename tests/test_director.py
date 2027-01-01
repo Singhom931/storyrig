@@ -2045,9 +2045,17 @@ def test_provider_action_fields_are_normalized_without_losing_intended_interacti
         },
         {
             "actor_id": "courier",
+            "motion": "idle",
+            "prop_id": "lantern",
+            "prop_action": "pickup",
+            "start_seconds": 0,
+        },
+        {
+            "actor_id": "courier",
             "motion": "walk",
             "prop_id": "lantern",
             "prop_action": "handover",
+            "start_seconds": 1,
             "target_actor_id": "keeper",
             "handover_reach_target": None,
             "reach_target": {"x": 74, "y": 34},
@@ -2064,10 +2072,10 @@ def test_provider_action_fields_are_normalized_without_losing_intended_interacti
 
     assert actions[0].target_actor_id == "keeper"
     assert actions[0].target is None
-    assert actions[1].prop_action == "handover"
-    assert actions[1].handover_reach_target == Vec2(x=74, y=34)
-    assert actions[1].reach_target is None
+    assert actions[2].prop_action == "handover"
+    assert actions[2].handover_reach_target == Vec2(x=74, y=34)
     assert actions[2].reach_target is None
+    assert actions[3].reach_target is None
 
 
 def test_provider_pickup_reach_target_is_preserved():
@@ -2231,6 +2239,13 @@ def test_provider_normalizes_bare_charai_action_names_and_prop_shorthand():
     payload["scenes"][0]["actions"] = [
         {
             "actor_id": "courier",
+            "motion": "idle",
+            "start_seconds": 0,
+            "prop_id": "lantern",
+            "prop_action": "pickup",
+        },
+        {
+            "actor_id": "courier",
             "motion": "run",
             "charai_action": "run",
             "approach_distance": 0,
@@ -2263,17 +2278,17 @@ def test_provider_normalizes_bare_charai_action_names_and_prop_shorthand():
     draft = generate_story_draft(make_brief(), FakeProvider(payload))
     actions = draft.scenes[0].actions
 
-    assert [item.charai_action for item in actions[:4]] == [
+    assert [item.charai_action for item in actions[1:5]] == [
         "run()",
         "sigh()",
         "gasp()",
         "nod()",
     ]
-    assert actions[0].approach_distance == 80
     assert actions[1].approach_distance == 80
-    assert actions[4].charai_action is None
-    assert actions[4].prop_action == "release"
-    assert actions[4].prop_grip_pose_id is None
+    assert actions[2].approach_distance == 80
+    assert actions[5].charai_action is None
+    assert actions[5].prop_action == "release"
+    assert actions[5].prop_grip_pose_id is None
 
 
 def test_provider_trims_prop_interaction_timeline_to_scene_duration():
@@ -2447,6 +2462,13 @@ def test_provider_maps_unsupported_charai_actions_to_native_storyrig_motions():
         {
             "actor_id": "courier",
             "motion": "idle",
+            "prop_id": "lantern",
+            "prop_action": "pickup",
+            "start_seconds": 0,
+        },
+        {
+            "actor_id": "courier",
+            "motion": "idle",
             "charai_action": "smile",
         },
         {
@@ -2460,18 +2482,19 @@ def test_provider_maps_unsupported_charai_actions_to_native_storyrig_motions():
             "charai_action": "give",
             "prop_id": "lantern",
             "target_actor_id": "keeper",
+            "start_seconds": 1,
         },
     ]
 
     draft = generate_story_draft(make_brief(), FakeProvider(payload))
     actions = draft.scenes[0].actions
 
-    assert [(item.motion, item.charai_action) for item in actions] == [
+    assert [(item.motion, item.charai_action) for item in actions[1:]] == [
         ("happy", None),
         ("idle", "sit(on=chair)"),
         ("idle", None),
     ]
-    assert actions[2].prop_action == "handover"
+    assert actions[3].prop_action == "handover"
 
 
 def test_provider_reconciles_action_release_to_actual_prop_holder():
@@ -2530,6 +2553,7 @@ def test_provider_removes_action_release_without_prior_pickup():
 def test_provider_replays_action_prop_ownership_chronologically_without_reordering_actions():
     payload = make_draft().model_dump()
     payload["scenes"][0]["character_ids"].append("arjun")
+    payload["scenes"][0]["starting_positions"]["keeper"] = {"x": 500, "y": 500}
     payload["scenes"][0]["starting_positions"]["arjun"] = {"x": 700, "y": 500}
     payload["scenes"][0]["actions"] = [
         {
