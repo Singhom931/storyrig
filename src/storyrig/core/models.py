@@ -92,6 +92,7 @@ class SceneAction(BaseModel):
     target_reaction: MotionId | None = None
     prop_id: str | None = None
     prop_action: Literal["pickup", "release", "throw", "handover"] | None = None
+    prop_actor_id: str | None = Field(default=None, min_length=1, max_length=64)
     reach_target: Vec2 | None = None
     prop_grip_pose_id: str | None = Field(default=None, min_length=1, pattern=r"^[a-zA-Z0-9_-]+$")
     prop_socket_id: str = Field(default="right_hand", min_length=1, pattern=r"^[a-zA-Z0-9_-]+$")

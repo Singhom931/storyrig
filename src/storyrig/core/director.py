@@ -409,6 +409,7 @@ def _normalize_provider_action_fields(raw: object) -> object:
         return normalized
 
     normalized_scenes: list[object] = []
+    action_prop_holders: dict[str, str] = {}
     for scene in scenes:
         if not isinstance(scene, dict):
             normalized_scenes.append(scene)
@@ -438,22 +439,6 @@ def _normalize_provider_action_fields(raw: object) -> object:
                         action_copy.pop("reach_target", None)
                     elif prop_action != "pickup":
                         action_copy.pop("reach_target", None)
-
-                if (
-                    action_copy.get("prop_grip_pose_id") is not None
-                    and prop_action != "pickup"
-                ):
-                    action_copy.pop("prop_grip_pose_id", None)
-                if (
-                    action_copy.get("handover_grip_pose_id") is not None
-                    and prop_action != "handover"
-                ):
-                    action_copy.pop("handover_grip_pose_id", None)
-                if (
-                    action_copy.get("handover_reach_target") is not None
-                    and prop_action != "handover"
-                ):
-                    action_copy.pop("handover_reach_target", None)
 
                 approach_distance = action_copy.get("approach_distance")
                 if (
@@ -510,7 +495,85 @@ def _normalize_provider_action_fields(raw: object) -> object:
                             action_copy["charai_action"] = None
                         else:
                             action_copy["charai_action"] = candidate
+                # CharAI shorthand may establish prop_action above, so validate
+                # interaction-only fields only after shorthand has been normalized.
+                normalized_prop_action = action_copy.get("prop_action")
+                if (
+                    action_copy.get("prop_grip_pose_id") is not None
+                    and normalized_prop_action != "pickup"
+                ):
+                    action_copy.pop("prop_grip_pose_id", None)
+                if (
+                    action_copy.get("handover_grip_pose_id") is not None
+                    and normalized_prop_action != "handover"
+                ):
+                    action_copy.pop("handover_grip_pose_id", None)
+                if (
+                    action_copy.get("handover_reach_target") is not None
+                    and normalized_prop_action != "handover"
+                ):
+                    action_copy.pop("handover_reach_target", None)
                 normalized_actions.append(action_copy)
+            # Prop ownership is independent of the actor performing the visible
+            # beat. Reconcile action-based release/throw/handover events against
+            # the preceding pickup so a provider cannot release a prop as the
+            # wrong character (or release a prop that nobody picked up).
+            ownership_events = [
+                (index, action_copy)
+                for index, action_copy in enumerate(normalized_actions)
+                if isinstance(action_copy, dict)
+            ]
+            # Provider array order is not guaranteed to be chronological. Replay
+            # ownership by scene time while keeping the authored action list
+            # untouched. At equal timestamps, establish pickup before handover
+            # and release so the state transition is deterministic.
+            ownership_events.sort(
+                key=lambda item: (
+                    (
+                        float(item[1].get("start_seconds", 0))
+                        if isinstance(item[1].get("start_seconds", 0), (int, float))
+                        and not isinstance(item[1].get("start_seconds", 0), bool)
+                        else 0.0
+                    ),
+                    {
+                        "pickup": 0,
+                        "handover": 1,
+                        "release": 2,
+                        "throw": 2,
+                    }.get(item[1].get("prop_action"), 3),
+                    item[0],
+                )
+            )
+            for _, action_copy in ownership_events:
+                prop_id = action_copy.get("prop_id")
+                prop_action = action_copy.get("prop_action")
+                actor_id = action_copy.get("actor_id")
+                if not isinstance(prop_id, str) or not isinstance(actor_id, str):
+                    continue
+                if prop_action == "pickup":
+                    action_copy["prop_actor_id"] = actor_id
+                    action_prop_holders[prop_id] = actor_id
+                elif prop_action == "handover":
+                    holder_id = action_prop_holders.get(prop_id)
+                    if holder_id is not None:
+                        action_copy["prop_actor_id"] = holder_id
+                        target_actor_id = action_copy.get("target_actor_id")
+                        if isinstance(target_actor_id, str):
+                            action_prop_holders[prop_id] = target_actor_id
+                        else:
+                            action_copy["prop_action"] = None
+                            action_prop_holders.pop(prop_id, None)
+                    else:
+                        action_copy["prop_action"] = None
+                elif prop_action in {"release", "throw"}:
+                    holder_id = action_prop_holders.get(prop_id)
+                    if holder_id is None:
+                        # Ignore impossible release attempts; preserve the
+                        # character's movement/performance action.
+                        action_copy["prop_action"] = None
+                    else:
+                        action_copy["prop_actor_id"] = holder_id
+                        action_prop_holders.pop(prop_id, None)
             scene_copy["actions"] = normalized_actions
 
         timelines = scene.get("prop_interactions")
@@ -970,7 +1033,7 @@ def compile_approved_timeline(
                         name=prop_event_name,
                         payload={
                             "scene_id": scene.scene_id,
-                            "actor_id": action.actor_id,
+                            "actor_id": action.prop_actor_id or action.actor_id,
                             "prop_id": action.prop_id,
                             "socket_id": action.prop_socket_id,
                             "to_actor_id": action.target_actor_id or "",
