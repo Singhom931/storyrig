@@ -59,7 +59,11 @@ duration returns the stored version instead of compiling another copy. The
 existing preview and attach-saved endpoints can then be used to review and reuse
 that performance.
 
-The on-demand resolver composes installed safe primitives; it does not invent
-arbitrary renderer code or claim that every possible action can be synthesized.
-Truly novel movements should be authored as native rig-channel performances,
-previewed, validated, and then saved to the same reusable library.
+The on-demand resolver first composes installed safe primitives. If the prompt
+is outside the deterministic compiler, it can ask the explicitly configured
+StoryRig director provider to compose a new sequence from the installed safe
+CharAI action catalogue. The result is validated against the action DSL and
+character form before it is persisted. This does not execute arbitrary renderer
+code or invent new CharAI engine primitives. Truly novel movements that need new
+rig channels still require a native performance implementation, visual preview,
+validation, and then saving to the reusable library.
