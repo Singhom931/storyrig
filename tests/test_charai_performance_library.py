@@ -143,3 +143,67 @@ def test_reusable_charai_performance_api_round_trip(tmp_path, monkeypatch) -> No
         )
         assert deleted.status_code == 204
         assert client.get("/api/v1/animation/library/friendly_wave").status_code == 404
+
+
+
+def test_missing_prompt_performance_is_compiled_and_cached_for_reuse(
+    tmp_path, monkeypatch
+) -> None:
+    database = tmp_path / "director.sqlite3"
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    CharAICharacterLibrary(database).save(
+        CharAICharacterDefinition(
+            id="mara",
+            name="Mara",
+            kind="human",
+            form="skin",
+            definition={"name": "mara"},
+        )
+    )
+
+    request = {
+        "character_id": "mara",
+        "prompt": (
+            "The character smiles, nods, sighs, gasps, beckons, points, "
+            "sits down, and puts down the lantern."
+        ),
+        "duration_seconds": 8,
+    }
+    with TestClient(app) as client:
+        first = client.post("/api/v1/animation/library/resolve", json=request)
+        assert first.status_code == 200, first.text
+        first_payload = first.json()
+        assert first_payload["reused"] is False
+        assert first_payload["version"] == 1
+        assert first_payload["definition"]["interpretation"] == [
+            "Smile",
+            "Nod",
+            "Sigh",
+            "Gasp",
+            "Beckon",
+            "Point",
+            "Sit",
+            "Putdown",
+        ]
+        assert [item["action"] for item in first_payload["definition"]["actions"]] == [
+            "face(mood=happy)",
+            "nod()",
+            "sigh()",
+            "gasp()",
+            "beckon()",
+            "point()",
+            "sit(on=chair)",
+            "putdown()",
+        ]
+
+        second = client.post("/api/v1/animation/library/resolve", json=request)
+        assert second.status_code == 200, second.text
+        assert second.json()["reused"] is True
+        assert second.json()["performance_id"] == first_payload["performance_id"]
+        assert second.json()["definition"] == first_payload["definition"]
+
+        saved = CharAIPerformanceLibrary(database).get(
+            first_payload["performance_id"]
+        )
+        assert saved is not None
+        assert saved.version == 1
