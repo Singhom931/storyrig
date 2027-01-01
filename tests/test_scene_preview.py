@@ -360,6 +360,52 @@ def test_scene_rejects_interaction_timeline_for_unknown_prop():
         )
 
 
+
+def test_charai_prop_alias_mapping_preserves_logical_interaction_identity():
+    interaction = PropInteractionTimeline(
+        id="courier_parcel_interaction",
+        prop_id="courier_parcel",
+        duration_seconds=3,
+        events=[
+            PropInteractionEvent(
+                id="pickup_parcel",
+                time_seconds=0.5,
+                action="pickup",
+                actor_id="arjun",
+                socket_id="right_hand",
+            ),
+            PropInteractionEvent(
+                id="drop_parcel",
+                time_seconds=2.0,
+                action="drop",
+                actor_id="arjun",
+            ),
+        ],
+    )
+    request = ScenePreviewRequest(
+        id="scene_platform_discovery",
+        title="Platform discovery",
+        charai_characters=[
+            CharAIRenderCharacter(id="arjun", form="skin", base_character="kai")
+        ],
+        charai_props=[
+            CharAIRenderProp(id="StoryProp0", x=420, width=48, height=32, color="#8B5A2B")
+        ],
+        charai_prop_aliases={"courier_parcel": "StoryProp0"},
+        prop_interactions=[interaction],
+    )
+
+    assert request.charai_prop_aliases["courier_parcel"] == "StoryProp0"
+
+
+def test_charai_prop_alias_mapping_rejects_missing_renderer_prop():
+    with pytest.raises(ValidationError, match="missing renderer props"):
+        ScenePreviewRequest(
+            id="scene_platform_discovery",
+            title="Platform discovery",
+            charai_prop_aliases={"courier_parcel": "StoryProp0"},
+        )
+
 def test_scene_preview_composes_multiple_characters_and_background():
     request = ScenePreviewRequest(
         id="market",

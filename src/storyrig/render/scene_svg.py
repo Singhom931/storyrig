@@ -192,6 +192,8 @@ class ScenePreviewRequest(BaseModel):
         default_factory=list, max_length=20
     )
     charai_props: list[CharAIRenderProp] = Field(default_factory=list, max_length=100)
+    # Stable logical prop IDs mapped to the internal IDs exposed to CharAI.
+    charai_prop_aliases: dict[str, str] = Field(default_factory=dict)
     captions: list[CaptionCue] = Field(default_factory=list, max_length=200)
 
     @field_validator("background_color", "ground_color")
@@ -216,6 +218,14 @@ class ScenePreviewRequest(BaseModel):
             raise ValueError("Scene CharAI prop IDs must be unique")
         if set(prop_ids) & set(ids):
             raise ValueError("Scene CharAI prop IDs must not collide with character IDs")
+        if len(set(self.charai_prop_aliases.values())) != len(self.charai_prop_aliases):
+            raise ValueError("CharAI prop aliases must resolve to unique renderer prop IDs")
+        unknown_charai_aliases = set(self.charai_prop_aliases.values()) - set(prop_ids)
+        if unknown_charai_aliases:
+            raise ValueError(
+                "CharAI prop aliases reference missing renderer props: "
+                + ", ".join(sorted(unknown_charai_aliases))
+            )
         choreography_ids = [item.id for item in self.choreographies]
         if len(choreography_ids) != len(set(choreography_ids)):
             raise ValueError("Scene choreography IDs must be unique")
@@ -243,6 +253,9 @@ class ScenePreviewRequest(BaseModel):
             for character in self.characters
             for prop_id in character.prop_definitions
         )
+        # Interaction timelines use stable logical IDs; CharAI receives the
+        # renderer aliases. Keep both identities valid in the same scene.
+        known_prop_ids.update(self.charai_prop_aliases)
         unknown_interaction_props = set(interaction_prop_ids) - known_prop_ids
         if unknown_interaction_props:
             raise ValueError(

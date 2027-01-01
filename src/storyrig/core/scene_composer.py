@@ -1000,6 +1000,7 @@ def compose_story_scenes(
                         ],
                     ],
                     "charai_props": charai_props,
+                    "charai_prop_aliases": prop_aliases,
                 }
             )
         else:
@@ -1015,6 +1016,7 @@ def compose_story_scenes(
                 characters=characters,
                 charai_characters=charai_characters,
                 charai_props=charai_props,
+                charai_prop_aliases=prop_aliases,
                 captions=[
                     CaptionCue(
                         start_seconds=line.start_seconds,

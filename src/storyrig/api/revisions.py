@@ -305,6 +305,11 @@ def _validate_target_references(
         for prop in scene_request.get("charai_props", []):
             if isinstance(prop, dict) and isinstance(prop.get("id"), str):
                 known_ids.add(prop["id"])
+        # Logical prop IDs mapped to CharAI renderer aliases remain valid
+        # Director targets even though the renderer exposes StoryPropN IDs.
+        for prop_id in scene_request.get("charai_prop_aliases", {}):
+            if isinstance(prop_id, str):
+                known_ids.add(prop_id)
         # Character-attached props are renderable interaction targets too.
         # Keep revision planning aligned with the prop-interaction executor,
         # which resolves these IDs from each character's prop_definitions.
