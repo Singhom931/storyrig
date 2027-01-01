@@ -180,7 +180,7 @@ def test_studio_director_revision_proposal_can_be_approved_and_executed():
     from storyrig.studio import studio_page
 
     html = studio_page().body.decode()
-    assert "Approve &amp; execute revision" in html
+    assert "apply.textContent='Approve & execute revision'" in html
     assert "/revisions/'+encodeURIComponent(revisionId)+'/approve" in html
     assert "/revisions/'+encodeURIComponent(revisionId)+'/execute" in html
     assert "executeDirectorRevision" in html
