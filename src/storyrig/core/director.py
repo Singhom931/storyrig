@@ -582,10 +582,12 @@ def _normalize_provider_action_fields(raw: object) -> object:
                             # These actions must be performed by the actor who
                             # currently controls the prop, not a guessed actor.
                             event_copy["actor_id"] = holder_id
-                        elif event_action == "drop":
+                        elif event_action in {"drop", "release"}:
                             if holder_id is None:
-                                # Dropping an already-grounded prop has no effect.
+                                # Releasing an already-grounded prop has no effect.
                                 continue
+                            # The replayed holder is authoritative. Providers
+                            # sometimes assign a release to a different actor.
                             event_copy["actor_id"] = holder_id
                             holder_id = None
                         normalized_events.append(event_copy)
