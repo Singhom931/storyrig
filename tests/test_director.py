@@ -2288,7 +2288,7 @@ def test_provider_maps_unsupported_charai_actions_to_native_storyrig_motions():
 
     assert [(item.motion, item.charai_action) for item in actions] == [
         ("happy", None),
-        ("sit", None),
+        ("idle", "sit(on=chair)"),
         ("idle", None),
     ]
     assert actions[2].prop_action == "handover"
