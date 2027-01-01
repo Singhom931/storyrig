@@ -1489,7 +1489,10 @@ def create_core_specialist_registry(
                 )
             aliases = dict(scene.charai_prop_aliases)
             for existing_id, renderer_id in list(aliases.items()):
-                if renderer_id == mapping.renderer_prop_id or existing_id == mapping.logical_prop_id:
+                if (
+                    renderer_id == mapping.renderer_prop_id
+                    or existing_id == mapping.logical_prop_id
+                ):
                     aliases.pop(existing_id)
             aliases[mapping.logical_prop_id] = mapping.renderer_prop_id
             interactions = [
