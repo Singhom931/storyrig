@@ -2670,6 +2670,7 @@ def test_provider_processes_pickup_before_release_at_equal_timestamp():
 
 def test_provider_and_compiler_share_effective_prop_action_timing():
     payload = make_draft().model_dump()
+    payload["scenes"][0]["character_ids"].append("arjun")
     payload["scenes"][0]["actions"] = [
         {
             "actor_id": "courier", "motion": "idle", "start_seconds": 2,
