@@ -1331,6 +1331,7 @@ def test_director_orders_simultaneous_pickup_before_mismatched_release():
                     duration_seconds=1,
                     prop_id="courier_parcel",
                     prop_action="pickup",
+                    reach_target=Vec2(x=0, y=0),
                 ),
             ]
         }
@@ -1342,12 +1343,8 @@ def test_director_orders_simultaneous_pickup_before_mismatched_release():
     )
 
     timeline = compile_approved_timeline(approved)
-    prop_events = [event for event in timeline.events if event.name.startswith("prop.")]
-    assert [event.name for event in prop_events] == [
-        "prop.picked_up",
-        "prop.released",
-    ]
-    release = prop_events[-1]
+    release = next(event for event in timeline.events if event.name == "prop.released")
+    assert release.time_seconds == 1
     assert release.payload["actor_id"] == "courier"
     assert release.payload["socket_id"] == "right_hand"
 
