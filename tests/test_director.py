@@ -2326,6 +2326,49 @@ def test_provider_trims_prop_interaction_timeline_to_scene_duration():
     ]
 
 
+def test_provider_replays_prop_timeline_events_chronologically():
+    payload = make_draft().model_dump()
+    payload["scenes"][0]["prop_interactions"] = [
+        {
+            "id": "parcel_handoff",
+            "prop_id": "parcel",
+            "duration_seconds": 20,
+            "events": [
+                {
+                    "id": "drop",
+                    "time_seconds": 8,
+                    "action": "drop",
+                    "actor_id": "keeper",
+                },
+                {
+                    "id": "handover",
+                    "time_seconds": 4,
+                    "action": "handover",
+                    "actor_id": "keeper",
+                    "target_actor_id": "keeper",
+                    "socket_id": "left_hand",
+                },
+                {
+                    "id": "pickup",
+                    "time_seconds": 1,
+                    "action": "pickup",
+                    "actor_id": "courier",
+                    "socket_id": "right_hand",
+                },
+            ],
+        }
+    ]
+
+    draft = generate_story_draft(make_brief(), FakeProvider(payload))
+    events = draft.scenes[0].prop_interactions[0].events
+
+    assert [(event.id, event.action, event.actor_id) for event in events] == [
+        ("pickup", "pickup", "courier"),
+        ("handover", "handover", "courier"),
+        ("drop", "drop", "keeper"),
+    ]
+
+
 def test_provider_normalizes_prop_drop_to_current_holder():
     payload = make_draft().model_dump()
     payload["scenes"][0]["prop_interactions"] = [
