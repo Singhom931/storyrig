@@ -11,7 +11,7 @@ from storyrig.api.revisions import (
 from storyrig.core.director import DirectorSceneDraft, StoryBrief, StoryDraft
 from storyrig.core.director_orchestrator import DirectorOrchestrator
 from storyrig.core.director_store import DirectorDraftStore
-from storyrig.core.models import Vec2
+from storyrig.core.models import SceneAction, Vec2
 from storyrig.core.production_specialists import create_core_specialist_registry
 from storyrig.core.production_tasks import ProductionTaskGraphStore
 from storyrig.core.props import PropDefinition
@@ -210,3 +210,83 @@ def test_prop_revision_rejects_ambiguous_targets_and_charai_position_fields(tmp_
                 {"scene_id": "room", "prop_id": "sign", "position_x": 50}
             ],
         }))
+
+
+def test_prop_mapping_revision_normalizes_director_ownership_ids(tmp_path):
+    database = tmp_path / "prop-map-revision.sqlite3"
+    brief = StoryBrief(
+        story_id="prop-map-project",
+        title="The Parcel",
+        premise="Arjun picks up a parcel and releases it at the station.",
+        genre="drama",
+        tone="grounded",
+        cast_ids=["arjun"],
+        location_ids=["platform"],
+    )
+    draft = StoryDraft(
+        story_id="prop-map-project",
+        title="The Parcel",
+        scenes=[
+            DirectorSceneDraft(
+                scene_id="platform",
+                title="Platform",
+                summary="Arjun handles the parcel.",
+                dramatic_purpose="Establish parcel ownership.",
+                duration_seconds=5,
+                character_ids=["arjun"],
+                location_id="platform",
+                actions=[
+                    SceneAction(
+                        actor_id="arjun", motion="reach", prop_id="StoryProp0",
+                        prop_action="pickup", prop_socket_id="right_hand",
+                    ),
+                    SceneAction(
+                        actor_id="arjun", motion="reach", prop_id="courier_parcel",
+                        prop_action="release", prop_socket_id="right_hand",
+                    ),
+                ],
+            )
+        ],
+    )
+    DirectorDraftStore(database).create(brief, draft)
+    compositions = SceneCompositionStore(database)
+    scene = ScenePreviewRequest(
+        id="platform",
+        title="Platform",
+        charai_props=[
+            CharAIRenderProp(
+                id="StoryProp0", x=300, width=48, height=32, color="#8B5A2B"
+            )
+        ],
+    )
+    compositions.save(
+        "prop-map-project",
+        {"platform": scene.model_dump(mode="json")},
+        expected_version=0,
+        actor="test",
+        expected_project_version=1,
+    )
+    registry = create_core_specialist_registry(
+        UnusedProvider(), database_path=database
+    )
+    capability = registry.get("revision.prop.map.apply")
+    assert capability is not None
+    result = capability.handler(capability.input_model.model_validate({
+        "story_id": "prop-map-project",
+        "expected_project_version": 1,
+        "expected_scene_composition_version": 1,
+        "mappings": [{
+            "scene_id": "platform",
+            "renderer_prop_id": "StoryProp0",
+            "logical_prop_id": "courier_parcel",
+        }],
+    }))
+
+    assert result["updated_mappings"] == ["platform:StoryProp0->courier_parcel"]
+    saved_project = DirectorDraftStore(database).get("prop-map-project")
+    assert [action.prop_id for action in saved_project.draft.scenes[0].actions] == [
+        "courier_parcel", "courier_parcel"
+    ]
+    saved_scene = compositions.get("prop-map-project")
+    updated = ScenePreviewRequest.model_validate(saved_scene["scene_requests"]["platform"])
+    assert updated.charai_prop_aliases == {"courier_parcel": "StoryProp0"}
