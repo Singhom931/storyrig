@@ -409,6 +409,7 @@ def _normalize_provider_action_fields(raw: object) -> object:
         return normalized
 
     normalized_scenes: list[object] = []
+    action_prop_holders: dict[str, str] = {}
     for scene in scenes:
         if not isinstance(scene, dict):
             normalized_scenes.append(scene)
@@ -511,6 +512,42 @@ def _normalize_provider_action_fields(raw: object) -> object:
                         else:
                             action_copy["charai_action"] = candidate
                 normalized_actions.append(action_copy)
+            # Prop ownership is independent of the actor performing the visible
+            # beat. Reconcile action-based release/throw/handover events against
+            # the preceding pickup so a provider cannot release a prop as the
+            # wrong character (or release a prop that nobody picked up).
+            for action_copy in normalized_actions:
+                if not isinstance(action_copy, dict):
+                    continue
+                prop_id = action_copy.get("prop_id")
+                prop_action = action_copy.get("prop_action")
+                actor_id = action_copy.get("actor_id")
+                if not isinstance(prop_id, str) or not isinstance(actor_id, str):
+                    continue
+                if prop_action == "pickup":
+                    action_copy["prop_actor_id"] = actor_id
+                    action_prop_holders[prop_id] = actor_id
+                elif prop_action == "handover":
+                    holder_id = action_prop_holders.get(prop_id)
+                    if holder_id is not None:
+                        action_copy["prop_actor_id"] = holder_id
+                        target_actor_id = action_copy.get("target_actor_id")
+                        if isinstance(target_actor_id, str):
+                            action_prop_holders[prop_id] = target_actor_id
+                        else:
+                            action_copy["prop_action"] = None
+                            action_prop_holders.pop(prop_id, None)
+                    else:
+                        action_copy["prop_action"] = None
+                elif prop_action in {"release", "throw"}:
+                    holder_id = action_prop_holders.get(prop_id)
+                    if holder_id is None:
+                        # Ignore impossible release attempts; preserve the
+                        # character's movement/performance action.
+                        action_copy["prop_action"] = None
+                    else:
+                        action_copy["prop_actor_id"] = holder_id
+                        action_prop_holders.pop(prop_id, None)
             scene_copy["actions"] = normalized_actions
 
         timelines = scene.get("prop_interactions")
@@ -970,7 +1007,7 @@ def compile_approved_timeline(
                         name=prop_event_name,
                         payload={
                             "scene_id": scene.scene_id,
-                            "actor_id": action.actor_id,
+                            "actor_id": action.prop_actor_id or action.actor_id,
                             "prop_id": action.prop_id,
                             "socket_id": action.prop_socket_id,
                             "to_actor_id": action.target_actor_id or "",
