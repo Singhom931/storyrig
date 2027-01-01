@@ -521,8 +521,41 @@ def _normalize_provider_action_fields(raw: object) -> object:
                     normalized_timelines.append(timeline)
                     continue
                 timeline_copy = dict(timeline)
+                scene_duration = scene_copy.get("duration_seconds")
+                if (
+                    isinstance(scene_duration, (int, float))
+                    and not isinstance(scene_duration, bool)
+                    and scene_duration > 0
+                ):
+                    timeline_duration = timeline_copy.get("duration_seconds")
+                    if (
+                        isinstance(timeline_duration, (int, float))
+                        and not isinstance(timeline_duration, bool)
+                        and timeline_duration > scene_duration
+                    ):
+                        # Providers sometimes plan prop beats against a longer
+                        # imagined scene. Keep the authored scene duration as
+                        # authoritative and trim the timeline to its boundary.
+                        timeline_copy["duration_seconds"] = float(scene_duration)
                 events = timeline.get("events")
                 if isinstance(events, list):
+                    if (
+                        isinstance(scene_duration, (int, float))
+                        and not isinstance(scene_duration, bool)
+                    ):
+                        # Events at or beyond the scene cut cannot be rendered.
+                        # Remove them before replay validation so an otherwise
+                        # usable interaction history does not reject the draft.
+                        events = [
+                            event
+                            for event in events
+                            if not (
+                                isinstance(event, dict)
+                                and isinstance(event.get("time_seconds"), (int, float))
+                                and not isinstance(event.get("time_seconds"), bool)
+                                and event["time_seconds"] >= scene_duration
+                            )
+                        ]
                     holder_id: str | None = None
                     normalized_events: list[object] = []
                     for event in events:
