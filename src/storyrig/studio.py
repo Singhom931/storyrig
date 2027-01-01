@@ -85,10 +85,51 @@ async function planDirectorRevision(){
   const preserveTitle=document.createElement('h3');preserveTitle.textContent='Preserve unchanged';result.append(preserveTitle);
   const preserve=document.createElement('ul');for(const value of plan.preserve){const li=document.createElement('li');li.textContent=value;preserve.append(li)}result.append(preserve);
   if(plan.questions.length){const questionTitle=document.createElement('h3');questionTitle.textContent='Clarification needed';result.append(questionTitle);for(const question of plan.questions){const p=document.createElement('p');p.textContent=question;result.append(p)}}
-  const footer=document.createElement('div');footer.className='muted';footer.textContent=plan.requires_clarification?'The Director needs your answer before this change can be planned safely.':'This is a proposal only. No scenes, assets, dialogue, or timelines have been modified. Specialist execution and safe change-set application are the next implementation stage.';result.append(footer);
-  result.hidden=false;status.textContent=plan.requires_clarification?'Clarification required. Nothing was changed.':'Change plan prepared. Nothing was changed.';
+  const footer=document.createElement('div');footer.className='muted';footer.textContent=plan.requires_clarification?'The Director needs your answer before this change can be planned safely.':'Review the operations above, then approve to dispatch the registered specialists and apply the validated revision.';result.append(footer);
+  if(!plan.requires_clarification){
+   const apply=document.createElement('button');apply.type='button';apply.textContent='Approve & execute revision';apply.className='primary';
+   apply.addEventListener('click',()=>executeDirectorRevision(data,apply,result,status));
+   result.append(apply);
+  }
+  result.hidden=false;status.textContent=plan.requires_clarification?'Clarification required. Nothing was changed.':'Plan ready for approval. Nothing has been changed yet.';
  }catch(error){status.textContent=error.message;result.hidden=true}
  finally{button.disabled=false}
+}
+async function executeDirectorRevision(planData,button,result,status){
+ if(!s.p)return;
+ const storyId=s.p.story_id,revisionId=planData.revision_id;
+ if(!revisionId||!planData.context_versions){status.textContent='The saved revision is missing its approval context. Generate a new plan.';return}
+ if(!confirm('Approve and execute this revision against the current project?'))return;
+ button.disabled=true;status.textContent='Recording approval against the saved project versions…';
+ const request={expected_project_version:planData.project_version,expected_context_versions:planData.context_versions};
+ try{
+  await call(api+'/'+encodeURIComponent(storyId)+'/revisions/'+encodeURIComponent(revisionId)+'/approve',{method:'POST',body:JSON.stringify(request)});
+  status.textContent='Approved. Dispatching specialist tasks and applying validated changes…';
+  const execution=await call(api+'/'+encodeURIComponent(storyId)+'/revisions/'+encodeURIComponent(revisionId)+'/execute',{method:'POST',body:JSON.stringify(request)});
+  const report=document.createElement('section');report.className='panel stack';
+  const heading=document.createElement('h3');heading.textContent='Revision execution · '+execution.execution_status;report.append(heading);
+  const summary=document.createElement('div');summary.className=execution.applied?'good':'muted';summary.textContent=execution.applied?'All revision tasks completed and their changes were applied.':execution.execution_status==='failed'?'Execution did not complete. Review the task errors below.':'Execution is still in progress. Refresh the project or retry the execution to continue.';report.append(summary);
+  const tasks=document.createElement('div');tasks.className='stack';
+  for(const task of execution.tasks||[]){
+   const line=document.createElement('div');line.className='revision';
+   const label=document.createElement('span');label.textContent=task.kind+' · '+task.status+' · '+task.attempts+' attempt(s)';
+   const detail=document.createElement('span');detail.className=task.status==='succeeded'?'good':'muted';detail.textContent=task.error|| (task.output?JSON.stringify(task.output):'');
+   line.append(label,detail);tasks.append(line);
+  }
+  report.append(tasks);result.append(report);
+  if(execution.applied){
+   status.textContent='Revision applied successfully.';
+   await loadProjectSceneCompositions(false);await loadProjectTimeline(false);await loadDialogueTrack(false);await loadProductionAudioMix(false);await loadStoryTimeline(false);
+   say('Director revision '+revisionId+' applied successfully.','good');
+  }else{
+   status.textContent='Execution '+execution.execution_status+'. See specialist task results above.';
+   say('Director revision '+revisionId+' execution '+execution.execution_status+'.','error');
+  }
+ }catch(error){
+  status.textContent='Revision execution failed: '+error.message;
+  const failure=document.createElement('div');failure.className='error';failure.textContent=error.message;result.append(failure);
+  say('Director revision was not confirmed as applied: '+error.message,'error');
+ }finally{button.disabled=false}
 }
 async function save(){try{const d=await call(api+'/'+encodeURIComponent(s.p.story_id),{method:'PUT',body:JSON.stringify({brief:JSON.parse($('brief').value),draft:JSON.parse($('draft').value),expected_version:s.p.version,updated_by:'studio-editor'})});s.p=d.project;render();await history();await list();say('Saved version '+s.p.version,'good')}catch(e){say(e.message,'error')}}
 async function restore(v){if(!confirm('Restore revision '+v+' as a new version?'))return;try{const d=await call(api+'/'+encodeURIComponent(s.p.story_id)+'/restore',{method:'POST',body:JSON.stringify({source_version:v,expected_version:s.p.version,restored_by:'studio-editor'})});s.p=d.project;render();await history();await list();say('Restored as version '+s.p.version,'good')}catch(e){say(e.message,'error')}}
