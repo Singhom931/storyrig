@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import os
 
 from fastapi import APIRouter, HTTPException, Response
@@ -373,6 +374,75 @@ def _stored_performance_payload(stored) -> dict[str, object]:
         "definition": stored.definition.model_dump(mode="json"),
         "version": stored.version,
         "updated_at": stored.updated_at,
+    }
+
+
+class ResolvePromptPerformanceRequest(PromptAnimationRequest):
+    """Compile a missing action sequence once and reuse it from the persistent library."""
+
+
+@router.post("/library/resolve", status_code=200)
+def resolve_prompt_charai_performance(
+    request: ResolvePromptPerformanceRequest,
+) -> dict[str, object]:
+    """Reuse a matching performance or compile, validate, and persist it on demand."""
+    character = _library().get(request.character_id)
+    if character is None:
+        raise HTTPException(status_code=404, detail="Saved CharAI character not found.")
+
+    identity = (
+        f"{character.definition.form}|{request.duration_seconds:.3f}|"
+        f"{request.prompt.strip().casefold()}"
+    )
+    digest = hashlib.sha256(identity.encode("utf-8")).hexdigest()[:24]
+    performance_id = f"generated_{digest}"
+    store = _performance_store()
+    existing = store.get(performance_id)
+    if existing is not None:
+        if existing.definition.form != character.definition.form:
+            raise HTTPException(
+                status_code=409,
+                detail="Cached performance is incompatible with this character form.",
+            )
+        return {
+            **_stored_performance_payload(existing),
+            "performance_id": performance_id,
+            "reused": True,
+        }
+
+    try:
+        compiled = compile_prompt_animation(
+            request.prompt,
+            form=character.definition.form,
+            duration_seconds=request.duration_seconds,
+        )
+        definition = CharAIPerformanceDefinition(
+            id=performance_id,
+            name=("Generated: " + request.prompt.strip())[:120],
+            form=character.definition.form,
+            prompt=compiled.prompt,
+            duration_seconds=compiled.duration_seconds,
+            interpretation=compiled.interpretation,
+            actions=compiled.actions,
+        )
+        try:
+            stored = store.save(definition)
+            reused = False
+        except CharAIPerformanceConflict:
+            # Another request may have compiled the same prompt concurrently.
+            stored = store.get(performance_id)
+            if stored is None:
+                raise
+            reused = True
+    except CharAIPerformanceConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    return {
+        **_stored_performance_payload(stored),
+        "performance_id": performance_id,
+        "reused": reused,
     }
 
 
