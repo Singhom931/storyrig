@@ -2254,3 +2254,37 @@ def test_provider_removes_drop_event_when_prop_is_already_grounded():
 
     draft = generate_story_draft(make_brief(), FakeProvider(payload))
     assert draft.scenes[0].prop_interactions[0].events == []
+
+
+
+def test_provider_maps_unsupported_charai_actions_to_native_storyrig_motions():
+    payload = make_draft().model_dump()
+    payload["scenes"][0]["actions"] = [
+        {
+            "actor_id": "courier",
+            "motion": "idle",
+            "charai_action": "smile",
+        },
+        {
+            "actor_id": "courier",
+            "motion": "idle",
+            "charai_action": "sit",
+        },
+        {
+            "actor_id": "courier",
+            "motion": "idle",
+            "charai_action": "give",
+            "prop_id": "lantern",
+            "target_actor_id": "keeper",
+        },
+    ]
+
+    draft = generate_story_draft(make_brief(), FakeProvider(payload))
+    actions = draft.scenes[0].actions
+
+    assert [(item.motion, item.charai_action) for item in actions] == [
+        ("happy", None),
+        ("sit", None),
+        ("idle", None),
+    ]
+    assert actions[2].prop_action == "handover"
