@@ -250,6 +250,7 @@ def test_scene_frame_rejects_choreography_longer_than_animation_timeline():
             time_seconds=1,
         )
 
+
 def test_persisted_prop_interaction_timeline_attaches_scene_prop_during_render():
     character = make_character("hero").model_copy(
         update={
