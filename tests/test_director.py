@@ -1313,6 +1313,45 @@ def test_director_prop_pickup_and_release_update_rendered_hand_attachments():
     assert released_frame["held_props_by_actor"] == {}
 
 
+def test_director_orders_simultaneous_pickup_before_mismatched_release():
+    source = make_draft()
+    first_scene = source.scenes[0].model_copy(
+        update={
+            "actions": [
+                SceneAction(
+                    actor_id="keeper",
+                    motion="idle",
+                    duration_seconds=1,
+                    prop_id="courier_parcel",
+                    prop_action="release",
+                ),
+                SceneAction(
+                    actor_id="courier",
+                    motion="idle",
+                    duration_seconds=1,
+                    prop_id="courier_parcel",
+                    prop_action="pickup",
+                ),
+            ]
+        }
+    )
+    approved = approve_story_draft(
+        make_draft(scenes=[first_scene, source.scenes[1]]),
+        approved_by="story-editor",
+        confirmation=True,
+    )
+
+    timeline = compile_approved_timeline(approved)
+    prop_events = [event for event in timeline.events if event.name.startswith("prop.")]
+    assert [event.name for event in prop_events] == [
+        "prop.picked_up",
+        "prop.released",
+    ]
+    release = prop_events[-1]
+    assert release.payload["actor_id"] == "courier"
+    assert release.payload["socket_id"] == "right_hand"
+
+
 def test_director_normalizes_release_to_current_prop_holder():
     source = make_draft()
     first_scene = source.scenes[0].model_copy(
