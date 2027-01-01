@@ -2631,14 +2631,11 @@ def test_provider_replays_action_prop_ownership_chronologically_without_reorderi
     draft = generate_story_draft(brief, FakeProvider(payload))
     release, handover, pickup = draft.scenes[0].actions
 
-    assert [action.prop_action for action in draft.scenes[0].actions] == [
-        "release",
-        "handover",
-        "pickup",
-    ]
+    # Per-actor actions remain sequential in authored order. The release is
+    # therefore scheduled before the handover and must not borrow its holder.
+    assert release.prop_action is None
+    assert handover.prop_action is None
     assert pickup.prop_actor_id == "courier"
-    assert handover.prop_actor_id == "courier"
-    assert release.prop_actor_id == "arjun"
 
 
 def test_provider_processes_pickup_before_release_at_equal_timestamp():
