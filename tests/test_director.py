@@ -2472,3 +2472,55 @@ def test_provider_maps_unsupported_charai_actions_to_native_storyrig_motions():
         ("idle", None),
     ]
     assert actions[2].prop_action == "handover"
+
+
+def test_provider_reconciles_action_release_to_actual_prop_holder():
+    payload = make_draft().model_dump()
+    payload["scenes"][0]["actions"] = [
+        {
+            "actor_id": "courier",
+            "motion": "idle",
+            "duration_seconds": 1,
+            "prop_id": "sealed_courier_package",
+            "prop_action": "pickup",
+        },
+        {
+            "actor_id": "arjun",
+            "motion": "idle",
+            "duration_seconds": 1,
+            "prop_id": "sealed_courier_package",
+            "prop_action": "release",
+        },
+    ]
+
+    draft = generate_story_draft(make_brief(), FakeProvider(payload))
+    pickup, release = draft.scenes[0].actions
+
+    assert pickup.prop_actor_id == "courier"
+    assert release.actor_id == "arjun"
+    assert release.prop_actor_id == "courier"
+    approved = approve_story_draft(
+        draft, approved_by="story-editor", confirmation=True
+    )
+    prop_event = next(
+        event for event in compile_approved_timeline(approved).events
+        if event.name == "prop.released"
+    )
+    assert prop_event.payload["actor_id"] == "courier"
+
+
+def test_provider_removes_action_release_without_prior_pickup():
+    payload = make_draft().model_dump()
+    payload["scenes"][0]["actions"] = [
+        {
+            "actor_id": "arjun",
+            "motion": "idle",
+            "duration_seconds": 1,
+            "prop_id": "sealed_courier_package",
+            "prop_action": "release",
+        },
+    ]
+
+    draft = generate_story_draft(make_brief(), FakeProvider(payload))
+
+    assert draft.scenes[0].actions[0].prop_action is None
