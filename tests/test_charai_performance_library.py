@@ -209,3 +209,64 @@ def test_missing_prompt_performance_is_compiled_and_cached_for_reuse(
         )
         assert saved is not None
         assert saved.version == 1
+
+
+
+def test_unknown_action_prompt_uses_configured_specialist_and_persists_result(
+    tmp_path, monkeypatch
+) -> None:
+    database = tmp_path / "director.sqlite3"
+    monkeypatch.setenv("STORYRIG_DIRECTOR_DB", str(database))
+    CharAICharacterLibrary(database).save(
+        CharAICharacterDefinition(
+            id="mara",
+            name="Mara",
+            kind="human",
+            form="skin",
+            definition={"name": "mara"},
+        )
+    )
+    captured = {}
+
+    class FakeActionProvider:
+        def generate_structured(
+            self, *, system_prompt, user_prompt, output_schema, schema_name
+        ):
+            captured["system_prompt"] = system_prompt
+            captured["user_prompt"] = user_prompt
+            captured["schema_name"] = schema_name
+            return {
+                "interpretation": ["Moonwalk", "Dance"],
+                "actions": [
+                    {
+                        "time_seconds": 0,
+                        "action": "walk(to=900, speed=1.2, gait=stroll)",
+                    },
+                    {"time_seconds": 2, "action": "dance(times=2)"},
+                ],
+            }
+
+    monkeypatch.setattr(
+        "storyrig.api.animation.create_director_provider_from_env",
+        lambda: FakeActionProvider(),
+    )
+    request = {
+        "character_id": "mara",
+        "prompt": "Perform a moonwalk while juggling glowing lanterns.",
+        "duration_seconds": 6,
+    }
+    with TestClient(app) as client:
+        response = client.post("/api/v1/animation/library/resolve", json=request)
+
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["reused"] is False
+    assert payload["definition"]["interpretation"] == ["Moonwalk", "Dance"]
+    assert [item["action"] for item in payload["definition"]["actions"]] == [
+        "walk(to=900, speed=1.2, gait=stroll)",
+        "dance(times=2)",
+    ]
+    assert captured["schema_name"] == "storyrig_action_performance"
+    assert "installed safe action names" in captured["system_prompt"]
+    assert "moonwalk" in captured["user_prompt"].lower()
+    assert CharAIPerformanceLibrary(database).get(payload["performance_id"]) is not None
