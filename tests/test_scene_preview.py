@@ -200,7 +200,6 @@ def test_scene_rejects_choreography_participants_without_rig_characters():
         )
 
 
-
 def test_scene_frame_rejects_choreography_longer_than_animation_timeline():
     performance = ActionPerformance(
         id="long_action",
