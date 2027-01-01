@@ -93,12 +93,14 @@ _HUMAN_ACTIONS = {
     "fight": "swing(times=2, hands=1)", "block": "punchblock()", "punch": "swing(times=1, hands=1)",
     "dodge": "stepback(dist=1)", "reach": "offerhand()", "pickup": "pickup()",
     "push": "push()", "fall": "tripfall()", "stumble": "stumble()",
-    "backaway": "backaway()", "sit": "sit()", "lie_down": "liedown()",
+    "backaway": "backaway()", "sit": "sit(on=chair)", "lie_down": "liedown()",
     "get_up": "standup()", "cower": "cower()", "meditate": "meditate()",
     "stomp": "stomp()", "handshake": "handshake()", "hug": "hug()",
     "highfive": "highfive()", "salute": "salute()", "tantrum": "tantrum()",
     "throw": "throw()", "sleep": "liedown()", "shrug": "shrug()",
-    "sneak": "sneak()",
+    "sneak": "sneak()", "sigh": "sigh()", "gasp": "gasp()",
+    "nod": "nod()", "smile": "face(mood=happy)", "beckon": "beckon()",
+    "putdown": "putdown()", "point": "point()",
 }
 _PUPPET_ACTIONS = {
     "run": "run()", "walk": "walk()", "jump": "jump()", "wave": "hi()",
@@ -233,7 +235,9 @@ def compile_prompt_animation(
                 unsupported.append(semantic_action)
                 continue
             calls = [_movement_call(semantic_action, context, form=form)]
-        elif semantic_action == "sit":\n            calls = ["sit(on=chair)"]\n        elif semantic_action == "jump":
+        elif semantic_action == "sit":
+            calls = ["sit(on=chair)"]
+        elif semantic_action == "jump":
             if re.search(r"\b(high|higher|highly)\b", context):
                 calls = ["jump(height=1.8)"]
             elif re.search(r"\b(low|lower)\b", context):
