@@ -516,9 +516,33 @@ def _normalize_provider_action_fields(raw: object) -> object:
             # beat. Reconcile action-based release/throw/handover events against
             # the preceding pickup so a provider cannot release a prop as the
             # wrong character (or release a prop that nobody picked up).
-            for action_copy in normalized_actions:
-                if not isinstance(action_copy, dict):
-                    continue
+            ownership_events = [
+                (index, action_copy)
+                for index, action_copy in enumerate(normalized_actions)
+                if isinstance(action_copy, dict)
+            ]
+            # Provider array order is not guaranteed to be chronological. Replay
+            # ownership by scene time while keeping the authored action list
+            # untouched. At equal timestamps, establish pickup before handover
+            # and release so the state transition is deterministic.
+            ownership_events.sort(
+                key=lambda item: (
+                    (
+                        float(item[1].get("start_seconds", 0))
+                        if isinstance(item[1].get("start_seconds", 0), (int, float))
+                        and not isinstance(item[1].get("start_seconds", 0), bool)
+                        else 0.0
+                    ),
+                    {
+                        "pickup": 0,
+                        "handover": 1,
+                        "release": 2,
+                        "throw": 2,
+                    }.get(item[1].get("prop_action"), 3),
+                    item[0],
+                )
+            )
+            for _, action_copy in ownership_events:
                 prop_id = action_copy.get("prop_id")
                 prop_action = action_copy.get("prop_action")
                 actor_id = action_copy.get("actor_id")
