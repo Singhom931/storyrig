@@ -286,10 +286,11 @@ def test_prop_mapping_revision_normalizes_director_ownership_ids(tmp_path):
 
     assert result["updated_mappings"] == ["platform:StoryProp0->courier_parcel"]
     saved_project = DirectorDraftStore(database).get("prop-map-project")
-    assert [action.prop_id for action in saved_project.draft.scenes[0].actions] == [
+    saved_draft = StoryDraft.model_validate(saved_project.draft)
+    assert [action.prop_id for action in saved_draft.scenes[0].actions] == [
         "courier_parcel", "courier_parcel"
     ]
-    timeline = compile_approved_timeline(saved_project.draft, require_approval=False)
+    timeline = compile_approved_timeline(saved_draft, require_approval=False)
     prop_events = [event for event in timeline.events if event.name.startswith("prop.")]
     assert [event.payload["prop_id"] for event in prop_events] == [
         "courier_parcel", "courier_parcel"
