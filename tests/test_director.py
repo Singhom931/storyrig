@@ -2259,6 +2259,10 @@ def test_provider_removes_drop_event_when_prop_is_already_grounded():
 
 def test_provider_maps_unsupported_charai_actions_to_native_storyrig_motions():
     payload = make_draft().model_dump()
+    payload["scenes"][0]["starting_positions"] = {
+        "courier": {"x": 100, "y": 500},
+        "keeper": {"x": 500, "y": 500},
+    }
     payload["scenes"][0]["actions"] = [
         {
             "actor_id": "courier",
