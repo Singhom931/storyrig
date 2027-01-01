@@ -237,6 +237,15 @@ def compile_prompt_animation(
             calls = [_movement_call(semantic_action, context, form=form)]
         elif semantic_action == "sit":
             calls = ["sit(on=chair)"]
+        elif semantic_action == "pickup":
+            prop_match = re.search(
+                r"\\b(?:pick(?:s)? up|grab(?:s)?|lift(?:s)?)\\s+(?:the|a|an)\\s+[a-z][a-z0-9_-]*",
+                context,
+            )
+            if prop_match is None:
+                unsupported.append(semantic_action)
+                continue
+            calls = ["pickup(prop=StoryProp0)"]
         elif semantic_action == "jump":
             if re.search(r"\b(high|higher|highly)\b", context):
                 calls = ["jump(height=1.8)"]
