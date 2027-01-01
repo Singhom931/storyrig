@@ -330,6 +330,7 @@ def test_runtime_factory_exposes_registered_contracts_to_model_planner(
         "revision.dialogue.apply",
         "revision.prop.apply",
         "revision.prop.interaction.apply",
+        "revision.prop.map.apply",
         "revision.scene.environment.apply",
         "scene.compose",
         "story.generate",
