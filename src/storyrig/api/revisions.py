@@ -397,7 +397,10 @@ def _validate_target_references(
                     f"Prop mapping operation {operation.id!r} references missing "
                     f"CharAI renderer prop {mapping.renderer_prop_id!r}."
                 )
-            if mapping.logical_prop_id in renderer_ids and mapping.logical_prop_id != mapping.renderer_prop_id:
+            if (
+                mapping.logical_prop_id in renderer_ids
+                and mapping.logical_prop_id != mapping.renderer_prop_id
+            ):
                 raise ValueError(
                     f"Logical prop ID {mapping.logical_prop_id!r} collides with a renderer prop."
                 )
@@ -656,7 +659,12 @@ def execute_approved_project_revision(
     unsupported = sorted({
         operation.kind for operation in plan.operations
         if operation.kind not in {
-            "camera.edit", "dialogue.rewrite", "scene.environment", "prop.edit", "prop.interaction", "prop.map"
+            "camera.edit",
+            "dialogue.rewrite",
+            "scene.environment",
+            "prop.edit",
+            "prop.interaction",
+            "prop.map",
         }
     })
     if unsupported:
