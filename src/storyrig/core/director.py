@@ -475,8 +475,17 @@ def _normalize_provider_action_fields(raw: object) -> object:
                             "pickup" if action_name == "pickup" else "release"
                         )
                         action_copy["charai_action"] = None
+                    elif (
+                        action_name == "give"
+                        and action_copy.get("prop_id")
+                        and action_copy.get("target_actor_id")
+                    ):
+                        action_copy["prop_action"] = "handover"
+                        action_copy["charai_action"] = None
                     else:
-                        if "(" not in candidate and candidate.replace("_", "").isalnum():
+                        if action_name == "sit" and candidate == "sit":
+                            candidate = "sit(on=chair)"
+                        elif "(" not in candidate and candidate.replace("_", "").isalnum():
                             candidate += "()"
                         try:
                             CharAIActionKeyframe(time_seconds=0, action=candidate)
