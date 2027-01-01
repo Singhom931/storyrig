@@ -2497,7 +2497,7 @@ def test_provider_reconciles_action_release_to_actual_prop_holder():
     pickup, release = draft.scenes[0].actions
 
     assert pickup.prop_actor_id == "courier"
-    assert release.actor_id == "arjun"
+    assert release.actor_id == "keeper"
     assert release.prop_actor_id == "courier"
     approved = approve_story_draft(
         draft, approved_by="story-editor", confirmation=True
