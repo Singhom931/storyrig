@@ -174,3 +174,14 @@ def test_revision_plan_requires_structured_camera_values():
                 "requires_clarification": False,
             }
         )
+
+
+def test_studio_director_revision_proposal_can_be_approved_and_executed():
+    from storyrig.studio import studio_page
+
+    html = studio_page().body.decode()
+    assert "Approve &amp; execute revision" in html
+    assert "/revisions/'+encodeURIComponent(revisionId)+'/approve" in html
+    assert "/revisions/'+encodeURIComponent(revisionId)+'/execute" in html
+    assert "executeDirectorRevision" in html
+    assert "Specialist execution and safe change-set application are the next implementation stage." not in html
