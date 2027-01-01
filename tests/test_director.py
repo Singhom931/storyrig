@@ -1313,6 +1313,45 @@ def test_director_prop_pickup_and_release_update_rendered_hand_attachments():
     assert released_frame["held_props_by_actor"] == {}
 
 
+def test_director_normalizes_release_to_current_prop_holder():
+    source = make_draft()
+    first_scene = source.scenes[0].model_copy(
+        update={
+            "actions": [
+                SceneAction(
+                    actor_id="courier",
+                    motion="idle",
+                    duration_seconds=1,
+                    prop_id="courier_parcel",
+                    prop_action="pickup",
+                ),
+                SceneAction(
+                    actor_id="keeper",
+                    motion="idle",
+                    duration_seconds=1,
+                ),
+                SceneAction(
+                    actor_id="keeper",
+                    motion="idle",
+                    duration_seconds=1,
+                    prop_id="courier_parcel",
+                    prop_action="release",
+                ),
+            ]
+        }
+    )
+    approved = approve_story_draft(
+        make_draft(scenes=[first_scene, source.scenes[1]]),
+        approved_by="story-editor",
+        confirmation=True,
+    )
+
+    timeline = compile_approved_timeline(approved)
+    release = next(event for event in timeline.events if event.name == "prop.released")
+    assert release.payload["actor_id"] == "courier"
+    assert release.payload["socket_id"] == "right_hand"
+
+
 def test_director_rejects_release_of_a_prop_not_held_by_actor():
     source = make_draft()
     first_scene = source.scenes[0].model_copy(

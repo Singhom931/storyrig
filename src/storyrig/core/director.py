@@ -1094,6 +1094,13 @@ def compile_approved_timeline(
                     f"Prop '{prop_id}' is already held by actor '{held_by[0]}'."
                 )
             held_props[prop_id] = (actor_id, socket_id)
+        elif event.name == "prop.released" and held_by is not None:
+            # Provider-authored actions can name the wrong actor for a release.
+            # The replayed holder and pickup socket are authoritative.
+            actor_id = held_by[0]
+            socket_id = held_by[1]
+            event.payload["actor_id"] = actor_id
+            event.payload["socket_id"] = socket_id
         elif held_by is None or held_by[0] != actor_id:
             raise ValueError(
                 f"Actor '{actor_id}' cannot {event.name.removeprefix('prop.')} "
