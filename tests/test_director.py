@@ -2524,3 +2524,76 @@ def test_provider_removes_action_release_without_prior_pickup():
     draft = generate_story_draft(make_brief(), FakeProvider(payload))
 
     assert draft.scenes[0].actions[0].prop_action is None
+
+
+
+def test_provider_replays_action_prop_ownership_chronologically_without_reordering_actions():
+    payload = make_draft().model_dump()
+    payload["scenes"][0]["actions"] = [
+        {
+            "actor_id": "keeper",
+            "motion": "idle",
+            "start_seconds": 8,
+            "duration_seconds": 1,
+            "prop_id": "sealed_courier_package",
+            "prop_action": "release",
+        },
+        {
+            "actor_id": "keeper",
+            "motion": "idle",
+            "start_seconds": 4,
+            "duration_seconds": 1,
+            "prop_id": "sealed_courier_package",
+            "prop_action": "handover",
+            "target_actor_id": "arjun",
+        },
+        {
+            "actor_id": "courier",
+            "motion": "idle",
+            "start_seconds": 2,
+            "duration_seconds": 1,
+            "prop_id": "sealed_courier_package",
+            "prop_action": "pickup",
+        },
+    ]
+
+    draft = generate_story_draft(make_brief(), FakeProvider(payload))
+    release, handover, pickup = draft.scenes[0].actions
+
+    assert [action.prop_action for action in draft.scenes[0].actions] == [
+        "release",
+        "handover",
+        "pickup",
+    ]
+    assert pickup.prop_actor_id == "courier"
+    assert handover.prop_actor_id == "courier"
+    assert release.prop_actor_id == "arjun"
+
+
+def test_provider_processes_pickup_before_release_at_equal_timestamp():
+    payload = make_draft().model_dump()
+    payload["scenes"][0]["actions"] = [
+        {
+            "actor_id": "arjun",
+            "motion": "idle",
+            "start_seconds": 2,
+            "duration_seconds": 1,
+            "prop_id": "sealed_courier_package",
+            "prop_action": "release",
+        },
+        {
+            "actor_id": "courier",
+            "motion": "idle",
+            "start_seconds": 2,
+            "duration_seconds": 1,
+            "prop_id": "sealed_courier_package",
+            "prop_action": "pickup",
+        },
+    ]
+
+    draft = generate_story_draft(make_brief(), FakeProvider(payload))
+    release, pickup = draft.scenes[0].actions
+
+    assert release.prop_action == "release"
+    assert release.prop_actor_id == "courier"
+    assert pickup.prop_actor_id == "courier"
