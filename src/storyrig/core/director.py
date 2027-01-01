@@ -440,22 +440,6 @@ def _normalize_provider_action_fields(raw: object) -> object:
                     elif prop_action != "pickup":
                         action_copy.pop("reach_target", None)
 
-                if (
-                    action_copy.get("prop_grip_pose_id") is not None
-                    and prop_action != "pickup"
-                ):
-                    action_copy.pop("prop_grip_pose_id", None)
-                if (
-                    action_copy.get("handover_grip_pose_id") is not None
-                    and prop_action != "handover"
-                ):
-                    action_copy.pop("handover_grip_pose_id", None)
-                if (
-                    action_copy.get("handover_reach_target") is not None
-                    and prop_action != "handover"
-                ):
-                    action_copy.pop("handover_reach_target", None)
-
                 approach_distance = action_copy.get("approach_distance")
                 if (
                     isinstance(approach_distance, (int, float))
@@ -511,6 +495,24 @@ def _normalize_provider_action_fields(raw: object) -> object:
                             action_copy["charai_action"] = None
                         else:
                             action_copy["charai_action"] = candidate
+                # CharAI shorthand may establish prop_action above, so validate
+                # interaction-only fields only after shorthand has been normalized.
+                normalized_prop_action = action_copy.get("prop_action")
+                if (
+                    action_copy.get("prop_grip_pose_id") is not None
+                    and normalized_prop_action != "pickup"
+                ):
+                    action_copy.pop("prop_grip_pose_id", None)
+                if (
+                    action_copy.get("handover_grip_pose_id") is not None
+                    and normalized_prop_action != "handover"
+                ):
+                    action_copy.pop("handover_grip_pose_id", None)
+                if (
+                    action_copy.get("handover_reach_target") is not None
+                    and normalized_prop_action != "handover"
+                ):
+                    action_copy.pop("handover_reach_target", None)
                 normalized_actions.append(action_copy)
             # Prop ownership is independent of the actor performing the visible
             # beat. Reconcile action-based release/throw/handover events against
