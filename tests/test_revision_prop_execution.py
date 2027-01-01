@@ -9,7 +9,10 @@ from storyrig.api.revisions import (
     execute_approved_project_revision,
 )
 from storyrig.core.director import (
-    DirectorSceneDraft, StoryBrief, StoryDraft, compile_approved_timeline,
+    DirectorSceneDraft,
+    StoryBrief,
+    StoryDraft,
+    compile_approved_timeline,
 )
 from storyrig.core.director_orchestrator import DirectorOrchestrator
 from storyrig.core.director_store import DirectorDraftStore
