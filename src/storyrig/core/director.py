@@ -582,12 +582,10 @@ def _normalize_provider_action_fields(raw: object) -> object:
                             # These actions must be performed by the actor who
                             # currently controls the prop, not a guessed actor.
                             event_copy["actor_id"] = holder_id
-                        elif event_action in {"drop", "release"}:
+                        elif event_action == "drop":
                             if holder_id is None:
-                                # Releasing an already-grounded prop has no effect.
+                                # Dropping an already-grounded prop has no effect.
                                 continue
-                            # The replayed holder is authoritative. Providers
-                            # sometimes assign a release to a different actor.
                             event_copy["actor_id"] = holder_id
                             holder_id = None
                         normalized_events.append(event_copy)
@@ -1096,6 +1094,13 @@ def compile_approved_timeline(
                     f"Prop '{prop_id}' is already held by actor '{held_by[0]}'."
                 )
             held_props[prop_id] = (actor_id, socket_id)
+        elif event.name == "prop.released" and held_by is not None:
+            # Provider-authored actions can name the wrong actor for a release.
+            # The replayed holder and pickup socket are authoritative.
+            actor_id = held_by[0]
+            socket_id = held_by[1]
+            event.payload["actor_id"] = actor_id
+            event.payload["socket_id"] = socket_id
         elif held_by is None or held_by[0] != actor_id:
             raise ValueError(
                 f"Actor '{actor_id}' cannot {event.name.removeprefix('prop.')} "
