@@ -83,11 +83,20 @@ def list_charai_characters(q: str | None = None) -> dict[str, object]:
 
 
 @router.post("", status_code=201)
-def create_charai_character(definition: CharAICharacterDefinition) -> dict[str, object]:
+def create_charai_character(
+    definition: CharAICharacterDefinition, response: Response
+) -> dict[str, object]:
+    store = _store()
     try:
-        return _payload(_store().save(definition))
+        return _payload(store.save(definition))
     except CharAILibraryConflict as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+        # Generation can retry a create after the character was already saved.
+        # Reuse the canonical saved design rather than failing or overwriting it.
+        existing = store.get(definition.id)
+        if existing is None:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        response.status_code = 200
+        return _payload(existing)
 
 
 @router.get("/{character_id}")
