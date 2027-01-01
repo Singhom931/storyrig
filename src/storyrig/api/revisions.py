@@ -305,6 +305,15 @@ def _validate_target_references(
         for prop in scene_request.get("charai_props", []):
             if isinstance(prop, dict) and isinstance(prop.get("id"), str):
                 known_ids.add(prop["id"])
+        # Character-attached props are renderable interaction targets too.
+        # Keep revision planning aligned with the prop-interaction executor,
+        # which resolves these IDs from each character's prop_definitions.
+        for character in scene_request.get("characters", []):
+            if not isinstance(character, dict):
+                continue
+            for prop_id in character.get("prop_definitions", []):
+                if isinstance(prop_id, str):
+                    known_ids.add(prop_id)
     world = snapshot.get("world", {}).get("world_definition")
     if isinstance(world, dict):
         for collection in (
