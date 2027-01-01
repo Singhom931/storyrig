@@ -9,8 +9,9 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from storyrig.animation.prop_interactions import PropInteractionTimeline
 from storyrig.core.asset_sourcing import AssetSourceResolver
 from storyrig.core.character_library import CharacterLibraryStore
 from storyrig.core.charai_library import CharAICharacterLibrary
@@ -241,6 +242,37 @@ class RevisionPropApplyInput(BaseModel):
     expected_project_version: int = Field(ge=1)
     expected_scene_composition_version: int = Field(ge=0)
     edits: list[ScenePropRevisionEdit] = Field(min_length=1, max_length=80)
+
+
+class ScenePropInteractionRevisionEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    scene_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    prop_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    timeline: PropInteractionTimeline
+
+    @model_validator(mode="after")
+    def validate_timeline_target(self) -> ScenePropInteractionRevisionEdit:
+        if self.timeline.prop_id != self.prop_id:
+            raise ValueError("Interaction timeline prop_id must match the revision target.")
+        return self
+
+
+class RevisionPropInteractionApplyInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    story_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    expected_project_version: int = Field(ge=1)
+    expected_scene_composition_version: int = Field(ge=0)
+    edits: list[ScenePropInteractionRevisionEdit] = Field(min_length=1, max_length=80)
+
+
+class RevisionPropInteractionApplyOutput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    story_id: str
+    scene_composition_version: int = Field(ge=1)
+    updated_interactions: list[str]
 
 
 class RevisionPropApplyOutput(BaseModel):
@@ -1399,6 +1431,77 @@ def create_core_specialist_registry(
             "updated_props": updated_props,
         }
 
+    def apply_revision_prop_interactions(request: BaseModel) -> dict[str, Any]:
+        value = RevisionPropInteractionApplyInput.model_validate(request.model_dump())
+        project = director_store.get(value.story_id)
+        if project.version != value.expected_project_version:
+            raise DirectorDraftConflict(
+                "Project changed before prop interaction revision execution; re-plan the revision."
+            )
+        current = composition_store.get(value.story_id)
+        if current["version"] != value.expected_scene_composition_version:
+            raise DirectorDraftConflict(
+                "Scene compositions changed before prop interaction revision execution."
+            )
+        requests = dict(current["scene_requests"])
+        keys = [(edit.scene_id, edit.prop_id) for edit in value.edits]
+        if len(keys) != len(set(keys)):
+            raise ValueError("Prop interaction revision contains duplicate scene/prop targets.")
+        updated: list[str] = []
+        for edit in value.edits:
+            if edit.scene_id not in requests:
+                raise ValueError(
+                    f"Prop interaction revision targets missing scene {edit.scene_id!r}."
+                )
+            scene = ScenePreviewRequest.model_validate(requests[edit.scene_id])
+            known_props = {
+                prop.definition.id for prop in scene.loose_props
+            } | {
+                prop_id for character in scene.characters
+                for prop_id in character.prop_definitions
+            }
+            if edit.prop_id not in known_props:
+                raise ValueError(
+                    f"Prop interaction target {edit.prop_id!r} is not a renderable prop "
+                    f"in scene {edit.scene_id!r}."
+                )
+            actor_ids = {character.definition.id for character in scene.characters}
+            timeline_actor_ids = (
+                {event.actor_id for event in edit.timeline.events}
+                | {
+                    event.target_actor_id for event in edit.timeline.events
+                    if event.target_actor_id is not None
+                }
+            )
+            unknown_actors = sorted(timeline_actor_ids - actor_ids)
+            if unknown_actors:
+                raise ValueError(
+                    "Prop interaction timeline references actors missing from the scene: "
+                    + ", ".join(unknown_actors)
+                )
+            interactions = [
+                item for item in scene.prop_interactions if item.prop_id != edit.prop_id
+            ]
+            interactions.append(edit.timeline)
+            updated_scene = scene.model_copy(update={"prop_interactions": interactions})
+            validated = ScenePreviewRequest.model_validate(
+                updated_scene.model_dump(mode="python")
+            )
+            requests[edit.scene_id] = validated.model_dump(mode="json")
+            updated.append(f"{edit.scene_id}:{edit.prop_id}")
+        saved = composition_store.save(
+            value.story_id,
+            requests,
+            expected_version=value.expected_scene_composition_version,
+            expected_project_version=value.expected_project_version,
+            actor="approved-director-revision",
+        )
+        return {
+            "story_id": value.story_id,
+            "scene_composition_version": saved["version"],
+            "updated_interactions": updated,
+        }
+
     def apply_revision_dialogue_edits(request: BaseModel) -> dict[str, Any]:
         value = RevisionDialogueApplyInput.model_validate(request.model_dump())
         project = director_store.get(value.story_id)
@@ -1466,6 +1569,15 @@ def create_core_specialist_registry(
             input_model=RevisionPropApplyInput,
             output_model=RevisionPropApplyOutput,
             handler=apply_revision_prop_edits,
+        )
+    )
+
+    registry.register(
+        SpecialistCapability(
+            kind="revision.prop.interaction.apply",
+            input_model=RevisionPropInteractionApplyInput,
+            output_model=RevisionPropInteractionApplyOutput,
+            handler=apply_revision_prop_interactions,
         )
     )
 
