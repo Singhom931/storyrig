@@ -2269,6 +2269,76 @@ def test_provider_normalizes_prop_drop_to_current_holder():
     ]
 
 
+def test_provider_normalizes_prop_use_to_current_holder():
+    payload = make_draft().model_dump()
+    payload["scenes"][0]["prop_interactions"] = [
+        {
+            "id": "parcel_usage",
+            "prop_id": "parcel",
+            "duration_seconds": 20,
+            "events": [
+                {
+                    "id": "pickup",
+                    "time_seconds": 1,
+                    "action": "pickup",
+                    "actor_id": "courier",
+                    "socket_id": "right_hand",
+                },
+                {
+                    "id": "use",
+                    "time_seconds": 4,
+                    "action": "use",
+                    "actor_id": "keeper",
+                },
+            ],
+        }
+    ]
+
+    draft = generate_story_draft(make_brief(), FakeProvider(payload))
+    events = draft.scenes[0].prop_interactions[0].events
+
+    assert [(event.action, event.actor_id) for event in events] == [
+        ("pickup", "courier"),
+        ("use", "courier"),
+    ]
+
+
+def test_provider_normalizes_handover_source_to_current_holder():
+    payload = make_draft().model_dump()
+    payload["scenes"][0]["prop_interactions"] = [
+        {
+            "id": "parcel_handover",
+            "prop_id": "parcel",
+            "duration_seconds": 20,
+            "events": [
+                {
+                    "id": "pickup",
+                    "time_seconds": 1,
+                    "action": "pickup",
+                    "actor_id": "courier",
+                    "socket_id": "right_hand",
+                },
+                {
+                    "id": "handover",
+                    "time_seconds": 4,
+                    "action": "handover",
+                    "actor_id": "keeper",
+                    "target_actor_id": "keeper",
+                    "socket_id": "left_hand",
+                },
+            ],
+        }
+    ]
+
+    draft = generate_story_draft(make_brief(), FakeProvider(payload))
+    events = draft.scenes[0].prop_interactions[0].events
+
+    assert [(event.action, event.actor_id) for event in events] == [
+        ("pickup", "courier"),
+        ("handover", "courier"),
+    ]
+
+
 def test_provider_removes_drop_event_when_prop_is_already_grounded():
     payload = make_draft().model_dump()
     payload["scenes"][0]["prop_interactions"] = [
