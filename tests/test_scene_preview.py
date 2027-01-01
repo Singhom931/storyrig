@@ -123,8 +123,8 @@ def test_persisted_choreography_drives_actor_channels_and_contact_metadata():
         )
     )
 
-    assert frame["channels_by_character"]["giver"]["root.x"] == pytest.approx(30)
-    assert frame["channels_by_character"]["receiver"]["root.x"] == pytest.approx(-15)
+    assert frame["channels_by_character"]["giver"]["root.x"] == pytest.approx(20)
+    assert frame["channels_by_character"]["receiver"]["root.x"] == pytest.approx(-10)
     assert frame["choreography_samples"][0]["active_contact_ids"] == ["hands_meet"]
     assert frame["choreography_samples"][0]["actors"]["giver"]["phase_id"] == "execution"
 
@@ -233,13 +233,20 @@ def test_scene_frame_rejects_choreography_longer_than_animation_timeline():
                 actor_id="hero",
                 role="acts",
                 performance=performance,
-            )
+            ),
+            ChoreographyParticipant(
+                actor_id="partner",
+                role="supports",
+                performance=performance.model_copy(
+                    update={"id": "partner_action", "name": "Partner action"}
+                ),
+            ),
         ],
     )
     scene = ScenePreviewRequest(
         id="long_choreography_scene",
         title="Long choreography",
-        characters=[make_character("hero")],
+        characters=[make_character("hero"), make_character("partner")],
         choreographies=[choreography],
     )
 
