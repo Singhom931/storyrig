@@ -1473,7 +1473,9 @@ def create_core_specialist_registry(
         if len(keys) != len(set(keys)):
             raise ValueError("Prop mapping revision contains duplicate renderer targets.")
         requests = dict(current["scene_requests"])
-        scenes = list(project.draft.scenes)
+        current_draft = StoryDraft.model_validate(project.draft)
+        current_brief = StoryBrief.model_validate(project.brief)
+        scenes = list(current_draft.scenes)
         updated: list[str] = []
         for mapping in value.mappings:
             if mapping.scene_id not in requests:
@@ -1520,9 +1522,9 @@ def create_core_specialist_registry(
             updated.append(
                 f"{mapping.scene_id}:{mapping.renderer_prop_id}->{mapping.logical_prop_id}"
             )
-        updated_draft = project.draft.model_copy(update={"scenes": scenes})
+        updated_draft = current_draft.model_copy(update={"scenes": scenes})
         saved_project = director_store.update(
-            value.story_id, project.brief, updated_draft,
+            value.story_id, current_brief, updated_draft,
             expected_version=value.expected_project_version,
             actor="approved-director-revision",
         )
