@@ -84,6 +84,18 @@ python scripts/benchmark_gpu_raster.py --iterations 30
 
 It measures uncached CPU and GPU rasterization, reports the OpenGL renderer name, compares pixels, and only marks the result ready when the NVIDIA renderer is actually selected, the GPU path is faster, and image differences stay within tolerance. You can optionally pass `--scene-json path\\to\\scene.json` to benchmark a saved `ScenePreviewRequest`.
 
+For a repeatable multi-scene comparison, save several representative scene compositions as JSON files accepted by `ScenePreviewRequest` (the file may contain the raw scene object or an object with a top-level `scene` property). Include different cast sizes, environment layers, props, and text/image-heavy scenes rather than benchmarking only one simple composition. Run:
+
+```powershell
+python scripts/benchmark_gpu_raster_suite.py `
+  --scene-json .\\bench-scenes\\dialogue.json .\\bench-scenes\\crowd.json .\\bench-scenes\\environment.json `
+  --iterations 20 `
+  --warmup 3 `
+  --output-dir .\\gpu-raster-suite
+```
+
+The suite benchmarks every input at both 640x360 and 1280x720 by default. It uses separate uncached samples after warm-up, aggregates per-scene median render times, and writes `report.json` plus CPU/GPU/difference PNGs for each scene and resolution. A suite is marked `production_ready` only when every scene reports a verified NVIDIA device, every CPU/GPU comparison stays within the configured mean absolute channel error threshold, and the GPU is faster at both resolutions. A successful CI run validates the harness; it does not replace running this command on the target Windows/NVIDIA machine. Keep the backend opt-in until the local report meets all three conditions.
+
 Then enable the GPU rasterizer for the StoryRig server/worker process (not just the browser):
 
 ```powershell
