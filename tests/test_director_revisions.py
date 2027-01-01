@@ -137,7 +137,9 @@ def test_revision_plan_accepts_character_attached_prop_ids():
                         "scene_id": "opening",
                         "prop_id": "courier_parcel",
                         "timeline": {
+                            "id": "courier_parcel_timeline",
                             "prop_id": "courier_parcel",
+                            "duration_seconds": 3,
                             "events": [],
                         },
                     },
