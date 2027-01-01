@@ -31,6 +31,13 @@ class PromptAnimationCompilation(BaseModel):
 # The compiler never emits user-provided script fragments or executable code.
 _ACTIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("run", ("runs", "run", "sprints", "sprinting", "rushes")),
+    ("sigh", ("sighs", "sigh")),
+    ("gasp", ("gasps", "gasp")),
+    ("nod", ("nods", "nod")),
+    ("smile", ("smiles", "smile", "grins", "grin")),
+    ("beckon", ("beckons", "beckon")),
+    ("putdown", ("puts down", "put down", "sets down", "set down")),
+    ("point", ("points", "point")),
     ("walk", ("walks", "walk", "strolls", "stroll", "approaches", "approach")),
     ("jump", ("jumps", "jump", "leaps", "leap", "hops", "hop")),
     ("wave", ("waves hello", "waves", "wave", "greets", "greet", "says hello")),
@@ -226,7 +233,7 @@ def compile_prompt_animation(
                 unsupported.append(semantic_action)
                 continue
             calls = [_movement_call(semantic_action, context, form=form)]
-        elif semantic_action == "jump":
+        elif semantic_action == "sit":\n            calls = ["sit(on=chair)"]\n        elif semantic_action == "jump":
             if re.search(r"\b(high|higher|highly)\b", context):
                 calls = ["jump(height=1.8)"]
             elif re.search(r"\b(low|lower)\b", context):
