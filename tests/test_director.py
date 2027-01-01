@@ -2201,6 +2201,41 @@ def test_provider_normalizes_bare_charai_action_names_and_prop_shorthand():
     assert actions[4].prop_grip_pose_id is None
 
 
+def test_provider_trims_prop_interaction_timeline_to_scene_duration():
+    payload = make_draft().model_dump()
+    payload["scenes"][0]["duration_seconds"] = 10
+    payload["scenes"][0]["prop_interactions"] = [
+        {
+            "id": "parcel_interaction_history",
+            "prop_id": "parcel",
+            "duration_seconds": 17.7,
+            "events": [
+                {
+                    "id": "pickup",
+                    "time_seconds": 2,
+                    "action": "pickup",
+                    "actor_id": "courier",
+                    "socket_id": "right_hand",
+                },
+                {
+                    "id": "late_drop",
+                    "time_seconds": 17.7,
+                    "action": "drop",
+                    "actor_id": "courier",
+                },
+            ],
+        }
+    ]
+
+    draft = generate_story_draft(make_brief(), FakeProvider(payload))
+    timeline = draft.scenes[0].prop_interactions[0]
+
+    assert timeline.duration_seconds == 10
+    assert [(event.id, event.time_seconds) for event in timeline.events] == [
+        ("pickup", 2),
+    ]
+
+
 def test_provider_normalizes_prop_drop_to_current_holder():
     payload = make_draft().model_dump()
     payload["scenes"][0]["prop_interactions"] = [
