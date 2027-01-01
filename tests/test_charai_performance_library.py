@@ -165,7 +165,7 @@ def test_missing_prompt_performance_is_compiled_and_cached_for_reuse(
         "character_id": "mara",
         "prompt": (
             "The character smiles, nods, sighs, gasps, beckons, points, "
-            "sits down, and puts down the lantern."
+            "picks up the lantern, sits down, and puts down the lantern."
         ),
         "duration_seconds": 8,
     }
@@ -182,6 +182,7 @@ def test_missing_prompt_performance_is_compiled_and_cached_for_reuse(
             "Gasp",
             "Beckon",
             "Point",
+            "Pickup",
             "Sit",
             "Putdown",
         ]
@@ -192,6 +193,7 @@ def test_missing_prompt_performance_is_compiled_and_cached_for_reuse(
             "gasp()",
             "beckon()",
             "point()",
+            "pickup(prop=StoryProp0)",
             "sit(on=chair)",
             "putdown()",
         ]
