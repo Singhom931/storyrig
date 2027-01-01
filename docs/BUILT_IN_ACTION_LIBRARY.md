@@ -36,3 +36,30 @@ Prefer these templates for common actions and parameterize/retarget them per
 character. Reserve generative models for genuinely novel motion or art assets.
 That keeps repeated scenes cheap, reproducible and consistent while leaving
 the renderer deterministic.
+
+
+## Story action fallback and on-demand performance reuse
+
+The story director should prefer a validated CharAI action call when one exists.
+Bare names from model output are normalized to calls (for example, `nod` to
+`nod()`). Actions that need structured ownership, such as pickup, release, and
+handover, are compiled through StoryRig's typed prop-interaction fields instead
+of being left as untracked renderer side effects.
+
+When a CharAI call is unavailable or incomplete, the director maps the semantic
+beat to a registered native StoryRig motion where possible. This preserves
+important story beats without weakening the CharAI safe-action validator.
+
+For reusable CharAI performances, the prompt compiler composes supported action
+primitives into a bounded timeline. The API endpoint
+`POST /api/v1/animation/library/resolve` compiles a prompt on first use, validates
+the resulting action sequence, and stores it in the versioned SQLite performance
+library. Repeating the same normalized prompt for the same character form and
+duration returns the stored version instead of compiling another copy. The
+existing preview and attach-saved endpoints can then be used to review and reuse
+that performance.
+
+The on-demand resolver composes installed safe primitives; it does not invent
+arbitrary renderer code or claim that every possible action can be synthesized.
+Truly novel movements should be authored as native rig-channel performances,
+previewed, validated, and then saved to the same reusable library.
