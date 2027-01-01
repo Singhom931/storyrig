@@ -244,6 +244,32 @@ class RevisionPropApplyInput(BaseModel):
     edits: list[ScenePropRevisionEdit] = Field(min_length=1, max_length=80)
 
 
+class ScenePropMappingRevisionEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    scene_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    renderer_prop_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    logical_prop_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+
+
+class RevisionPropMappingApplyInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    story_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    expected_project_version: int = Field(ge=1)
+    expected_scene_composition_version: int = Field(ge=0)
+    mappings: list[ScenePropMappingRevisionEdit] = Field(min_length=1, max_length=80)
+
+
+class RevisionPropMappingApplyOutput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    story_id: str
+    project_version: int = Field(ge=1)
+    scene_composition_version: int = Field(ge=1)
+    updated_mappings: list[str]
+
+
 class ScenePropInteractionRevisionEdit(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -1431,6 +1457,93 @@ def create_core_specialist_registry(
             "updated_props": updated_props,
         }
 
+    def apply_revision_prop_mappings(request: BaseModel) -> dict[str, Any]:
+        value = RevisionPropMappingApplyInput.model_validate(request.model_dump())
+        project = director_store.get(value.story_id)
+        if project.version != value.expected_project_version:
+            raise DirectorDraftConflict(
+                "Project changed before prop mapping execution; re-plan the revision."
+            )
+        current = composition_store.get(value.story_id)
+        if current["version"] != value.expected_scene_composition_version:
+            raise DirectorDraftConflict(
+                "Scene compositions changed before prop mapping execution."
+            )
+        keys = [(item.scene_id, item.renderer_prop_id) for item in value.mappings]
+        if len(keys) != len(set(keys)):
+            raise ValueError("Prop mapping revision contains duplicate renderer targets.")
+        requests = dict(current["scene_requests"])
+        current_draft = StoryDraft.model_validate(project.draft)
+        current_brief = StoryBrief.model_validate(project.brief)
+        scenes = list(current_draft.scenes)
+        updated: list[str] = []
+        for mapping in value.mappings:
+            if mapping.scene_id not in requests:
+                raise ValueError(f"Prop mapping targets missing scene {mapping.scene_id!r}.")
+            scene = ScenePreviewRequest.model_validate(requests[mapping.scene_id])
+            renderer_ids = {prop.id for prop in scene.charai_props}
+            if mapping.renderer_prop_id not in renderer_ids:
+                raise ValueError(
+                    f"Prop mapping renderer {mapping.renderer_prop_id!r} is missing "
+                    f"from scene {mapping.scene_id!r}."
+                )
+            aliases = dict(scene.charai_prop_aliases)
+            for existing_id, renderer_id in list(aliases.items()):
+                if (
+                    renderer_id == mapping.renderer_prop_id
+                    or existing_id == mapping.logical_prop_id
+                ):
+                    aliases.pop(existing_id)
+            aliases[mapping.logical_prop_id] = mapping.renderer_prop_id
+            interactions = [
+                item.model_copy(update={"prop_id": mapping.logical_prop_id})
+                if item.prop_id == mapping.renderer_prop_id else item
+                for item in scene.prop_interactions
+            ]
+            updated_scene = ScenePreviewRequest.model_validate(
+                scene.model_copy(update={
+                    "charai_prop_aliases": aliases,
+                    "prop_interactions": interactions,
+                }).model_dump(mode="python")
+            )
+            requests[mapping.scene_id] = updated_scene.model_dump(mode="json")
+            scenes = [
+                draft_scene.model_copy(update={
+                    "actions": [
+                        action.model_copy(update={"prop_id": mapping.logical_prop_id})
+                        if action.prop_id == mapping.renderer_prop_id else action
+                        for action in draft_scene.actions
+                    ],
+                    "prop_interactions": [
+                        timeline.model_copy(update={"prop_id": mapping.logical_prop_id})
+                        if timeline.prop_id == mapping.renderer_prop_id else timeline
+                        for timeline in draft_scene.prop_interactions
+                    ],
+                }) if draft_scene.scene_id == mapping.scene_id else draft_scene
+                for draft_scene in scenes
+            ]
+            updated.append(
+                f"{mapping.scene_id}:{mapping.renderer_prop_id}->{mapping.logical_prop_id}"
+            )
+        updated_draft = current_draft.model_copy(update={"scenes": scenes})
+        saved_project = director_store.update(
+            value.story_id, current_brief, updated_draft,
+            expected_version=value.expected_project_version,
+            actor="approved-director-revision",
+        )
+        saved_scene = composition_store.save(
+            value.story_id, requests,
+            expected_version=value.expected_scene_composition_version,
+            expected_project_version=saved_project.version,
+            actor="approved-director-revision",
+        )
+        return {
+            "story_id": value.story_id,
+            "project_version": saved_project.version,
+            "scene_composition_version": saved_scene["version"],
+            "updated_mappings": updated,
+        }
+
     def apply_revision_prop_interactions(request: BaseModel) -> dict[str, Any]:
         value = RevisionPropInteractionApplyInput.model_validate(request.model_dump())
         project = director_store.get(value.story_id)
@@ -1569,6 +1682,15 @@ def create_core_specialist_registry(
             input_model=RevisionPropApplyInput,
             output_model=RevisionPropApplyOutput,
             handler=apply_revision_prop_edits,
+        )
+    )
+
+    registry.register(
+        SpecialistCapability(
+            kind="revision.prop.map.apply",
+            input_model=RevisionPropMappingApplyInput,
+            output_model=RevisionPropMappingApplyOutput,
+            handler=apply_revision_prop_mappings,
         )
     )
 

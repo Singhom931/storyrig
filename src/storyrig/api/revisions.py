@@ -33,6 +33,7 @@ RevisionKind = Literal[
     "character.acting",
     "prop.add",
     "prop.interaction",
+    "prop.map",
     "dialogue.rewrite",
     "voice.assign",
     "animation.edit",
@@ -147,6 +148,20 @@ class PropInteractionRevisionValues(BaseModel):
         return self
 
 
+class PropMappingRevisionValues(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    scene_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    renderer_prop_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    logical_prop_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+
+    @model_validator(mode="after")
+    def validate_distinct_ids(self) -> PropMappingRevisionValues:
+        if self.renderer_prop_id == self.logical_prop_id:
+            raise ValueError("Prop mapping must connect distinct renderer and logical IDs.")
+        return self
+
+
 class DialogueCueRevisionValues(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -169,6 +184,7 @@ class RevisionOperation(BaseModel):
     dialogue: DialogueCueRevisionValues | None = None
     prop: PropRevisionValues | None = None
     prop_interaction: PropInteractionRevisionValues | None = None
+    prop_mapping: PropMappingRevisionValues | None = None
 
     @model_validator(mode="after")
     def validate_operation_payload(self) -> RevisionOperation:
@@ -199,6 +215,19 @@ class RevisionOperation(BaseModel):
             raise ValueError(
                 "Prop interaction values are only valid for prop.interaction operations."
             )
+        if self.kind == "prop.map" and self.prop_mapping is None:
+            raise ValueError("prop.map operations require structured mapping values.")
+        if self.kind == "prop.map" and self.prop_mapping is not None:
+            required_targets = {
+                self.prop_mapping.scene_id,
+                self.prop_mapping.renderer_prop_id,
+            }
+            if not required_targets.issubset(set(self.target_ids)):
+                raise ValueError(
+                    "prop.map target_ids must include the scene and renderer prop IDs."
+                )
+        if self.kind != "prop.map" and self.prop_mapping is not None:
+            raise ValueError("Prop mapping values are only valid for prop.map operations.")
         if self.kind == "dialogue.rewrite" and self.dialogue is None:
             raise ValueError("dialogue.rewrite operations require structured dialogue values.")
         if self.kind != "dialogue.rewrite" and self.dialogue is not None:
@@ -351,6 +380,30 @@ def _validate_target_references(
                     f"Operation {operation.id!r} targets unknown project ID "
                     f"{target_id!r}. Ask for clarification instead of guessing."
                 )
+        if operation.kind == "prop.map" and operation.prop_mapping is not None:
+            mapping = operation.prop_mapping
+            scene_request = scene_requests.get(mapping.scene_id)
+            if not isinstance(scene_request, dict):
+                raise ValueError(
+                    f"Prop mapping operation {operation.id!r} targets missing "
+                    f"scene {mapping.scene_id!r}."
+                )
+            renderer_ids = {
+                prop.get("id") for prop in scene_request.get("charai_props", [])
+                if isinstance(prop, dict)
+            }
+            if mapping.renderer_prop_id not in renderer_ids:
+                raise ValueError(
+                    f"Prop mapping operation {operation.id!r} references missing "
+                    f"CharAI renderer prop {mapping.renderer_prop_id!r}."
+                )
+            if (
+                mapping.logical_prop_id in renderer_ids
+                and mapping.logical_prop_id != mapping.renderer_prop_id
+            ):
+                raise ValueError(
+                    f"Logical prop ID {mapping.logical_prop_id!r} collides with a renderer prop."
+                )
         if operation.kind == "prop.interaction" and operation.prop_interaction is not None:
             scene_request = scene_requests.get(operation.prop_interaction.scene_id)
             if not isinstance(scene_request, dict):
@@ -430,6 +483,12 @@ def plan_project_revision(
         "concise questions; do not guess. Include dependencies where one change must "
         "precede another. The preserve list must explicitly name important untouched "
         "project elements. Keep all changes scoped to the request. "
+        "For prop.map operations, use the scene ID and existing CharAI renderer prop ID "
+        "in target_ids; set prop_mapping.logical_prop_id to the stable logical ID, "
+        "even when that logical ID is not yet present in the project snapshot. "
+        "Use prop.map when pickup/release ownership events refer to different IDs "
+        "for the same CharAI prop. Do not guess the renderer prop: it must exist in "
+        "the target scene.\n"
         "For prop.interaction operations, author a complete, non-empty, chronological "
         "event sequence that accomplishes the requested state change; do not return an "
         "empty timeline when the request asks for a pickup, handover, use, or release. "
@@ -600,7 +659,12 @@ def execute_approved_project_revision(
     unsupported = sorted({
         operation.kind for operation in plan.operations
         if operation.kind not in {
-            "camera.edit", "dialogue.rewrite", "scene.environment", "prop.edit", "prop.interaction"
+            "camera.edit",
+            "dialogue.rewrite",
+            "scene.environment",
+            "prop.edit",
+            "prop.interaction",
+            "prop.map",
         }
     })
     if unsupported:
@@ -770,6 +834,31 @@ def execute_approved_project_revision(
                         "edits": interaction_edits,
                     },
                     idempotency_key=f"{workflow_id}:apply_prop_interactions",
+                )
+            )
+        prop_mapping_edits = [
+            {
+                "scene_id": operation.prop_mapping.scene_id,
+                "renderer_prop_id": operation.prop_mapping.renderer_prop_id,
+                "logical_prop_id": operation.prop_mapping.logical_prop_id,
+            }
+            for operation in plan.operations
+            if operation.kind == "prop.map" and operation.prop_mapping is not None
+        ]
+        if prop_mapping_edits:
+            tasks_to_create.append(
+                ProductionTaskSpec(
+                    id="apply_prop_mappings",
+                    kind="revision.prop.map.apply",
+                    input={
+                        "story_id": story_id,
+                        "expected_project_version": stored["project_version"],
+                        "expected_scene_composition_version": stored["context_versions"][
+                            "scene_compositions"
+                        ],
+                        "mappings": prop_mapping_edits,
+                    },
+                    idempotency_key=f"{workflow_id}:apply_prop_mappings",
                 )
             )
         dialogue_edits = [

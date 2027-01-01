@@ -493,3 +493,42 @@ def test_revision_approval_endpoint_records_approval_without_applying_changes(
     assert response["approved_at"]
     assert response["applied"] is False
     assert response["execution_status"] == "not_started"
+
+
+def test_revision_plan_accepts_prop_mapping_to_existing_charai_renderer_id():
+    plan = DirectorRevisionPlan.model_validate({
+        "summary": "Restore the courier parcel's logical identity.",
+        "operations": [{
+            "id": "resolve_courier_parcel_alias",
+            "kind": "prop.map",
+            "target_ids": ["platform", "StoryProp0"],
+            "instruction": "Map StoryProp0 to courier_parcel.",
+            "rationale": "Pickup and release events use different IDs for the same parcel.",
+            "dependencies": [],
+            "prop_mapping": {
+                "scene_id": "platform",
+                "renderer_prop_id": "StoryProp0",
+                "logical_prop_id": "courier_parcel",
+            },
+        }],
+        "preserve": ["All unrelated scene content"],
+        "questions": [],
+        "requires_clarification": False,
+    })
+    snapshot = {
+        "project": {
+            "story_id": "courier_story",
+            "brief": {"cast_ids": ["arjun"]},
+            "draft": {"scenes": [{"scene_id": "platform"}]},
+        },
+        "scene_compositions": {
+            "scene_requests": {
+                "platform": {
+                    "charai_props": [{"id": "StoryProp0"}],
+                    "charai_prop_aliases": {},
+                }
+            }
+        },
+    }
+
+    _validate_target_references(plan, snapshot)
